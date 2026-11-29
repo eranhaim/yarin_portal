@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PEOPLE, PERSON_IDS } from './people.ts'
+import { ALL_PERSON_IDS, PEOPLE, PERSON_IDS } from './people.ts'
 import { SKILL_KEYS } from './rules.ts'
 
 // Shapes of the game content on a task (worksheet, quiz, review rubric) and of a character's look.
@@ -146,7 +146,10 @@ export const lookSchema = z.object({
   chain: z.boolean().describe('A gold chain, for a "boss" look.'),
 })
 
-export type Look = z.infer<typeof lookSchema>
+/** The hosts' looks may also use Yarin's and Oren's own models. */
+export const hostLookSchema = lookSchema.extend({ person: z.enum(ALL_PERSON_IDS).optional() })
+
+export type Look = z.infer<typeof hostLookSchema>
 
 /** A stable starting look for a person who has not designed a character yet. */
 export function defaultLook(seed: string): Look {

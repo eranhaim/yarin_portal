@@ -82,7 +82,8 @@ function prepareMaterial(mesh: THREE.Mesh, name: string): THREE.Material {
   if (name === 'Hair') {
     // Hair strands: a solid core (right depth, no sorting trouble); soft tips are drawn by a second pass.
     Object.assign(m, { alphaTest: 0.5, transparent: false, depthWrite: true, alphaToCoverage: true, side: THREE.DoubleSide })
-    m.roughness = Math.max(0.65, m.roughness)
+    // Most hair is matte; a model can ask for shine (Yarin's slicked-back hair).
+    m.roughness = m.userData.gloss ? Math.min(0.45, m.roughness) : Math.max(0.65, m.roughness)
   } else if (m.transparent) {
     Object.assign(m, { alphaTest: 0.3, depthWrite: false })
   }

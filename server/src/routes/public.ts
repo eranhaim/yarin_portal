@@ -12,13 +12,15 @@ export const publicRouter = Router()
 
 /** Yarin and Oren as "bosses" on the login screen. The admin designs them in the settings page. */
 export const HOST_DEFAULTS: Record<'yarin' | 'oren', { name: string; look: Look }> = {
+  // Their own models (from their photos): Yarin in a white shirt with black glasses and his phone, Oren in a navy
+  // blazer with a light-blue shirt.
   yarin: {
     name: 'ירין',
-    look: { person: 'arjun', skin: 'olive', hair: 'short', hairColor: 'black', beard: 'none', mustache: false, glasses: 'sun', outfit: 'suit', outfitColor: 'black', accessory: 'phone', chain: true },
+    look: { person: 'yarin', skin: 'olive', hair: 'slick', hairColor: 'black', beard: 'full', mustache: true, glasses: 'square', outfit: 'blazer', outfitColor: 'white', accessory: 'phone', chain: false },
   },
   oren: {
     name: 'אורן',
-    look: { person: 'james', skin: 'light', hair: 'quiff', hairColor: 'darkBrown', beard: 'none', mustache: false, glasses: 'square', outfit: 'suit', outfitColor: 'navy', accessory: 'briefcase', chain: false },
+    look: { person: 'oren', skin: 'olive', hair: 'quiff', hairColor: 'darkBrown', beard: 'short', mustache: true, glasses: 'none', outfit: 'suit', outfitColor: 'navy', accessory: 'none', chain: false },
   },
 }
 

@@ -5,6 +5,11 @@ The 20 rigged people and their motion-captured moves come from the **Microsoft R
 (https://github.com/memoriesrohit/avatar-studio). This project made the files smaller: 6 of the 13 moves, 4 of the
 52 face shapes, 1024 px color and 512 px detail textures, and meshopt compression.
 
+`yarin.glb` and `oren.glb` (the hosts, Yarin and Oren) are two of these people changed by this project
+(`tools/models/hosts.mjs`): Yarin from "leo", Oren from "arjun", with painted beards, eyebrows, skin and hair colors,
+a slightly reshaped face, a recolored suit, small earrings and a tattoo. Their thumbnails were rendered by this project.
+They are the same MIT-licensed Rocketbox characters, modified.
+
 Research use is asked to cite: Gonzalez-Franco et al., *The Rocketbox Library and the Utility of Freely Available
 Rigged Avatars*, Frontiers in Virtual Reality (2020), DOI 10.3389/frvir.2020.561558.
 

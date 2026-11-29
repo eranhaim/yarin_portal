@@ -8,7 +8,7 @@ import {
   answersAsText,
   cleanQuiz,
   cleanWorksheet,
-  lookSchema,
+  hostLookSchema,
   quizSchema,
   taskContentSchema,
   worksheetSchema,
@@ -180,7 +180,7 @@ adminGameRouter.get('/settings', async (_req, res) => {
 })
 
 adminGameRouter.put('/settings/hosts', async (req, res) => {
-  const body = parseBody(z.object({ yarin: lookSchema, oren: lookSchema }), req, res)
+  const body = parseBody(z.object({ yarin: hostLookSchema, oren: hostLookSchema }), req, res)
   if (!body) return
   await putSetting('hosts', body)
   res.json({ hosts: await hostLooks() })

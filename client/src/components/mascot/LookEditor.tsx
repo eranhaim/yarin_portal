@@ -9,6 +9,8 @@ import './LookEditor.css'
 type Props = {
   look: Look
   onChange: (patch: Partial<Look>) => void
+  /** On the hosts' page: their own model (made from their photos) comes first. */
+  hostPerson?: PersonId
 }
 
 const MEN = PERSON_IDS.filter((id) => !PEOPLE[id].woman)
@@ -36,7 +38,7 @@ function Options<K extends 'outfit' | 'glasses' | 'accessory'>({ look, field, la
   )
 }
 
-export function LookEditor({ look, onChange }: Props) {
+export function LookEditor({ look, onChange, hostPerson }: Props) {
   const person = personFor(look)
   // A new person brings their own face, skin and hair; the older fields follow, for everything that still reads them.
   const choose = (id: PersonId) => {
@@ -47,6 +49,7 @@ export function LookEditor({ look, onChange }: Props) {
   return (
     <div className="look-editor">
       {[
+        ...(hostPerson ? [{ label: `${PEOPLE[hostPerson].label} עצמו`, ids: [hostPerson] }] : []),
         { label: 'גברים', ids: MEN },
         { label: 'נשים', ids: WOMEN },
       ].map((group) => (

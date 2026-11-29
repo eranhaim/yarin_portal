@@ -26,6 +26,10 @@ export const PERSON_IDS = [
 
 export type PersonId = (typeof PERSON_IDS)[number]
 
+/** Yarin's and Oren's own models (tools/models/hosts.mjs). Only the hosts wear them: customers and the AI never get them. */
+export const HOST_PERSON_IDS = ['yarin', 'oren'] as const
+export const ALL_PERSON_IDS = [...PERSON_IDS, ...HOST_PERSON_IDS] as const
+
 type Skin = 'porcelain' | 'light' | 'tan' | 'olive' | 'brown' | 'dark'
 type Hair = 'short' | 'quiff' | 'slick' | 'buzz' | 'curly' | 'long' | 'bun' | 'bald'
 type HairColor = 'black' | 'darkBrown' | 'brown' | 'blond' | 'red' | 'gray' | 'white'

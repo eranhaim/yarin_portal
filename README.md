@@ -22,6 +22,7 @@ The whole site is in Hebrew (right-to-left).
   - **The marketer**: hooks, messages, scripts, a content plan, a check of real work, a hook drill, and any question about the whole process.
   - **Mental coach**: a short talk that ends with one small step.
   - Every coach knows the customer's business file, remembers what was agreed (the customer can see and delete it), and takes dictated messages.
+- **Hosts**: Yarin and Oren have their own 3D models, made from their photos (`tools/models/hosts.mjs`); only the hosts wear them.
 - **Character** (`/character`): the customer picks one of 20 realistic people (rigged, with motion-captured moves) and dresses them: a suit, a buttoned shirt or a T-shirt in a chosen color, or their own clothes; glasses, a gold chain, and a briefcase, a phone or a coffee. Claude can pick the closest person from a profile photo.
 - **Prizes** (`/rewards`), **library** (`/library`, all lessons) and the public invite page (`/join/:code`).
 

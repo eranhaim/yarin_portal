@@ -149,7 +149,7 @@ function HostCard({ host, hop, busy, disabled, onLook, onPhoto }: CardProps) {
         }}
       />
       <div className="adm-host__editor">
-        <LookEditor look={host.look} onChange={(patch) => onLook({ ...host.look, ...patch })} />
+        <LookEditor look={host.look} hostPerson={host.key} onChange={(patch) => onLook({ ...host.look, ...patch })} />
       </div>
     </section>
   )

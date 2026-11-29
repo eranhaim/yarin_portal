@@ -9,10 +9,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   server: {
-    // In development, forward API calls to the Express server.
+    // In development, forward API calls to the Express server (API_PROXY when it runs on another port).
     // In production, Caddy does the same job (see client/Caddyfile).
     proxy: {
-      '/api': 'http://localhost:4100',
+      '/api': process.env.API_PROXY ?? 'http://localhost:4100',
     },
   },
 })

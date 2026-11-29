@@ -27,7 +27,10 @@ export const PERSON_IDS = [
   'hannah',
 ] as const
 
-export type PersonId = (typeof PERSON_IDS)[number]
+/** Yarin's and Oren's own models, made from their photos (tools/models/hosts.mjs). Only the hosts wear them. */
+export const HOST_PERSON_IDS = ['yarin', 'oren'] as const
+
+export type PersonId = (typeof PERSON_IDS)[number] | (typeof HOST_PERSON_IDS)[number]
 
 export type PersonInfo = {
   id: PersonId
@@ -74,6 +77,8 @@ export const PEOPLE: Record<PersonId, PersonInfo> = {
   olivia: p('olivia', true, 'light', 'long', 'brown', 'none', false, 'אישה, עור בהיר, שיער חום ארוך'),
   emma: p('emma', true, 'porcelain', 'bun', 'blond', 'none', false, 'אישה, עור בהיר, שיער בלונדיני אסוף'),
   hannah: p('hannah', true, 'light', 'bun', 'blond', 'none', false, 'אישה, עור בהיר, שיער בלונדיני'),
+  yarin: p('yarin', false, 'olive', 'slick', 'black', 'full', false, 'ירין'),
+  oren: p('oren', false, 'olive', 'quiff', 'darkBrown', 'short', false, 'אורן'),
 }
 
 const SKIN_ORDER: Look['skin'][] = ['porcelain', 'light', 'tan', 'olive', 'brown', 'dark']
@@ -84,7 +89,7 @@ export function personFor(look: Look): PersonInfo {
   const woman = (look.hair === 'long' || look.hair === 'bun') && look.beard === 'none' && !look.mustache
   let best = PEOPLE.james
   let bestScore = -Infinity
-  for (const person of Object.values(PEOPLE)) {
+  for (const person of PERSON_IDS.map((id) => PEOPLE[id])) {
     let score = person.woman === woman ? 10 : 0
     score -= Math.abs(SKIN_ORDER.indexOf(person.skin) - SKIN_ORDER.indexOf(look.skin)) * 2
     if (person.hairColor === look.hairColor) score += 1.5
@@ -99,7 +104,7 @@ export function personFor(look: Look): PersonInfo {
 }
 
 /** Bump this when the model files change, so browsers fetch the new ones. */
-export const MODELS_VERSION = '2026-11-26'
+export const MODELS_VERSION = '2026-11-29'
 
 export const personUrl = (id: PersonId) => `/people/${id}.glb?v=${MODELS_VERSION}`
 export const personThumb = (id: PersonId) => `/people/thumbs/${id}.jpg?v=${MODELS_VERSION}`
