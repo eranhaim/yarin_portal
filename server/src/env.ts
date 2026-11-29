@@ -46,6 +46,12 @@ const schema = z.object({
   GREEN_API_URL: optional(z.url()),
   // The site's public address, for the links in messages (for example https://app.example.com).
   APP_URL: optional(z.url()),
+
+  // Yarin's and Oren's own voices (ElevenLabs instant clones): the coaches speak in them. Off until the key is set;
+  // then the device's Hebrew voice reads instead. The admin page "קולות" can replace the two clones.
+  ELEVENLABS_API_KEY: optional(z.string()),
+  ELEVENLABS_VOICE_YARIN: optional(z.string()),
+  ELEVENLABS_VOICE_OREN: optional(z.string()),
 })
 
 const parsed = schema.safeParse(process.env)

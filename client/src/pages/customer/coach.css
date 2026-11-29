@@ -727,6 +727,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.call__voice {
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--c) 70%, white);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .call__face {
   display: grid;
   place-items: center;

@@ -296,8 +296,76 @@ export function speak(text: string, voice: SpeechSynthesisVoice | null, onEnd?: 
   })
 }
 
+// ---------- Yarin's and Oren's own voices ----------
+// The server makes the speech (ElevenLabs clones) and streams it; the page plays it in one shared audio element.
+
+let player: HTMLAudioElement | null = null
+let primed = false
+/** Clears the handlers of the clip that plays now, without calling its onEnd. */
+let detach: (() => void) | null = null
+
+const audioElement = () => (player ??= new Audio())
+
+/**
+ * Call inside a tap or a click. iPhones play sound later (after the answer arrives) only from an element that a tap
+ * started once, so a short silence plays here.
+ */
+export function primeAudio(): void {
+  if (primed || typeof window === 'undefined') return
+  primed = true
+  const el = audioElement()
+  el.src = '/audio/silence.mp3'
+  void el.play().catch(() => undefined)
+}
+
+export type Answer = {
+  /** The coach session and the answer's place in it: the server speaks only words the coach wrote there. */
+  session: string
+  at: number
+  text: string
+  /** The coach has a cloned voice (Yarin or Oren). */
+  cloned: boolean
+  voice: SpeechSynthesisVoice | null
+  onEnd?: () => void
+}
+
+/** Reads a coach's answer: in Yarin's or Oren's voice when there is one, else (or when it does not play) with the device's voice. */
+export function speakAnswer({ session, at, text, cloned, voice, onEnd }: Answer): void {
+  stopSpeaking()
+  if (!cloned || at < 0 || !text.trim()) {
+    speak(text, voice, onEnd)
+    return
+  }
+  const el = audioElement()
+  let finished = false
+  const clear = () => {
+    finished = true
+    el.onended = null
+    el.onerror = null
+    detach = null
+  }
+  const finish = (fallback: boolean) => {
+    if (finished) return
+    clear()
+    if (fallback) speak(text, voice, onEnd)
+    else onEnd?.()
+  }
+  detach = clear
+  el.onended = () => finish(false)
+  el.onerror = () => finish(true)
+  el.src = `/api/me/coach/${session}/speech?at=${at}`
+  el.play().catch((err: unknown) => {
+    // A newer clip or a stop interrupts this one: nothing to do.
+    if (!(err instanceof DOMException && err.name === 'AbortError')) finish(true)
+  })
+}
+
 export const stopSpeaking = () => {
   if (canSpeak()) window.speechSynthesis.cancel()
+  if (player) {
+    detach?.()
+    player.pause()
+  }
 }
 
 /** The length of a recording, when the browser can read it. */

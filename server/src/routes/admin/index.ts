@@ -19,6 +19,7 @@ import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
 import { plansRouter } from './plans.ts'
 import { submissionsRouter } from './submissions.ts'
+import { voicesRouter } from './voices.ts'
 import { whatsappRouter } from './whatsapp.ts'
 import { worksRouter } from './works.ts'
 
@@ -93,3 +94,4 @@ adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)
 adminRouter.use(whatsappRouter)
+adminRouter.use(voicesRouter)

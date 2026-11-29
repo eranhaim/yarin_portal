@@ -2987,3 +2987,101 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Yarin's and Oren's voices (on the characters page) ---------- */
+
+.adm-voices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.adm-voices .adm-card__head {
+  margin-bottom: 0;
+}
+
+.adm-voices__hosts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.adm-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.adm-voice__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 1.1rem;
+}
+
+.adm-voice__try,
+.adm-voice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-voice__try .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.adm-voices__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.adm-voices__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.adm-voices__group legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.adm-voices__group .toggle small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.adm-voices__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.adm-voices__row .select {
+  width: auto;
+  min-width: 150px;
+}
+
+.adm-voices__muted {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.adm-voices__error {
+  color: var(--danger, #c0392b);
+}

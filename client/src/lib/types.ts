@@ -409,6 +409,8 @@ export type CoachSession = {
   pending: { since: string; progress: number; eta: number } | null
   failed: string | null
   evaluation: CoachEvaluation | null
+  /** Whose cloned voice reads the answers; null = the device's Hebrew voice. */
+  speaker: HostVoiceKey | null
   updatedAt: string
 }
 export type CoachSessionItem = { id: string; persona: CoachPersona; title: string; turns: number; score: number | null; updatedAt: string }
@@ -605,4 +607,25 @@ export type WhatsAppStatus = {
   settings: WhatsAppSettings
   counts: Partial<Record<'queued' | 'sent' | 'failed', number>>
   messages: WhatsAppMessageView[]
+}
+
+// ---------- Yarin's and Oren's voices (ElevenLabs) ----------
+
+export type HostVoiceKey = 'yarin' | 'oren'
+export type CoachSpeaker = HostVoiceKey | 'device'
+export type VoiceModel = 'eleven_v4' | 'eleven_v4_turbo'
+export type HostVoice = { id: string; name: string; at: string | null; own: boolean }
+export type VoiceSettings = {
+  voices: Record<HostVoiceKey, HostVoice | null>
+  coaches: Record<CoachPersona, CoachSpeaker>
+  model: VoiceModel
+  monthlyLimit: number
+}
+export type VoicesStatus = {
+  configured: boolean
+  settings: VoiceSettings
+  /** Characters the portal read aloud this month. */
+  used: number
+  account: { tier: string; used: number; limit: number; resetAt: string | null } | null
+  available: { id: string; name: string; category: string }[]
 }

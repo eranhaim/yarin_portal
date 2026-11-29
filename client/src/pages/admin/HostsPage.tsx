@@ -5,9 +5,11 @@ import { Mascot } from '../../components/mascot/Mascot'
 import { api, errorMessage } from '../../lib/api'
 import { squareImage } from '../../lib/media'
 import type { Host, Look } from '../../lib/types'
+import { VoicesPanel } from './VoicesPanel'
 
 // The characters of Yarin and Oren: the bosses on the login screen and on the invite page.
 // Build each one by hand, or upload a photo and let the AI bot pick the features.
+// Below them: their voices, which the coaches speak in.
 
 type HostKey = Host['key']
 
@@ -73,8 +75,8 @@ export function HostsPage() {
     <div className="adm-page">
       <header className="adm-page__head">
         <div>
-          <h1>הדמויות של ירין ואורן</h1>
-          <p>הבוסים שעומדים במסך הכניסה ובעמוד ההזמנה של חבר מביא חבר. העלו תמונה, או עצבו לבד.</p>
+          <h1>הדמויות והקולות של ירין ואורן</h1>
+          <p>הבוסים שעומדים במסך הכניסה ובעמוד ההזמנה של חבר מביא חבר, והקולות שהמאמנים מדברים בהם.</p>
         </div>
         <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={!dirty || busy !== null}>
           {busy === 'save' ? <span className="spinner" /> : <Icon name="check" size={18} />} שמירה
@@ -109,6 +111,8 @@ export function HostsPage() {
           ))}
         </div>
       )}
+
+      <VoicesPanel />
     </div>
   )
 }

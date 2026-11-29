@@ -5,7 +5,7 @@ import { api, errorMessage } from '../../lib/api'
 import { COACH_META, COACH_TITLES, missionLabel } from '../../lib/game'
 import type { CoachAttachment, CoachEvaluation, CoachSession, CoachWork } from '../../lib/types'
 import { contentTypeOf, putFile } from '../../lib/upload'
-import { canRecord, canSpeak, clock, recordingSeconds, speak, stopSpeaking, useDictation, useHebrewVoice, useRecorder } from '../../lib/voice'
+import { canRecord, canSpeak, clock, primeAudio, recordingSeconds, speakAnswer, stopSpeaking, useDictation, useHebrewVoice, useRecorder } from '../../lib/voice'
 import './coach.css'
 import { useCustomer } from './customerContext'
 import './mission/mission.css'
@@ -19,6 +19,8 @@ const MAX_FILE = 60 * 1024 * 1024
 /** Larger recordings go straight to the storage. */
 const DIRECT = 15 * 1024 * 1024
 const MAX_RECORDING = 600 * 1024 * 1024
+const SPEAKER_NAME = { yarin: 'ירין', oren: 'אורן' } as const
+
 const isMedia = (file: File) => /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|oga|opus|aac|amr|3gp|flac|mp4|mov|webm)$/i.test(file.name)
 
 export function CoachChatPage() {
@@ -80,7 +82,7 @@ function CoachChat({ id }: { id: string }) {
     async (message: string) => {
       const res = await api<{ session: CoachSession }>(`/me/coach/${id}/message`, { body: { text: message } })
       setSession(res.session)
-      return res.session.messages.at(-1)!.text
+      return { text: res.session.messages.at(-1)!.text, at: res.session.messages.length - 1 }
     },
     [id],
   )
@@ -102,6 +104,7 @@ function CoachChat({ id }: { id: string }) {
 
   const meta = COACH_META[session.persona]
   const roleplay = session.scenario !== null
+  const cloned = session.speaker !== null
   const userTurns = session.messages.filter((m) => m.role === 'user').length
   const canWork = !roleplay && session.persona !== 'mental'
   const empty = !text.trim() && files.length === 0 && work.length === 0
@@ -184,6 +187,7 @@ function CoachChat({ id }: { id: string }) {
   const send = async (e: FormEvent) => {
     e.preventDefault()
     if (empty || busy) return
+    if (aloud) primeAudio()
     const before = session
     const message = text.trim()
     setBusy('send')
@@ -208,7 +212,10 @@ function CoachChat({ id }: { id: string }) {
         },
       })
       setSession(res.session)
-      if (aloud && !res.session.pending) speak(res.session.messages.at(-1)!.text, voice)
+      if (aloud && !res.session.pending) {
+        const at = res.session.messages.length - 1
+        speakAnswer({ session: res.session.id, at, text: res.session.messages[at]!.text, cloned: res.session.speaker !== null, voice })
+      }
       setFiles([])
       setWork([])
       if (res.skipped.length) setNotice(`לא הצלחנו לפתוח: ${res.skipped.join(', ')}`)
@@ -253,7 +260,7 @@ function CoachChat({ id }: { id: string }) {
           </p>
         </div>
         {(roleplay || session.persona === 'mental') && (canRecord() || canSpeak()) && (
-          <button type="button" className="btn btn--ghost-light coach-chat__call" onClick={() => (stopSpeaking(), setCall(true))} disabled={busy !== null || waiting}>
+          <button type="button" className="btn btn--ghost-light coach-chat__call" onClick={() => (stopSpeaking(), primeAudio(), setCall(true))} disabled={busy !== null || waiting}>
             <Icon name="phone" size={17} /> שיחה קולית
           </button>
         )}
@@ -276,7 +283,7 @@ function CoachChat({ id }: { id: string }) {
           <div key={i} className={`chat__msg chat__msg--${m.role}`}>
             {m.role === 'assistant' && <span className="chat__who">{session.scenario?.clientName ?? COACH_TITLES[session.persona]}</span>}
             <Rich text={m.text} />
-            {m.role === 'assistant' && !roleplay && i > 0 && <MessageTools text={m.text} voice={voice} />}
+            {m.role === 'assistant' && !roleplay && i > 0 && <MessageTools text={m.text} voice={voice} session={session.id} at={i} cloned={cloned} />}
             {m.attachments.length > 0 && (
               <div className="chat__files">
                 {m.attachments.map((a) => (
@@ -416,8 +423,8 @@ function CoachChat({ id }: { id: string }) {
                 />
               </>
             )}
-            {voice && (
-              <button type="button" className="btn btn--sm btn--ghost-light" aria-pressed={aloud} onClick={() => (stopSpeaking(), setAloud((v) => !v))} title="השמעת התשובות בקול">
+            {(voice || cloned) && (
+              <button type="button" className="btn btn--sm btn--ghost-light" aria-pressed={aloud} onClick={() => (stopSpeaking(), primeAudio(), setAloud((v) => !v))} title="השמעת התשובות בקול">
                 <Icon name={aloud ? 'volume' : 'volumeMute'} size={16} /> {aloud ? 'בקול' : 'בשקט'}
               </button>
             )}
@@ -428,7 +435,17 @@ function CoachChat({ id }: { id: string }) {
         )}
       </form>
 
-      {call && <VoiceCall name={other} color={meta.color} opening={session.messages.filter((m) => m.role === 'assistant').at(-1)?.text ?? ''} onSay={say} onClose={() => setCall(false)} />}
+      {call && (
+        <VoiceCall
+          name={other}
+          color={meta.color}
+          session={session.id}
+          speaker={session.speaker ? SPEAKER_NAME[session.speaker] : null}
+          opening={lastAnswer(session)}
+          onSay={say}
+          onClose={() => setCall(false)}
+        />
+      )}
 
       {picking && (
         <WorkPicker
@@ -464,8 +481,16 @@ function Listening({ pending }: { pending: NonNullable<CoachSession['pending']> 
   )
 }
 
+/** The coach's last answer and its place in the session (where a voice call starts). */
+function lastAnswer(session: CoachSession): { text: string; at: number } {
+  for (let i = session.messages.length - 1; i >= 0; i--) if (session.messages[i]!.role === 'assistant') return { text: session.messages[i]!.text, at: i }
+  return { text: '', at: -1 }
+}
+
+type ToolsProps = { text: string; voice: SpeechSynthesisVoice | null; session: string; at: number; cloned: boolean }
+
 /** Copy an answer (hooks, messages, scripts), or hear it. */
-function MessageTools({ text, voice }: { text: string; voice: SpeechSynthesisVoice | null }) {
+function MessageTools({ text, voice, session, at, cloned }: ToolsProps) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
     navigator.clipboard
@@ -481,8 +506,8 @@ function MessageTools({ text, voice }: { text: string; voice: SpeechSynthesisVoi
       <button type="button" onClick={copy}>
         <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'הועתק' : 'העתקה'}
       </button>
-      {voice && (
-        <button type="button" onClick={() => speak(text, voice)}>
+      {(voice || cloned) && (
+        <button type="button" onClick={() => (primeAudio(), speakAnswer({ session, at, text, cloned, voice }))}>
           <Icon name="volume" size={14} /> השמעה
         </button>
       )}

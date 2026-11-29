@@ -2,18 +2,24 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { createPortal } from 'react-dom'
 import { Icon } from '../../components/Icon'
 import { errorMessage } from '../../lib/api'
-import { canRecord, clock, newRecognition, speak, stopSpeaking, transcribeVoice, useHebrewVoice, useRecorder, type Recognition } from '../../lib/voice'
+import { canRecord, clock, newRecognition, primeAudio, speakAnswer, stopSpeaking, transcribeVoice, useHebrewVoice, useRecorder, type Recognition } from '../../lib/voice'
 
 // A voice call with a coach or with a simulated client: the customer talks, the answer is read aloud, and so on.
 // Every sentence is also written in the chat, so the score at the end works as usual.
 
+type Said = { text: string; at: number }
+
 type Props = {
   name: string
   color: string
-  /** The last thing that was said to the customer. */
-  opening: string
+  /** The coach session; its answers are read in Yarin's or Oren's voice when the coach has one. */
+  session: string
+  /** Whose cloned voice speaks (shown under the name); null = the device's voice. */
+  speaker: string | null
+  /** The last thing that was said to the customer, and its place in the session. */
+  opening: Said
   /** Sends what the customer said; returns the answer. */
-  onSay: (text: string) => Promise<string>
+  onSay: (text: string) => Promise<Said>
   onClose: () => void
 }
 
@@ -21,12 +27,12 @@ type Phase = 'speaking' | 'listening' | 'thinking' | 'waiting'
 
 const PHASE: Record<Phase, string> = { speaking: 'מדבר', listening: 'מקשיב לכם', thinking: 'חושב', waiting: 'בהמתנה' }
 
-export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
+export function VoiceCall({ name, color, session, speaker, opening, onSay, onClose }: Props) {
   const voice = useHebrewVoice()
   const recorder = useRecorder()
   const [phase, setPhase] = useState<Phase>('waiting')
   const [heard, setHeard] = useState('')
-  const [said, setSaid] = useState(opening)
+  const [said, setSaid] = useState(opening.text)
   const [error, setError] = useState<string | null>(null)
   const [seconds, setSeconds] = useState(0)
   const recognition = useRef<Recognition | null>(null)
@@ -40,17 +46,17 @@ export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
       try {
         const answer = await onSay(message)
         if (!open.current) return
-        setSaid(answer)
+        setSaid(answer.text)
         setHeard('')
         setPhase('speaking')
-        speak(answer, voice, () => open.current && listenRef.current())
+        speakAnswer({ session, at: answer.at, text: answer.text, cloned: Boolean(speaker), voice, onEnd: () => open.current && listenRef.current() })
       } catch (err) {
         if (!open.current) return
         setError(errorMessage(err))
         setPhase('waiting')
       }
     },
-    [onSay, voice],
+    [onSay, voice, session, speaker],
   )
 
   const listen = useCallback(() => {
@@ -100,6 +106,7 @@ export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
   })
 
   const pressed = async () => {
+    primeAudio()
     if (phase === 'thinking') return
     if (phase !== 'listening') {
       listen()
@@ -133,7 +140,7 @@ export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
   useEffect(() => {
     open.current = true
     setPhase('speaking')
-    speak(opening, firstVoice.current, () => open.current && listenRef.current())
+    speakAnswer({ session, at: opening.at, text: opening.text, cloned: Boolean(speaker), voice: firstVoice.current, onEnd: () => open.current && listenRef.current() })
     const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current()
     window.addEventListener('keydown', onKey)
@@ -156,6 +163,7 @@ export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
     <div className="call" role="dialog" aria-modal="true" aria-label={`שיחה קולית עם ${name}`} style={{ '--c': color } as CSSProperties}>
       <header>
         <strong>{name}</strong>
+        {speaker && <small className="call__voice">בקול של {speaker}</small>}
         <time>{clock(seconds)}</time>
       </header>
       <button type="button" className={`call__face is-${phase}`} onClick={() => void pressed()} aria-label={phase === 'listening' ? 'סיימתי לדבר' : 'לדבר עכשיו'}>
@@ -167,7 +175,7 @@ export function VoiceCall({ name, color, opening, onSay, onClose }: Props) {
       <div className="call__words">
         {phase === 'listening' || phase === 'thinking' ? <p className="call__me">{heard || '…'}</p> : <p>{said}</p>}
         {error && <p className="call__error">{error}</p>}
-        {!voice && !error && <small>במכשיר הזה אין קול בעברית, לכן התשובות מופיעות בכתב.</small>}
+        {!voice && !speaker && !error && <small>במכשיר הזה אין קול בעברית, לכן התשובות מופיעות בכתב.</small>}
       </div>
       <footer>
         <button type="button" className={`call__btn${phase === 'listening' ? ' is-on' : ''}`} onClick={() => void pressed()} disabled={phase === 'thinking'}>

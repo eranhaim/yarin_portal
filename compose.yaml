@@ -42,6 +42,10 @@ services:
       GREEN_API_URL: ${GREEN_API_URL:-}
       # The site's address, for the links in the messages.
       APP_URL: ${APP_URL:-}
+      # Yarin's and Oren's own voices for the coaches (ElevenLabs). Without the key the device voice reads.
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_YARIN: ${ELEVENLABS_VOICE_YARIN:-}
+      ELEVENLABS_VOICE_OREN: ${ELEVENLABS_VOICE_OREN:-}
     # Speech recognition and video are heavy and the server is shared: the API gets a limit.
     mem_limit: 3g
     cpus: 1.5

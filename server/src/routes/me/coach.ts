@@ -20,6 +20,7 @@ import { learnerTasks } from '../../models/Plan.ts'
 import { Submission } from '../../models/Submission.ts'
 import { headObject, putObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
 import { safeFileName } from '../../uploads.ts'
+import { sendSpeech, speakerOf, voiceSettings } from '../../voice/voices.ts'
 import { customerOf, planOf } from './shared.ts'
 
 // The AI coaches: modes, role plays with a hidden client, checks of real work, scores by skill area,
@@ -51,6 +52,8 @@ function sessionView(session: CoachSessionDoc) {
     scored: dimensionsOf(session.persona, session.mode).length > 0,
     pending: isPending(session) ? { since: session.pending!.since, progress: session.pending!.progress, eta: session.pending!.eta } : null,
     failed: session.failed || null,
+    // Whose cloned voice reads the answers (null = the device's Hebrew voice).
+    speaker: speakerOf(session.persona),
     evaluation: session.evaluation ?? null,
     updatedAt: session.updatedAt,
   }
@@ -200,6 +203,22 @@ coachRouter.post('/coach', async (req, res) => {
 coachRouter.get('/coach/:id', async (req, res) => {
   const session = await findSession(customerOf(res), req.params.id, res)
   if (session) res.json({ session: sessionView(session) })
+})
+
+/** One answer of the coach (?at = its place in the session) in Yarin's or Oren's own voice. Only words that the coach
+ * really wrote in this customer's session are spoken, so nobody can make the voice say anything else. */
+coachRouter.get('/coach/:id/speech', async (req, res) => {
+  const session = await findSession(customerOf(res), req.params.id, res)
+  if (!session) return
+  const at = Number(req.query.at)
+  const message = Number.isInteger(at) && at >= 0 ? session.messages[at] : undefined
+  const host = speakerOf(session.persona)
+  const voice = host ? voiceSettings().voices[host] : null
+  if (!message || message.role !== 'assistant' || !voice) {
+    res.status(404).json({ error: 'אין כאן מה להשמיע' })
+    return
+  }
+  await sendSpeech(req, res, voice.id, message.text ?? '')
 })
 
 // ---------- Real work: a file, a screenshot, or a worksheet from the plan ----------

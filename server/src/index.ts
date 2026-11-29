@@ -6,11 +6,13 @@ import { warmUpSpeech } from './ai/speech.ts'
 import { connectDb, disconnectDb } from './db.ts'
 import { migrate } from './migrate.ts'
 import { storageEnabled } from './storage.ts'
+import { loadVoiceSettings } from './voice/voices.ts'
 import { startWhatsApp } from './whatsapp/notify.ts'
 
 await connectDb()
 await migrate()
 await closeStaleRuns()
+await loadVoiceSettings()
 warmUpSpeech()
 // On a developer's computer the tests run only by hand: every run costs money.
 if (isProduction) startCaretaker()
