@@ -103,7 +103,7 @@ adiRouter.get('/adi', async (_req, res) => {
         talking: await inAudience(c, settings),
         paused: Boolean(thread?.paused),
         idleDays: idle,
-        lastInboundAt: thread?.lastInboundAt ?? null,
+        lastInboundAt: thread?.lastHeardAt ?? null,
         lastOutboundAt: thread?.lastOutboundAt ?? null,
         openTickets: tickets.filter((t) => t.customerId.equals(c._id)).length,
         report: report ? { week: report.week, tasks: report.tasks, deals: report.deals, revenue: report.revenue, satisfaction: report.satisfaction, blocker: report.blocker } : null,

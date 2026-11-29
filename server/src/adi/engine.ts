@@ -276,6 +276,8 @@ async function answer(c: CustomerDoc, thread: AdiThreadDoc, s: AdiSettings): Pro
   const ctx = await contextFor(c, thread, { newSince: lastOurs?.at ?? null })
   const teamActive = Boolean(thread.lastTeamAt && Date.now() - thread.lastTeamAt.getTime() < 3 * HOUR)
   const out = await writeReply({ settings: s, program: ctx.program, facts: ctx.facts, memory: ctx.memory, conversation: ctx.conversation, now: ctx.now, teamActive })
+  // An away message is not an answer: the silence goes on (for the "no answer" nudge and the status).
+  if (!out.automatic) thread.lastHeardAt = thread.lastInboundAt
   await apply(c, thread, ctx.tickets, out)
   // A safety cap: an automatic reply on the other side must never start an endless exchange.
   const today = await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', kind: 'reply', at: { $gte: new Date(Date.now() - DAY) } })
@@ -375,7 +377,7 @@ async function nudges(s: AdiSettings, now: ReturnType<typeof israelTime>, people
     if (lastAdi && Date.now() - lastAdi.at.getTime() < 20 * HOUR) continue
     const nudged = (thread.nudgedAt ?? {}) as Record<string, string>
     const since = (key: string) => (nudged[key] ? Date.now() - new Date(nudged[key]).getTime() : Infinity)
-    const heard = thread.lastInboundAt ?? thread.introducedAt!
+    const heard = thread.lastHeardAt ?? thread.introducedAt!
     const silent = Date.now() - heard.getTime()
     const unanswered = await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: heard } })
 

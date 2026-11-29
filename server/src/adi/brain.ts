@@ -170,6 +170,7 @@ export const replySchema = z.object({
     .describe('New things Yarin and Oren must know now. Not ones already raised. Usually empty.'),
   confirmed: z.array(z.number()).describe('Numbers of the requests marked as handled that the participant confirms they got an answer for.'),
   stop: z.boolean().describe('true only when they asked to stop getting messages.'),
+  automatic: z.boolean().describe('true when all the NEW messages are automatic replies (an away message of a business account), not written by the participant.'),
 })
 export type AdiReply = z.infer<typeof replySchema>
 

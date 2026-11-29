@@ -45,6 +45,8 @@ const adiThreadSchema = new Schema(
     /** Adi's first message (the welcome with the login details, or an introduction). */
     introducedAt: { type: Date, default: null },
     lastInboundAt: { type: Date, default: null },
+    /** The last message that a person wrote (not an automatic away message of their business account). */
+    lastHeardAt: { type: Date, default: null },
     lastOutboundAt: { type: Date, default: null },
     /** A message that Yarin or Oren wrote to the participant themselves. */
     lastTeamAt: { type: Date, default: null },
