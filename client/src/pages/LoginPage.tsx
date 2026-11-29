@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { Mascot } from '../components/mascot/Mascot'
 import { api, errorMessage } from '../lib/api'
-import type { Host } from '../lib/types'
+import type { CustomerSelf, Host } from '../lib/types'
 import './LoginPage.css'
 
 export function LoginPage() {
@@ -25,8 +25,8 @@ export function LoginPage() {
 
   // Already logged in? Go straight to the board.
   useEffect(() => {
-    api('/auth/me')
-      .then(() => navigate('/map', { replace: true }))
+    api<{ customer: CustomerSelf }>('/auth/me')
+      .then((res) => navigate(res.customer.mustChangePassword ? '/password' : '/map', { replace: true }))
       .catch(() => undefined)
   }, [navigate])
 
@@ -35,8 +35,8 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     try {
-      await api('/auth/login', { body: { email, password } })
-      navigate('/map')
+      const res = await api<{ customer: CustomerSelf }>('/auth/login', { body: { email, password } })
+      navigate(res.customer.mustChangePassword ? '/password' : '/map')
     } catch (err) {
       setError(errorMessage(err))
       setShaking(true)

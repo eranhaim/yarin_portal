@@ -25,6 +25,10 @@ const customerSchema = new Schema(
     // Object key of the avatar image in the storage bucket.
     avatarKey: { type: String, default: null },
     passwordHash: { type: String, required: true, select: false },
+    /** A temporary password (made by the server or set by an admin): the customer chooses their own at the next login. */
+    mustChangePassword: { type: Boolean, default: false },
+    /** How the messages address the customer (Hebrew has two forms). null = not given. */
+    gender: { type: String, enum: ['male', 'female', null], default: null },
     active: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
 
@@ -70,6 +74,7 @@ export async function toCustomerView(c: CustomerDoc) {
     whatsapp: c.whatsapp !== false,
     company: c.company,
     avatarUrl: await avatarUrl(c.avatarKey),
+    mustChangePassword: Boolean(c.mustChangePassword),
   }
 }
 
@@ -78,6 +83,7 @@ export async function toAdminView(c: CustomerDoc, plan: PlanDoc | null) {
   return {
     ...(await toCustomerView(c)),
     notes: c.notes,
+    gender: c.gender ?? null,
     active: c.active,
     lastLoginAt: c.lastLoginAt,
     createdAt: c.createdAt,

@@ -81,6 +81,8 @@ export function CustomerLayout() {
       .catch((err) => {
         if (cancelled) return
         if (err instanceof ApiError && err.status === 401) navigate('/', { replace: true })
+        // A temporary password: first the customer chooses their own.
+        else if (err instanceof ApiError && err.status === 403) navigate('/password', { replace: true })
         else setError(errorMessage(err))
       })
     return () => {

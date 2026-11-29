@@ -3068,3 +3068,657 @@
 .adm-voices__error {
   color: var(--danger, #c0392b);
 }
+
+/* ==========================================================================
+   Adi: the digital customer success manager
+   ========================================================================== */
+
+.adi-status {
+  --c: var(--success);
+  --bg: var(--success-bg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--c);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.adi-status i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.adi-status--yellow {
+  --c: var(--warning);
+  --bg: var(--warning-bg);
+}
+
+.adi-status--red {
+  --c: var(--danger);
+  --bg: var(--danger-bg);
+}
+
+.adi-status--sm {
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
+
+.adi-hint {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.adi-today,
+.adi-settings {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.adi-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adi-count {
+  --c: var(--success);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 6px solid var(--c);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.adi-count b {
+  color: var(--ink);
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.adi-count span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.adi-count--yellow {
+  --c: var(--warning);
+}
+
+.adi-count--red {
+  --c: var(--danger);
+}
+
+.adi-count--tickets {
+  --c: var(--gold);
+}
+
+.adi-tickets {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  list-style: none;
+}
+
+.adi-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.adi-ticket--urgent,
+.adi-ticket--leave,
+.adi-ticket--negative {
+  border-color: #f2b8ac;
+  background: #fff6f4;
+}
+
+.adi-ticket--win {
+  border-color: #b9e2c4;
+  background: #f4fbf6;
+}
+
+.adi-ticket__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.adi-ticket__meta a {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.adi-ticket p {
+  grid-column: 1;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+}
+
+.adi-ticket .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.adi-tickets--compact {
+  margin: 12px 0 4px;
+}
+
+.adi-rows {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  list-style: none;
+}
+
+.adi-row__link {
+  --c: var(--success);
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.6fr);
+  gap: 6px 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 5px solid var(--c);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.adi-row__link:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.adi-row--yellow .adi-row__link {
+  --c: var(--warning);
+}
+
+.adi-row--red .adi-row__link {
+  --c: var(--danger);
+}
+
+.adi-row__who {
+  display: flex;
+  flex-direction: column;
+}
+
+.adi-row__who strong {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+.adi-row__who small {
+  color: var(--text-muted);
+}
+
+.adi-row__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.adi-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Test chat */
+
+.adi-test {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.adi-test__side {
+  display: grid;
+  gap: 18px;
+}
+
+.adi-test__side h3 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+}
+
+.adi-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 220px;
+  max-height: 520px;
+  margin: 14px 0;
+  padding: 14px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  background: #efeae2;
+}
+
+.adi-bubble {
+  max-width: 82%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #111b21;
+  white-space: pre-wrap;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+}
+
+/* RTL: the participant on the right (start), Adi on the left, as on Adi's own WhatsApp screen. */
+.adi-bubble--customer {
+  align-self: flex-start;
+  border-start-start-radius: 4px;
+}
+
+.adi-bubble--adi,
+.adi-bubble--team {
+  align-self: flex-end;
+  border-start-end-radius: 4px;
+  background: #d9fdd3;
+}
+
+.adi-bubble--team {
+  background: #e3ecfb;
+}
+
+.adi-bubble--typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.adi-bubble__media {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.adi-msg {
+  display: flex;
+  flex-direction: column;
+}
+
+.adi-msg--adi,
+.adi-msg--team {
+  align-items: flex-end;
+}
+
+.adi-msg .adi-bubble {
+  max-width: 88%;
+}
+
+.adi-msg small {
+  margin-top: 2px;
+  color: #667781;
+  font-size: 0.72rem;
+}
+
+.adi-send {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.adi-send .textarea {
+  flex: 1;
+}
+
+.adi-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.adi-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: #efeae2;
+}
+
+.adi-preview .adi-bubble {
+  max-width: 100%;
+}
+
+.adi-list {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 18px;
+}
+
+.adi-list--items {
+  padding: 0;
+  list-style: none;
+}
+
+.adi-list--items li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.adi-list--items li > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.adi-list--items small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+/* Settings */
+
+.adi-choice span,
+.adi-slot .toggle span {
+  display: flex;
+  flex-direction: column;
+}
+
+.adi-choice small,
+.adi-slot small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.adi-choice {
+  margin-top: 8px;
+}
+
+.adi-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px 14px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.adi-slots {
+  display: grid;
+  gap: 10px;
+}
+
+.adi-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 120px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.adi-slot.is-off {
+  opacity: 0.6;
+}
+
+.adi-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.adi-template {
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.adi-profile {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.adi-profile span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adi-save {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* The weekly report */
+
+.adi-report {
+  --c: var(--success);
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid var(--border-strong);
+  border-top: 5px solid var(--c);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.adi-report--yellow {
+  --c: var(--warning);
+}
+
+.adi-report--red {
+  --c: var(--danger);
+}
+
+.adi-report__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.adi-report__head h3 {
+  font-size: 1.15rem;
+}
+
+.adi-report__head small,
+.adi-report__reason {
+  color: var(--text-muted);
+}
+
+.adi-report__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.adi-report__metrics div {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.adi-report__metrics dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.adi-report__metrics dd {
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.adi-report__metrics .is-empty dd {
+  color: var(--border-strong);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.adi-report__notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adi-report__notes p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.adi-report__notes b {
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.adi-report__advice {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.adi-report__summary {
+  color: var(--ink-2);
+}
+
+/* In the customer card */
+
+.adi-panel__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+
+.adi-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.adi-panel__actions .select {
+  width: auto;
+}
+
+.adi-panel__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr);
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.adi-panel__sub {
+  margin: 18px 0 8px;
+  font-size: 1.05rem;
+}
+
+.adi-chat--real {
+  max-height: 460px;
+}
+
+.adi-older {
+  margin-top: 10px;
+}
+
+/* The login details after creating a customer */
+
+.adm-login-result {
+  display: grid;
+  gap: 14px;
+}
+
+.adm-login-result dl {
+  display: grid;
+  gap: 8px;
+}
+
+.adm-login-result dl div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.adm-login-result__password {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 900px) {
+  .adi-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adi-test,
+  .adi-panel__grid,
+  .adi-row__link,
+  .adi-report__notes,
+  .adi-numbers {
+    grid-template-columns: 1fr;
+  }
+
+  .adi-report__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adi-slot {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .adi-slot .toggle {
+    grid-column: 1 / -1;
+  }
+}

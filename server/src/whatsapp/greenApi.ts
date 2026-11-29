@@ -57,6 +57,55 @@ export async function sendText(chatId: string, message: string): Promise<string>
   return out.idMessage ?? ''
 }
 
+// ---------- Incoming messages (HTTP API polling: the instance has no webhook address) ----------
+
+export type GreenNotification = {
+  typeWebhook: string
+  idMessage?: string
+  timestamp?: number
+  senderData?: { chatId?: string; sender?: string; senderName?: string; chatName?: string }
+  messageData?: {
+    typeMessage?: string
+    textMessageData?: { textMessage?: string }
+    extendedTextMessageData?: { text?: string }
+    fileMessageData?: { downloadUrl?: string; caption?: string; mimeType?: string; fileName?: string }
+    quotedMessage?: unknown
+  }
+}
+
+/** Waits up to `seconds` (5-60) for the next notification. null = nothing came. */
+export async function receiveNotification(seconds = 20): Promise<{ receiptId: number; body: GreenNotification } | null> {
+  if (!whatsappConfigured) return null
+  let res: Response
+  try {
+    res = await fetch(`${address('receiveNotification')}?receiveTimeout=${seconds}`, { signal: AbortSignal.timeout((seconds + 15) * 1000) })
+  } catch (err) {
+    throw new WhatsAppError('other', `Green API receiveNotification: ${err instanceof Error ? err.name : 'network error'}`)
+  }
+  if (res.status === 401 || res.status === 403) throw new WhatsAppError('auth', `Green API: the id or the token is wrong (${res.status})`)
+  if (!res.ok) throw new WhatsAppError('other', `Green API receiveNotification: HTTP ${res.status}`)
+  const text = await res.text()
+  if (!text.trim() || text.trim() === 'null') return null
+  const out = JSON.parse(text) as { receiptId?: number; body?: GreenNotification } | null
+  return out?.receiptId !== undefined && out.body ? { receiptId: out.receiptId, body: out.body } : null
+}
+
+export async function deleteNotification(receiptId: number): Promise<void> {
+  const res = await fetch(`${address('deleteNotification')}/${receiptId}`, { method: 'DELETE', signal: AbortSignal.timeout(20_000) })
+  if (!res.ok) throw new WhatsAppError('other', `Green API deleteNotification: HTTP ${res.status}`)
+}
+
+/** A file that came in a message (a voice message, a picture), up to `max` bytes. */
+export async function downloadFile(url: string, max: number): Promise<Buffer | null> {
+  if (!/^https:\/\//.test(url)) return null
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) return null
+  const size = Number(res.headers.get('content-length') ?? 0)
+  if (size > max) return null
+  const data = Buffer.from(await res.arrayBuffer())
+  return data.length > max ? null : data
+}
+
 /**
  * A phone number as a WhatsApp chat id. Israeli numbers may be local (050-1234567) or international
  * (+972 50 123 4567); numbers of other countries need their country code. null = not a usable number.

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { DUMMY_HASH, verifyPassword } from '../auth/password.ts'
+import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.ts'
 import { endSession, readSession, startSession } from '../auth/session.ts'
 import { loginRateLimit, parseBody } from '../http.ts'
 import { Customer, toCustomerView } from '../models/Customer.ts'
@@ -48,5 +48,39 @@ authRouter.get('/me', async (req, res) => {
     res.status(401).json({ error: 'לא מחוברים' })
     return
   }
+  res.json({ customer: await toCustomerView(customer) })
+})
+
+/**
+ * The customer chooses a new password. After a temporary password (the first login) the current one is not asked
+ * again: they typed it a moment ago. Otherwise the current password is needed.
+ */
+authRouter.post('/password', loginRateLimit(), async (req, res) => {
+  const body = parseBody(
+    z.object({
+      current: z.string().max(200).default(''),
+      password: z.string().min(8, 'הסיסמה צריכה לכלול לפחות 8 תווים').max(200),
+    }),
+    req,
+    res,
+  )
+  if (!body) return
+  const id = await readSession(req, 'customer')
+  const customer = id ? await Customer.findById(id).select('+passwordHash') : null
+  if (!customer || !customer.active) {
+    res.status(401).json({ error: 'לא מחוברים' })
+    return
+  }
+  if (!customer.mustChangePassword && !(await verifyPassword(body.current, customer.passwordHash))) {
+    res.status(400).json({ error: 'הסיסמה הנוכחית שגויה', fields: { current: 'הסיסמה הנוכחית שגויה' } })
+    return
+  }
+  if (await verifyPassword(body.password, customer.passwordHash)) {
+    res.status(400).json({ error: 'בחרו סיסמה חדשה, שונה מהסיסמה הזמנית', fields: { password: 'בחרו סיסמה שונה מהסיסמה הזמנית' } })
+    return
+  }
+  customer.passwordHash = await hashPassword(body.password)
+  customer.mustChangePassword = false
+  await customer.save()
   res.json({ customer: await toCustomerView(customer) })
 })

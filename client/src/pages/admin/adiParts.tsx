@@ -1,0 +1,117 @@
+import type { AdiLevel, AdiOwner, AdiReport, AdiTicketKind } from '../../lib/types'
+
+// Shared pieces of Adi's admin screens: labels, the status chip, and the weekly report card.
+
+export const LEVEL: Record<AdiLevel, { label: string; hint: string }> = {
+  green: { label: 'מתקדם', hint: 'מבצע משימות, מגיב להודעות, מתקדם לעבר היעדים ומרוצה מהליווי' },
+  yellow: { label: 'דורש תשומת לב', hint: 'ביצוע חלקי, קושי מקצועי, ירידה במוטיבציה או חוסר בהירות' },
+  red: { label: 'דורש התערבות אישית', hint: 'חוסר שביעות רצון, היעלמות, משבר עסקי, חוסר ביצוע מתמשך או רצון לעזוב' },
+}
+
+export const TICKET_KIND: Record<AdiTicketKind, string> = {
+  help: 'בקשת עזרה',
+  question: 'שאלה מקצועית',
+  negative: 'משוב שלילי',
+  urgent: 'דחוף',
+  win: 'הצלחה',
+  leave: 'רוצה להפסיק',
+  technical: 'בעיה טכנית',
+}
+
+export const OWNER: Record<AdiOwner, string> = { yarin: 'לירין', oren: 'לאורן', both: 'לשניכם' }
+
+export const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+
+export function StatusChip({ level, small }: { level: AdiLevel; small?: boolean }) {
+  return (
+    <span className={`adi-status adi-status--${level}${small ? ' adi-status--sm' : ''}`} title={LEVEL[level].hint}>
+      <i aria-hidden="true" /> {LEVEL[level].label}
+    </span>
+  )
+}
+
+/** "לפני 3 ימים" */
+export function ago(iso: string | null): string {
+  if (!iso) return ''
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'עכשיו'
+  if (minutes < 60) return `לפני ${minutes} דק׳`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return hours === 1 ? 'לפני שעה' : `לפני ${hours} שעות`
+  const days = Math.round(hours / 24)
+  return days === 1 ? 'אתמול' : `לפני ${days} ימים`
+}
+
+const weekLabel = (week: string) => {
+  const [y, m, d] = week.split('-')
+  return `${d}.${m}.${y?.slice(2)}`
+}
+
+const shekels = (n: number) => `₪${Math.round(n).toLocaleString('he-IL')}`
+
+export function ReportCard({ report, name }: { report: AdiReport; name?: string }) {
+  const metrics: { label: string; value: string | null }[] = [
+    { label: 'ביצוע משימות', value: report.tasks === null ? null : `${report.tasks}%` },
+    { label: 'מוטיבציה מדווחת', value: report.motivation === null ? null : `${report.motivation}/10` },
+    { label: 'פניות יזומות', value: report.outreach === null ? null : String(report.outreach) },
+    { label: 'תכנים שעלו', value: report.content === null ? null : String(report.content) },
+    { label: 'שיחות מכירה', value: report.calls === null ? null : String(report.calls) },
+    { label: 'עסקאות שנסגרו', value: report.deals === null ? null : String(report.deals) },
+    { label: 'הכנסות השבוע', value: report.revenue === null ? null : shekels(report.revenue) },
+    { label: 'שביעות רצון', value: report.satisfaction === null ? null : `${report.satisfaction}/10` },
+  ]
+  return (
+    <article className={`adi-report adi-report--${report.status}`}>
+      <header className="adi-report__head">
+        <div>
+          <h3>דוח התקדמות שבועי</h3>
+          <small>
+            {name ? `${name} · ` : ''}שבוע שהתחיל ב-{weekLabel(report.week)}
+          </small>
+        </div>
+        <StatusChip level={report.status} />
+      </header>
+      {report.statusReason && <p className="adi-report__reason">{report.statusReason}</p>}
+      <dl className="adi-report__metrics">
+        {metrics.map((m) => (
+          <div key={m.label} className={m.value === null ? 'is-empty' : ''}>
+            <dt>{m.label}</dt>
+            <dd>{m.value ?? 'לא דווח'}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="adi-report__notes">
+        {report.achievement && (
+          <p>
+            <b>ההישג של השבוע</b>
+            {report.achievement}
+          </p>
+        )}
+        {report.blocker && (
+          <p>
+            <b>החסם המרכזי</b>
+            {report.blocker}
+          </p>
+        )}
+        {report.actionYarin && (
+          <p>
+            <b>פעולה נדרשת מירין</b>
+            {report.actionYarin}
+          </p>
+        )}
+        {report.actionOren && (
+          <p>
+            <b>פעולה נדרשת מאורן</b>
+            {report.actionOren}
+          </p>
+        )}
+      </div>
+      {report.recommendation && (
+        <p className="adi-report__advice">
+          <b>המלצת עדי:</b> {report.recommendation}
+        </p>
+      )}
+      {report.summary && <p className="adi-report__summary">{report.summary}</p>}
+    </article>
+  )
+}

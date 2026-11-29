@@ -7,14 +7,16 @@ import type { WhatsAppKind, WhatsAppSettings, WhatsAppStatus } from '../../lib/t
 // WhatsApp messages (Green API): the linked account, which messages go out, a test message, and the log.
 
 const KINDS: { key: Exclude<WhatsAppKind, 'test'>; label: string; who: 'customer' | 'admin'; hint: string }[] = [
-  { key: 'welcome', who: 'customer', label: 'ברוכים הבאים', hint: 'כשנוצר לקוח עם מספר נייד: קישור לכניסה והמייל שלו.' },
+  { key: 'welcome', who: 'customer', label: 'הודעת פתיחה מעדי', hint: 'כשנוצר לקוח עם מספר נייד: הקישור, המייל והסיסמה הזמנית.' },
   { key: 'decision', who: 'customer', label: 'התשובה שלכם על עבודה', hint: 'כשאתם מאשרים, מחזירים עם הערות, או כותבים הערה.' },
-  { key: 'reminder', who: 'customer', label: 'תזכורת כשאין פעילות', hint: 'אחרי 3 ימים ואחרי 7 ימים בלי פעילות: המשימה הבאה. לא יותר.' },
+  { key: 'reminder', who: 'customer', label: 'תזכורת כשאין פעילות', hint: 'אחרי 3 ימים ואחרי 7 ימים בלי פעילות: המשימה הבאה. ללקוחות של עדי היא שולחת תזכורות משלה במקום.' },
   { key: 'monthly', who: 'customer', label: 'מספרי העסק של החודש', hint: 'ב-1 עד 3 לחודש, אם עוד לא עדכנו את החודש שעבר.' },
+  { key: 'adi', who: 'customer', label: 'עדי', hint: 'ההודעות והתשובות של עדי, מנהלת הצלחת הלקוחות. ההגדרות שלה בדף „עדי”.' },
   { key: 'adminRequest', who: 'admin', label: 'בקשה לבדיקה אישית', hint: 'לקוח ביקש שתעברו על עבודה, או המשיך עם עבודה שלא עברה.' },
   { key: 'adminLead', who: 'admin', label: 'ליד חדש', hint: 'מישהו השאיר פרטים בקישור של חבר מביא חבר.' },
   { key: 'adminDigest', who: 'admin', label: 'סיכום בוקר', hint: 'עבודות שמחכות, לידים חדשים, ולקוחות בלי פעילות שבוע. רק כשיש משהו.' },
   { key: 'adminAi', who: 'admin', label: 'הבינה המלאכותית נעצרה או חזרה', hint: 'למשל כשנגמר הקרדיט ב-Anthropic.' },
+  { key: 'adminAdi', who: 'admin', label: 'עדכונים מעדי', hint: 'בקשות עזרה, משוב שלילי, הצלחות, לקוח שעבר לאדום, והדוחות השבועיים.' },
 ]
 
 const KIND_LABEL: Record<WhatsAppKind, string> = { ...Object.fromEntries(KINDS.map((k) => [k.key, k.label])), test: 'בדיקה' } as Record<WhatsAppKind, string>
@@ -133,9 +135,6 @@ export function WhatsAppPage() {
                       {STATUS[k].label}: {status.counts[k] ?? 0}
                     </span>
                   ))}
-                </p>
-                <p className="adm-wa__note">
-                  בתוכנית החינמית של Green API אפשר לשלוח לשלושה צ׳אטים שונים בחודש בלבד. לכל הלקוחות צריך את תוכנית Business בקונסולה של Green API.
                 </p>
                 <div className="adm-wa__test">
                   <input className="input ltr" type="tel" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} placeholder="מספר לבדיקה (ריק = המספר המחובר)" />

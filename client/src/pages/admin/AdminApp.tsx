@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Logo } from '../../components/Logo'
 import { ADMIN_UNAUTHORIZED, api, errorMessage } from '../../lib/api'
 import type { AdminIdentity, AdminStatus } from '../../lib/types'
+import { AdiPage } from './AdiPage'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
@@ -163,6 +164,9 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <NavLink to="/admin/customers" className="adm-top__link">
               <Icon name="users" size={18} /> לקוחות
             </NavLink>
+            <NavLink to="/admin/adi" className="adm-top__link">
+              <Icon name="sparkles" size={18} /> עדי
+            </NavLink>
             <NavLink to="/admin/plans" className="adm-top__link">
               <Icon name="layers" size={18} /> תוכניות
             </NavLink>
@@ -245,6 +249,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="hosts" element={<HostsPage />} />
             <Route path="admins" element={<AdminsPage me={me} />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />
+            <Route path="adi" element={<AdiPage />} />
             <Route path="*" element={<Navigate to="customers" replace />} />
           </Routes>
         </InboxContext.Provider>

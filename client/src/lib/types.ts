@@ -32,6 +32,8 @@ export type CustomerSelf = {
   whatsapp: boolean
   company: string
   avatarUrl: string | null
+  /** A temporary password: the customer must choose their own before anything else. */
+  mustChangePassword?: boolean
 }
 
 export type CustomerPlanSummary = {
@@ -46,6 +48,9 @@ export type CustomerPlanSummary = {
 
 export type AdminCustomer = CustomerSelf & {
   notes: string
+  gender: 'male' | 'female' | null
+  /** Adi's status (in the customers list). */
+  adi?: { status: AdiLevel; reason: string } | null
   active: boolean
   lastLoginAt: string | null
   createdAt: string
@@ -580,7 +585,7 @@ export type Brain = {
 
 // ---------- WhatsApp (Green API) ----------
 
-export type WhatsAppKind = 'welcome' | 'decision' | 'reminder' | 'monthly' | 'adminRequest' | 'adminLead' | 'adminDigest' | 'adminAi' | 'test'
+export type WhatsAppKind = 'welcome' | 'decision' | 'reminder' | 'monthly' | 'adi' | 'adminRequest' | 'adminLead' | 'adminDigest' | 'adminAi' | 'adminAdi' | 'test'
 export type WhatsAppSettings = {
   enabled: boolean
   adminPhones: string[]
@@ -628,4 +633,127 @@ export type VoicesStatus = {
   used: number
   account: { tier: string; used: number; limit: number; resetAt: string | null } | null
   available: { id: string; name: string; category: string }[]
+}
+
+// ---------- Adi: the digital customer success manager on WhatsApp ----------
+
+export type AdiLevel = 'green' | 'yellow' | 'red'
+export type AdiSlot = 'weekStart' | 'midWeek' | 'weekEnd'
+export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'win' | 'stuck' | 'push'
+export type AdiTicketKind = 'help' | 'question' | 'negative' | 'urgent' | 'win' | 'leave' | 'technical'
+export type AdiOwner = 'yarin' | 'oren' | 'both'
+
+export type AdiSettings = {
+  audience: 'none' | 'selected' | 'all'
+  selected: string[]
+  slots: Record<AdiSlot, { day: number; time: string; on: boolean }>
+  report: { day: number; time: string; on: boolean }
+  noTasksDays: number
+  noReplyDays: number
+  personalize: boolean
+  templates: Record<AdiTemplate, string>
+}
+
+export type AdiTicket = {
+  id: string
+  customerId: string
+  customerName: string
+  kind: AdiTicketKind
+  owner: AdiOwner
+  text: string
+  status: 'open' | 'done'
+  createdAt: string
+  doneAt: string | null
+  doneBy: string
+  confirmedAt: string | null
+  followedUpAt: string | null
+}
+
+export type AdiReport = {
+  id: string
+  week: string
+  status: AdiLevel
+  statusReason: string
+  tasks: number | null
+  motivation: number | null
+  satisfaction: number | null
+  outreach: number | null
+  content: number | null
+  calls: number | null
+  deals: number | null
+  revenue: number | null
+  achievement: string
+  blocker: string
+  actionYarin: string
+  actionOren: string
+  recommendation: string
+  summary: string
+  createdAt: string
+}
+
+export type AdiRow = {
+  id: string
+  name: string
+  company: string
+  phone: string
+  status: AdiLevel
+  reason: string
+  statusBy: 'adi' | 'system'
+  talking: boolean
+  paused: boolean
+  idleDays: number
+  lastInboundAt: string | null
+  lastOutboundAt: string | null
+  openTickets: number
+  report: Pick<AdiReport, 'week' | 'tasks' | 'deals' | 'revenue' | 'satisfaction' | 'blocker'> | null
+}
+
+export type AdiOverview = {
+  configured: boolean
+  whatsappOn: boolean
+  ai: boolean
+  settings: AdiSettings
+  profile: { name: string; about: string }
+  customers: AdiRow[]
+  tickets: AdiTicket[]
+}
+
+export type AdiMessageView = {
+  id: string
+  role: 'customer' | 'adi' | 'team'
+  kind: string
+  text: string
+  media: '' | 'voice' | 'image' | 'video' | 'file' | 'other'
+  by: string
+  at: string
+  delivery: { status: 'queued' | 'sent' | 'failed'; sendAfter: string; error: string } | null
+}
+
+export type AdiCustomerView = {
+  talking: boolean
+  thread: {
+    status: AdiLevel | null
+    statusReason: string
+    statusAt: string | null
+    pinned: boolean
+    paused: boolean
+    introducedAt: string | null
+    notes: { id: string; text: string; at: string }[]
+    commitments: { id: string; text: string; at: string; due: string | null; doneAt: string | null }[]
+    week: { key: string; motivation: number | null; satisfaction: number | null; outreach: number | null; content: number | null; calls: number | null; deals: number | null; revenue: number | null; achievement: string; blocker: string } | null
+  } | null
+  messages: AdiMessageView[]
+  reports: AdiReport[]
+  tickets: AdiTicket[]
+}
+
+export type AdiTestResult = {
+  reply: string
+  remember: string[]
+  commitments: { text: string; due: string }[]
+  status: { level: AdiLevel; reason: string }
+  alerts: { kind: AdiTicketKind; owner: AdiOwner; text: string }[]
+  blocker: string
+  achievement: string
+  stop: boolean
 }

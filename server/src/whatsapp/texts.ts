@@ -7,14 +7,6 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
 const lines = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join('\n')
 
 export const texts = {
-  welcome: (name: string, email: string) =>
-    lines(
-      `היי ${firstName(name)}! 👋`,
-      'כאן ירין ואורן מסקיל אורגני. החשבון שלך בסימולטור מוכן.',
-      `נכנסים עם המייל ${email} והסיסמה שקיבלת מאיתנו.`,
-      'בכל רגע מחכה לך משימה אחת ברורה, ואנחנו איתך בכל שלב.',
-    ) + link('/login'),
-
   approved: (name: string, task: string, note: string, by: string) =>
     lines(`${firstName(name)}, העבודה שלך ב„${task}” אושרה ✅`, note && `\n${note}`, `— ${by}`) + link('/map'),
 
@@ -28,8 +20,9 @@ export const texts = {
       ? lines(`${firstName(name)}, מתגעגעים 🙂`, `העסק שלך מחכה להמשך: „${task}”.`, 'אם משהו תקוע, כתבו לנו ונעזור.')
       : lines(`היי ${firstName(name)}, המשימה הבאה שלך מחכה: „${task}”${minutes > 0 ? ` (בערך ${minutes} דק')` : ''}.`, 'כמה דקות היום עדיפות על שעה בעוד שבוע 💪')) + link('/map'),
 
+  // From Adi's number, so in her voice.
   monthly: (name: string, month: string) =>
-    lines(`היי ${firstName(name)}, חודש חדש! 📊`, `עדכון המספרים של ${month} (לידים, שיחות, לקוחות והכנסות) לוקח דקה, ואז רואים את העסק גדל.`) + link('/business'),
+    lines(`היי ${firstName(name)} ❤️`, `חודש חדש התחיל! עדכון המספרים של ${month} (לידים, שיחות, לקוחות והכנסות) לוקח דקה, וככה ירין ואורן רואים איך העסק שלך גדל.`, '— עדי') + link('/business'),
 
   adminRequest: (customer: string, task: string, request: string) =>
     lines(`🔔 ${customer} מבקש/ת בדיקה אישית שלכם`, `משימה: „${task}”`, request && `„${request}”`) + link('/admin/works'),

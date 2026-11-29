@@ -3,7 +3,7 @@ import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mong
 // One WhatsApp message: waiting to be sent, sent, or failed. The key makes each message unique, so the same
 // event never sends twice (for example "decision:<work>:<time>" or "monthly:<customer>:2026-11").
 
-export const WHATSAPP_KINDS = ['welcome', 'decision', 'reminder', 'monthly', 'adminRequest', 'adminLead', 'adminDigest', 'adminAi', 'test'] as const
+export const WHATSAPP_KINDS = ['welcome', 'decision', 'reminder', 'monthly', 'adi', 'adminRequest', 'adminLead', 'adminDigest', 'adminAi', 'adminAdi', 'test'] as const
 export type WhatsAppKind = (typeof WHATSAPP_KINDS)[number]
 
 const whatsAppMessageSchema = new Schema(
@@ -21,6 +21,10 @@ const whatsAppMessageSchema = new Schema(
     sendAfter: { type: Date, default: () => new Date() },
     /** Test messages go out at once, also at night. */
     urgent: { type: Boolean, default: false },
+    /** An answer to the participant's own message: it may go out in the evening too, but not on Shabbat. */
+    reply: { type: Boolean, default: false },
+    /** A temporary password inside the text: it is hidden in the log once the message is sent. */
+    redact: { type: String, default: '', select: false },
     tries: { type: Number, default: 0 },
     error: { type: String, default: '', maxlength: 500 },
     providerId: { type: String, default: '' },

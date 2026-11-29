@@ -260,3 +260,20 @@
     color: #fff;
   }
 }
+
+/* ---------- Choosing a password (one column) ---------- */
+
+.login--single {
+  grid-template-columns: 1fr;
+}
+
+.login--single .login__main {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.login__mobile-logo--always {
+  display: flex;
+  margin-bottom: 10px;
+  color: #fff;
+}

@@ -17,6 +17,7 @@ import {
   type TaskStatus,
 } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
+import { AdiCustomerPanel } from './AdiCustomerPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
@@ -381,6 +382,8 @@ function CustomerDetail({ id }: { id: string }) {
               </section>
             </div>
           )}
+
+          <AdiCustomerPanel customerId={customer.id} name={customer.name} />
 
           <CustomerGamePanel customerId={customer.id} taskTitles={taskTitles} onRouteChange={() => void loadProgress()} />
         </div>

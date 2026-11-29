@@ -23,6 +23,11 @@ export async function requireCustomer(req: Request, res: Response, next: NextFun
     res.status(401).json({ error: 'לא מחוברים' })
     return
   }
+  // A temporary password: nothing else until the customer chooses their own.
+  if (customer.mustChangePassword) {
+    res.status(403).json({ error: 'קודם בוחרים סיסמה חדשה', code: 'password' })
+    return
+  }
   res.locals.customer = customer
   next()
 }

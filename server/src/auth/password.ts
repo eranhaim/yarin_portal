@@ -33,3 +33,12 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 // Used when the email does not exist, so a failed login takes the same time either way.
 export const DUMMY_HASH = await hashPassword(randomBytes(16).toString('hex'))
+
+/** A temporary password for a new customer: 10 characters that are easy to read (no 0/O, 1/l/I). */
+export function temporaryPassword(): string {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+  const bytes = randomBytes(10)
+  // Always at least one digit, so it never looks like a word.
+  const body = Array.from(bytes.subarray(0, 9), (b) => chars[b % chars.length]).join('')
+  return `${body}${'23456789'[bytes[9]! % 8]}`
+}

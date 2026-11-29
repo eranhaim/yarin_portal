@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import express, { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
-import { hashPassword } from '../../auth/password.ts'
+import { hashPassword, temporaryPassword } from '../../auth/password.ts'
 import { BOTTLENECK_KEYS, STAGE_KEYS, TRACK_KEYS } from '../../game/tracks.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, setTaskStatus, toAdminView, type CustomerDoc } from '../../models/Customer.ts'
@@ -12,6 +12,8 @@ import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { deleteObject, deleteObjects, putObject, storageEnabled } from '../../storage.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
+import { AdiMessage, AdiReport, AdiThread, AdiTicket } from '../../models/Adi.ts'
+import { forgetChats } from '../../adi/engine.ts'
 import { welcomeCustomer } from '../../whatsapp/notify.ts'
 
 export const customersRouter = Router()
@@ -34,9 +36,12 @@ const customerFields = {
   notes: z.string().trim().max(2000, 'ההערות ארוכות מדי').optional(),
   active: z.boolean().optional(),
   whatsapp: z.boolean().optional(),
+  gender: z.enum(['male', 'female']).nullable().optional(),
 }
 
-const createCustomerSchema = z.object({ ...customerFields, password })
+// A new customer gets a temporary password from the server (an admin may still type one); either way they choose
+// their own at the first login.
+const createCustomerSchema = z.object({ ...customerFields, password: password.optional() })
 const updateCustomerSchema = z.object({ ...customerFields, password: password.optional() }).partial()
 
 const objectId = z.string().refine(isValidObjectId, 'מזהה לא תקין')
@@ -62,9 +67,15 @@ async function adminView(customer: CustomerDoc) {
 customersRouter.get('/', async (_req, res) => {
   const customers = await Customer.find().sort({ createdAt: -1 }).limit(2000)
   const planIds = [...new Set(customers.flatMap((c) => (c.planId ? [c.planId.toString()] : [])))]
-  const plans = new Map((await Plan.find({ _id: { $in: planIds } })).map((p) => [p.id as string, p]))
+  const [plans, threads] = await Promise.all([
+    Plan.find({ _id: { $in: planIds } }).then((list) => new Map(list.map((p) => [p.id as string, p]))),
+    AdiThread.find({ customerId: { $in: customers.map((c) => c._id) } }).select('customerId status statusReason').then((list) => new Map(list.map((t) => [t.customerId.toString(), t]))),
+  ])
   const views = await Promise.all(
-    customers.map((c) => toAdminView(c, c.planId ? (plans.get(c.planId.toString()) ?? null) : null)),
+    customers.map(async (c) => {
+      const thread = threads.get(c.id as string)
+      return { ...(await toAdminView(c, c.planId ? (plans.get(c.planId.toString()) ?? null) : null)), adi: thread?.status ? { status: thread.status, reason: thread.statusReason } : null }
+    }),
   )
   res.json({ customers: views })
 })
@@ -78,11 +89,25 @@ customersRouter.get('/:id', async (req, res) => {
 customersRouter.post('/', async (req, res) => {
   const body = parseBody(createCustomerSchema, req, res)
   if (!body) return
-  const { password: plain, ...fields } = body
-  const customer = await Customer.create({ ...fields, passwordHash: await hashPassword(plain) })
-  // A welcome on WhatsApp, when there is a number (once per customer).
-  welcomeCustomer(customer)
-  res.status(201).json({ customer: await adminView(customer) })
+  const { password: typed, ...fields } = body
+  const plain = typed || temporaryPassword()
+  const customer = await Customer.create({ ...fields, passwordHash: await hashPassword(plain), mustChangePassword: true })
+  forgetChats()
+  // Adi's welcome on WhatsApp with the login details, when there is a number (once per customer).
+  const sent = await welcomeCustomer(customer, plain)
+  res.status(201).json({ customer: await adminView(customer), login: { password: plain, sent } })
+})
+
+/** New login details: a new temporary password, sent by Adi on WhatsApp when possible, and shown to the admin. */
+customersRouter.post('/:id/credentials', async (req, res) => {
+  const customer = await findCustomer(req.params.id, res)
+  if (!customer) return
+  const plain = temporaryPassword()
+  customer.passwordHash = await hashPassword(plain)
+  customer.mustChangePassword = true
+  await customer.save()
+  const sent = await welcomeCustomer(customer, plain, true)
+  res.json({ customer: await adminView(customer), login: { password: plain, sent } })
 })
 
 customersRouter.patch('/:id', async (req, res) => {
@@ -93,10 +118,15 @@ customersRouter.patch('/:id', async (req, res) => {
   const { password: plain, ...fields } = body
   const hadPhone = Boolean(customer.phone)
   customer.set(fields)
-  if (plain) customer.passwordHash = await hashPassword(plain)
+  if (plain) {
+    customer.passwordHash = await hashPassword(plain)
+    // A password that an admin typed is temporary too.
+    customer.mustChangePassword = true
+  }
   await customer.save()
-  // A number added later still gets the welcome (once per customer).
-  if (!hadPhone && customer.phone) welcomeCustomer(customer)
+  forgetChats()
+  // A number added later still gets Adi's introduction (once per customer).
+  if (!hadPhone && customer.phone) void welcomeCustomer(customer, null)
   res.json({ customer: await adminView(customer) })
 })
 
@@ -110,6 +140,8 @@ customersRouter.delete('/:id', async (req, res) => {
   await deleteSubmissions(await Submission.find({ customerId: customer._id }))
   const keys = await deleteGameData(customer._id)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
+  await Promise.all([AdiThread.deleteMany({ customerId: customer._id }), AdiMessage.deleteMany({ customerId: customer._id }), AdiTicket.deleteMany({ customerId: customer._id }), AdiReport.deleteMany({ customerId: customer._id })])
+  forgetChats()
   if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete coach files', err))
   res.json({ ok: true })
 })

@@ -22,7 +22,7 @@ type Fields = {
   phone: string
   company: string
   notes: string
-  password: string
+  gender: '' | 'male' | 'female'
   planId: string
   active: boolean
   whatsapp: boolean
@@ -35,17 +35,11 @@ function initialFields(c?: AdminCustomer): Fields {
     phone: c?.phone ?? '',
     company: c?.company ?? '',
     notes: c?.notes ?? '',
-    password: '',
+    gender: c?.gender ?? '',
     planId: c?.plan?.id ?? '',
     active: c?.active ?? true,
     whatsapp: c?.whatsapp ?? true,
   }
-}
-
-function generatePassword(length = 10): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-  const values = crypto.getRandomValues(new Uint32Array(length))
-  return Array.from(values, (v) => chars[v % chars.length]).join('')
 }
 
 export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: Props) {
@@ -53,7 +47,8 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
   const [fields, setFields] = useState<Fields>(() => initialFields(customer))
   const [avatar, setAvatar] = useState<{ blob: Blob; preview: string } | null>(null)
   const [removeAvatar, setRemoveAvatar] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  // After creating, or after new login details: the temporary password, shown once.
+  const [login, setLogin] = useState<{ customer: AdminCustomer; password: string; sent: boolean; fresh: boolean } | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -101,13 +96,18 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
         company: fields.company,
         notes: fields.notes,
         whatsapp: fields.whatsapp,
+        gender: fields.gender || null,
       }
-      if (fields.password) body.password = fields.password
       if (isEdit) body.active = fields.active
 
-      let saved = isEdit
-        ? (await api<{ customer: AdminCustomer }>(`/admin/customers/${customer!.id}`, { method: 'PATCH', body })).customer
-        : (await api<{ customer: AdminCustomer }>('/admin/customers', { body })).customer
+      let created: { password: string; sent: boolean } | null = null
+      let saved: AdminCustomer
+      if (isEdit) saved = (await api<{ customer: AdminCustomer }>(`/admin/customers/${customer!.id}`, { method: 'PATCH', body })).customer
+      else {
+        const res = await api<{ customer: AdminCustomer; login: { password: string; sent: boolean } }>('/admin/customers', { body })
+        saved = res.customer
+        created = res.login
+      }
 
       if (avatar) {
         saved = (await api<{ customer: AdminCustomer }>(`/admin/customers/${saved.id}/avatar`, { method: 'PUT', raw: avatar.blob }))
@@ -125,7 +125,8 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
         ).customer
       }
 
-      onSaved(saved)
+      if (created) setLogin({ customer: saved, ...created, fresh: true })
+      else onSaved(saved)
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields)
       setFormError(errorMessage(err))
@@ -134,7 +135,55 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
     }
   }
 
+  const newLogin = async () => {
+    if (!customer || !window.confirm(`ליצור ל${customer.name} סיסמה זמנית חדשה? הסיסמה הנוכחית תפסיק לעבוד, ועדי תשלח את הפרטים בוואטסאפ.`)) return
+    setBusy(true)
+    setFormError(null)
+    try {
+      const res = await api<{ customer: AdminCustomer; login: { password: string; sent: boolean } }>(`/admin/customers/${customer.id}/credentials`, { method: 'POST' })
+      setLogin({ customer: res.customer, ...res.login, fresh: false })
+    } catch (err) {
+      setFormError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const avatarUrl = avatar?.preview ?? (removeAvatar ? null : customer?.avatarUrl)
+
+  if (login) {
+    return (
+      <Modal
+        open={open}
+        onClose={() => onSaved(login.customer)}
+        title={login.fresh ? 'הלקוח נוצר' : 'פרטי כניסה חדשים'}
+        footer={
+          <button type="button" className="btn btn--primary" onClick={() => onSaved(login.customer)}>
+            סגירה
+          </button>
+        }
+      >
+        <div className="adm-login-result">
+          <p>
+            {login.sent
+              ? `עדי שולחת ל${login.customer.name} בוואטסאפ את הקישור, שם המשתמש והסיסמה הזמנית.`
+              : `ההודעה לא נשלחה בוואטסאפ (אין מספר נייד תקין, או שההודעות כבויות). מסרו ל${login.customer.name} את הפרטים בעצמכם:`}
+          </p>
+          <dl>
+            <div>
+              <dt>שם משתמש</dt>
+              <dd className="ltr">{login.customer.email}</dd>
+            </div>
+            <div>
+              <dt>סיסמה זמנית</dt>
+              <dd className="ltr adm-login-result__password">{login.password}</dd>
+            </div>
+          </dl>
+          <p className="field__hint">בכניסה הראשונה הלקוח בוחר סיסמה חדשה משלו. הסיסמה הזמנית מוצגת רק עכשיו.</p>
+        </div>
+      </Modal>
+    )
+  }
 
   return (
     <Modal
@@ -250,41 +299,27 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
             {errors.phone && <span className="field__error">{errors.phone}</span>}
           </label>
 
+          <div className="field">
+            <span className="field__label">פרטי כניסה</span>
+            {isEdit ? (
+              <>
+                <button type="button" className="btn btn--soft" onClick={() => void newLogin()} disabled={busy}>
+                  <Icon name="lock" size={16} /> סיסמה זמנית חדשה ושליחה בוואטסאפ
+                </button>
+                <span className="field__hint">למשל כשהלקוח שכח את הסיסמה.</span>
+              </>
+            ) : (
+              <span className="field__hint">המערכת יוצרת סיסמה זמנית, ועדי שולחת אותה בוואטסאפ עם הקישור. בכניסה הראשונה הלקוח בוחר סיסמה משלו.</span>
+            )}
+          </div>
+
           <label className="field">
-            <span className="field__label">
-              {isEdit ? 'סיסמה חדשה' : 'סיסמה *'} {isEdit && <small>(השאירו ריק כדי לשמור על הנוכחית)</small>}
-            </span>
-            <span className="input-group adm-password">
-              <input
-                className="input"
-                type={showPassword ? 'text' : 'password'}
-                value={fields.password}
-                onChange={(e) => set('password', e.target.value)}
-                aria-invalid={Boolean(errors.password)}
-                autoComplete="new-password"
-                placeholder="לפחות 8 תווים"
-                required={!isEdit}
-              />
-              <button
-                type="button"
-                className="icon-btn input-group__addon"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}
-              >
-                <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
-              </button>
-            </span>
-            <button
-              type="button"
-              className="adm-link-btn"
-              onClick={() => {
-                set('password', generatePassword())
-                setShowPassword(true)
-              }}
-            >
-              <Icon name="refresh" size={14} /> יצירת סיסמה אקראית
-            </button>
-            {errors.password && <span className="field__error">{errors.password}</span>}
+            <span className="field__label">פנייה בהודעות</span>
+            <select className="select" value={fields.gender} onChange={(e) => set('gender', e.target.value as Fields['gender'])}>
+              <option value="">לא צוין (עדי מנחשת לפי השם)</option>
+              <option value="male">בזכר</option>
+              <option value="female">בנקבה</option>
+            </select>
           </label>
 
           <label className="field">
@@ -310,7 +345,7 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
 
         <label className="toggle">
           <input type="checkbox" checked={fields.whatsapp} onChange={(e) => set('whatsapp', e.target.checked)} />
-          הודעות בוואטסאפ (ברוכים הבאים, תזכורות והתשובות שלכם על עבודות)
+          הודעות בוואטסאפ (עדי, תזכורות והתשובות שלכם על עבודות)
         </label>
 
         {isEdit && (

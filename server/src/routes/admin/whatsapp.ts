@@ -53,10 +53,12 @@ const settingsBody = z.object({
     decision: z.boolean(),
     reminder: z.boolean(),
     monthly: z.boolean(),
+    adi: z.boolean(),
     adminRequest: z.boolean(),
     adminLead: z.boolean(),
     adminDigest: z.boolean(),
     adminAi: z.boolean(),
+    adminAdi: z.boolean(),
   }),
   quiet: z.boolean(),
 })

@@ -60,7 +60,8 @@ profileRouter.put('/contact', async (req, res) => {
   customer.phone = body.phone
   customer.whatsapp = body.whatsapp
   await customer.save()
-  if (!hadPhone && customer.phone) welcomeCustomer(customer)
+  // A number added later: Adi introduces herself (once).
+  if (!hadPhone && customer.phone) void welcomeCustomer(customer, null)
   res.json({ customer: await toCustomerView(customer) })
 })
 

@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import type { AdminCustomer, PlanListItem } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
 import { useInbox } from './inbox'
+import { StatusChip } from './adiParts'
 import { LevelBadge } from './LevelBadge'
 
 export function CustomersPage() {
@@ -91,6 +92,11 @@ export function CustomersPage() {
                       {c.company && <span className="adm-customer__company">{c.company}</span>}
                     </div>
                     {!c.active && <span className="chip chip--danger">לא פעיל</span>}
+                    {c.active && c.adi && (
+                      <span title={c.adi.reason}>
+                        <StatusChip level={c.adi.status} small />
+                      </span>
+                    )}
                     {(summary.byCustomer[c.id] ?? 0) > 0 && (
                       <span className="chip chip--warn adm-customer__new" title="הגשות חדשות">
                         <Icon name="bell" size={13} /> {summary.byCustomer[c.id]}

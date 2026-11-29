@@ -14,6 +14,7 @@ import { RewardsPage } from './pages/customer/RewardsPage'
 import { TaskPage } from './pages/customer/TaskPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
+import { PasswordPage } from './pages/PasswordPage'
 
 export default function App() {
   return (
@@ -21,6 +22,8 @@ export default function App() {
       <Route path="/" element={<LoginPage />} />
       {/* "Bring a friend" landing page (no login). */}
       <Route path="/join/:code" element={<JoinPage />} />
+      {/* After a temporary password: the customer chooses their own. */}
+      <Route path="/password" element={<PasswordPage />} />
 
       {/* Customer area: the game */}
       <Route element={<CustomerLayout />}>

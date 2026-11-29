@@ -1,0 +1,163 @@
+import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mongoose'
+
+// "עדי": Yarin and Oren's digital customer success manager on WhatsApp. She writes to each participant three times
+// a week, answers their messages, remembers what they said and committed to, tells Yarin and Oren when something
+// needs them, gives each participant a status (green, yellow, red) and writes a weekly report.
+
+export const ADI_LEVELS = ['green', 'yellow', 'red'] as const
+export type AdiLevel = (typeof ADI_LEVELS)[number]
+
+/** Numbers that the participant reports during a week, for the weekly report. */
+const weekSchema = new Schema(
+  {
+    /** The Sunday that starts the week (Israel time), YYYY-MM-DD. */
+    key: { type: String, default: '' },
+    motivation: { type: Number, default: null },
+    satisfaction: { type: Number, default: null },
+    outreach: { type: Number, default: null },
+    content: { type: Number, default: null },
+    calls: { type: Number, default: null },
+    deals: { type: Number, default: null },
+    revenue: { type: Number, default: null },
+    achievement: { type: String, default: '', maxlength: 600 },
+    blocker: { type: String, default: '', maxlength: 600 },
+  },
+  { _id: false },
+)
+
+// One per participant: what Adi knows and where the conversation stands.
+const adiThreadSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, unique: true },
+    status: { type: String, enum: [...ADI_LEVELS, null], default: null },
+    statusReason: { type: String, default: '', maxlength: 400 },
+    statusAt: { type: Date, default: null },
+    /** Set by an admin: Adi's status changes stop overriding it until this time. */
+    statusPinnedUntil: { type: Date, default: null },
+    /** Lasting facts that Adi learned in the conversation. */
+    notes: { type: [new Schema({ text: { type: String, maxlength: 400 }, at: Date })], default: [] },
+    /** What the participant committed to (the week's goals, a step for today ...). */
+    commitments: {
+      type: [new Schema({ text: { type: String, maxlength: 300 }, at: Date, due: { type: Date, default: null }, doneAt: { type: Date, default: null } })],
+      default: [],
+    },
+    week: { type: weekSchema, default: () => ({}) },
+    /** Adi's first message (the welcome with the login details, or an introduction). */
+    introducedAt: { type: Date, default: null },
+    lastInboundAt: { type: Date, default: null },
+    lastOutboundAt: { type: Date, default: null },
+    /** A message that Yarin or Oren wrote to the participant themselves. */
+    lastTeamAt: { type: Date, default: null },
+    /** New messages wait a little (people send several in a row); then Adi answers all of them at once. */
+    replyDue: { type: Date, default: null },
+    replyTries: { type: Number, default: 0 },
+    /** An admin stopped Adi for this participant (she still records their messages). */
+    paused: { type: Boolean, default: false },
+    /** The last time each kind of nudge went out. */
+    nudgedAt: { type: Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: true },
+)
+adiThreadSchema.index({ replyDue: 1 })
+
+export type AdiThreadDoc = HydratedDocument<InferSchemaType<typeof adiThreadSchema>>
+export const AdiThread = model('AdiThread', adiThreadSchema)
+
+export const ADI_MESSAGE_KINDS = [
+  'customer',
+  'team',
+  'reply',
+  'welcome',
+  'intro',
+  'weekStart',
+  'midWeek',
+  'weekEnd',
+  'noTasks',
+  'noReply',
+  'followUp',
+] as const
+export type AdiMessageKind = (typeof ADI_MESSAGE_KINDS)[number]
+
+// The conversation, both ways. Adi's messages go out through the WhatsApp queue (outboxKey).
+const adiMessageSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    role: { type: String, enum: ['customer', 'adi', 'team'], required: true },
+    kind: { type: String, enum: ADI_MESSAGE_KINDS, required: true },
+    text: { type: String, default: '', maxlength: 8000 },
+    /** A voice message (the text is what was said) or a picture (the text is its caption). */
+    media: { type: String, enum: ['', 'voice', 'image', 'video', 'file', 'other'], default: '' },
+    /** Who wrote a team message. */
+    by: { type: String, default: '', maxlength: 120 },
+    at: { type: Date, default: () => new Date() },
+    waId: { type: String, default: '' },
+    outboxKey: { type: String, default: '' },
+  },
+  { timestamps: true },
+)
+adiMessageSchema.index({ customerId: 1, at: -1 })
+adiMessageSchema.index({ waId: 1 }, { sparse: true })
+
+export type AdiMessageDoc = HydratedDocument<InferSchemaType<typeof adiMessageSchema>>
+export const AdiMessage = model('AdiMessage', adiMessageSchema)
+
+export const ADI_TICKET_KINDS = ['help', 'question', 'negative', 'urgent', 'win', 'leave', 'technical'] as const
+export type AdiTicketKind = (typeof ADI_TICKET_KINDS)[number]
+export const ADI_OWNERS = ['yarin', 'oren', 'both'] as const
+export type AdiOwner = (typeof ADI_OWNERS)[number]
+
+// Something that Yarin or Oren must know or do: a request for help, a professional question, negative feedback,
+// an urgent problem, a deal that closed, a wish to leave. When they mark it done, Adi checks with the participant.
+const adiTicketSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    kind: { type: String, enum: ADI_TICKET_KINDS, required: true },
+    owner: { type: String, enum: ADI_OWNERS, default: 'both' },
+    text: { type: String, required: true, maxlength: 1000 },
+    status: { type: String, enum: ['open', 'done'], default: 'open' },
+    doneAt: { type: Date, default: null },
+    doneBy: { type: String, default: '', maxlength: 120 },
+    /** When Adi asks the participant whether they got an answer. */
+    followUpAt: { type: Date, default: null },
+    followedUpAt: { type: Date, default: null },
+    /** The participant said that they got what they needed. */
+    confirmedAt: { type: Date, default: null },
+    /** Yarin was reminded once that it is still open. */
+    remindedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+)
+adiTicketSchema.index({ status: 1, createdAt: -1 })
+adiTicketSchema.index({ customerId: 1, createdAt: -1 })
+
+export type AdiTicketDoc = HydratedDocument<InferSchemaType<typeof adiTicketSchema>>
+export const AdiTicket = model('AdiTicket', adiTicketSchema)
+
+// The weekly report about one participant, for Yarin and Oren (Yarin's "דוח התקדמות שבועי").
+const adiReportSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    week: { type: String, required: true },
+    status: { type: String, enum: ADI_LEVELS, required: true },
+    statusReason: { type: String, default: '' },
+    tasks: { type: Number, default: null },
+    motivation: { type: Number, default: null },
+    satisfaction: { type: Number, default: null },
+    outreach: { type: Number, default: null },
+    content: { type: Number, default: null },
+    calls: { type: Number, default: null },
+    deals: { type: Number, default: null },
+    revenue: { type: Number, default: null },
+    achievement: { type: String, default: '' },
+    blocker: { type: String, default: '' },
+    actionYarin: { type: String, default: '' },
+    actionOren: { type: String, default: '' },
+    recommendation: { type: String, default: '' },
+    summary: { type: String, default: '' },
+  },
+  { timestamps: true },
+)
+adiReportSchema.index({ customerId: 1, week: 1 }, { unique: true })
+
+export type AdiReportDoc = HydratedDocument<InferSchemaType<typeof adiReportSchema>>
+export const AdiReport = model('AdiReport', adiReportSchema)

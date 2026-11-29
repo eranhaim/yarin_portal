@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose'
 import { aiEnabled, aiHealth } from '../ai/claude.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
-import { BusinessReport, CoachSession, getSetting, Lead, putSetting, WatchProgress, WorksheetResponse, XpEvent } from '../models/Game.ts'
+import { BusinessReport, getSetting, Lead, putSetting, WorksheetResponse } from '../models/Game.ts'
 import { Plan } from '../models/Plan.ts'
 import { WhatsAppMessage, type WhatsAppKind } from '../models/WhatsApp.ts'
 import { chatIdOf, ownChat, sendText, WhatsAppError, whatsappConfigured } from './greenApi.ts'
@@ -24,7 +24,7 @@ export type WhatsAppSettings = {
 export const DEFAULT_SETTINGS: WhatsAppSettings = {
   enabled: true,
   adminPhones: [],
-  kinds: { welcome: true, decision: true, reminder: true, monthly: true, adminRequest: true, adminLead: true, adminDigest: true, adminAi: true },
+  kinds: { welcome: true, decision: true, reminder: true, monthly: true, adi: true, adminRequest: true, adminLead: true, adminDigest: true, adminAi: true, adminAdi: true },
   quiet: true,
 }
 
@@ -57,11 +57,19 @@ export function quietAt(at: Date): boolean {
   return minutes >= (weekday === 5 ? 13 * 60 + 30 : 21 * 60)
 }
 
+/** Answers to a participant's own message: from 07:30 to 23:00, and not from Friday 13:30 to Saturday 19:30. */
+export function replyQuietAt(at: Date): boolean {
+  const { weekday, minutes } = israelTime(at)
+  if (weekday === 5 && minutes >= 13 * 60 + 30) return true
+  if (weekday === 6 && minutes < 19 * 60 + 30) return true
+  return minutes < 7 * 60 + 30 || minutes >= 23 * 60
+}
+
 /** The first moment at or after `at` when a message may go out. */
-export function nextAllowed(at: Date, quiet: boolean): Date {
+export function nextAllowed(at: Date, quiet: boolean, rule: (at: Date) => boolean = quietAt): Date {
   if (!quiet) return at
   const t = new Date(at)
-  for (let i = 0; i < 4 * 24 * 4 && quietAt(t); i++) t.setTime(t.getTime() + 15 * 60_000)
+  for (let i = 0; i < 4 * 24 * 4 && rule(t); i++) t.setTime(t.getTime() + 15 * 60_000)
   return t
 }
 
@@ -75,6 +83,12 @@ type Outgoing = {
   text: string
   customerId?: Types.ObjectId | null
   urgent?: boolean
+  /** An answer to the participant's own message (see replyQuietAt). */
+  reply?: boolean
+  /** A temporary password in the text, hidden in the log after sending. */
+  redact?: string
+  /** Not before this time. */
+  notBefore?: Date
 }
 
 /** Puts a message in the queue (once per key). Returns false when it is not sent (off, no number, ...). */
@@ -84,7 +98,7 @@ export async function enqueue(message: Outgoing, settings?: WhatsAppSettings): P
   if (message.kind !== 'test' && (!s.enabled || !s.kinds[message.kind])) return false
   const chatId = chatIdOf(message.phone)
   if (!chatId) return false
-  const now = new Date()
+  const now = message.notBefore && message.notBefore > new Date() ? message.notBefore : new Date()
   const result = await WhatsAppMessage.updateOne(
     { key: message.key },
     {
@@ -95,7 +109,9 @@ export async function enqueue(message: Outgoing, settings?: WhatsAppSettings): P
         customerId: message.customerId ?? null,
         text: message.text,
         urgent: Boolean(message.urgent),
-        sendAfter: message.urgent ? now : nextAllowed(now, s.quiet),
+        reply: Boolean(message.reply),
+        redact: message.redact ?? '',
+        sendAfter: message.urgent ? now : nextAllowed(now, s.quiet, message.reply ? replyQuietAt : quietAt),
       },
     },
     { upsert: true },
@@ -112,12 +128,19 @@ async function adminChats(s: WhatsAppSettings): Promise<{ phone: string; name: s
   return ownChatCache.chat ? [{ phone: ownChatCache.chat, name: 'המספר המחובר' }] : []
 }
 
-/** One message to each admin number. */
-export async function notifyAdmins(kind: WhatsAppKind, key: string, text: string): Promise<void> {
+/** One message to each admin number. Urgent ones go out also at night. */
+export async function notifyAdmins(kind: WhatsAppKind, key: string, text: string, urgent = false): Promise<void> {
   if (!whatsappConfigured) return
   const s = await whatsappSettings()
   if (!s.enabled || (kind !== 'test' && !s.kinds[kind])) return
-  for (const admin of await adminChats(s)) await enqueue({ key: `${key}:${chatIdOf(admin.phone)}`, kind, phone: admin.phone, toName: admin.name, text }, s)
+  for (const admin of await adminChats(s)) await enqueue({ key: `${key}:${chatIdOf(admin.phone)}`, kind, phone: admin.phone, toName: admin.name, text, urgent }, s)
+}
+
+/** The linked account's own chat id (cached for an hour), so Adi never talks to herself. */
+export async function linkedChat(): Promise<string | null> {
+  if (!whatsappConfigured) return null
+  if (!ownChatCache || Date.now() - ownChatCache.at > 3_600_000) ownChatCache = { chat: await ownChat().catch(() => null), at: Date.now() }
+  return ownChatCache.chat
 }
 
 const ERRORS: Record<WhatsAppError['kind'], string> = {
@@ -156,8 +179,9 @@ async function sendDue(): Promise<void> {
     const due = await WhatsAppMessage.find({ status: 'queued', sendAfter: { $lte: new Date() } }).sort({ createdAt: 1 }).limit(20)
     if (due.length === 0) break
     for (const message of due) {
-      if (!message.urgent && s.quiet && quietAt(new Date())) {
-        message.sendAfter = nextAllowed(new Date(), true)
+      const rule = message.reply ? replyQuietAt : quietAt
+      if (!message.urgent && s.quiet && rule(new Date())) {
+        message.sendAfter = nextAllowed(new Date(), true, rule)
         await message.save()
         continue
       }
@@ -166,6 +190,10 @@ async function sendDue(): Promise<void> {
         message.status = 'sent'
         message.sentAt = new Date()
         message.error = ''
+        if ((message.kind === 'adi' || message.kind === 'welcome') && message.customerId) {
+          const { AdiThread } = await import('../models/Adi.ts')
+          await AdiThread.updateOne({ customerId: message.customerId }, { $set: { lastOutboundAt: message.sentAt } })
+        }
       } catch (err) {
         const kind = err instanceof WhatsAppError ? err.kind : 'other'
         message.tries += 1
@@ -175,17 +203,39 @@ async function sendDue(): Promise<void> {
         console.warn(`WhatsApp message ${message.kind} not sent: ${err instanceof Error ? err.message : err}`)
       }
       await message.save()
+      // A temporary password stays in the log only until the message is out (or failed for good).
+      if (message.status !== 'queued') await hidePassword(message.id as string)
     }
   }
+}
+
+async function hidePassword(id: string): Promise<void> {
+  const doc = await WhatsAppMessage.findById(id).select('+redact text')
+  if (!doc?.redact) return
+  doc.text = doc.text.split(doc.redact).join('••••••••')
+  doc.redact = ''
+  await doc.save()
 }
 
 // ---------- Customers ----------
 
 const reachable = (c: CustomerDoc) => c.active && c.whatsapp !== false && Boolean(chatIdOf(c.phone))
 
-export function welcomeCustomer(c: CustomerDoc): void {
-  if (!reachable(c)) return
-  void enqueue({ key: `welcome:${c.id}`, kind: 'welcome', phone: c.phone, toName: c.name, customerId: c._id, text: texts.welcome(c.name, c.email) }).catch(logError)
+/**
+ * Adi's welcome with the login details: once per customer, or again (`again`) when an admin sends new details.
+ * Returns whether the message was queued.
+ */
+export async function welcomeCustomer(c: CustomerDoc, password: string | null, again = false): Promise<boolean> {
+  if (!reachable(c)) return false
+  const { welcomeText, noteWelcome } = await import('../adi/engine.ts')
+  const text = await welcomeText(c, password)
+  const key = again ? `welcome:${c.id}:${Date.now()}` : `welcome:${c.id}`
+  const queued = await enqueue({ key, kind: 'welcome', phone: c.phone, toName: c.name, customerId: c._id, text, redact: password ?? undefined }).catch((err) => {
+    logError(err)
+    return false
+  })
+  if (queued) await noteWelcome(c, text, key, password)
+  return queued
 }
 
 /** Yarin's or Oren's answer on a work. */
@@ -213,16 +263,8 @@ const DAY = 86_400_000
 
 /** The last time the customer did anything in the program. */
 async function lastActivity(c: CustomerDoc): Promise<Date> {
-  const filter = { customerId: c._id }
-  const latest = await Promise.all([
-    XpEvent.findOne(filter).sort({ createdAt: -1 }).select('createdAt').lean(),
-    WatchProgress.findOne(filter).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-    WorksheetResponse.findOne(filter).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-    CoachSession.findOne(filter).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-    BusinessReport.findOne(filter).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-  ])
-  const times = [c.lastLoginAt, c.planAssignedAt, c.createdAt, ...latest.map((d) => (d as { updatedAt?: Date; createdAt?: Date } | null)?.updatedAt ?? (d as { createdAt?: Date } | null)?.createdAt)]
-  return new Date(Math.max(...times.map((t) => (t ? new Date(t).getTime() : 0))))
+  const context = await import('../adi/context.ts')
+  return context.lastActivity(c)
 }
 
 const customersToReach = async () => (await Customer.find({ active: true, planId: { $ne: null }, phone: { $nin: ['', null] }, whatsapp: { $ne: false } })).filter(reachable)
@@ -231,7 +273,10 @@ const customersToReach = async () => (await Customer.find({ active: true, planId
 async function remind(s: WhatsAppSettings): Promise<void> {
   if (!s.kinds.reminder) return
   const { planView } = await import('../routes/me/shared.ts')
+  const { adiTalksTo } = await import('../adi/engine.ts')
   for (const c of await customersToReach()) {
+    // Adi has her own nudges for the participants she talks to.
+    if (s.kinds.adi && (await adiTalksTo(c))) continue
     const last = await lastActivity(c)
     const idle = (Date.now() - last.getTime()) / DAY
     const step = idle >= 7 ? 2 : idle >= 3 ? 1 : 0
@@ -310,6 +355,10 @@ async function tick(): Promise<void> {
         await remind(s)
       }
     }
+    if (s.enabled) {
+      const { adiTick } = await import('../adi/engine.ts')
+      await adiTick(s)
+    }
     await flush()
   } catch (err) {
     console.error('The WhatsApp loop stopped early', err)
@@ -324,4 +373,6 @@ export function startWhatsApp(): void {
   }
   setTimeout(() => void tick(), 20_000).unref()
   setInterval(() => void tick(), 60_000).unref()
+  // Incoming messages: Adi's conversations.
+  setTimeout(() => void import('../adi/engine.ts').then((m) => m.startInbox()), 5_000).unref()
 }

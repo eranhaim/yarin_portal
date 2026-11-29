@@ -10,6 +10,7 @@ import { Admin } from '../../models/Admin.ts'
 import { Customer } from '../../models/Customer.ts'
 import { Plan } from '../../models/Plan.ts'
 import { storageStatus } from '../../storage.ts'
+import { adiRouter } from './adi.ts'
 import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
 import { customersRouter } from './customers.ts'
@@ -95,3 +96,4 @@ adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)
 adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
+adminRouter.use(adiRouter)
