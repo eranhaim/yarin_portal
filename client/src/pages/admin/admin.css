@@ -81,12 +81,6 @@
   scrollbar-width: none;
 }
 
-@media (max-width: 1600px) {
-  .adm-top__status {
-    display: none;
-  }
-}
-
 /* Ten links fit a 1366 px laptop screen when they are a little tighter. */
 @media (max-width: 1500px) {
   .adm-top__nav {
@@ -122,15 +116,6 @@
   color: #fff;
 }
 
-.adm-top__status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
 .adm-dot {
   width: 10px;
   height: 10px;
@@ -160,8 +145,7 @@
     padding: 0 12px;
   }
 
-  .adm-top__logo .logo__text,
-  .adm-top__status {
+  .adm-top__logo .logo__text {
     display: none;
   }
 
@@ -2851,7 +2835,6 @@
 }
 
 @media (max-width: 1480px) {
-  .adm-top__status,
   .adm-top__me {
     display: none;
   }

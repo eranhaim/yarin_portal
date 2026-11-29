@@ -1,13 +1,13 @@
+import { BrandMark } from './BrandMark'
+
 /** The site wordmark: the same mark as in the customers' top bar. */
 export function Logo({ light = false, subtitle }: { light?: boolean; subtitle?: string }) {
   return (
     <span className={`logo${light ? ' logo--light' : ''}`}>
-      <span className="logo__mark" aria-hidden="true">
-        SO
-      </span>
+      <BrandMark className="logo__mark" />
       <span className="logo__text">
         סקיל אורגני
-        <small>{subtitle ?? 'סימולטור לצמיחה עסקית'}</small>
+        <small>{subtitle ?? 'פלטפורמה לליווי עסקי'}</small>
       </span>
     </span>
   )

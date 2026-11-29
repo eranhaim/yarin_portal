@@ -854,15 +854,11 @@ textarea {
 }
 
 .logo__mark {
-  display: grid;
-  place-items: center;
+  flex: none;
   width: 42px;
   height: 42px;
-  border-radius: 12px;
-  background: linear-gradient(150deg, #ffd27c, #e9a23a);
-  color: #1b1405;
-  font-size: 1rem;
-  font-weight: 900;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
 .logo__text {

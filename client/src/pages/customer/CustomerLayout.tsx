@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Avatar } from '../../components/Avatar'
+import { BrandMark } from '../../components/BrandMark'
 import { Icon, type IconName } from '../../components/Icon'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import { minutesLabel, missionLabel } from '../../lib/game'
@@ -122,12 +123,10 @@ export function CustomerLayout() {
       <header className="cx-top">
         <div className="cx-top__inner">
           <NavLink to="/map" className="cx-top__logo" aria-label="לעמוד הבית">
-            <span className="cx-top__mark" aria-hidden="true">
-              SO
-            </span>
+            <BrandMark className="cx-top__mark" />
             <span className="cx-top__brand">
               סקיל אורגני
-              <small>סימולטור לצמיחה עסקית</small>
+              <small>פלטפורמה לליווי עסקי</small>
             </span>
           </NavLink>
           <nav className="cx-top__nav" aria-label="ניווט ראשי">

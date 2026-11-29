@@ -151,8 +151,6 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
     onLogout()
   }
 
-  const storageOk = status?.storage.status === 'connected'
-  const dbOk = status?.db === 'connected'
 
   return (
     <div className="adm">
@@ -200,12 +198,6 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="briefcase" size={18} /> מנהלים
             </NavLink>
           </nav>
-          {status && (
-            <div className="adm-top__status" title={`מסד נתונים: ${status.db} · אחסון: ${status.storage.status}`}>
-              <span className={`adm-dot${dbOk ? ' is-ok' : ''}`} /> מסד נתונים
-              <span className={`adm-dot${storageOk ? ' is-ok' : ''}`} /> אחסון
-            </div>
-          )}
           <span className="adm-top__me" title={me.email ?? undefined}>
             {me.name}
           </span>

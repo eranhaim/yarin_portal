@@ -316,14 +316,10 @@
 }
 
 .cx-top__mark {
-  display: grid;
-  place-items: center;
+  flex: none;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
-  background: linear-gradient(140deg, #ffd27a, #e08f3c);
-  color: #1b1405;
-  font-weight: 900;
+  border-radius: 12px;
 }
 
 .cx-top__brand {

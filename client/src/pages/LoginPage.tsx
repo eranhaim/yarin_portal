@@ -100,7 +100,7 @@ export function LoginPage() {
         >
           <div className="login__card-body">
             <div className="login__mobile-logo">
-              <Logo />
+              <Logo light />
             </div>
             <h2>ברוכים הבאים</h2>
             <p className="login__sub">התחברו כדי להמשיך מאיפה שעצרתם.</p>
