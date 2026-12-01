@@ -2,7 +2,7 @@
 // lesson 01, the examiner checks it, a second upload makes version 2, and the customer is deleted at the end.
 // Usage (from server/): SITE=https://... ADMIN_PASSWORD=... node scripts/handin-live-test.ts
 import type { Worksheet } from '../src/game/content.ts'
-import { DOCX_TYPE, worksheetDocx } from '../src/game/worksheetDocx.ts'
+import { DOCX_TYPE, worksheetDocx } from './worksheetDocx.ts'
 
 const SITE = process.env.SITE!
 const jar = { admin: '', customer: '' }

@@ -4,10 +4,11 @@ import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { dueInfo } from '../../lib/format'
 import { DISTRICT_COLORS, minutesLabel, missionLabel, SKILL_META, STEP_ICON } from '../../lib/game'
-import type { MyPlan, MyTask, StepKey, TaskBrief, WorksheetView } from '../../lib/types'
+import type { MyPlan, MyTask, StepKey, TaskBrief, WorkResult, WorksheetView } from '../../lib/types'
 import { useCustomer } from './customerContext'
 import { HomeworkPanel } from './HomeworkPanel'
 import { HandInStep } from './mission/HandInStep'
+import { PracticeStep } from './mission/PracticeStep'
 import { QuizPanel } from './mission/QuizPanel'
 import { ReviewPanel } from './mission/ReviewPanel'
 import { WatchStep } from './mission/WatchStep'
@@ -47,7 +48,9 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
   const [brief, setBrief] = useState<TaskBrief | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const needsView = flow.steps.some((s) => s.key === 'check')
+  const needsView = flow.steps.some((s) => s.key === 'check' || (s.key === 'practice' && task.practice !== 'diagnosis'))
+  // Tasks without a Word file of their own are answered on the in-app work screen.
+  const onScreen = task.practice !== 'diagnosis' && flow.steps.some((s) => s.key === 'practice')
 
   useEffect(() => {
     let cancelled = false
@@ -86,6 +89,14 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
       if (completed) celebrateTask(task.id)
     },
     [applyPlan, celebrateTask, task.id],
+  )
+
+  const onWork = useCallback(
+    (result: WorkResult) => {
+      setView(result.view)
+      onPlan(result.plan, result.completed)
+    },
+    [onPlan],
   )
 
   const goNext = () => {
@@ -194,11 +205,13 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
                   {plan!.route.diagnosed ? 'לתוצאות האבחון' : 'מתחילים'}
                 </Link>
               </section>
-            ) : null)}
+            ) : (
+              task.worksheet && (view ? <PracticeStep task={task} worksheet={task.worksheet} view={view} onView={setView} onWork={onWork} onPlan={onPlan} /> : <Loading />)
+            ))}
 
-          {step === 'files' && <HandInStep task={task} view={view} onPlan={onPlan} />}
+          {step === 'files' && (onScreen ? <HomeworkPanel task={task} onPlan={onPlan} /> : <HandInStep task={task} view={view} onPlan={onPlan} />)}
 
-          {step === 'check' && (view ? <ReviewPanel task={task} view={view} onWork={(r) => (setView(r.view), onResult(r.plan, r.completed))} onFix={() => setStep('files')} /> : <Loading />)}
+          {step === 'check' && (view ? <ReviewPanel task={task} view={view} onWork={(r) => (setView(r.view), onResult(r.plan, r.completed))} onFix={() => setStep(onScreen ? 'practice' : 'files')} /> : <Loading />)}
 
           {flow.manual && (
             <section className="panel mission__manual">

@@ -6,9 +6,9 @@ import { SKILL_KEYS } from './rules.ts'
 // The same schemas validate admin input and constrain the AI's JSON output, so they avoid
 // constraints that structured outputs do not support; limits are enforced after parsing.
 
-// ---------- Worksheet: the questions of the task's Word file ----------
-// Since 2026-12-01 the participant fills in the Word file itself; the worksheet tells the examiner (and the generated
-// Word file of tasks without one) what the file asks.
+// ---------- Worksheet ("מסך עבודה") ----------
+// A task with its own Word file is done in that file (since 2026-12-01): the worksheet tells the examiner what the
+// file asks. A task without a Word file (the personal-route tasks) is answered on the in-app work screen.
 
 export const WORKSHEET_FIELD_TYPES = ['short', 'long', 'number', 'choice', 'checklist', 'list', 'table'] as const
 

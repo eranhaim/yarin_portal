@@ -49,6 +49,14 @@ function publicQuiz(quiz: Quiz | null) {
   return quiz ? { questions: quiz.questions.map((q) => ({ question: q.question, options: q.options })) } : null
 }
 
+const isWordFile = (name: string) => /\.docx?$/i.test(name)
+
+/** The task has its own Word file to fill in: its work is handed in as that file (not on the in-app screen). */
+export async function hasOwnSheet(taskId: string): Promise<boolean> {
+  const files = await Asset.find({ taskId, kind: 'file', status: 'ready' }).select('fileName')
+  return files.some((f) => isWordFile(f.fileName))
+}
+
 /** What is known about the customer's work on every task (the input of the task flow). */
 async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
   const taskFilter = only ? { taskId: only } : {}
@@ -75,6 +83,7 @@ async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
     response: responseByTask.get(taskId) ?? null,
     files: submissions.filter((s) => s.taskId.toString() === taskId).length,
     diagnosisDone: Boolean(diagnosisDone),
+    sheet: assets.some((a) => a.kind === 'file' && a.taskId?.toString() === taskId && isWordFile(a.fileName)),
     examinerOn,
   })
   return { assets, submissions, responseByTask, quizByTask, watchByAsset, examinerOn, diagnosisDone: Boolean(diagnosisDone), factsOf }

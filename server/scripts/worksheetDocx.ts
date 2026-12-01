@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from 'fflate'
-import type { Worksheet, WorksheetField } from './content.ts'
+import type { Worksheet, WorksheetField } from '../src/game/content.ts'
 
-// A Word file (.docx, right to left) from a task's worksheet: the title, the questions, and a box to write in under
-// each one. Tasks that came without Yarin's own Word file (the personal-route tasks) get one like this.
+// A Word file (.docx, right to left) from a worksheet: the title, the questions, and a box to write in under each one.
+// Used by the test scripts (a filled file to upload).
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 

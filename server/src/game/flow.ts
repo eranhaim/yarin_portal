@@ -1,9 +1,10 @@
 import type { WorksheetResponseDoc } from '../models/Game.ts'
 import { DEFAULT_PASS_SCORE } from '../models/Plan.ts'
 
-// The path of one task: learn -> check understanding -> fill in the task file and hand it in -> get feedback -> improve.
-// The work itself is done in the task's Word file (since 2026-12-01; the in-app work screen lives on the branch
-// "in-app-worksheets"). The worksheet on a task now only tells the examiner what the file should answer.
+// The path of one task: learn -> check understanding -> do the work -> hand it in -> get feedback -> improve.
+// A task with its own Word file (the lessons) is done in that file: download, fill in, upload (since 2026-12-01).
+// A task with a worksheet but no Word file of its own (the personal-route tasks) is answered on the in-app work
+// screen. The worksheet of a file task only tells the examiner what the file should answer.
 // The server decides what is done and which step is next, so every screen shows the same single action.
 
 export type StepKey = 'watch' | 'quiz' | 'practice' | 'files' | 'check'
@@ -42,6 +43,8 @@ export type TaskFacts = {
   response: WorksheetResponseDoc | null
   files: number
   diagnosisDone: boolean
+  /** The task has its own Word file to fill in (then the work is handed in as that file). */
+  sheet: boolean
   /** Whether the AI examiner is on and released to customers. */
   examinerOn: boolean
 }
@@ -109,9 +112,11 @@ export function taskFlow(task: FlowTask, facts: TaskFacts) {
     done.set(key, isDone)
   }
 
-  // Only the opening diagnosis is answered in the app. Every other task is handed in as a file.
   const diagnosis = task.practice === 'diagnosis'
-  const handIn = !diagnosis && (Boolean(task.worksheet) || task.fileRule === 'required')
+  // The in-app work screen: a worksheet without a Word file of its own.
+  const form = !diagnosis && Boolean(task.worksheet) && !facts.sheet
+  // The work handed in as a file: the filled Word file, or a required file (a video ...).
+  const fileWork = !diagnosis && !form && (Boolean(task.worksheet) || task.fileRule === 'required')
   const check = checkStateOf(task, facts)
 
   if (facts.videos.length > 0) {
@@ -125,11 +130,18 @@ export function taskFlow(task: FlowTask, facts: TaskFacts) {
     add('quiz', passed, best ? `${best.best}/${best.total}` : '', Math.max(2, task.quiz.questions.length))
   }
   if (diagnosis) add('practice', facts.diagnosisDone, facts.diagnosisDone ? 'הוגש' : '', task.minutes ?? 20)
-  // A worksheet handed in on the old in-app screen still counts as handed in.
-  const handedIn = facts.files > 0 || Boolean(facts.response?.submittedAt)
-  if (handIn) add('files', handedIn, facts.files > 0 ? `${facts.files} קבצים` : handedIn ? 'הוגש' : '', task.worksheet ? (task.minutes ?? 20) : 10)
-  // The examiner reads the files against the criteria (and the worksheet's questions).
-  if (handIn && (task.worksheet || task.rubric.length > 0)) {
+  if (form) {
+    const submitted = Boolean(facts.response?.submittedAt)
+    add('practice', submitted, submitted ? 'הוגש' : '', task.minutes ?? 20)
+    if (task.fileRule === 'required') add('files', facts.files > 0, facts.files > 0 ? `${facts.files} קבצים` : '', 10)
+  }
+  if (fileWork) {
+    // A worksheet handed in on the in-app screen (before 2026-12-01) still counts as handed in.
+    const handedIn = facts.files > 0 || Boolean(facts.response?.submittedAt)
+    add('files', handedIn, facts.files > 0 ? `${facts.files} קבצים` : handedIn ? 'הוגש' : '', task.worksheet ? (task.minutes ?? 20) : 10)
+  }
+  // The examiner reads the worksheet or the files, against the criteria.
+  if (form || (fileWork && (task.worksheet || task.rubric.length > 0))) {
     add('check', CHECK_DONE.includes(check), check === 'none' ? '' : CHECK_NOTE[check], 6)
   }
 
@@ -173,7 +185,7 @@ export type Focus = {
 const CTA: Record<StepKey, string> = {
   watch: 'צופים בשיעור',
   quiz: 'לחידון הקצר',
-  practice: 'לאבחון העסק',
+  practice: 'למסך העבודה',
   files: 'למילוי והגשה',
   check: 'לבדיקה של הבוחן',
 }

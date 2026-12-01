@@ -3,9 +3,9 @@ import { Icon } from '../../../components/Icon'
 import type { MyPlan, MyTask, WorksheetView } from '../../../lib/types'
 import { HomeworkPanel } from '../HomeworkPanel'
 
-// The work is done in the task's Word file: download it, fill it in on your own business, upload it.
-// When the work came back with notes, they stay in view while fixing. (The in-app work screen that was here before
-// 2026-12-01 lives on the git branch "in-app-worksheets".)
+// A task with its own Word file: download it, fill it in on your own business, upload it (since 2026-12-01).
+// When the work came back with notes, they stay in view while fixing. Tasks without a Word file use the in-app
+// work screen (PracticeStep).
 
 type Props = {
   task: MyTask
