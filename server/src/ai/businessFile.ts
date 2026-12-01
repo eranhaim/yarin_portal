@@ -56,10 +56,15 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
       })
       .sort((a, b) => rank(a.task.skill) - rank(b.task.skill))
     for (const { task, response } of done.slice(0, 7)) {
-      const text = answersAsText(task.worksheet as Worksheet, (response.answers ?? {}) as WorksheetAnswers)
-        .split('\n')
-        .filter((line) => !line.includes('(ריק)'))
-        .join('\n')
+      // Work handed in as a file is kept as the text the examiner read; older work came from the in-app screen.
+      const answers = (response.answers ?? {}) as WorksheetAnswers
+      const text = Object.keys(answers).length
+        ? answersAsText(task.worksheet as Worksheet, answers)
+            .split('\n')
+            .filter((line) => !line.includes('(ריק)'))
+            .join('\n')
+        : (response.fileText ?? '')
+      if (!text.trim()) continue
       const toFix = response.review?.improvements?.length ? `\nThe examiner asked to improve: ${response.review.improvements.join(' | ')}` : ''
       parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${toFix}`)
     }

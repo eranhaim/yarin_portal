@@ -64,8 +64,8 @@ export async function programOverview(plan: PlanDoc | null): Promise<string> {
   const parts = [
     `## The platform that participants use${site ? ` (${site})` : ''}
 - They log in with their email and a password. A forgotten password: Adi passes it to Yarin, who sends new login details.
-- "עכשיו" (the map): a street in a 3D city. At every moment there is one clear mission: watch the lesson, a short quiz, and a worksheet with questions about their own business after each lesson.
-- "הבוחן" (an AI examiner) checks each worksheet against what the lesson teaches, gives a score and asks to fix what is missing. A participant can ask Yarin and Oren for a personal check; their decision always wins.
+- "עכשיו" (the map): a street in a 3D city. At every moment there is one clear mission: watch the lesson, a short quiz, then download the lesson's Word worksheet (the task file), fill it in about their own business, and upload it in the step "ממלאים ומגישים". Screenshots and PDFs are fine too.
+- "הבוחן" (an AI examiner) reads the uploaded file against what the lesson teaches, gives a score and asks to fix what is missing; they fix the file and upload the new version. A participant can ask Yarin and Oren for a personal check; their decision always wins.
 - "מאמנים": three AI coaches that know the participant's business. The sales simulator (in Oren's voice): practice a sales call with a simulated client, or upload a real call recording for analysis. The marketer "המשווק" (in Yarin's voice): hooks, video scripts, a content plan, messages. The mental coach (in Yarin's voice): fear of selling or of the camera, consistency, setbacks. They can talk by voice too.
 - "העסק": the monthly numbers (leads, sales calls, new customers, revenue, expenses) and the business rank. "הלמידה": learning points and levels. "פרסים": prizes for progress. "ספרייה": all the lesson videos. A "bring a friend" link.
 - Yarin and Oren see everything in their admin panel, including Adi's reports.`,

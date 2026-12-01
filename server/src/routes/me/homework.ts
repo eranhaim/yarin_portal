@@ -95,7 +95,8 @@ homeworkRouter.post('/submissions/:id/complete', async (req, res) => {
     const taskId = submission.taskId.toString()
     const found = await findTask(customer, taskId)
     if (found) {
-      await award(customer._id, { skill: skillOf(found.task), points: XP.homework, refKey: `homework:${taskId}`, label: `הגשתם קובץ: ${found.task.title}` })
+      // The filled worksheet file is the work itself now, so it pays what the in-app worksheet paid.
+      await award(customer._id, { skill: skillOf(found.task), points: found.task.worksheet ? XP.worksheet : XP.homework, refKey: `homework:${taskId}`, label: `הגשתם קובץ: ${found.task.title}` })
       await syncTask(customer, found.plan, found.task)
     }
   }

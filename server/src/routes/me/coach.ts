@@ -348,7 +348,10 @@ async function collectWork(customer: CustomerDoc, session: CoachSessionDoc, body
       const response = await WorksheetResponse.findOne({ customerId: customer._id, taskId: item.id })
       const task = plan ? learnerTasks(plan, customer).find((t) => t._id.toString() === item.id) : null
       if (response && task?.worksheet) {
-        text += `\n\n[מסך העבודה: ${task.title}]\n${answersAsText(task.worksheet as Worksheet, (response.answers ?? {}) as WorksheetAnswers).slice(0, 6000)}`
+        // Work from the old in-app screen has answers; work handed in as a file has the text the examiner read.
+        const answers = (response.answers ?? {}) as WorksheetAnswers
+        const body = Object.keys(answers).length ? answersAsText(task.worksheet as Worksheet, answers) : (response.fileText ?? '')
+        if (body.trim()) text += `\n\n[העבודה במשימה: ${task.title}]\n${body.slice(0, 6000)}`
       }
     }
   }

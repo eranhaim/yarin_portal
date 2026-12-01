@@ -132,6 +132,8 @@ const worksheetResponseSchema = new Schema(
       ),
       default: () => ({}),
     },
+    /** The text of the handed-in files, as the examiner read it (for the business file). */
+    fileText: { type: String, default: '', maxlength: 10_000 },
     /** When an admin last opened this work (for the review queue). */
     seenAt: { type: Date, default: null },
   },

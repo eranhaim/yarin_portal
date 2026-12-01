@@ -7,7 +7,7 @@ import { readFiles } from '../../ai/files.ts'
 import { methodOfTask } from '../../ai/knowledge.ts'
 import { settleScore, verdictFor } from '../../ai/prompts.ts'
 import { defendWork, reviewWork } from '../../ai/sessions.ts'
-import { answersAsText, worksheetAnswersSchema, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
+import { answersAsText, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf } from '../../game/flow.ts'
 import { XP } from '../../game/rules.ts'
 import { award, gameSummary } from '../../game/xp.ts'
@@ -20,8 +20,8 @@ import { botReleased } from '../../ai/release.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
 import { customerOf, findTask, openTask, planOf, planView, skillOf, syncTask } from './shared.ts'
 
-// The learning loop for customers: worksheets with versions, the AI examiner, quizzes, the summary of both
-// metrics, and "bring a friend".
+// The learning loop for customers: work handed in as files (with versions), the AI examiner, quizzes, the summary
+// of both metrics, and "bring a friend".
 export const gameRouter = Router()
 
 /** Every customer gets a short, unguessable referral code the first time it is needed. */
@@ -82,75 +82,6 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
   res.json({ view: responseView(await findResponse(customer, req.params.taskId)) })
 })
 
-const answersBody = z.object({ answers: worksheetAnswersSchema })
-
-async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, taskId: string, answers: WorksheetAnswers) {
-  return WorksheetResponse.findOneAndUpdate({ customerId, taskId }, { $set: { answers, planId } }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true })
-}
-
-// A draft. It saves by itself while the customer writes.
-gameRouter.put('/tasks/:taskId/worksheet', async (req, res) => {
-  const body = parseBody(answersBody, req, res)
-  if (!body) return
-  const customer = customerOf(res)
-  const found = await openTask(customer, req.params.taskId, res)
-  if (!found) return
-  const response = await saveAnswers(customer._id, found.plan._id, req.params.taskId, body.answers)
-  res.json({ view: responseView(response) })
-})
-
-function filledFields(ws: Worksheet, answers: WorksheetAnswers): number {
-  return ws.sections
-    .flatMap((s) => s.fields)
-    .filter((field) => {
-      const value = answers[field.id]
-      if (Array.isArray(value)) return value.some((row) => (Array.isArray(row) ? row.some((c) => c.trim()) : String(row).trim()))
-      return value !== undefined && String(value).trim() !== ''
-    }).length
-}
-
-// Handing in makes a new version. Earlier versions stay, so the customer sees how the work improves.
-gameRouter.post('/tasks/:taskId/worksheet/submit', async (req, res) => {
-  const body = parseBody(answersBody, req, res)
-  if (!body) return
-  const customer = customerOf(res)
-  const found = await openTask(customer, req.params.taskId, res)
-  if (!found) return
-  const { task, plan } = found
-  const worksheet = task.worksheet as Worksheet | null
-  if (!worksheet) {
-    res.status(404).json({ error: 'אין מסך עבודה למשימה הזו' })
-    return
-  }
-  if (isReviewing(await findResponse(customer, task.id))) {
-    res.status(409).json({ error: 'הבוחן קורא עכשיו את הגרסה הקודמת. חכו לתשובה, ואז הגישו.' })
-    return
-  }
-  const files = await Submission.find({ customerId: customer._id, taskId: task.id, status: 'ready' }).sort({ createdAt: 1 })
-  if (filledFields(worksheet, body.answers) === 0 && files.length === 0) {
-    res.status(409).json({ error: 'מסך העבודה ריק. מלאו לפחות חלק ממנו, או צרפו קובץ.' })
-    return
-  }
-  const response = await saveAnswers(customer._id, plan._id, task.id, body.answers)
-  response.submittedAt = new Date()
-  response.acceptedAt = null
-  response.seenAt = null
-  response.attempts.push({
-    number: versionOf(response) + 1,
-    answers: body.answers,
-    files: files.map((f) => f.fileName),
-    submittedAt: new Date(),
-    score: null,
-    summary: '',
-  })
-  // Keep the first version and the newest ones; the documents stay small.
-  if (response.attempts.length > 12) response.attempts.splice(1, 1)
-  await response.save()
-  await award(customer._id, { skill: skillOf(task), points: XP.worksheet, refKey: `worksheet:${task.id}`, label: `מסך עבודה הוגש: ${task.title}` })
-  const completed = await syncTask(customer, plan, task)
-  res.json(await withPlan(customer, plan, response, completed))
-})
-
 // ---------- The AI examiner ("הבוחן") ----------
 
 const reviewPoints = (score: number) => Math.round((Math.max(0, Math.min(100, score)) / 100) * XP.reviewMax)
@@ -159,9 +90,27 @@ async function awardReview(customer: CustomerDoc, task: TaskView, score: number,
   await award(customer._id, { skill: skillOf(task), points: reviewPoints(score), refKey: `review:${task.id}`, label, mode: 'best' })
 }
 
-/** The worksheet as text. Version numbers come from the stored attempts. */
-const workText = (task: TaskView, answers: unknown) =>
-  task.worksheet ? answersAsText(task.worksheet as Worksheet, (answers ?? {}) as WorksheetAnswers) : '(this task has no worksheet; judge the files)'
+const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)
+
+/**
+ * What the examiner gets besides the files. The work is done in the task's Word file, so usually this is the list
+ * of questions that the file should answer. Work from the old in-app screen still comes as answers.
+ */
+const workText = (task: TaskView, answers: unknown) => {
+  if (!task.worksheet) return '(this task has no worksheet; judge the files)'
+  if (hasAnswers(answers)) return answersAsText(task.worksheet as Worksheet, answers as WorksheetAnswers)
+  return `(The participant filled in the task's worksheet file and handed it in; the work is in the files below. The worksheet asks:)\n${worksheetGuide(task.worksheet as Worksheet)}`
+}
+
+/** The text of the handed-in files, kept for the business file (what the coaches and Adi know). */
+function textOf(content: { type: string; text?: string }[]): string {
+  return content
+    .flatMap((block) => (block.type === 'text' && block.text ? [block.text] : []))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 8000)
+}
 
 /** Reads the work and stores the review. It runs after the answer, because a video can take minutes. */
 async function runReview(customerId: string, taskId: string): Promise<void> {
@@ -188,6 +137,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
       ? { number: before.number ?? 1, score: before.score ?? null, improvements: doc.review?.improvements ?? [], worksheet: workText(task, before.answers) }
       : null,
   })
+  doc.fileText = textOf(read.content as { type: string; text?: string }[])
   const score = settleScore(review.score, review.criteria)
   const pass = passScoreOf(task)
   const questions = review.questions.slice(0, 2)
@@ -235,7 +185,7 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
   const response = await findResponse(customer, task.id)
   const files = await Submission.find({ customerId: customer._id, taskId: task.id, status: 'ready' }).sort({ createdAt: 1 })
   if (!response?.submittedAt && files.length === 0) {
-    res.status(409).json({ error: 'הגישו קודם את מסך העבודה או קובץ, ואז הבוחן יבדוק.' })
+    res.status(409).json({ error: 'העלו קודם את קובץ המשימה שמילאתם, ואז הבוחן יבדוק.' })
     return
   }
   // A second press (or a second tab) joins the check that already runs.
@@ -248,9 +198,15 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     await useAiQuota(customer._id)
     const doc =
       response ?? (await WorksheetResponse.create({ customerId: customer._id, planId: plan._id, taskId: task.id, answers: {} }))
-    if (versionOf(doc) === 0) {
-      doc.attempts.push({ number: 1, answers: doc.answers ?? {}, files: files.map((f) => f.fileName), submittedAt: new Date(), score: null, summary: '' })
-      doc.submittedAt ??= new Date()
+    // A file uploaded after the last checked version makes a new version, so the customer sees the work improve.
+    const last = doc.attempts[doc.attempts.length - 1]
+    const newer = files.some((f) => !last?.submittedAt || f.createdAt > last.submittedAt)
+    if (versionOf(doc) === 0 || newer) {
+      doc.attempts.push({ number: versionOf(doc) + 1, answers: {}, files: files.map((f) => f.fileName), submittedAt: new Date(), score: null, summary: '' })
+      if (doc.attempts.length > 12) doc.attempts.splice(1, 1)
+      doc.submittedAt = new Date()
+      doc.acceptedAt = null
+      doc.seenAt = null
     }
     doc.reviewingSince = new Date()
     doc.reviewError = ''

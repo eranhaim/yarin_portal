@@ -409,7 +409,7 @@
   font-weight: 700;
 }
 
-/* ---------- Practice ---------- */
+/* ---------- Hand in (the task's file) ---------- */
 
 .practice {
   display: flex;
@@ -449,15 +449,13 @@
   white-space: pre-line;
 }
 
-.practice__files {
+.practice__how {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.practice__files > section {
-  width: 100%;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding-inline-start: 22px;
+  color: var(--ink-soft, inherit);
 }
 
 .diagnosis-cta {

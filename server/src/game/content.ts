@@ -6,7 +6,9 @@ import { SKILL_KEYS } from './rules.ts'
 // The same schemas validate admin input and constrain the AI's JSON output, so they avoid
 // constraints that structured outputs do not support; limits are enforced after parsing.
 
-// ---------- Worksheet ("מסך עבודה"): the in-app version of the Word worksheet ----------
+// ---------- Worksheet: the questions of the task's Word file ----------
+// Since 2026-12-01 the participant fills in the Word file itself; the worksheet tells the examiner (and the generated
+// Word file of tasks without one) what the file asks.
 
 export const WORKSHEET_FIELD_TYPES = ['short', 'long', 'number', 'choice', 'checklist', 'list', 'table'] as const
 
@@ -108,6 +110,20 @@ export const worksheetAnswersSchema = z.record(
 export type WorksheetAnswers = z.infer<typeof worksheetAnswersSchema>
 
 /** Worksheet answers as readable text, for the AI reviewer and the admin. */
+/** The worksheet's questions as text: what the task's file asks the participant to fill in. */
+export function worksheetGuide(ws: Worksheet): string {
+  const lines: string[] = []
+  for (const section of ws.sections) {
+    lines.push(`## ${section.title}`)
+    if (section.description) lines.push(section.description)
+    for (const field of section.fields) {
+      const extra = field.type === 'table' && field.columns.length ? ` (table: ${field.columns.join(' | ')})` : field.type === 'list' && field.rows ? ` (${field.rows} items)` : field.options.length ? ` (${field.options.join(' / ')})` : ''
+      lines.push(`- ${field.label}${extra}`)
+    }
+  }
+  return lines.join('\n')
+}
+
 export function answersAsText(ws: Worksheet, answers: WorksheetAnswers): string {
   const lines: string[] = []
   for (const section of ws.sections) {
