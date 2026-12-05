@@ -94,6 +94,18 @@ export function TaskGameContent({ planId, taskId, content, routes, onSaved }: Pr
           </select>
         </label>
         <label className="adm-content__skill">
+          <span>מה מגישים</span>
+          <select className="select" value={content.handIn} disabled={busy !== null} onChange={(e) => void patch({ handIn: e.target.value as TaskContent['handIn'] })}>
+            <option value="file">דף העבודה (קובץ)</option>
+            <option value="video">סרטון (דף העבודה רק להכנה)</option>
+            <option value="both">דף העבודה וגם סרטון</option>
+          </select>
+        </label>
+        <label className="adm-content__skill adm-content__check" title="בלי כפתור 'ממשיכים, ומשפרים אחר כך': המשימה נסגרת רק כשהבוחן, או ירין ואורן, מאשרים את העבודה.">
+          <input type="checkbox" checked={content.mustPass} disabled={busy !== null} onChange={(e) => void patch({ mustPass: e.target.checked })} />
+          <span>חובה לעבור את הבדיקה</span>
+        </label>
+        <label className="adm-content__skill">
           <span>ציון עובר</span>
           <NumberField value={content.passScore} min={0} max={100} disabled={busy !== null} onSave={(v) => v !== null && void patch({ passScore: v })} />
         </label>

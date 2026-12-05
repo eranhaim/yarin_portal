@@ -2156,6 +2156,16 @@
   padding-block: 4px;
 }
 
+.adm-content__check {
+  cursor: pointer;
+}
+
+.adm-content__check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary, #4f46e5);
+}
+
 .adm-content__preview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

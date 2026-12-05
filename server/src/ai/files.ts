@@ -6,7 +6,15 @@ import { getObjectBytes, signedUrl } from '../storage.ts'
 // Opens the files a customer hands in, so the AI checks the real work and not only its name:
 // images, PDF, Word, PowerPoint, Excel, text, and (with ffmpeg) videos and recordings.
 
-export type WorkFile = { name: string; contentType: string; size: number; key: string; note?: string }
+export type WorkFile = {
+  name: string
+  contentType: string
+  size: number
+  key: string
+  note?: string
+  /** Where the file stands among the versions of the work ("new in this version" ...), for the examiner. */
+  tag?: string
+}
 
 export type ReadFiles = {
   content: AiContent
@@ -114,6 +122,8 @@ const MAX_CALL = 70_000
 export type ReadOptions = {
   /** Read whole recordings (calls), with times, and not only the first minutes. */
   long?: boolean
+  /** The task is about speaking to the camera: larger frames, to see the face and the eyes. */
+  camera?: boolean
   onProgress?: (share: number) => void
 }
 
@@ -121,17 +131,18 @@ async function readOne(file: WorkFile, options: ReadOptions, transcripts: Record
   const kind = kindOf(file)
   const note = file.note ? ` The participant's note: ${file.note}` : ''
   const label = (text: string): AiContent[number] => ({ type: 'text', text })
+  const title = `File "${file.name}"${file.tag ? ` [${file.tag}]` : ''}`
 
   if (kind === 'image') {
     if (file.size > 40 * MB) return null
     if (await ffmpegAvailable()) {
       const data = await smallImage(await signedUrl(file.key))
-      return [label(`File "${file.name}" (image):${note}`), { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: data.toString('base64') } }]
+      return [label(`${title} (image):${note}`), { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: data.toString('base64') } }]
     }
     const type = file.contentType === 'image/png' ? 'image/png' : file.contentType === 'image/webp' ? 'image/webp' : file.contentType === 'image/jpeg' ? 'image/jpeg' : null
     if (!type || file.size > 3.5 * MB) return null
     const data = await getObjectBytes(file.key)
-    return data && [label(`File "${file.name}" (image):${note}`), { type: 'image', source: { type: 'base64', media_type: type, data: data.toString('base64') } }]
+    return data && [label(`${title} (image):${note}`), { type: 'image', source: { type: 'base64', media_type: type, data: data.toString('base64') } }]
   }
 
   if (kind === 'media') {
@@ -139,11 +150,11 @@ async function readOne(file: WorkFile, options: ReadOptions, transcripts: Record
     const media = await readMedia(await signedUrl(file.key), options)
     if (media.transcript) transcripts[file.name] = media.transcript
     const length = media.seconds >= 60 ? `${Math.floor(media.seconds / 60)}:${String(Math.round(media.seconds % 60)).padStart(2, '0')} minutes` : `${Math.round(media.seconds)} seconds`
-    const parts: AiContent = [label(`File "${file.name}" (video or recording, ${length}${media.cut ? ', only the beginning was read' : ''}).${note}`)]
-    media.sheets.forEach((sheet, i) => {
-      parts.push(label(i === 0 && media.sheets.length > 1 ? 'The first 4 seconds, two frames per second:' : 'Frames across the whole video, in order:'))
-      parts.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: sheet.toString('base64') } })
-    })
+    const parts: AiContent = [label(`${title} (video or recording, ${length}${media.cut ? ', only the beginning was read' : ''}).${note}`)]
+    for (const sheet of media.sheets) {
+      parts.push(label(sheet.caption))
+      parts.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: sheet.image.toString('base64') } })
+    }
     parts.push(
       label(
         media.transcript === null
@@ -153,6 +164,7 @@ async function readOne(file: WorkFile, options: ReadOptions, transcripts: Record
             : 'Nobody speaks in it.',
       ),
     )
+    if (media.delivery) parts.push(label(`Measured in the recording by the system (not heard by a person):\n${media.delivery}`))
     return parts
   }
 
@@ -160,11 +172,11 @@ async function readOne(file: WorkFile, options: ReadOptions, transcripts: Record
   const data = await getObjectBytes(file.key)
   if (!data) return null
   if (kind === 'pdf') {
-    return [label(`File "${file.name}" (PDF):${note}`), { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: data.toString('base64') } }]
+    return [label(`${title} (PDF):${note}`), { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: data.toString('base64') } }]
   }
   const text = kind === 'office' ? officeText(data, file.name) : data.toString('utf8')
   if (!text.trim()) return null
-  return [label(`File "${file.name}":${note}\n<file>\n${clip(text)}\n</file>`)]
+  return [label(`${title}:${note}\n<file>\n${clip(text)}\n</file>`)]
 }
 
 /** The newest files, as message content. A file that cannot be opened is named in "skipped". */

@@ -8,6 +8,14 @@ import type { SkillKey } from '../game/rules.ts'
 
 export const PRACTICE_KINDS = ['worksheet', 'diagnosis'] as const
 export const FILE_RULES = ['none', 'optional', 'required'] as const
+/**
+ * What the work of a task is handed in as (since 2026-12-06, Yarin's decision on lessons 13 and 14):
+ *   file   the filled worksheet (or another file)
+ *   video  a video; the worksheet only helps to prepare, and the examiner judges the video
+ *   both   the filled worksheet (the plan) and a video (the execution); the examiner judges both
+ */
+export const HAND_INS = ['file', 'video', 'both'] as const
+export type HandIn = (typeof HAND_INS)[number]
 export const DEFAULT_PASS_SCORE = 70
 
 const taskSchema = new Schema({
@@ -23,6 +31,9 @@ const taskSchema = new Schema({
   // How the task is done.
   practice: { type: String, enum: PRACTICE_KINDS, default: 'worksheet' },
   fileRule: { type: String, enum: FILE_RULES, default: 'optional' },
+  handIn: { type: String, enum: HAND_INS, default: 'file' },
+  // true: the task closes only when the work passes the check (or Yarin or Oren approve it), with no "move on".
+  mustPass: { type: Boolean, default: false },
   passScore: { type: Number, min: 0, max: 100, default: DEFAULT_PASS_SCORE },
   minutes: { type: Number, default: null },
   // Who the task is for. Empty = everyone.
@@ -141,6 +152,8 @@ export function toTaskView(task: TaskDoc) {
     rubric: task.rubric ?? [],
     practice: task.practice,
     fileRule: task.fileRule,
+    handIn: (task.handIn ?? 'file') as HandIn,
+    mustPass: Boolean(task.mustPass),
     passScore: task.passScore,
     minutes: task.minutes ?? null,
     tracks: task.tracks ?? [],

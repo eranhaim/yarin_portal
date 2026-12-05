@@ -5,6 +5,7 @@ import { endSession, readSession } from '../../auth/session.ts'
 import type { Quiz } from '../../game/content.ts'
 import { finalScoreOf, focusFor, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
 import { isSkill, XP, type SkillKey } from '../../game/rules.ts'
+import { isMediaFile } from '../../game/work.ts'
 import { bottleneckLabel, stageLabel, TRACKS } from '../../game/tracks.ts'
 import { award, revoke } from '../../game/xp.ts'
 import { Asset, toAssetView, type AssetView } from '../../models/Asset.ts'
@@ -57,6 +58,15 @@ export async function hasOwnSheet(taskId: string): Promise<boolean> {
   return files.some((f) => isWordFile(f.fileName))
 }
 
+/** The files handed in for one task: how many, how many are videos, and when the newest came. */
+function uploadsOf(files: { fileName: string; contentType: string; createdAt: Date }[]) {
+  return {
+    files: files.length,
+    videoFiles: files.filter(isMediaFile).length,
+    newestFileAt: files.reduce<Date | null>((newest, f) => (!newest || f.createdAt > newest ? f.createdAt : newest), null),
+  }
+}
+
 /** What is known about the customer's work on every task (the input of the task flow). */
 async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
   const taskFilter = only ? { taskId: only } : {}
@@ -81,7 +91,7 @@ async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
     watched,
     quizBest: quizByTask.get(taskId) ?? null,
     response: responseByTask.get(taskId) ?? null,
-    files: submissions.filter((s) => s.taskId.toString() === taskId).length,
+    ...uploadsOf(submissions.filter((s) => s.taskId.toString() === taskId)),
     diagnosisDone: Boolean(diagnosisDone),
     sheet: assets.some((a) => a.kind === 'file' && a.taskId?.toString() === taskId && isWordFile(a.fileName)),
     examinerOn,

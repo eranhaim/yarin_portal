@@ -26,12 +26,18 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
   const [question, setQuestion] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const { review } = view
-  const { check } = task.flow
+  const { check, fresh } = task.flow
   const pass = task.passScore ?? 70
   const newest = view.attempts.at(-1)?.number ?? 0
-  const current = review && review.attempt >= newest ? review : null
+  // A file uploaded after the newest version is a new version: the old review stays out of the way until it is checked.
+  const current = review && review.attempt >= newest && !fresh ? review : null
+  const version = fresh ? newest + 1 : Math.max(newest, 1)
+  const lastAt = view.attempts.at(-1)?.submittedAt
+  const freshFiles = fresh && lastAt ? task.submissions.filter((s) => new Date(s.createdAt) > new Date(lastAt)) : []
   const tries = view.attempts.filter((a) => a.score !== null).length
-  const ready = Boolean(view.submittedAt) || task.submissions.length > 0
+  // The work must be handed in as the task asks (the worksheet, the video, or both) before the check.
+  const missing = task.flow.steps.find((s) => (s.key === 'files' || s.key === 'practice') && s.state !== 'done')
+  const ready = !missing && (Boolean(view.submittedAt) || task.submissions.length > 0)
 
   useEffect(() => {
     if (view.chat.length > 1) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -101,13 +107,36 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
         <section className="panel check__start">
           <Icon name="users" size={34} />
           <h2>העבודה אצל ירין ואורן</h2>
-          <p>הבוחן לא פתוח כרגע, אז הם יעברו על העבודה בעצמם. אפשר להמשיך למשימה הבאה, וההערות יופיעו כאן.</p>
+          <p>
+            {task.mustPass
+              ? 'הבוחן לא פתוח כרגע, אז הם יעברו על העבודה בעצמם. המשימה תיסגר כשהם יאשרו אותה, וההערות יופיעו כאן.'
+              : 'הבוחן לא פתוח כרגע, אז הם יעברו על העבודה בעצמם. אפשר להמשיך למשימה הבאה, וההערות יופיעו כאן.'}
+          </p>
         </section>
       ) : !current ? (
         <section className="panel check__start">
           <Icon name="sparkles" size={34} />
-          <h2>{newest > 1 ? `בדיקה של גרסה ${newest}` : 'בדיקה של הבוחן'}</h2>
-          <p>הבוחן קורא את העבודה ואת הקבצים, משווה למה שנלמד בשיעור, ואומר בדיוק מה חזק ומה לשפר. ציון {pass} ומעלה סוגר את המשימה.</p>
+          <h2>{version > 1 ? `בדיקה של גרסה ${version}` : 'בדיקה של הבוחן'}</h2>
+          {fresh && review ? (
+            <p>
+              בגרסה {review.attempt} קיבלתם {review.finalScore ?? review.score}. הבוחן יבדוק עכשיו את הגרסה החדשה, ויגיד מה השתפר ומה עוד נשאר. ציון {pass} ומעלה סוגר את
+              המשימה.
+            </p>
+          ) : (
+            <p>
+              {task.flow.handIn === 'video'
+                ? 'הבוחן צופה בסרטון, משווה למה שנלמד בשיעור, ואומר בדיוק מה עובד ומה לשפר בטייק הבא.'
+                : task.flow.handIn === 'both'
+                  ? 'הבוחן בודק את התכנון בדף העבודה ואת הביצוע בסרטון, משווה למה שנלמד בשיעור, ואומר בדיוק מה חזק ומה לשפר.'
+                  : 'הבוחן קורא את העבודה ואת הקבצים, משווה למה שנלמד בשיעור, ואומר בדיוק מה חזק ומה לשפר.'}{' '}
+              ציון {pass} ומעלה סוגר את המשימה.
+            </p>
+          )}
+          {freshFiles.length > 0 && (
+            <p className="check__fresh">
+              <Icon name="upload" size={15} /> בגרסה הזו: <bdi>{freshFiles.map((f) => f.fileName).join(', ')}</bdi>
+            </p>
+          )}
           {(task.rubric ?? []).length > 0 && (
             <ul className="check__rubric">
               {task.rubric!.map((r) => (
@@ -118,7 +147,7 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
           <button type="button" className="btn btn--game btn--lg" onClick={() => void act('review', 'review')} disabled={!ready}>
             <Icon name="sparkles" size={18} /> מתחילים בדיקה
           </button>
-          {!ready && <small>קודם הגישו את העבודה.</small>}
+          {!ready && <small>{missing?.note ? `${missing.note}. ` : ''}קודם הגישו את העבודה.</small>}
         </section>
       ) : (
         <Result review={current} pass={pass} attempts={view.attempts} />
@@ -138,12 +167,13 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
             <button type="button" className="btn btn--game btn--lg" onClick={onFix}>
               <Icon name="edit" size={18} /> לתיקון והגשה מחדש
             </button>
-            {tries >= 2 && (
+            {tries >= 2 && !task.mustPass && (
               <button type="button" className="btn btn--ghost-light" disabled={busy !== null} onClick={() => void act('other', 'move-on')}>
                 ממשיכים, ומשפרים אחר כך
               </button>
             )}
           </div>
+          {tries >= 2 && task.mustPass && <p className="check__must">במשימה הזו ממשיכים אחרי שהעבודה עוברת. נתקעתם? בקשו מירין ואורן להסתכל עליה, כאן למטה.</p>}
         </section>
       )}
 

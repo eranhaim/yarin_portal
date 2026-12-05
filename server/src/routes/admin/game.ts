@@ -31,7 +31,7 @@ import {
   RewardDelivery,
   WorksheetResponse,
 } from '../../models/Game.ts'
-import { FILE_RULES, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } from '../../models/Plan.ts'
+import { FILE_RULES, HAND_INS, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } from '../../models/Plan.ts'
 import { hostLooks } from '../public.ts'
 import { lookFromPhoto } from '../me/profile.ts'
 
@@ -216,6 +216,8 @@ type ContentPatch = {
   rubric?: string[]
   practice?: string
   fileRule?: string
+  handIn?: string
+  mustPass?: boolean
   passScore?: number
   minutes?: number | null
   tracks?: string[]
@@ -223,8 +225,8 @@ type ContentPatch = {
 }
 
 const contentView = (task: TaskDoc) => {
-  const { skill, worksheet, quiz, rubric, practice, fileRule, passScore, minutes, tracks, stages } = toTaskView(task)
-  return { skill, worksheet, quiz, rubric, practice, fileRule, passScore, minutes, tracks, stages }
+  const { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages } = toTaskView(task)
+  return { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages }
 }
 
 /**
@@ -279,6 +281,8 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
       rubric: z.array(z.string().max(300)).max(10).optional(),
       practice: z.enum(PRACTICE_KINDS).optional(),
       fileRule: z.enum(FILE_RULES).optional(),
+      handIn: z.enum(HAND_INS).optional(),
+      mustPass: z.boolean().optional(),
       passScore: z.number().int().min(0).max(100).optional(),
       minutes: z.number().int().min(1).max(600).nullable().optional(),
       tracks: z.array(z.enum(TRACK_KEYS)).optional(),
@@ -300,6 +304,8 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
     rubric: body.rubric,
     practice: body.practice,
     fileRule: body.fileRule,
+    handIn: body.handIn,
+    mustPass: body.mustPass,
     passScore: body.passScore,
     minutes: body.minutes,
     tracks: body.tracks,

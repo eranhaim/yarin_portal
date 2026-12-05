@@ -1,10 +1,11 @@
 import type { WorksheetResponseDoc } from '../models/Game.ts'
-import { DEFAULT_PASS_SCORE } from '../models/Plan.ts'
+import { DEFAULT_PASS_SCORE, type HandIn } from '../models/Plan.ts'
 
 // The path of one task: learn -> check understanding -> do the work -> hand it in -> get feedback -> improve.
 // A task with its own Word file (the lessons) is done in that file: download, fill in, upload (since 2026-12-01).
 // A task with a worksheet but no Word file of its own (the personal-route tasks) is answered on the in-app work
 // screen. The worksheet of a file task only tells the examiner what the file should answer.
+// Camera tasks (since 2026-12-06) are handed in as a video, or as the worksheet and a video (see HAND_INS).
 // The server decides what is done and which step is next, so every screen shows the same single action.
 
 export type StepKey = 'watch' | 'quiz' | 'practice' | 'files' | 'check'
@@ -31,6 +32,8 @@ export type FlowTask = {
   rubric: string[]
   practice: string
   fileRule: string
+  handIn?: string | null
+  mustPass?: boolean | null
   passScore: number
   minutes: number | null
 }
@@ -41,7 +44,12 @@ export type TaskFacts = {
   watched: Set<string>
   quizBest: { best: number; total: number } | null
   response: WorksheetResponseDoc | null
+  /** Files the customer handed in for the task. */
   files: number
+  /** Videos and recordings among them. */
+  videoFiles: number
+  /** When the newest of them was handed in. */
+  newestFileAt: Date | null
   diagnosisDone: boolean
   /** The task has its own Word file to fill in (then the work is handed in as that file). */
   sheet: boolean
@@ -61,6 +69,27 @@ const LABELS: Record<StepKey, string> = {
   check: 'מקבלים פידבק ומשפרים',
 }
 
+const FILES_LABEL: Record<HandIn, string> = { file: 'ממלאים ומגישים', video: 'מצלמים ומגישים', both: 'ממלאים, מצלמים ומגישים' }
+
+export const handInOf = (task: { handIn?: string | null }): HandIn => (task.handIn === 'video' || task.handIn === 'both' ? task.handIn : 'file')
+
+/**
+ * How the work of a task is done:
+ *   diagnosis  the opening questionnaire
+ *   form       the in-app work screen (a worksheet without a Word file of its own); files are attachments
+ *   files      handed in as files: the filled Word file, a video, or both; every new upload makes a new version
+ *   none       no work to hand in
+ */
+export type WorkMode = 'diagnosis' | 'form' | 'files' | 'none'
+
+export function workModeOf(task: Pick<FlowTask, 'practice' | 'worksheet' | 'fileRule' | 'handIn'>, sheet: boolean): WorkMode {
+  if (task.practice === 'diagnosis') return 'diagnosis'
+  const handIn = handInOf(task)
+  if (task.worksheet && !sheet && handIn !== 'video') return 'form'
+  if (task.worksheet || task.fileRule === 'required' || handIn !== 'file') return 'files'
+  return 'none'
+}
+
 export const passScoreOf = (task: { passScore?: number | null }) => task.passScore ?? DEFAULT_PASS_SCORE
 
 export function finalScoreOf(response: { review?: { score?: number | null; finalScore?: number | null } | null } | null): number | null {
@@ -72,17 +101,25 @@ export function finalScoreOf(response: { review?: { score?: number | null; final
 /** The newest version of the work (1 = the first one the customer handed in). 0 = nothing handed in. */
 export const versionOf = (response: WorksheetResponseDoc | null) => response?.attempts.length ?? 0
 
-export function checkStateOf(task: FlowTask, facts: Pick<TaskFacts, 'response' | 'files' | 'examinerOn'>): CheckState {
+/** A file came after the newest version: in work done in files, that is a new version that waits for its check. */
+export function hasNewFiles(response: WorksheetResponseDoc | null, newestFileAt: Date | null): boolean {
+  const last = response?.attempts[response.attempts.length - 1]?.submittedAt
+  return Boolean(last && newestFileAt && newestFileAt.getTime() > last.getTime())
+}
+
+export function checkStateOf(task: FlowTask, facts: Pick<TaskFacts, 'response' | 'files' | 'examinerOn'> & { fresh?: boolean }): CheckState {
   const { response } = facts
   const human = response?.human
+  // A new version was handed in: what was said about the one before does not hold for it.
+  const fresh = facts.fresh ?? false
   const newest = response?.submittedAt?.getTime() ?? 0
   // A decision of Yarin or Oren holds until the customer hands in a newer version.
-  const decided = human?.at ? human.at.getTime() >= newest : false
+  const decided = !fresh && (human?.at ? human.at.getTime() >= newest : false)
   if (human?.status === 'approved') return 'approved'
   if (human?.status === 'returned' && decided) return 'returned'
-  if (response?.acceptedAt) return 'accepted'
+  if (response?.acceptedAt && !fresh) return 'accepted'
   const review = response?.review
-  if (review && (review.attempt ?? 1) >= versionOf(response)) {
+  if (!fresh && review && (review.attempt ?? 1) >= versionOf(response)) {
     const passed = (finalScoreOf(response) ?? 0) >= passScoreOf(task)
     if (review.finishedAt) return passed ? 'passed' : 'fix'
     return passed ? 'defense' : 'fix'
@@ -92,6 +129,8 @@ export function checkStateOf(task: FlowTask, facts: Pick<TaskFacts, 'response' |
 }
 
 const CHECK_DONE: CheckState[] = ['passed', 'approved', 'accepted', 'waiting']
+// A task that must pass closes only on a pass: no moving on, and no waiting without a decision.
+const MUST_PASS_DONE: CheckState[] = ['passed', 'approved']
 
 const CHECK_NOTE: Record<CheckState, string> = {
   none: 'הבוחן עוד לא בדק',
@@ -104,20 +143,36 @@ const CHECK_NOTE: Record<CheckState, string> = {
   waiting: 'נשלח לירין ואורן',
 }
 
+/** What is still missing from work handed in as files, by what the task asks for. */
+function handInState(handIn: HandIn, facts: TaskFacts): { done: boolean; note: string } {
+  const documents = facts.files - facts.videoFiles
+  const video = facts.videoFiles > 0
+  if (handIn === 'video') return { done: video, note: video ? 'הסרטון הוגש' : documents > 0 ? 'חסר סרטון' : '' }
+  if (handIn === 'both') {
+    // A worksheet handed in on the in-app screen (before 2026-12-01) counts as the worksheet.
+    const answers = facts.response?.answers
+    const sheet = documents > 0 || Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)
+    return { done: sheet && video, note: sheet && video ? 'דף העבודה והסרטון הוגשו' : sheet ? 'חסר סרטון' : video ? 'חסר דף העבודה' : '' }
+  }
+  // A worksheet handed in on the in-app screen (before 2026-12-01) still counts as handed in.
+  const handedIn = facts.files > 0 || Boolean(facts.response?.submittedAt)
+  return { done: handedIn, note: facts.files > 0 ? `${facts.files} קבצים` : handedIn ? 'הוגש' : '' }
+}
+
 export function taskFlow(task: FlowTask, facts: TaskFacts) {
   const steps: Omit<Step, 'state'>[] = []
   const done = new Map<StepKey, boolean>()
-  const add = (key: StepKey, isDone: boolean, note: string, minutes: number) => {
-    steps.push({ key, label: LABELS[key], note, minutes })
+  const add = (key: StepKey, isDone: boolean, note: string, minutes: number, label = LABELS[key]) => {
+    steps.push({ key, label, note, minutes })
     done.set(key, isDone)
   }
 
-  const diagnosis = task.practice === 'diagnosis'
-  // The in-app work screen: a worksheet without a Word file of its own.
-  const form = !diagnosis && Boolean(task.worksheet) && !facts.sheet
-  // The work handed in as a file: the filled Word file, or a required file (a video ...).
-  const fileWork = !diagnosis && !form && (Boolean(task.worksheet) || task.fileRule === 'required')
-  const check = checkStateOf(task, facts)
+  const handIn = handInOf(task)
+  const mode = workModeOf(task, facts.sheet)
+  // In work done in files, a newer upload is a new version; on the in-app screen, handing in makes the version.
+  const fresh = mode === 'files' && hasNewFiles(facts.response, facts.newestFileAt)
+  const check = checkStateOf(task, { ...facts, fresh })
+  const filming = handIn === 'file' ? 0 : 20
 
   if (facts.videos.length > 0) {
     const left = facts.videos.filter((v) => !facts.watched.has(v.id))
@@ -129,20 +184,24 @@ export function taskFlow(task: FlowTask, facts: TaskFacts) {
     const passed = Boolean(best && best.total > 0 && best.best / best.total >= QUIZ_PASS)
     add('quiz', passed, best ? `${best.best}/${best.total}` : '', Math.max(2, task.quiz.questions.length))
   }
-  if (diagnosis) add('practice', facts.diagnosisDone, facts.diagnosisDone ? 'הוגש' : '', task.minutes ?? 20)
-  if (form) {
+  if (mode === 'diagnosis') add('practice', facts.diagnosisDone, facts.diagnosisDone ? 'הוגש' : '', task.minutes ?? 20)
+  if (mode === 'form') {
     const submitted = Boolean(facts.response?.submittedAt)
     add('practice', submitted, submitted ? 'הוגש' : '', task.minutes ?? 20)
-    if (task.fileRule === 'required') add('files', facts.files > 0, facts.files > 0 ? `${facts.files} קבצים` : '', 10)
+    if (handIn === 'both') {
+      const video = facts.videoFiles > 0
+      add('files', video, video ? 'הסרטון הוגש' : '', filming, FILES_LABEL.video)
+    } else if (task.fileRule === 'required') {
+      add('files', facts.files > 0, facts.files > 0 ? `${facts.files} קבצים` : '', 10, 'מגישים קובץ')
+    }
   }
-  if (fileWork) {
-    // A worksheet handed in on the in-app screen (before 2026-12-01) still counts as handed in.
-    const handedIn = facts.files > 0 || Boolean(facts.response?.submittedAt)
-    add('files', handedIn, facts.files > 0 ? `${facts.files} קבצים` : handedIn ? 'הוגש' : '', task.worksheet ? (task.minutes ?? 20) : 10)
+  if (mode === 'files') {
+    const state = handInState(handIn, facts)
+    add('files', state.done, state.note, (task.worksheet ? (task.minutes ?? 20) : 10) + filming, FILES_LABEL[handIn])
   }
   // The examiner reads the worksheet or the files, against the criteria.
-  if (form || (fileWork && (task.worksheet || task.rubric.length > 0))) {
-    add('check', CHECK_DONE.includes(check), check === 'none' ? '' : CHECK_NOTE[check], 6)
+  if (mode === 'form' || (mode === 'files' && (task.worksheet || task.rubric.length > 0))) {
+    add('check', (task.mustPass ? MUST_PASS_DONE : CHECK_DONE).includes(check), check === 'none' ? (fresh ? 'גרסה חדשה מחכה לבדיקה' : '') : CHECK_NOTE[check], 6)
   }
 
   const currentIndex = steps.findIndex((s) => !done.get(s.key))
@@ -159,6 +218,10 @@ export function taskFlow(task: FlowTask, facts: TaskFacts) {
     /** A task without steps (no video, worksheet or quiz): the customer marks it as done. */
     manual: view.length === 0,
     check,
+    /** A newer upload (a new version) waits for its check. */
+    fresh,
+    mode,
+    handIn,
     minutesLeft: view.filter((s) => s.state !== 'done').reduce((sum, s) => sum + s.minutes, 0),
   }
 }
@@ -198,16 +261,36 @@ const WHY: Record<StepKey, string> = {
   check: 'הבוחן קורא את העבודה ואומר בדיוק מה חזק ומה לשפר.',
 }
 
+/** The hand-in step says what is handed in. */
+const FILES_FOCUS: Record<HandIn, { cta: string; why: string }> = {
+  file: { cta: CTA.files, why: WHY.files },
+  video: { cta: 'לצילום והגשה', why: 'מצלמים את הסרטון לפי השיעור ומעלים אותו. הבוחן צופה בו ואומר מה לשפר.' },
+  both: { cta: 'למילוי, צילום והגשה', why: 'ממלאים את דף העבודה, מצלמים את הסרטון ומעלים את שניהם. הבוחן בודק את התכנון ואת הביצוע.' },
+}
+const ATTACH_FOCUS = { cta: 'להגשת הקובץ', why: 'מצרפים את הקובץ שהכנתם במשימה, ואז הבוחן בודק.' }
+
 const CHECK_CTA: Partial<Record<CheckState, { cta: string; why: string }>> = {
   fix: { cta: 'לתיקון העבודה', why: 'הבוחן סימן מה לשפר. תיקון אחד טוב, והמשימה עוברת.' },
   defense: { cta: 'לענות לבוחן', why: 'העבודה טובה. נשארו כמה שאלות קצרות לפני הציון הסופי.' },
   returned: { cta: 'לתיקון העבודה', why: 'ירין ואורן החזירו את העבודה עם הערות.' },
 }
+const FRESH_CTA = { cta: 'לבדיקה של הגרסה החדשה', why: 'העליתם גרסה חדשה. הבוחן בודק אותה ואומר מה השתפר.' }
 
 export function focusFor(task: { title: string; id: string; flow: TaskFlow; practice: string }, chapterId: string): Focus {
   const { flow } = task
   const step = flow.current
-  const special = step === 'check' ? CHECK_CTA[flow.check] : undefined
+  const special =
+    step === 'check'
+      ? flow.fresh && flow.check === 'none'
+        ? FRESH_CTA
+        : CHECK_CTA[flow.check]
+      : step === 'files'
+        ? flow.mode === 'form'
+          ? flow.handIn === 'both'
+            ? FILES_FOCUS.video
+            : ATTACH_FOCUS
+          : FILES_FOCUS[flow.handIn]
+        : undefined
   const isDiagnosis = step === 'practice' && task.practice === 'diagnosis'
   return {
     kind: 'task',

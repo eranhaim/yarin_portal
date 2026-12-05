@@ -15,6 +15,11 @@ export const COACH_META: Record<CoachPersona, { icon: IconName; color: string; t
 
 export const STEP_ICON: Record<StepKey, IconName> = { watch: 'video', quiz: 'bulb', practice: 'edit', files: 'upload', check: 'sparkles' }
 
+const MEDIA_EXTENSION = /\.(mp4|mov|m4v|webm|mkv|mp3|m4a|wav|ogg|oga|opus|aac|amr|3gp|flac|wma|caf|aiff)$/i
+/** A video or a recording (the server decides the same way): anything else handed in is a document. */
+export const isMediaUpload = (file: { fileName: string; contentType: string }) =>
+  file.contentType.startsWith('video/') || file.contentType.startsWith('audio/') || MEDIA_EXTENSION.test(file.fileName)
+
 /** The ladder of monthly income up to "the boss" (the business metric; mirrors the server). */
 export const RANKS = [
   { label: 'טירון', min: 0 },

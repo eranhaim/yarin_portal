@@ -82,6 +82,8 @@ function contentOf(plan: Plan, taskId: string): TaskContent {
     rubric: task?.rubric ?? [],
     practice: task?.practice ?? 'worksheet',
     fileRule: task?.fileRule ?? 'optional',
+    handIn: task?.handIn ?? 'file',
+    mustPass: task?.mustPass ?? false,
     passScore: task?.passScore ?? 70,
     minutes: task?.minutes ?? null,
     tracks: task?.tracks ?? [],

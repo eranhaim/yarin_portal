@@ -70,6 +70,10 @@ export type PlanTask = {
   rubric?: string[]
   practice?: 'worksheet' | 'diagnosis'
   fileRule?: 'none' | 'optional' | 'required'
+  /** What the work is handed in as: the filled worksheet, a video, or both. */
+  handIn?: HandIn
+  /** The task closes only when the work passes the check (no "move on"). */
+  mustPass?: boolean
   passScore?: number
   minutes?: number | null
   /** Who the task is for; empty = everyone. */
@@ -148,6 +152,7 @@ export type SubmissionSummary = { unread: number; byCustomer: Record<string, num
 export type StepKey = 'watch' | 'quiz' | 'practice' | 'files' | 'check'
 export type Step = { key: StepKey; label: string; state: 'done' | 'current' | 'todo'; note: string; minutes: number }
 export type CheckState = 'none' | 'fix' | 'defense' | 'passed' | 'returned' | 'approved' | 'accepted' | 'waiting'
+export type HandIn = 'file' | 'video' | 'both'
 export type TaskFlow = {
   steps: Step[]
   current: StepKey | null
@@ -156,6 +161,11 @@ export type TaskFlow = {
   /** A task without steps: the customer marks it as done. */
   manual: boolean
   check: CheckState
+  /** A newer upload (a new version) waits for its check. */
+  fresh: boolean
+  /** How the work is done: the opening diagnosis, the in-app work screen, files, or nothing to hand in. */
+  mode: 'diagnosis' | 'form' | 'files' | 'none'
+  handIn: HandIn
   minutesLeft: number
 }
 
@@ -463,6 +473,8 @@ export type TaskContent = {
   rubric: string[]
   practice: 'worksheet' | 'diagnosis'
   fileRule: 'none' | 'optional' | 'required'
+  handIn: HandIn
+  mustPass: boolean
   passScore: number
   minutes: number | null
   tracks: TrackKey[]

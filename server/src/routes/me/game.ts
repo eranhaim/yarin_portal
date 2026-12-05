@@ -3,19 +3,20 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { AiError, aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
-import { readFiles } from '../../ai/files.ts'
+import { readFiles, type WorkFile } from '../../ai/files.ts'
 import { methodOfTask } from '../../ai/knowledge.ts'
 import { settleScore, verdictFor } from '../../ai/prompts.ts'
 import { defendWork, reviewWork } from '../../ai/sessions.ts'
 import { answersAsText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
-import { passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf } from '../../game/flow.ts'
+import { handInOf, passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf, workModeOf } from '../../game/flow.ts'
 import { XP } from '../../game/rules.ts'
+import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { Lead, QuizAttempt, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
 import type { TaskView } from '../../models/Plan.ts'
-import { Submission } from '../../models/Submission.ts'
+import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
 import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask } from './shared.ts'
@@ -132,13 +133,14 @@ gameRouter.post('/tasks/:taskId/worksheet/submit', async (req, res) => {
     return
   }
   const response = await saveAnswers(customer._id, plan._id, task.id, body.answers)
+  const work = splitWork(files, versionTimes(response))
   response.submittedAt = new Date()
   response.acceptedAt = null
   response.seenAt = null
   response.attempts.push({
     number: versionOf(response) + 1,
     answers: body.answers,
-    files: files.map((f) => f.fileName),
+    files: [...work.kept, ...work.fresh].map((f) => f.fileName),
     submittedAt: new Date(),
     score: null,
     summary: '',
@@ -152,6 +154,11 @@ gameRouter.post('/tasks/:taskId/worksheet/submit', async (req, res) => {
 })
 
 // ---------- The AI examiner ("הבוחן") ----------
+
+/** When the versions of the work were made, oldest first. */
+const versionTimes = (response: WorksheetResponseDoc) => response.attempts.flatMap((a) => (a.submittedAt ? [a.submittedAt] : []))
+
+const workFile = (f: SubmissionDoc, tag = ''): WorkFile => ({ name: f.fileName, contentType: f.contentType, size: f.size, key: f.key, note: f.note, tag })
 
 const reviewPoints = (score: number) => Math.round((Math.max(0, Math.min(100, score)) / 100) * XP.reviewMax)
 
@@ -168,8 +175,16 @@ const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === '
 const workText = (task: TaskView, answers: unknown) => {
   if (!task.worksheet) return '(this task has no worksheet; judge the files)'
   if (hasAnswers(answers)) return answersAsText(task.worksheet as Worksheet, answers as WorksheetAnswers)
-  return `(The participant filled in the task's worksheet file and handed it in; the work is in the files below. The worksheet asks:)\n${worksheetGuide(task.worksheet as Worksheet)}`
+  const guide = worksheetGuide(task.worksheet as Worksheet)
+  const handIn = handInOf(task)
+  if (handIn === 'video') return `(A camera task: the work is the video in the files below. The worksheet only helps them prepare, so it is not scored; if they handed it in too, read it only to understand what they meant to say. It asks:)\n${guide}`
+  if (handIn === 'both') return `(The participant filled in the task's worksheet file (the plan) and filmed a video (the execution); both are in the files below. The worksheet asks:)\n${guide}`
+  return `(The participant filled in the task's worksheet file and handed it in; the work is in the files below. The worksheet asks:)\n${guide}`
 }
+
+/** The work as the examiner's defense reads it: the answers, or the text of the handed-in files. */
+const defenseText = (task: TaskView, response: WorksheetResponseDoc) =>
+  !hasAnswers(response.answers) && response.fileText ? `(The text of the files they handed in:)\n${response.fileText}` : workText(task, response.answers)
 
 /** The text of the handed-in files, kept for the business file (what the coaches and Adi know). */
 function textOf(content: { type: string; text?: string }[]): string {
@@ -191,13 +206,27 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   const files = await Submission.find({ customerId: customer._id, taskId, status: 'ready' }).sort({ createdAt: 1 })
   const attempt = doc.attempts[doc.attempts.length - 1]!
   const before = doc.attempts.length > 1 ? doc.attempts[doc.attempts.length - 2]! : null
+  // The examiner checks this version: the files handed in for it, and earlier parts that it did not replace.
+  // Older files that newer ones replace stay out, so it never checks the old version again.
+  const earlier = versionTimes(doc).slice(0, -1)
+  const work = splitWork(files, earlier)
+  const handIn = handInOf(task)
   const [read, method, business] = await Promise.all([
-    readFiles(files.map((f) => ({ name: f.fileName, contentType: f.contentType, size: f.size, key: f.key, note: f.note }))),
+    readFiles(
+      [
+        ...work.kept.map((f) => workFile(f, 'handed in with an earlier version and not replaced, so still part of this work')),
+        ...work.fresh.map((f) => workFile(f, earlier.length ? 'new in this version' : '')),
+      ],
+      { camera: handIn !== 'file' },
+    ),
     methodOfTask(task.id),
     businessFile(customer, { plan, skipTaskId: task.id }),
   ])
   const review = await reviewWork({
     task: { title: task.title, description: task.description, rubric: task.rubric },
+    handIn,
+    passScore: passScoreOf(task),
+    replaced: work.replaced.map((f) => f.fileName),
     method,
     business,
     worksheet: workText(task, attempt.answers),
@@ -257,6 +286,17 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     res.status(409).json({ error: 'הגישו קודם את העבודה (הקובץ שמילאתם, או מסך העבודה), ואז הבוחן יבדוק.' })
     return
   }
+  const mode = workModeOf(task, await hasOwnSheet(task.id))
+  const handIn = handInOf(task)
+  const videos = files.filter(isMediaFile).length
+  if (handIn !== 'file' && videos === 0) {
+    res.status(409).json({ error: 'העלו קודם את הסרטון, ואז הבוחן יצפה בו.' })
+    return
+  }
+  if (mode === 'files' && handIn === 'both' && files.length === videos && !hasAnswers(response?.answers)) {
+    res.status(409).json({ error: 'העלו גם את דף העבודה שמילאתם. בשיעור הזה הבוחן בודק גם את התכנון וגם את הסרטון.' })
+    return
+  }
   // A second press (or a second tab) joins the check that already runs.
   if (isReviewing(response)) {
     res.status(202).json(await withPlan(customer, plan, response))
@@ -267,12 +307,13 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     await useAiQuota(customer._id)
     const doc =
       response ?? (await WorksheetResponse.create({ customerId: customer._id, planId: plan._id, taskId: task.id, answers: {} }))
-    // Work done in the Word file: a file uploaded after the last checked version makes a new version, so the customer
-    // sees the work improve. (On the in-app screen, handing in makes the version.)
+    // Work done in files: a file uploaded after the last version makes a new version, so the customer sees the work
+    // improve. (On the in-app screen, handing in makes the version.)
     const last = doc.attempts[doc.attempts.length - 1]
-    const newer = Boolean(task.worksheet) && (await hasOwnSheet(task.id)) && files.some((f) => !last?.submittedAt || f.createdAt > last.submittedAt)
+    const newer = mode === 'files' && files.some((f) => !last?.submittedAt || f.createdAt > last.submittedAt)
     if (versionOf(doc) === 0 || newer) {
-      doc.attempts.push({ number: versionOf(doc) + 1, answers: {}, files: files.map((f) => f.fileName), submittedAt: new Date(), score: null, summary: '' })
+      const work = splitWork(files, versionTimes(doc))
+      doc.attempts.push({ number: versionOf(doc) + 1, answers: {}, files: [...work.kept, ...work.fresh].map((f) => f.fileName), submittedAt: new Date(), score: null, summary: '' })
       if (doc.attempts.length > 12) doc.attempts.splice(1, 1)
       doc.submittedAt = new Date()
       doc.acceptedAt = null
@@ -327,7 +368,7 @@ gameRouter.post('/tasks/:taskId/review/reply', async (req, res) => {
       score: first.score ?? 0,
       summary: first.summary ?? '',
       improvements: first.improvements ?? [],
-      worksheet: workText(task, response.answers),
+      worksheet: defenseText(task, response),
       chat: response.chat.map((t) => ({ role: t.role as 'user' | 'assistant', text: t.text })),
       message: body.message,
     })
@@ -359,6 +400,10 @@ gameRouter.post('/tasks/:taskId/move-on', async (req, res) => {
   const customer = customerOf(res)
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
+  if (found.task.mustPass) {
+    res.status(409).json({ error: 'במשימה הזו ממשיכים אחרי שהעבודה עוברת את הבדיקה. אפשר לבקש מירין ואורן להסתכל עליה.' })
+    return
+  }
   const response = await findResponse(customer, found.task.id)
   const tries = response?.attempts.filter((a) => a.score !== null && a.score !== undefined).length ?? 0
   if (!response || tries < TRIES_BEFORE_MOVING_ON) {

@@ -13,6 +13,7 @@ import {
   type ClientCard,
 } from './coaches.ts'
 import { REVIEW_REPLY_SYSTEM, REVIEW_SYSTEM, reviewReplySchema, reviewSchema } from './prompts.ts'
+import { DEFAULT_PASS_SCORE, type HandIn } from '../models/Plan.ts'
 
 // The calls behind the examiner and the coaches. The routes and the lab's tests use the same functions,
 // so a test checks exactly what a customer gets.
@@ -21,6 +22,11 @@ import { REVIEW_REPLY_SYSTEM, REVIEW_SYSTEM, reviewReplySchema, reviewSchema } f
 
 export type ReviewInput = {
   task: { title: string; description: string; rubric: string[] }
+  /** What the work is handed in as: the worksheet, a video, or both (see HAND_INS). */
+  handIn?: HandIn
+  passScore?: number
+  /** Names of older files that the files of this version replace (they are not given to the examiner). */
+  replaced?: string[]
   /** What the lesson teaches (Yarin and Oren's method). */
   method: string
   business: string
@@ -29,8 +35,22 @@ export type ReviewInput = {
   previous: { number: number; score: number | null; improvements: string[]; worksheet: string } | null
 }
 
+/** What the examiner checks in camera tasks (Yarin, 2026-12-06): the skill on camera, not only that a file came. */
+function handInFocus(handIn: HandIn, pass: number): string {
+  if (handIn === 'video') {
+    return `# What is checked in this task
+A camera task. The video is the work, and the score is about the video only: can they speak to the camera and get the message across clearly and naturally. Judge it from the frames, the transcript and the measurements: the first seconds (do they start at once, with a hook, or with silence and "hi everyone"), one clear message, everyday words and not formal or read-out sentences, eyes to the lens, a face and energy that fit the message, fluency (silences, filler words, pace), light, sound and frame. You do not hear the voice, so do not judge its tone; when a measurement shows a problem (a late first word, long silences, a very fast or slow pace, weak or noisy sound), name it with its number. The worksheet only helps them prepare: no score and no improvement about it. When no video was handed in, nothing was handed in, and every criterion is missing.`
+  }
+  if (handIn === 'both') {
+    return `# What is checked in this task
+Two parts, and both are scored: the plan (the filled worksheet: what they understood and planned) and the execution (the video: how the plan came out on camera). Check that the video carries out the plan. In the summary, say one thing about each part, and in each improvement, say which part it is about. A part that is missing or weak keeps the score under ${pass}, even when the other part is very good.`
+  }
+  return ''
+}
+
 export function reviewWork(input: ReviewInput) {
   const { task } = input
+  const replaced = input.replaced ?? []
   const system: SystemPart[] = [{ text: REVIEW_SYSTEM }]
   if (input.method) system.push({ text: `What the lesson of this task teaches:\n${input.method}`, cache: true })
   const text = [
@@ -40,7 +60,9 @@ export function reviewWork(input: ReviewInput) {
     input.previous
       ? `# The previous version (number ${input.previous.number}, score ${input.previous.score ?? 'none'})\nYou asked them to: ${input.previous.improvements.join(' | ') || '(nothing)'}\n<previous_work>\n${input.previous.worksheet.slice(0, 8000)}\n</previous_work>`
       : '',
+    handInFocus(input.handIn ?? 'file', input.passScore ?? DEFAULT_PASS_SCORE),
     `# The work to check\n<work>\n${input.worksheet || '(no worksheet)'}\n</work>`,
+    replaced.length ? `Older versions that the files below replace (you do not get them; do not judge them): ${replaced.join(', ')}` : '',
     input.files.length ? '# The files they handed in' : '# Files: none',
   ]
     .filter(Boolean)

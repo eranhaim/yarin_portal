@@ -947,3 +947,86 @@
     animation: none;
   }
 }
+
+/* ---------- What the hand-in asks for (worksheet, video or both) ---------- */
+
+.handin__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.handin__parts li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  min-width: 200px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong, var(--line-c));
+  border-radius: 14px;
+}
+
+.handin__parts li small {
+  grid-column: 2;
+  color: var(--text-muted);
+}
+
+.handin__parts li.is-done {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  background: var(--success-bg);
+}
+
+.handin__mark {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line-strong, var(--line-c));
+  border-radius: 50%;
+}
+
+.is-done .handin__mark {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+.handin__prep {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-c);
+}
+
+.handin__prep p,
+.handin__must {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.check__start .check__fresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.check__must {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
