@@ -2,10 +2,21 @@ import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mong
 
 // "עדי": Yarin and Oren's digital customer success manager on WhatsApp. She writes to each participant three times
 // a week, answers their messages, remembers what they said and committed to, tells Yarin and Oren when something
-// needs them, gives each participant a status (green, yellow, red) and writes a weekly report.
+// needs them, gives each participant a status and writes a weekly report.
 
-export const ADI_LEVELS = ['green', 'yellow', 'red'] as const
+/**
+ * Yarin's four statuses (2026-12-06), set by what the participant really does:
+ *   green   מתקדם          executes, answers and moves toward the goals
+ *   yellow  תקוע           takes part, but the work does not move (unclear, a professional or mental block)
+ *   orange  מתרחק          the contact fades: answers late or not at all, little activity in the system
+ *   red     בסיכון עזיבה   dissatisfied, speaks about leaving or money back, gone for long, or in a crisis
+ */
+export const ADI_LEVELS = ['green', 'yellow', 'orange', 'red'] as const
 export type AdiLevel = (typeof ADI_LEVELS)[number]
+
+/** Why a task is not done (Yarin: find out, and help by the reason). */
+export const BLOCK_REASONS = ['understanding', 'time', 'ability', 'motivation', 'other'] as const
+export type BlockReason = (typeof BLOCK_REASONS)[number]
 
 /** Numbers that the participant reports during a week, for the weekly report. */
 const weekSchema = new Schema(
@@ -55,6 +66,22 @@ const adiThreadSchema = new Schema(
     replyTries: { type: Number, default: 0 },
     /** An admin stopped Adi for this participant (she still records their messages). */
     paused: { type: Boolean, default: false },
+    /** The next meeting with Yarin or Oren (set by them; Adi prepares the participant the day before). */
+    nextMeetingAt: { type: Date, default: null },
+    nextMeetingWith: { type: String, enum: ['', 'yarin', 'oren', 'both'], default: '' },
+    /** Tasks that do not move, and why (what Adi found out in the conversation). */
+    blocks: {
+      type: [
+        new Schema({
+          task: { type: String, maxlength: 300 },
+          reason: { type: String, enum: BLOCK_REASONS, default: 'other' },
+          detail: { type: String, default: '', maxlength: 500 },
+          at: Date,
+          resolvedAt: { type: Date, default: null },
+        }),
+      ],
+      default: [],
+    },
     /** The last time each kind of nudge went out. */
     nudgedAt: { type: Schema.Types.Mixed, default: {} },
   },
@@ -77,6 +104,8 @@ export const ADI_MESSAGE_KINDS = [
   'noTasks',
   'noReply',
   'followUp',
+  'prep',
+  'overdue',
 ] as const
 export type AdiMessageKind = (typeof ADI_MESSAGE_KINDS)[number]
 
@@ -103,7 +132,7 @@ adiMessageSchema.index({ waId: 1 }, { sparse: true })
 export type AdiMessageDoc = HydratedDocument<InferSchemaType<typeof adiMessageSchema>>
 export const AdiMessage = model('AdiMessage', adiMessageSchema)
 
-export const ADI_TICKET_KINDS = ['help', 'question', 'negative', 'urgent', 'win', 'leave', 'technical'] as const
+export const ADI_TICKET_KINDS = ['help', 'question', 'negative', 'urgent', 'win', 'leave', 'technical', 'payment'] as const
 export type AdiTicketKind = (typeof ADI_TICKET_KINDS)[number]
 export const ADI_OWNERS = ['yarin', 'oren', 'both'] as const
 export type AdiOwner = (typeof ADI_OWNERS)[number]
@@ -134,6 +163,39 @@ adiTicketSchema.index({ customerId: 1, createdAt: -1 })
 
 export type AdiTicketDoc = HydratedDocument<InferSchemaType<typeof adiTicketSchema>>
 export const AdiTicket = model('AdiTicket', adiTicketSchema)
+
+// A meeting summary that Yarin or Oren write after a meeting (Yarin's six fields, 2026-12-06). Adi works from it:
+// she follows the tasks, does not ask what it already answers, and prepares the participant for the next meeting.
+const adiMeetingSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    /** When the meeting took place. */
+    at: { type: Date, required: true },
+    with: { type: String, enum: ['yarin', 'oren', 'both'], default: 'yarin' },
+    /** על מה עבדנו */
+    workedOn: { type: String, default: '', maxlength: 3000 },
+    /** הבעיה המרכזית */
+    problem: { type: String, default: '', maxlength: 2000 },
+    /** המשימות שקיבל, each with its own state. */
+    tasks: {
+      type: [new Schema({ text: { type: String, maxlength: 400 }, doneAt: { type: Date, default: null }, checkedAt: { type: Date, default: null } })],
+      default: [],
+    },
+    /** תאריך יעד for the tasks. */
+    due: { type: Date, default: null },
+    /** המטרה עד הפגישה הבאה */
+    goal: { type: String, default: '', maxlength: 2000 },
+    /** דגשים אישיים ומנטליים */
+    personal: { type: String, default: '', maxlength: 2000 },
+    /** Who wrote it. */
+    by: { type: String, default: '', maxlength: 120 },
+  },
+  { timestamps: true },
+)
+adiMeetingSchema.index({ customerId: 1, at: -1 })
+
+export type AdiMeetingDoc = HydratedDocument<InferSchemaType<typeof adiMeetingSchema>>
+export const AdiMeeting = model('AdiMeeting', adiMeetingSchema)
 
 // The weekly report about one participant, for Yarin and Oren (Yarin's "דוח התקדמות שבועי").
 const adiReportSchema = new Schema(

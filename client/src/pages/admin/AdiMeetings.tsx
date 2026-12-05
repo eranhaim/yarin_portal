@@ -1,0 +1,344 @@
+import { useState, type FormEvent } from 'react'
+import { Icon } from '../../components/Icon'
+import { api, errorMessage } from '../../lib/api'
+import { formatDate, formatDateTime, israelDay, israelInput } from '../../lib/format'
+import type { AdiCustomerView, AdiMeeting, AdiOwner } from '../../lib/types'
+import { BLOCK_REASON, WITH } from './adiParts'
+
+// The meetings with Yarin and Oren in the customer's card: the next meeting, and a summary after each meeting
+// (Yarin's six fields). Adi works from them: she follows the tasks, does not ask what a summary already answers,
+// and prepares the participant the day before the next meeting.
+
+type Props = { customerId: string; data: AdiCustomerView; onChange: () => Promise<void> }
+
+export function AdiMeetings({ customerId, data, onChange }: Props) {
+  const [editing, setEditing] = useState<AdiMeeting | 'new' | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const thread = data.thread
+  // The server sends only a meeting that did not pass yet.
+  const upcoming = thread?.nextMeetingAt ?? null
+
+  const run = async (key: string, task: () => Promise<unknown>) => {
+    setBusy(key)
+    setError(null)
+    try {
+      await task()
+      await onChange()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="adi-meetings">
+      <div className="adi-meetings__head">
+        <h3 className="adi-panel__sub">פגישות וסיכומים</h3>
+        {editing === null && (
+          <button type="button" className="btn btn--sm btn--primary" onClick={() => setEditing('new')}>
+            <Icon name="plus" size={15} /> סיכום פגישה חדש
+          </button>
+        )}
+      </div>
+
+      <NextMeeting at={upcoming} who={thread?.nextMeetingWith || 'both'} busy={busy !== null} onSave={(body) => run('next', () => api(`/admin/adi/customers/${customerId}`, { method: 'PATCH', body: { nextMeeting: body } }))} />
+
+      {error && <div className="alert alert--error">{error}</div>}
+
+      {editing !== null && (
+        <MeetingForm
+          customerId={customerId}
+          meeting={editing === 'new' ? null : editing}
+          onCancel={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null)
+            await onChange()
+          }}
+        />
+      )}
+
+      {data.meetings.length === 0 && editing === null ? (
+        <p className="empty-note">עוד אין סיכומי פגישות. אחרי כל פגישה כתבו סיכום קצר: עדי עובדת לפיו ולא שואלת את הלקוח מה שכבר כתוב בו.</p>
+      ) : (
+        <ul className="adi-meetings__list">
+          {data.meetings.map((m) => (
+            <li key={m.id} className="adi-meeting">
+              <header className="adi-meeting__head">
+                <b>
+                  פגישה עם {WITH[m.with]} · {formatDate(m.at)}
+                </b>
+                {m.by && <small>כתב/ה: {m.by}</small>}
+                <span className="adi-meeting__actions">
+                  <button type="button" className="icon-btn" title="עריכה" aria-label="עריכת הסיכום" onClick={() => setEditing(m)} disabled={busy !== null}>
+                    <Icon name="edit" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title="מחיקה"
+                    aria-label="מחיקת הסיכום"
+                    disabled={busy !== null}
+                    onClick={() => window.confirm('למחוק את סיכום הפגישה?') && void run(`del-${m.id}`, () => api(`/admin/adi/meetings/${m.id}`, { method: 'DELETE' }))}
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </span>
+              </header>
+              <dl className="adi-meeting__fields">
+                {m.workedOn && <Field label="על מה עבדנו" text={m.workedOn} />}
+                {m.problem && <Field label="הבעיה המרכזית" text={m.problem} />}
+                {m.goal && <Field label="המטרה עד הפגישה הבאה" text={m.goal} />}
+                {m.personal && <Field label="דגשים אישיים ומנטליים" text={m.personal} />}
+              </dl>
+              {m.tasks.length > 0 && (
+                <div className="adi-meeting__tasks">
+                  <b>המשימות שקיבל{m.due ? ` · עד ${formatDate(m.due)}` : ''}</b>
+                  <ul>
+                    {m.tasks.map((t) => (
+                      <li key={t.id} className={t.doneAt ? 'is-done' : ''}>
+                        <label className="toggle">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(t.doneAt)}
+                            disabled={busy !== null}
+                            onChange={(e) => void run(`task-${t.id}`, () => api(`/admin/adi/meetings/${m.id}/tasks/${t.id}`, { method: 'PATCH', body: { done: e.target.checked } }))}
+                          />
+                          <span>
+                            {t.text}
+                            {t.doneAt ? <small>בוצע {formatDate(t.doneAt)}</small> : t.checkedAt ? <small>עדי בדקה איתו {formatDate(t.checkedAt)}</small> : null}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function Field({ label, text }: { label: string; text: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{text}</dd>
+    </div>
+  )
+}
+
+/** The next meeting: Adi tells the participant its time when asked, and prepares them the day before. */
+function NextMeeting({ at, who, busy, onSave }: { at: string | null; who: AdiOwner; busy: boolean; onSave: (body: { at: string; with: AdiOwner } | null) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState(israelInput(at))
+  const [person, setPerson] = useState<AdiOwner>(who)
+
+  if (!open) {
+    return (
+      <div className="adi-next">
+        <Icon name="clock" size={16} />
+        <span>{at ? `הפגישה הבאה: ${formatDateTime(at)} עם ${WITH[who]}` : 'לא נקבעה פגישה הבאה'}</span>
+        <button type="button" className="adm-link-btn" onClick={() => (setValue(israelInput(at)), setPerson(who), setOpen(true))} disabled={busy}>
+          {at ? 'שינוי' : 'קביעה'}
+        </button>
+        {at && (
+          <button type="button" className="adm-link-btn" onClick={() => void onSave(null)} disabled={busy}>
+            ביטול
+          </button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <form
+      className="adi-next adi-next--edit"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (value) void onSave({ at: value, with: person }).then(() => setOpen(false))
+      }}
+    >
+      <label className="field">
+        <span className="field__label">מועד (שעון ישראל)</span>
+        <input className="input ltr" type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} required />
+      </label>
+      <label className="field">
+        <span className="field__label">עם</span>
+        <select className="select" value={person} onChange={(e) => setPerson(e.target.value as AdiOwner)}>
+          {(['yarin', 'oren', 'both'] as const).map((k) => (
+            <option key={k} value={k}>
+              {WITH[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="btn btn--sm btn--primary" disabled={busy || !value}>
+        <Icon name="check" size={15} /> שמירה
+      </button>
+      <button type="button" className="btn btn--sm btn--ghost" onClick={() => setOpen(false)}>
+        ביטול
+      </button>
+      <p className="adi-hint">יום לפני הפגישה עדי כותבת ללקוח הכנה אישית: מה עשה מאז הפגישה הקודמת, מה פתוח ומה להכין. לפגישה ביום ראשון ההכנה יוצאת ביום שישי בבוקר.</p>
+    </form>
+  )
+}
+
+const today = () => israelDay(new Date().toISOString())
+
+function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: string; meeting: AdiMeeting | null; onCancel: () => void; onSaved: () => Promise<void> }) {
+  const [at, setAt] = useState(meeting ? israelDay(meeting.at) : today())
+  const [person, setPerson] = useState<AdiOwner>(meeting?.with ?? 'yarin')
+  const [workedOn, setWorkedOn] = useState(meeting?.workedOn ?? '')
+  const [problem, setProblem] = useState(meeting?.problem ?? '')
+  const [tasks, setTasks] = useState<{ id?: string; text: string }[]>(meeting?.tasks.length ? meeting.tasks.map((t) => ({ id: t.id, text: t.text })) : [{ text: '' }])
+  const [due, setDue] = useState(meeting?.due ? israelDay(meeting.due) : '')
+  const [goal, setGoal] = useState(meeting?.goal ?? '')
+  const [personal, setPersonal] = useState(meeting?.personal ?? '')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const body = {
+      at,
+      with: person,
+      workedOn,
+      problem,
+      tasks: tasks.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text),
+      due,
+      goal,
+      personal,
+      ...(next ? { nextMeeting: { at: next, with: person } } : {}),
+    }
+    try {
+      if (meeting) await api(`/admin/adi/meetings/${meeting.id}`, { method: 'PUT', body })
+      else await api(`/admin/adi/customers/${customerId}/meetings`, { body })
+      await onSaved()
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="adi-meeting-form" onSubmit={submit}>
+      <h4>{meeting ? 'עריכת סיכום הפגישה' : 'סיכום פגישה'}</h4>
+      <div className="adi-meeting-form__row">
+        <label className="field">
+          <span className="field__label">תאריך הפגישה</span>
+          <input className="input ltr" type="date" value={at} onChange={(e) => setAt(e.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field__label">עם</span>
+          <select className="select" value={person} onChange={(e) => setPerson(e.target.value as AdiOwner)}>
+            {(['yarin', 'oren', 'both'] as const).map((k) => (
+              <option key={k} value={k}>
+                {WITH[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <Text label="על מה עבדנו" value={workedOn} onChange={setWorkedOn} max={3000} />
+      <Text label="הבעיה המרכזית" value={problem} onChange={setProblem} max={2000} />
+      <fieldset className="adi-meeting-form__tasks">
+        <legend className="field__label">המשימות שקיבל</legend>
+        {tasks.map((t, i) => (
+          <div key={t.id ?? `new-${i}`} className="adi-meeting-form__task">
+            <input
+              className="input"
+              value={t.text}
+              maxLength={400}
+              placeholder={`משימה ${i + 1}`}
+              aria-label={`משימה ${i + 1}`}
+              onChange={(e) => setTasks(tasks.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
+            />
+            <button type="button" className="icon-btn" title="הסרה" aria-label={`הסרת משימה ${i + 1}`} onClick={() => setTasks(tasks.length > 1 ? tasks.filter((_, j) => j !== i) : [{ text: '' }])}>
+              <Icon name="x" size={15} />
+            </button>
+          </div>
+        ))}
+        {tasks.length < 15 && (
+          <button type="button" className="adm-link-btn" onClick={() => setTasks([...tasks, { text: '' }])}>
+            <Icon name="plus" size={14} /> עוד משימה
+          </button>
+        )}
+      </fieldset>
+      <div className="adi-meeting-form__row">
+        <label className="field">
+          <span className="field__label">תאריך יעד למשימות</span>
+          <input className="input ltr" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">
+            הפגישה הבאה <small>(ריק = בלי שינוי)</small>
+          </span>
+          <input className="input ltr" type="datetime-local" value={next} onChange={(e) => setNext(e.target.value)} />
+        </label>
+      </div>
+      <Text label="המטרה עד הפגישה הבאה" value={goal} onChange={setGoal} max={2000} />
+      <Text label="דגשים אישיים ומנטליים" hint="עדי משתמשת בזה לטון ולעידוד, ולא מצטטת את זה ללקוח." value={personal} onChange={setPersonal} max={2000} />
+      {error && <div className="alert alert--error">{error}</div>}
+      <div className="adi-meeting-form__actions">
+        <button type="submit" className="btn btn--primary" disabled={busy}>
+          {busy ? <span className="spinner" /> : <Icon name="check" size={16} />} שמירה
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>
+          ביטול
+        </button>
+      </div>
+      <p className="adi-hint">אם יש תאריך יעד והמשימות לא סומנו כבוצעו, יום אחרי התאריך עדי שואלת את הלקוח מה עצר אותו ועוזרת לפי הסיבה.</p>
+    </form>
+  )
+}
+
+function Text({ label, hint, value, onChange, max }: { label: string; hint?: string; value: string; onChange: (v: string) => void; max: number }) {
+  return (
+    <label className="field">
+      <span className="field__label">
+        {label} {hint && <small>{hint}</small>}
+      </span>
+      <textarea className="textarea" rows={2} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+}
+
+/** Tasks that do not move, and why (what Adi found out in the conversation). */
+export function AdiBlocks({ data, onResolve, busy }: { data: AdiCustomerView; onResolve: (id: string) => void; busy: boolean }) {
+  const blocks = (data.thread?.blocks ?? []).filter((b) => !b.resolvedAt)
+  return (
+    <>
+      <h3 className="adi-panel__sub">משימות שלא זזות</h3>
+      {blocks.length === 0 ? (
+        <p className="empty-note">אין.</p>
+      ) : (
+        <ul className="adi-list adi-list--items">
+          {blocks
+            .slice()
+            .reverse()
+            .map((b) => (
+              <li key={b.id}>
+                <span>
+                  {b.task}
+                  <small>
+                    {BLOCK_REASON[b.reason]}
+                    {b.detail ? `: ${b.detail}` : ''} · {formatDate(b.at)}
+                  </small>
+                </span>
+                <button type="button" className="icon-btn" title="זז שוב" aria-label="המשימה זזה שוב" onClick={() => onResolve(b.id)} disabled={busy}>
+                  <Icon name="check" size={15} />
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
+    </>
+  )
+}

@@ -1,5 +1,7 @@
 import { businessFile } from '../ai/businessFile.ts'
 import { env } from '../env.ts'
+import { worksheetGuide, type Worksheet } from '../game/content.ts'
+import type { AdiMeetingDoc, AdiThreadDoc } from '../models/Adi.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, CoachSession, KnowledgeItem, LessonNote, WatchProgress, WorksheetResponse, XpEvent } from '../models/Game.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
@@ -71,17 +73,19 @@ export async function programOverview(plan: PlanDoc | null): Promise<string> {
 - Yarin and Oren see everything in their admin panel, including Adi's reports.`,
   ]
   if (plan) {
-    const notes = new Map((await LessonNote.find({ planId: plan._id }, { taskId: 1, summary: 1 })).map((n) => [n.taskId.toString(), n.summary ?? '']))
+    const notes = new Map((await LessonNote.find({ planId: plan._id }, { taskId: 1, summary: 1, keyPoints: 1 })).map((n) => [n.taskId.toString(), n]))
     const levels = plan.chapters.map((chapter, i) => {
       const lessons = chapter.tasks.map((t) => {
-        const summary = (notes.get(t._id.toString()) ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
+        const note = notes.get(t._id.toString())
+        const points = (note?.keyPoints ?? []).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
+        const summary = [(note?.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 240), points.length ? `Key points: ${points.join(' / ')}` : ''].filter(Boolean).join(' ')
         const handIn = t.handIn === 'video' ? 'a video only' : t.handIn === 'both' ? 'the worksheet and a video' : ''
         const marks = [handIn && `hand in: ${handIn}`, t.mustPass && 'must pass the check'].filter(Boolean).join('; ')
         return `  - ${t.title}${marks ? ` [${marks}]` : ''}${summary ? `: ${summary}` : ''}`
       })
       return `Level ${i + 1}: ${chapter.title}\n${lessons.join('\n')}`
     })
-    parts.push(`## The program "${plan.title}": levels and lessons\nSome lessons appear only on certain personal routes (solo, local business, products, team).\n${levels.join('\n')}`)
+    parts.push(`## The program "${plan.title}": levels and lessons\nSome lessons appear only on certain personal routes (solo, local business, products, team). Every lesson has a recorded video (in the "ספרייה" library too) and a worksheet. The full method of the lessons that fit the conversation comes with the participant's facts.\n${levels.join('\n')}`)
   }
   const items = await KnowledgeItem.find({ enabled: true, status: 'ready', method: { $ne: '' }, personas: { $size: 0 } }, { title: 1, method: 1 }).sort({ createdAt: 1 })
   let material = ''
@@ -147,6 +151,142 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
   }
   parts.push(`## Activity\nLast activity in the system: ${day(last)} (${Math.floor((Date.now() - last.getTime()) / DAY)} days ago). Last login: ${day(c.lastLoginAt)}.`)
   return parts.join('\n\n')
+}
+
+// ---------- The lessons that fit the conversation ----------
+
+const MAX_LESSONS = 4
+const FINALS: Record<string, string> = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' }
+const STOP = new Set(['איכ', 'מה', 'של', 'עמ', 'את', 'על', 'לא', 'כל', 'זה', 'אחרי', 'לפני', 'בלי', 'שלכמ', 'שלכ', 'איזה', 'מתי', 'למה', 'שיעור'])
+/** Hebrew without final letter forms, so "סרטון" and "סרטונים" share a root. */
+const normalize = (text: string) => text.replace(/[ךםןףץ]/g, (c) => FINALS[c] ?? c)
+/** The roots of a lesson title's words: without the plural ending, three letters at least, no small words. */
+function titleRoots(title: string): string[] {
+  const words = normalize(title.split('·').slice(1).join(' ') || title).split(/[^\p{L}\p{N}]+/u)
+  return words.map((w) => w.replace(/(ימ|ות)$/, '')).filter((w) => w.length >= 3 && !STOP.has(w))
+}
+
+/**
+ * The full method and the worksheet of the lessons that fit now: the lessons named in the new messages, the mission
+ * that waits, and the lessons they worked on last. Adi answers professional questions from these (Yarin, 2026-12-06).
+ */
+export async function lessonMaterial(c: CustomerDoc, plan: PlanDoc | null, said: string): Promise<string> {
+  if (!plan) return ''
+  const tasks = learnerTasks(plan, c)
+  const chosen: string[] = []
+  const add = (id: string | null | undefined) => {
+    if (id && !chosen.includes(id) && tasks.some((t) => t._id.toString() === id) && chosen.length < MAX_LESSONS) chosen.push(id)
+  }
+  // "שיעור 7", "בשיעור 12", "lesson 3"
+  for (const m of said.matchAll(/(?:שיעור|lesson)\s*(\d{1,2})/gi)) {
+    const number = Number(m[1])
+    add(tasks.find((t) => Number(/(\d{1,2})/.exec(t.title)?.[1] ?? -1) === number)?._id.toString())
+  }
+  // Words of a lesson's title that appear in what they wrote ("הוק" finds "הוקים", "סרטון" finds "סרטונים"); two at most,
+  // so that the mission that waits keeps its place.
+  const text = normalize(said)
+  let found = 0
+  for (const t of tasks) {
+    if (found >= 2) break
+    if (titleRoots(t.title).some((root) => text.includes(root)) && !chosen.includes(t._id.toString())) {
+      add(t._id.toString())
+      found++
+    }
+  }
+  try {
+    const { planView } = await import('../routes/me/shared.ts')
+    const { focus } = await planView(c, plan)
+    add(focus.taskId)
+  } catch {
+    // The plan view is extra.
+  }
+  const recent = [...c.taskProgress]
+    .filter((p) => p.startedAt)
+    .sort((a, b) => (b.completedAt ?? b.startedAt!).getTime() - (a.completedAt ?? a.startedAt!).getTime())
+  for (const p of recent.slice(0, 2)) add(p.taskId.toString())
+  if (chosen.length === 0) return ''
+  const notes = new Map((await LessonNote.find({ taskId: { $in: chosen } }, { taskId: 1, method: 1 })).map((n) => [n.taskId.toString(), n.method ?? '']))
+  const parts = chosen.map((id) => {
+    const task = tasks.find((t) => t._id.toString() === id)!
+    const method = (notes.get(id) ?? '').trim().slice(0, 5000)
+    const guide = task.worksheet ? worksheetGuide(task.worksheet as Worksheet).slice(0, 2500) : ''
+    return [`### ${task.title}`, method || '(the method of this lesson is not written yet: answer only from its key points above)', guide && `The lesson's worksheet asks:\n${guide}`].filter(Boolean).join('\n')
+  })
+  return `## Lesson material for this conversation (Yarin and Oren's method, as taught in the lessons)\n${parts.join('\n\n')}`
+}
+
+// ---------- Meetings with Yarin and Oren ----------
+
+const WITH: Record<string, string> = { yarin: 'Yarin', oren: 'Oren', both: 'Yarin and Oren' }
+const dayOf = (d: Date | null | undefined) => (d ? israelTime(new Date(d)).date : '')
+const clockOf = (d: Date) => {
+  const t = israelTime(d)
+  return `${String(Math.floor(t.minutes / 60)).padStart(2, '0')}:${String(t.minutes % 60).padStart(2, '0')}`
+}
+export const meetingWith = (key: string | null | undefined) => WITH[key ?? ''] ?? 'Yarin and Oren'
+
+/** The open tasks of the meeting summaries, newest meeting first: Adi refers to them by these numbers. */
+export function openMeetingTasks(meetings: AdiMeetingDoc[]) {
+  return meetings.flatMap((m) => m.tasks.filter((t) => !t.doneAt).map((task) => ({ meeting: m, task })))
+}
+
+/** The summaries of the last meetings, the open tasks, and the next meeting. */
+export function meetingsText(meetings: AdiMeetingDoc[], thread: AdiThreadDoc | null): string {
+  const parts: string[] = []
+  if (meetings.length === 0) parts.push('## Meeting summaries\nNone written yet.')
+  else {
+    const blocks = meetings.map((m) => {
+      const tasks = m.tasks.map((t) => `${t.text}${t.doneAt ? ` (done ${dayOf(t.doneAt)})` : ''}`)
+      return [
+        `### The meeting with ${meetingWith(m.with)} on ${dayOf(m.at)}`,
+        m.workedOn && `- What we worked on: ${m.workedOn}`,
+        m.problem && `- The main problem: ${m.problem}`,
+        tasks.length && `- The tasks they got${m.due ? ` (due ${dayOf(m.due)})` : ''}: ${tasks.join(' | ')}`,
+        m.goal && `- The goal until the next meeting: ${m.goal}`,
+        m.personal && `- Personal and mental points (for you: let them guide your tone and your encouragement; never quote them back or name them as a diagnosis): ${m.personal}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    })
+    parts.push(`## Meeting summaries (Yarin and Oren wrote them after each meeting; the newest first). Never ask what they already answer.\n${blocks.join('\n\n')}`)
+    const open = openMeetingTasks(meetings)
+    const now = Date.now()
+    parts.push(
+      open.length
+        ? `## Open tasks from the meetings (numbered)\n${open
+            .map(({ meeting, task }, i) => {
+              const late = meeting.due && meeting.due.getTime() < now ? `, ${Math.floor((now - meeting.due.getTime()) / DAY)} days late` : ''
+              return `${i + 1}. ${task.text} (meeting of ${dayOf(meeting.at)}${meeting.due ? `, due ${dayOf(meeting.due)}${late}` : ''})`
+            })
+            .join('\n')}`
+        : '## Open tasks from the meetings\nNone.',
+    )
+  }
+  const next = thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() - 2 * 3_600_000 ? thread.nextMeetingAt : null
+  parts.push(
+    next
+      ? `## The next meeting\n${WEEKDAYS[israelTime(next).weekday]} ${dayOf(next)} at ${clockOf(next)} (Israel time), with ${meetingWith(thread?.nextMeetingWith)}.`
+      : '## The next meeting\nNot set in the system. Never promise or change a date: Yarin and Oren set meetings.',
+  )
+  return parts.join('\n\n')
+}
+
+/** What the system measured, for a status that follows what the participant really does. */
+export async function statusSignals(c: CustomerDoc, thread: AdiThreadDoc | null, meetings: AdiMeetingDoc[], unanswered: number): Promise<string> {
+  const days = (d: Date | null | undefined) => (d ? `${Math.floor((Date.now() - new Date(d).getTime()) / DAY)} days ago` : 'never')
+  const [progress, activity] = await Promise.all([lastProgress(c), lastActivity(c)])
+  const tasks = meetings.flatMap((m) => m.tasks.map((t) => ({ done: Boolean(t.doneAt), late: !t.doneAt && Boolean(m.due && m.due.getTime() < Date.now()) })))
+  const blocks = (thread?.blocks ?? []).filter((b) => !b.resolvedAt)
+  return [
+    '## Signals for the status (measured by the system)',
+    `- Last progress in the program (a mission step or points): ${days(progress)}.`,
+    `- Last activity of any kind in the system: ${days(activity)}. Last login: ${days(c.lastLoginAt)}.`,
+    `- Last message they wrote to you: ${days(thread?.lastHeardAt)}; your messages since then without an answer: ${unanswered}.`,
+    tasks.length ? `- Meeting tasks: ${tasks.filter((t) => t.done).length} of ${tasks.length} done, ${tasks.filter((t) => t.late).length} late.` : '- Meeting tasks: none recorded.',
+    blocks.length ? `- Tasks that do not move: ${blocks.length} (see below).` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 export async function planOfCustomer(c: CustomerDoc): Promise<PlanDoc | null> {

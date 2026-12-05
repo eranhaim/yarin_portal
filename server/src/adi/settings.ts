@@ -2,12 +2,21 @@ import { getSetting, putSetting } from '../models/Game.ts'
 
 // Adi's settings: who she talks to, when the weekly messages go out, and Yarin's texts. The texts are Yarin's copy;
 // {שם}, {קישור}, {אימייל} and {סיסמה} are filled in, and {masculine|feminine} picks the form for the participant.
+// New kinds of automatic messages start in rehearsal: they go to Yarin and Oren first (Yarin, 2026-12-06: test every
+// automatic message before customers get it).
 
 export const ADI_SLOTS = ['weekStart', 'midWeek', 'weekEnd'] as const
 export type AdiSlot = (typeof ADI_SLOTS)[number]
 
-export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'win', 'stuck', 'push'] as const
+export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'win', 'stuck', 'push'] as const
 export type AdiTemplate = (typeof ADI_TEMPLATES)[number]
+
+/** off = not sent; team = rehearsal, the message goes to Yarin and Oren and not to the participant; live = to the participant. */
+export const MESSAGE_MODES = ['off', 'team', 'live'] as const
+export type MessageMode = (typeof MESSAGE_MODES)[number]
+/** The automatic messages that are new (since 2026-12-06), each with its own mode. */
+export const NEW_MESSAGES = ['prep', 'overdue'] as const
+export type NewMessage = (typeof NEW_MESSAGES)[number]
 
 export type AdiSettings = {
   /** none = Adi writes to nobody; selected = only the chosen participants; all = every active participant. */
@@ -21,6 +30,11 @@ export type AdiSettings = {
   noReplyDays: number
   /** Adi adapts the scheduled messages to each participant (otherwise she sends the texts as they are). */
   personalize: boolean
+  /** The day before a meeting: from this time Adi prepares the participant (for a Sunday meeting: Friday morning). */
+  prepTime: string
+  modes: Record<NewMessage, MessageMode>
+  /** Who handles payment questions and problems. */
+  paymentsOwner: 'yarin' | 'oren' | 'both'
   templates: Record<AdiTemplate, string>
 }
 
@@ -105,6 +119,18 @@ const TEMPLATES: Record<AdiTemplate, string> = {
 
   followUp: `היי {שם} ❤️ רציתי לוודא {שקיבלת|שקיבלת} מענה על מה שביקשת ({נושא}). הכל ברור עכשיו, או שיש עוד משהו שאני צריכה להעביר לירין ואורן?`,
 
+  prep: `היי {שם} ❤️ מחר יש לנו פגישה עם {מי} ({מתי}), ורציתי לעשות איתך הכנה קצרה כדי שנגיע אליה עם הכי הרבה ערך
+
+מה הספקת מאז הפגישה הקודמת, ומה עדיין פתוח?
+
+ואם יש שאלה או נושא {שאתה רוצה|שאת רוצה} שנתמקד בו מחר, {תכתוב|תכתבי} לי עכשיו ואני אעביר את זה מראש`,
+
+  overdue: `היי {שם} ❤️ רציתי לבדוק איך מתקדם „{משימה}”, שסיכמנו בפגישה שיהיה מוכן עד {תאריך}
+
+אם זה נתקע, מה עצר אותך? חוסר זמן, משהו שלא ברור, או שהביצוע עצמו קשה?
+
+חשוב לי להבין כדי שנמצא ביחד דרך להתקדם ולא {תישאר תקוע|תישארי תקועה} עם זה עד הפגישה הבאה`,
+
   win: `איזה כיף לשמוע!! {אלוף|אלופה} ❤️
 
 אני ממש שמחה לראות שהעבודה שלך מתחילה להביא תוצאות
@@ -140,6 +166,9 @@ export const DEFAULT_ADI: AdiSettings = {
   noTasksDays: 5,
   noReplyDays: 4,
   personalize: true,
+  prepTime: '12:00',
+  modes: { prep: 'team', overdue: 'team' },
+  paymentsOwner: 'both',
   templates: TEMPLATES,
 }
 
@@ -153,6 +182,7 @@ export async function adiSettings(): Promise<AdiSettings> {
     ...saved,
     slots: { ...DEFAULT_ADI.slots, ...saved.slots },
     report: { ...DEFAULT_ADI.report, ...saved.report },
+    modes: { ...DEFAULT_ADI.modes, ...saved.modes },
     templates: { ...DEFAULT_ADI.templates, ...saved.templates },
   }
   cache = { at: Date.now(), value }

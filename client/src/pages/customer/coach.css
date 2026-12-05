@@ -73,6 +73,48 @@
   color: var(--text-muted);
 }
 
+.coach-card__resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.92rem;
+  transition: background 0.15s ease;
+}
+
+.coach-card__resume:hover {
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+}
+
+.coach-card__resume svg {
+  flex-shrink: 0;
+  color: var(--c);
+}
+
+.coach-card__resume span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coach-card__resume small {
+  color: var(--text-muted);
+}
+
+.coach-card__resume q {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .coach-card__progress {
   display: flex;
   flex-direction: column;
@@ -247,6 +289,50 @@
 
 .session-list small {
   color: var(--text-muted);
+}
+
+.session-list__preview {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-style: normal;
+  opacity: 0.85;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-list span {
+  min-width: 0;
+}
+
+.session-hint {
+  margin: -4px 0 10px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.session-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.session-filter button {
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.session-filter button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgba(240, 184, 74, 0.14);
+  font-weight: 700;
 }
 
 .session-list b {

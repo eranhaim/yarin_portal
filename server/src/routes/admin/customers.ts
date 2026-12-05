@@ -12,7 +12,7 @@ import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { deleteObject, deleteObjects, putObject, storageEnabled } from '../../storage.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
-import { AdiMessage, AdiReport, AdiThread, AdiTicket } from '../../models/Adi.ts'
+import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket } from '../../models/Adi.ts'
 import { forgetChats } from '../../adi/engine.ts'
 import { welcomeCustomer } from '../../whatsapp/notify.ts'
 
@@ -140,7 +140,7 @@ customersRouter.delete('/:id', async (req, res) => {
   await deleteSubmissions(await Submission.find({ customerId: customer._id }))
   const keys = await deleteGameData(customer._id)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
-  await Promise.all([AdiThread.deleteMany({ customerId: customer._id }), AdiMessage.deleteMany({ customerId: customer._id }), AdiTicket.deleteMany({ customerId: customer._id }), AdiReport.deleteMany({ customerId: customer._id })])
+  await Promise.all([AdiThread.deleteMany({ customerId: customer._id }), AdiMessage.deleteMany({ customerId: customer._id }), AdiTicket.deleteMany({ customerId: customer._id }), AdiReport.deleteMany({ customerId: customer._id }), AdiMeeting.deleteMany({ customerId: customer._id })])
   forgetChats()
   if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete coach files', err))
   res.json({ ok: true })

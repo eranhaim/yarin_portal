@@ -3,11 +3,11 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { aiWorks, sendAiError } from '../../ai/claude.ts'
 import { lastActivity } from '../../adi/context.ts'
-import { buildReport, compose, inAudience, sendFromTeam, testReply } from '../../adi/engine.ts'
-import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, PROFILE, saveAdiSettings, type AdiSettings } from '../../adi/settings.ts'
+import { buildReport, compose, inAudience, israelAt, meetingValues, overdueValues, sendFromTeam, testReply } from '../../adi/engine.ts'
+import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, MESSAGE_MODES, PROFILE, saveAdiSettings, type AdiSettings } from '../../adi/settings.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
-import { AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel } from '../../models/Adi.ts'
+import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { whatsappConfigured } from '../../whatsapp/greenApi.ts'
@@ -28,9 +28,23 @@ async function findCustomer(id: string, res: Response): Promise<CustomerDoc | nu
 /** Before Adi has a conversation, the status follows the activity in the system. */
 function baseline(idleDays: number): { status: AdiLevel; reason: string } {
   if (idleDays < 7) return { status: 'green', reason: 'פעיל/ה במערכת (עוד אין שיחה עם עדי)' }
-  if (idleDays < 14) return { status: 'yellow', reason: `בלי פעילות במערכת ${idleDays} ימים (עוד אין שיחה עם עדי)` }
+  if (idleDays < 14) return { status: 'orange', reason: `בלי פעילות במערכת ${idleDays} ימים (עוד אין שיחה עם עדי)` }
   return { status: 'red', reason: `בלי פעילות במערכת ${idleDays} ימים (עוד אין שיחה עם עדי)` }
 }
+
+const meetingView = (m: AdiMeetingDoc) => ({
+  id: m.id as string,
+  at: m.at,
+  with: m.with,
+  workedOn: m.workedOn,
+  problem: m.problem,
+  tasks: m.tasks.map((t) => ({ id: t._id.toString(), text: t.text, doneAt: t.doneAt, checkedAt: t.checkedAt })),
+  due: m.due,
+  goal: m.goal,
+  personal: m.personal,
+  by: m.by,
+  createdAt: m.createdAt,
+})
 
 const ticketView = (t: InstanceType<typeof AdiTicket>, name?: string) => ({
   id: t.id as string,
@@ -105,6 +119,7 @@ adiRouter.get('/adi', async (_req, res) => {
         idleDays: idle,
         lastInboundAt: thread?.lastHeardAt ?? null,
         lastOutboundAt: thread?.lastOutboundAt ?? null,
+        nextMeetingAt: thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() - 2 * 3_600_000 ? thread.nextMeetingAt : null,
         openTickets: tickets.filter((t) => t.customerId.equals(c._id)).length,
         report: report ? { week: report.week, tasks: report.tasks, deals: report.deals, revenue: report.revenue, satisfaction: report.satisfaction, blocker: report.blocker } : null,
       }
@@ -133,6 +148,9 @@ const settingsBody = z.object({
   noTasksDays: z.number().int().min(2).max(30),
   noReplyDays: z.number().int().min(2).max(30),
   personalize: z.boolean(),
+  prepTime: time,
+  modes: z.object({ prep: z.enum(MESSAGE_MODES), overdue: z.enum(MESSAGE_MODES) }),
+  paymentsOwner: z.enum(['yarin', 'oren', 'both']),
   templates: z.object(Object.fromEntries(ADI_TEMPLATES.map((k) => [k, z.string().trim().min(10, 'הטקסט קצר מדי').max(3000)])) as Record<(typeof ADI_TEMPLATES)[number], z.ZodString>),
 })
 
@@ -152,12 +170,13 @@ adiRouter.put('/adi/settings', async (req, res) => {
 adiRouter.get('/adi/customers/:id', async (req, res) => {
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
-  const [thread, messages, reports, tickets, settings] = await Promise.all([
+  const [thread, messages, reports, tickets, settings, meetings] = await Promise.all([
     AdiThread.findOne({ customerId: customer._id }),
     AdiMessage.find({ customerId: customer._id }).sort({ at: -1 }).limit(150),
     AdiReport.find({ customerId: customer._id }).sort({ week: -1 }).limit(12),
     AdiTicket.find({ customerId: customer._id }).sort({ createdAt: -1 }).limit(30),
     adiSettings(),
+    AdiMeeting.find({ customerId: customer._id }).sort({ at: -1 }).limit(30),
   ])
   const keys = messages.flatMap((m) => (m.outboxKey ? [m.outboxKey] : []))
   const outbox = new Map((await WhatsAppMessage.find({ key: { $in: keys } }).select('key status sendAfter error')).map((m) => [m.key, m]))
@@ -173,9 +192,13 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
           introducedAt: thread.introducedAt,
           notes: thread.notes.map((n) => ({ id: n._id.toString(), text: n.text, at: n.at })),
           commitments: thread.commitments.map((c) => ({ id: c._id.toString(), text: c.text, at: c.at, due: c.due, doneAt: c.doneAt })),
+          blocks: thread.blocks.map((b) => ({ id: b._id.toString(), task: b.task, reason: b.reason, detail: b.detail, at: b.at, resolvedAt: b.resolvedAt })),
+          nextMeetingAt: thread.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() - 2 * 3_600_000 ? thread.nextMeetingAt : null,
+          nextMeetingWith: thread.nextMeetingWith,
           week: thread.week,
         }
       : null,
+    meetings: meetings.map(meetingView),
     messages: messages.reverse().map((m) => {
       const out = m.outboxKey ? outbox.get(m.outboxKey) : undefined
       return { id: m.id as string, role: m.role, kind: m.kind, text: m.text, media: m.media, by: m.by, at: m.at, delivery: out ? { status: out.status, sendAfter: out.sendAfter, error: out.error } : null }
@@ -185,6 +208,11 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
   })
 })
 
+const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, 'תאריך ושעה')
+const localDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך')
+/** YYYY-MM-DDTHH:MM (Israel time) as a moment. */
+const fromLocal = (value: string) => israelAt(value.slice(0, 10), Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16)))
+
 const threadPatch = z.object({
   paused: z.boolean().optional(),
   /** An admin's status holds for 7 days; null hands it back to Adi. */
@@ -193,6 +221,9 @@ const threadPatch = z.object({
   removeNote: z.string().optional(),
   removeCommitment: z.string().optional(),
   doneCommitment: z.string().optional(),
+  /** The next meeting, as YYYY-MM-DDTHH:MM in Israel time; null clears it. */
+  nextMeeting: z.object({ at: localTime, with: z.enum(['yarin', 'oren', 'both']) }).nullable().optional(),
+  resolveBlock: z.string().optional(),
 })
 
 adiRouter.patch('/adi/customers/:id', async (req, res) => {
@@ -217,7 +248,104 @@ adiRouter.patch('/adi/customers/:id', async (req, res) => {
     const item = thread.commitments.id(body.doneCommitment)
     if (item) item.doneAt = item.doneAt ? null : new Date()
   }
+  if (body.resolveBlock) {
+    const item = thread.blocks.id(body.resolveBlock)
+    if (item) item.resolvedAt = item.resolvedAt ? null : new Date()
+  }
+  if (body.nextMeeting !== undefined) {
+    thread.nextMeetingAt = body.nextMeeting ? fromLocal(body.nextMeeting.at) : null
+    thread.nextMeetingWith = body.nextMeeting?.with ?? ''
+  }
   await thread.save()
+  res.json({ ok: true })
+})
+
+// ---------- Meeting summaries (Yarin's six fields) ----------
+
+const meetingBody = z.object({
+  at: localDay,
+  with: z.enum(['yarin', 'oren', 'both']),
+  workedOn: z.string().trim().max(3000),
+  problem: z.string().trim().max(2000),
+  tasks: z.array(z.object({ id: z.string().optional(), text: z.string().trim().min(1).max(400) })).max(15),
+  due: localDay.or(z.literal('')),
+  goal: z.string().trim().max(2000),
+  personal: z.string().trim().max(2000),
+  /** The next meeting, set together with the summary (optional). */
+  nextMeeting: z.object({ at: localTime, with: z.enum(['yarin', 'oren', 'both']) }).nullable().optional(),
+})
+
+async function saveMeeting(meeting: AdiMeetingDoc, body: z.infer<typeof meetingBody>, customerId: AdiMeetingDoc['customerId']) {
+  const old = new Map(meeting.tasks.map((t) => [t._id.toString(), t]))
+  meeting.at = israelAt(body.at, 12 * 60)
+  meeting.with = body.with
+  meeting.workedOn = body.workedOn
+  meeting.problem = body.problem
+  meeting.set(
+    'tasks',
+    body.tasks.map((t) => {
+      const before = t.id ? old.get(t.id) : undefined
+      return before ? { _id: before._id, text: t.text, doneAt: before.doneAt, checkedAt: before.checkedAt } : { text: t.text }
+    }),
+  )
+  // The tasks are due at the end of that day.
+  meeting.due = body.due ? israelAt(body.due, 20 * 60) : null
+  meeting.goal = body.goal
+  meeting.personal = body.personal
+  await meeting.save()
+  if (body.nextMeeting !== undefined) {
+    await AdiThread.updateOne(
+      { customerId },
+      { $set: { nextMeetingAt: body.nextMeeting ? fromLocal(body.nextMeeting.at) : null, nextMeetingWith: body.nextMeeting?.with ?? '' }, $setOnInsert: { customerId } },
+      { upsert: true },
+    )
+  }
+}
+
+adiRouter.post('/adi/customers/:id/meetings', async (req, res) => {
+  const body = parseBody(meetingBody, req, res)
+  if (!body) return
+  const customer = await findCustomer(req.params.id, res)
+  if (!customer) return
+  const meeting = new AdiMeeting({ customerId: customer._id, at: new Date(), by: adminOf(res).name })
+  await saveMeeting(meeting, body, customer._id)
+  res.status(201).json({ meeting: meetingView(meeting) })
+})
+
+async function findMeeting(id: string, res: Response): Promise<AdiMeetingDoc | null> {
+  const meeting = isValidObjectId(id) ? await AdiMeeting.findById(id) : null
+  if (!meeting) res.status(404).json({ error: 'הסיכום לא נמצא' })
+  return meeting
+}
+
+adiRouter.put('/adi/meetings/:id', async (req, res) => {
+  const body = parseBody(meetingBody, req, res)
+  if (!body) return
+  const meeting = await findMeeting(req.params.id, res)
+  if (!meeting) return
+  await saveMeeting(meeting, body, meeting.customerId)
+  res.json({ meeting: meetingView(meeting) })
+})
+
+adiRouter.patch('/adi/meetings/:id/tasks/:taskId', async (req, res) => {
+  const body = parseBody(z.object({ done: z.boolean() }), req, res)
+  if (!body) return
+  const meeting = await findMeeting(req.params.id, res)
+  if (!meeting) return
+  const task = meeting.tasks.id(req.params.taskId)
+  if (!task) {
+    res.status(404).json({ error: 'המשימה לא נמצאה' })
+    return
+  }
+  task.doneAt = body.done ? new Date() : null
+  await meeting.save()
+  res.json({ meeting: meetingView(meeting) })
+})
+
+adiRouter.delete('/adi/meetings/:id', async (req, res) => {
+  const meeting = await findMeeting(req.params.id, res)
+  if (!meeting) return
+  await meeting.deleteOne()
   res.json({ ok: true })
 })
 
@@ -253,13 +381,23 @@ adiRouter.post('/adi/customers/:id/report', async (req, res) => {
 
 /** How a scheduled message would look for this participant now. Nothing is sent. */
 adiRouter.post('/adi/customers/:id/preview', async (req, res) => {
-  const body = parseBody(z.object({ kind: z.enum(['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply']) }), req, res)
+  const body = parseBody(z.object({ kind: z.enum(['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'prep', 'overdue']) }), req, res)
   if (!body) return
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
   try {
     const thread = await AdiThread.findOne({ customerId: customer._id })
-    res.json({ text: await compose(customer, thread, body.kind, await adiSettings()) })
+    let extra: Record<string, string> = {}
+    if (body.kind === 'prep') extra = meetingValues(thread)
+    if (body.kind === 'overdue') {
+      const meeting = await AdiMeeting.findOne({ customerId: customer._id }).sort({ at: -1 })
+      if (!meeting?.tasks.some((t) => !t.doneAt)) {
+        res.status(409).json({ error: 'אין משימות פתוחות בסיכום הפגישה האחרון.' })
+        return
+      }
+      extra = overdueValues(meeting)
+    }
+    res.json({ text: await compose(customer, thread, body.kind, await adiSettings(), extra) })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }

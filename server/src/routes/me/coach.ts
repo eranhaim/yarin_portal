@@ -27,7 +27,9 @@ import { customerOf, planOf } from './shared.ts'
 // and a memory that the customer can see and edit.
 export const coachRouter = Router()
 
-const MAX_MESSAGES = 60
+/** A chat can go on for a long time; the coach reads its start and its last part (HISTORY messages). */
+const MAX_MESSAGES = 200
+const HISTORY = 80
 const MAX_ATTACHMENT = 60 * 1024 * 1024
 /** A recording of a long call, or a video; the browser sends it straight to the storage. */
 const MAX_RECORDING = 600 * 1024 * 1024
@@ -77,12 +79,30 @@ async function memoryOf(customer: CustomerDoc, persona: CoachPersona) {
 
 // ---------- The coaches and the customer's progress with each ----------
 
+/** The first words the customer wrote in a chat, so they recognize it in the list. */
+const previewOf = (session: CoachSessionDoc) =>
+  (session.messages.find((m) => m.role === 'user')?.text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110)
+const chatItem = (s: CoachSessionDoc) => ({
+  id: s.id as string,
+  persona: s.persona,
+  title: s.title,
+  preview: previewOf(s),
+  turns: s.messages.length,
+  score: s.evaluation?.score ?? null,
+  updatedAt: s.updatedAt,
+})
+
 coachRouter.get('/coach', async (_req, res) => {
   const customer = customerOf(res)
-  const [sessions, memories] = await Promise.all([
-    CoachSession.find({ customerId: customer._id }).sort({ updatedAt: -1 }).limit(120),
+  const [all, memories] = await Promise.all([
+    CoachSession.find({ customerId: customer._id }).sort({ updatedAt: -1 }).limit(150),
     CoachMemory.find({ customerId: customer._id }),
   ])
+  // Every chat is kept; the list shows the chats where the customer wrote something, newest first.
+  const sessions = all.filter((s) => s.messages.some((m) => m.role === 'user'))
   const coaches = await Promise.all(
     COACH_PERSONAS.map(async (persona) => {
       const coach = COACHES[persona]
@@ -97,6 +117,7 @@ coachRouter.get('/coach', async (_req, res) => {
         paused: !aiWorks(),
         modes: coach.modes.map((m) => ({ key: m.key, label: m.label, description: m.description, roleplay: Boolean(m.roleplay), needsWork: Boolean(m.needsWork), scored: dimensionsOf(persona, m.key).length > 0 })),
         sessions: own.length,
+        last: own[0] ? chatItem(own[0]) : null,
         scores: scored.slice(-12).map((s) => ({ id: s.id as string, score: s.evaluation!.score!, at: s.evaluation!.at ?? s.updatedAt })),
         dimensions: coach.dimensions.map((d) => {
           const values = recent.flatMap((s) => s.evaluation!.dimensions.filter((x) => x.key === d.key && (x.score ?? -1) >= 0).map((x) => x.score!))
@@ -112,14 +133,7 @@ coachRouter.get('/coach', async (_req, res) => {
     voice: speechMode() !== 'off',
     scenarios: SCENARIOS.map((s) => ({ key: s.key, label: s.label })),
     difficulties: DIFFICULTIES.map((d) => ({ key: d.key, label: d.label })),
-    sessions: sessions.slice(0, 40).map((s) => ({
-      id: s.id as string,
-      persona: s.persona,
-      title: s.title,
-      turns: s.messages.length,
-      score: s.evaluation?.score ?? null,
-      updatedAt: s.updatedAt,
-    })),
+    sessions: sessions.slice(0, 80).map(chatItem),
   })
 })
 
@@ -182,6 +196,19 @@ coachRouter.post('/coach', async (req, res) => {
       opener = card.first
       title = `${mode.label}: ${s.label}`
     } else {
+      // Opening a coach again does not pile up empty chats: an empty chat of the same kind from the last week opens again.
+      const empty = await CoachSession.findOne({
+        customerId: customer._id,
+        persona: body.persona,
+        mode: mode.key,
+        scenario: null,
+        'messages.1': { $exists: false },
+        createdAt: { $gte: new Date(Date.now() - 7 * 86_400_000) },
+      }).sort({ createdAt: -1 })
+      if (empty) {
+        res.status(201).json({ session: sessionView(empty) })
+        return
+      }
       const memory = await memoryOf(customer, body.persona)
       const open = memory.commitments.filter((c) => !c.doneAt).at(-1)
       if (open?.text) opener = `${opener}\n\nבפעם הקודמת סיכמנו: ${open.text}. איך הלך?`
@@ -383,11 +410,18 @@ async function answer(customer: CustomerDoc, sessionId: string, files: (WorkFile
       })
     : null
   const content: string | AiContent = opened ? [{ type: 'text', text: last.text }, ...opened.content] : last.text
-  const history: CoachTurn[] = session.messages.slice(0, -1).map((m) => ({
+  const earlier: CoachTurn[] = session.messages.slice(0, -1).map((m) => ({
     role: m.role as 'user' | 'assistant',
     // Files of earlier messages are not sent again; their names and the texts of recordings stay.
     content: m.attachments.length ? `${m.text}\n[צורפו: ${m.attachments.map((x) => x.name).join(', ')}]${recordingsOf(m, 24_000) ? `\n\n${recordingsOf(m, 24_000)}` : ''}` : m.text,
   }))
+  // A long chat that the customer continues: its opening, a mark, and its last part (from an answer of the coach).
+  let history = earlier
+  if (earlier.length > HISTORY) {
+    let from = earlier.length - HISTORY
+    while (from < earlier.length - 1 && earlier[from]!.role !== 'assistant') from++
+    history = [earlier[0]!, { role: 'user', content: '(חלק מוקדם של השיחה לא מוצג כאן. ממשיכים מאיפה שעצרנו.)' }, ...earlier.slice(from)]
+  }
   const [method, business] = await Promise.all([scenario ? '' : approvedMethod(persona), businessFile(customer, { persona })])
   const reply = await coachReply({ persona, mode: session.mode, scenario, method, business, history: [...history, { role: 'user', content }] })
   if (opened) {

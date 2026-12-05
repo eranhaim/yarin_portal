@@ -2,14 +2,40 @@ import type { Types } from 'mongoose'
 import { aiWorks } from '../ai/claude.ts'
 import { voiceText } from '../ai/media.ts'
 import { env } from '../env.ts'
-import { AdiMessage, AdiReport, AdiThread, AdiTicket, type AdiLevel, type AdiMessageKind, type AdiThreadDoc, type AdiTicketDoc, type AdiTicketKind } from '../models/Adi.ts'
+import {
+  AdiMeeting,
+  AdiMessage,
+  AdiReport,
+  AdiThread,
+  AdiTicket,
+  type AdiLevel,
+  type AdiMeetingDoc,
+  type AdiMessageKind,
+  type AdiThreadDoc,
+  type AdiTicketDoc,
+  type AdiTicketKind,
+} from '../models/Adi.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
 import { WhatsAppMessage } from '../models/WhatsApp.ts'
 import { chatIdOf, deleteNotification, downloadFile, receiveNotification, whatsappConfigured, type GreenNotification } from '../whatsapp/greenApi.ts'
 import { enqueue, israelTime, linkedChat, notifyAdmins, type WhatsAppSettings } from '../whatsapp/notify.ts'
 import { memoryText, transcript, writeReply, writeReport, writeScheduled, type AdiReply } from './brain.ts'
-import { firstName, genderOf, lastProgress, nowLine, participantFacts, planOfCustomer, programOverview, weekKey } from './context.ts'
-import { adiSettings, ADI_SLOTS, fillTemplate, type AdiSettings, type AdiSlot } from './settings.ts'
+import {
+  firstName,
+  genderOf,
+  lastActivity,
+  lastProgress,
+  lessonMaterial,
+  meetingsText,
+  nowLine,
+  openMeetingTasks,
+  participantFacts,
+  planOfCustomer,
+  programOverview,
+  statusSignals,
+  weekKey,
+} from './context.ts'
+import { adiSettings, ADI_SLOTS, fillTemplate, type AdiSettings, type AdiSlot, type NewMessage } from './settings.ts'
 
 // Adi at work: she reads the incoming WhatsApp messages, answers them, sends the three weekly messages and the
 // nudges, checks that requests got an answer, and writes the weekly reports for Yarin and Oren.
@@ -101,6 +127,7 @@ const KIND_LABEL: Record<AdiTicketKind, string> = {
   win: '🎉 הצלחה',
   leave: 'רוצה להפסיק או לעזוב',
   technical: 'בעיה טכנית',
+  payment: '💳 תשלום',
 }
 const OWNER_LABEL = { yarin: 'לירין', oren: 'לאורן', both: 'לירין ולאורן' } as const
 
@@ -222,24 +249,46 @@ export function startInbox(): void {
 
 // ---------- Answers ----------
 
-type Context = { program: string; facts: string; memory: string; conversation: string; now: string; tickets: AdiTicketDoc[] }
+type Context = { program: string; facts: string; memory: string; conversation: string; now: string; tickets: AdiTicketDoc[]; meetings: AdiMeetingDoc[] }
+type Said = Pick<InstanceType<typeof AdiMessage>, 'role' | 'text' | 'media' | 'at' | 'by'>
 
-async function contextFor(c: CustomerDoc, thread: AdiThreadDoc | null, options: { days?: number; newSince?: Date | null } = {}): Promise<Context> {
+const OWNER_NAME = { yarin: 'Yarin', oren: 'Oren', both: 'Yarin and Oren' } as const
+
+/** The latest meeting summaries (Adi numbers their open tasks in this order). */
+const recentMeetings = (c: CustomerDoc) => AdiMeeting.find({ customerId: c._id }).sort({ at: -1 }).limit(3)
+
+/** Everything about one participant that Adi reads, besides the program. */
+async function factsFor(c: CustomerDoc, thread: AdiThreadDoc | null, meetings: AdiMeetingDoc[], said: string, s: AdiSettings): Promise<string> {
   const plan = await planOfCustomer(c)
-  const [program, facts, tickets, recent] = await Promise.all([
-    programOverview(plan),
+  const heard = thread?.lastHeardAt ?? thread?.introducedAt ?? null
+  const [facts, material, unanswered] = await Promise.all([
     participantFacts(c, plan),
+    lessonMaterial(c, plan, said).catch(() => ''),
+    heard ? AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: heard } }) : Promise.resolve(0),
+  ])
+  const signals = await statusSignals(c, thread, meetings, unanswered)
+  return [facts, meetingsText(meetings, thread), signals, `## Payments\nThe owner of payments (for a "payment" alert): ${OWNER_NAME[s.paymentsOwner]}.`, material].filter(Boolean).join('\n\n')
+}
+
+async function contextFor(c: CustomerDoc, thread: AdiThreadDoc | null, s: AdiSettings, options: { days?: number; newSince?: Date | null } = {}): Promise<Context> {
+  const plan = await planOfCustomer(c)
+  const [program, tickets, recent, meetings] = await Promise.all([
+    programOverview(plan),
     AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20),
     AdiMessage.find({ customerId: c._id, ...(options.days ? { at: { $gte: new Date(Date.now() - options.days * DAY) } } : {}) })
       .sort({ at: -1 })
       .limit(options.days ? 120 : 40),
+    recentMeetings(c),
   ])
   const messages = recent.reverse()
-  return { program, facts, tickets, memory: memoryText(thread, tickets), conversation: transcript(messages, options.newSince), now: nowLine() }
+  const said = messages.filter((m) => m.role === 'customer' && (!options.newSince || m.at > options.newSince)).slice(-8).map((m) => m.text).join('\n')
+  const facts = await factsFor(c, thread, meetings, said, s)
+  return { program, facts, tickets, meetings, memory: memoryText(thread, tickets), conversation: transcript(messages, options.newSince), now: nowLine() }
 }
 
-/** Applies what Adi learned from an answer: memory, commitments, numbers, status and alerts. */
-async function apply(c: CustomerDoc, thread: AdiThreadDoc, tickets: AdiTicketDoc[], out: AdiReply): Promise<void> {
+/** Applies what Adi learned from an answer: memory, commitments, meeting tasks, stuck tasks, numbers, status and alerts. */
+async function apply(c: CustomerDoc, thread: AdiThreadDoc, ctx: Pick<Context, 'tickets' | 'meetings'>, out: AdiReply, s: AdiSettings): Promise<void> {
+  const { tickets } = ctx
   const now = new Date()
   freshWeek(thread)
   for (const text of out.remember.map((t) => t.trim()).filter(Boolean).slice(0, 5)) thread.notes.push({ text: text.slice(0, 400), at: now })
@@ -252,6 +301,30 @@ async function apply(c: CustomerDoc, thread: AdiThreadDoc, tickets: AdiTicketDoc
     thread.commitments.push({ text: item.text.trim().slice(0, 300), at: now, due, doneAt: null })
   }
   if (thread.commitments.length > 40) thread.commitments.splice(0, thread.commitments.length - 40)
+  // Tasks from the meetings that they did.
+  const meetingTasks = openMeetingTasks(ctx.meetings)
+  const changed = new Set<AdiMeetingDoc>()
+  for (const n of out.meetingDone) {
+    const item = meetingTasks[n - 1]
+    if (!item) continue
+    item.task.doneAt = now
+    changed.add(item.meeting)
+  }
+  for (const meeting of changed) await meeting.save()
+  // Tasks that do not move, and why; and the ones that move again.
+  const stuck = thread.blocks.filter((b) => !b.resolvedAt)
+  for (const n of out.resolved) if (stuck[n - 1]) stuck[n - 1]!.resolvedAt = now
+  for (const block of out.blocks.slice(0, 4)) {
+    const task = block.task.trim().slice(0, 300)
+    if (!task) continue
+    const same = thread.blocks.find((b) => !b.resolvedAt && b.task === task)
+    if (same) {
+      same.reason = block.reason
+      same.detail = block.detail.trim().slice(0, 500)
+      same.at = now
+    } else thread.blocks.push({ task, reason: block.reason, detail: block.detail.trim().slice(0, 500), at: now, resolvedAt: null })
+  }
+  if (thread.blocks.length > 30) thread.blocks.splice(0, thread.blocks.length - 30)
   for (const key of ['motivation', 'satisfaction', 'outreach', 'content', 'calls', 'deals', 'revenue'] as const) {
     const value = out.numbers[key]
     if (typeof value === 'number' && value >= 0) thread.set(`week.${key}`, value)
@@ -264,7 +337,8 @@ async function apply(c: CustomerDoc, thread: AdiThreadDoc, tickets: AdiTicketDoc
     const t = answered[n - 1]
     if (t) await AdiTicket.updateOne({ _id: t._id }, { $set: { confirmedAt: now } })
   }
-  for (const alert of out.alerts.slice(0, 3)) if (alert.text.trim()) await raise(c, alert.kind, alert.owner, alert.text.trim())
+  // Payments always go to the person defined as responsible for them.
+  for (const alert of out.alerts.slice(0, 3)) if (alert.text.trim()) await raise(c, alert.kind, alert.kind === 'payment' ? s.paymentsOwner : alert.owner, alert.text.trim())
   if (out.stop && c.whatsapp !== false) {
     c.whatsapp = false
     await c.save()
@@ -273,12 +347,12 @@ async function apply(c: CustomerDoc, thread: AdiThreadDoc, tickets: AdiTicketDoc
 
 async function answer(c: CustomerDoc, thread: AdiThreadDoc, s: AdiSettings): Promise<void> {
   const lastOurs = await AdiMessage.findOne({ customerId: c._id, role: { $in: ['adi', 'team'] } }).sort({ at: -1 }).select('at')
-  const ctx = await contextFor(c, thread, { newSince: lastOurs?.at ?? null })
+  const ctx = await contextFor(c, thread, s, { newSince: lastOurs?.at ?? null })
   const teamActive = Boolean(thread.lastTeamAt && Date.now() - thread.lastTeamAt.getTime() < 3 * HOUR)
   const out = await writeReply({ settings: s, program: ctx.program, facts: ctx.facts, memory: ctx.memory, conversation: ctx.conversation, now: ctx.now, teamActive })
   // An away message is not an answer: the silence goes on (for the "no answer" nudge and the status).
   if (!out.automatic) thread.lastHeardAt = thread.lastInboundAt
-  await apply(c, thread, ctx.tickets, out)
+  await apply(c, thread, ctx, out, s)
   // A safety cap: an automatic reply on the other side must never start an endless exchange.
   const today = await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', kind: 'reply', at: { $gte: new Date(Date.now() - DAY) } })
   if (out.reply.trim() && !teamActive && !thread.paused && today < 30) await sendToCustomer(c, 'reply', out.reply.trim(), { reply: true })
@@ -317,12 +391,14 @@ async function answerDue(s: AdiSettings): Promise<void> {
 
 // ---------- Scheduled messages ----------
 
+export type ComposeKind = AdiSlot | 'noTasks' | 'noReply' | 'followUp' | NewMessage
+
 /** Yarin's text for this participant, adapted by Adi when that is on (and the plain text when the AI is away). */
-export async function compose(c: CustomerDoc, thread: AdiThreadDoc | null, kind: AdiSlot | 'noTasks' | 'noReply' | 'followUp', s: AdiSettings, extra: Record<string, string> = {}): Promise<string> {
+export async function compose(c: CustomerDoc, thread: AdiThreadDoc | null, kind: ComposeKind, s: AdiSettings, extra: Record<string, string> = {}): Promise<string> {
   const base = fillTemplate(s.templates[kind], { שם: firstName(c.name), קישור: site(), ...extra }, genderOf(c)).trim()
   if (!s.personalize || !aiWorks()) return base
   try {
-    const ctx = await contextFor(c, thread)
+    const ctx = await contextFor(c, thread, s)
     return await writeScheduled({ settings: s, program: ctx.program, facts: ctx.facts, memory: ctx.memory, conversation: ctx.conversation, now: ctx.now, kind, base })
   } catch (err) {
     console.warn(`Adi wrote ${kind} from the plain text`, err instanceof Error ? err.message : err)
@@ -381,8 +457,15 @@ async function nudges(s: AdiSettings, now: ReturnType<typeof israelTime>, people
     const silent = Date.now() - heard.getTime()
     const unanswered = await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: heard } })
 
-    // Silence for a long time: red, and Yarin hears about it once.
-    if (silent >= 10 * DAY && thread.status !== 'red') await setStatus(c, thread, 'red', `לא עונה לעדי כבר ${Math.floor(silent / DAY)} ימים`)
+    // Silence: the contact fades (orange) after a week; gone from everything for two weeks is a risk of leaving (red,
+    // and Yarin hears about it once).
+    if (unanswered >= 2 && silent >= 7 * DAY && (thread.status === 'green' || thread.status === 'yellow' || !thread.status)) {
+      await setStatus(c, thread, 'orange', `לא עונה לעדי כבר ${Math.floor(silent / DAY)} ימים`)
+    }
+    if (silent >= 14 * DAY && thread.status !== 'red') {
+      const idle = Math.floor((Date.now() - (await lastActivity(c)).getTime()) / DAY)
+      if (idle >= 14) await setStatus(c, thread, 'red', `לא עונה לעדי ${Math.floor(silent / DAY)} ימים, ובלי פעילות במערכת ${idle} ימים`)
+    }
 
     let kind: 'noReply' | 'noTasks' | null = null
     if (unanswered >= 2 && silent >= s.noReplyDays * DAY && since('noReply') >= 7 * DAY) kind = 'noReply'
@@ -431,14 +514,125 @@ async function followUps(s: AdiSettings, now: ReturnType<typeof israelTime>): Pr
   }
 }
 
+// ---------- Meetings: the preparation the day before, and tasks whose date passed ----------
+
+const WEEKDAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+const WITH_HE = { yarin: 'ירין', oren: 'אורן', both: 'ירין ואורן' } as const
+const KIND_HE: Record<NewMessage, string> = { prep: 'ההכנה לפגישה', overdue: 'הבדיקה של משימה מהפגישה' }
+const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/** The moment of `date` (YYYY-MM-DD) at `minutes` after midnight, Israel time. */
+export function israelAt(date: string, minutes: number): Date {
+  const [y = 2000, m = 1, d = 1] = date.split('-').map(Number)
+  const guess = Date.UTC(y, m - 1, d, 0, minutes)
+  const t = israelTime(new Date(guess))
+  const [ty = 2000, tm = 1, td = 1] = t.date.split('-').map(Number)
+  const offset = Date.UTC(ty, tm - 1, td, 0, t.minutes) - guess
+  return new Date(guess - offset)
+}
+
+/** When the preparation for a meeting goes out: the day before at prepTime; for a meeting on Sunday (or Saturday), Friday at 09:30. */
+export function prepMomentOf(meetingAt: Date, prepTime: string): Date {
+  const t = israelTime(meetingAt)
+  const [y = 2000, m = 1, d = 1] = t.date.split('-').map(Number)
+  const back = t.weekday === 0 ? 2 : 1
+  const day = new Date(Date.UTC(y, m - 1, d - back, 12))
+  const date = day.toISOString().slice(0, 10)
+  return israelAt(date, israelTime(day).weekday >= 5 ? 9 * 60 + 30 : minutesOf(prepTime))
+}
+
+/** The values of the meeting texts: {מי} and {מתי} for the preparation. */
+export function meetingValues(thread: Pick<AdiThreadDoc, 'nextMeetingAt' | 'nextMeetingWith'> | null): Record<string, string> {
+  const at = thread?.nextMeetingAt
+  if (!at) return { מי: 'ירין ואורן', מתי: 'מחר' }
+  const t = israelTime(at)
+  return { מי: WITH_HE[(thread.nextMeetingWith || 'both') as keyof typeof WITH_HE] ?? 'ירין ואורן', מתי: `יום ${WEEKDAY_HE[t.weekday]} ב-${hhmm(t.minutes)}` }
+}
+
+/** The values for a check of meeting tasks whose date passed: {משימה} and {תאריך}. */
+export function overdueValues(meeting: AdiMeetingDoc): Record<string, string> {
+  const open = meeting.tasks.filter((t) => !t.doneAt).map((t) => t.text)
+  const names = open.length > 1 ? `${open.slice(0, -1).slice(0, 2).join('”, „')}” ו„${open.at(-1)}` : (open[0] ?? '')
+  const due = meeting.due ? israelTime(meeting.due).date.split('-').reverse().slice(0, 2).join('.') : ''
+  return { משימה: names, תאריך: due }
+}
+
+/**
+ * A new kind of automatic message goes out by its mode: off, team (a rehearsal: Yarin and Oren get the message that
+ * would have gone to the participant, and the participant gets nothing), or live. Each event is handled once.
+ */
+async function deliver(c: CustomerDoc, thread: AdiThreadDoc, kind: NewMessage, event: string, extra: Record<string, string>, s: AdiSettings): Promise<boolean> {
+  const mode = s.modes[kind]
+  if (mode === 'off') return false
+  const marks = { ...((thread.nudgedAt ?? {}) as Record<string, string>) }
+  if (marks[event]) return false
+  const text = await compose(c, thread, kind, s, extra)
+  let done = false
+  if (mode === 'live') done = await sendToCustomer(c, kind, text, { key: `adi:${event}:${c.id}` })
+  else {
+    const lines = [`🧪 עדי | חזרה: ${KIND_HE[kind]} של ${c.name}`, 'ההודעה לא נשלחה ללקוח. כך היא הייתה נראית:', '', text]
+    if (site()) lines.push('', `כדי שההודעות האלה יישלחו ללקוחות: ${site()}/admin/adi → הגדרות`)
+    await notifyAdmins('adminAdi', `adi-rehearsal:${event}:${c.id}`, lines.join('\n'))
+    done = true
+  }
+  if (done) {
+    // Keep the marks of the last 60 days.
+    for (const [key, at] of Object.entries(marks)) if ((key.startsWith('prep:') || key.startsWith('overdue:')) && Date.now() - new Date(at).getTime() > 60 * DAY) delete marks[key]
+    thread.set('nudgedAt', { ...marks, [event]: new Date().toISOString() })
+    await thread.save()
+  }
+  return done
+}
+
+/** The day before a meeting: a personal message (what they did, what is open, what to prepare). */
+async function meetingPreps(s: AdiSettings, people: CustomerDoc[]): Promise<void> {
+  if (s.modes.prep === 'off') return
+  for (const c of people) {
+    const thread = await threadOf(c._id)
+    const at = thread.nextMeetingAt
+    if (!at || !thread.introducedAt || !calm(thread)) continue
+    const from = prepMomentOf(at, s.prepTime)
+    // A meeting that was set late still gets its preparation, but not in the last three hours before it.
+    if (Date.now() < from.getTime() || Date.now() > at.getTime() - 3 * HOUR) continue
+    const lastAdi = await AdiMessage.findOne({ customerId: c._id, role: 'adi' }).sort({ at: -1 }).select('at')
+    if (lastAdi && Date.now() - lastAdi.at.getTime() < HOUR) continue
+    await deliver(c, thread, 'prep', `prep:${at.toISOString()}`, meetingValues(thread), s).catch((err) => console.error(`Adi prep ${c.id}`, err))
+  }
+}
+
+/** Tasks from the last meeting whose date passed: Adi asks once what stopped them, to help (not to push). */
+async function overdueTasks(s: AdiSettings, now: ReturnType<typeof israelTime>, people: CustomerDoc[]): Promise<void> {
+  if (s.modes.overdue === 'off' || now.weekday > 4 || now.minutes < 11 * 60 || now.minutes > 19 * 60) return
+  for (const c of people) {
+    const meeting = await AdiMeeting.findOne({ customerId: c._id }).sort({ at: -1 })
+    if (!meeting?.due || !meeting.tasks.some((t) => !t.doneAt)) continue
+    const late = Date.now() - meeting.due.getTime()
+    if (late < 12 * HOUR || late > 14 * DAY) continue
+    const thread = await threadOf(c._id)
+    if (!thread.introducedAt || !calm(thread)) continue
+    // A meeting in the next two days: the preparation covers what is open.
+    if (thread.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() && thread.nextMeetingAt.getTime() - Date.now() < 2 * DAY) continue
+    const lastAdi = await AdiMessage.findOne({ customerId: c._id, role: 'adi' }).sort({ at: -1 }).select('at')
+    if (lastAdi && Date.now() - lastAdi.at.getTime() < 4 * HOUR) continue
+    const sent = await deliver(c, thread, 'overdue', `overdue:${meeting.id}`, overdueValues(meeting), s).catch((err) => {
+      console.error(`Adi overdue ${c.id}`, err)
+      return false
+    })
+    if (sent) {
+      for (const t of meeting.tasks) if (!t.doneAt) t.checkedAt = new Date()
+      await meeting.save()
+    }
+  }
+}
+
 // ---------- The weekly reports ----------
 
-const LEVEL_ICON: Record<AdiLevel, string> = { green: '🟢', yellow: '🟡', red: '🔴' }
+const LEVEL_ICON: Record<AdiLevel, string> = { green: '🟢', yellow: '🟡', orange: '🟠', red: '🔴' }
 
 export async function buildReport(c: CustomerDoc, s: AdiSettings, week = weekKey()) {
   const thread = await threadOf(c._id)
   freshWeek(thread)
-  const ctx = await contextFor(c, thread, { days: 14 })
+  const ctx = await contextFor(c, thread, s, { days: 14 })
   const out = await writeReport({ settings: s, program: ctx.program, facts: ctx.facts, memory: ctx.memory, conversation: ctx.conversation, now: ctx.now, week })
   const num = (v: number) => (typeof v === 'number' && v >= 0 ? v : null)
   const report = await AdiReport.findOneAndUpdate(
@@ -490,7 +684,7 @@ async function weeklyReports(s: AdiSettings, now: ReturnType<typeof israelTime>,
     lines.push({ level: report.status as AdiLevel, line: `${LEVEL_ICON[report.status as AdiLevel]} ${c.name}: ${report.blocker || report.statusReason}` })
   }
   if (lines.length === 0) return
-  const order: AdiLevel[] = ['red', 'yellow', 'green']
+  const order: AdiLevel[] = ['red', 'orange', 'yellow', 'green']
   lines.sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level))
   const text = ['📋 עדי | הדוחות השבועיים מוכנים', '', ...lines.map((l) => l.line), ...(site() ? [`\nהדוח המלא של כל לקוח:\n${site()}/admin/adi`] : [])].join('\n')
   await notifyAdmins('adminAdi', summaryKey, text)
@@ -515,6 +709,8 @@ export async function adiTick(w: WhatsAppSettings): Promise<void> {
     await introductions(people)
     await slots(s, now, people)
     await followUps(s, now)
+    await meetingPreps(s, people)
+    await overdueTasks(s, now, people)
     await nudges(s, now, people)
     await weeklyReports(s, now, people)
   } catch (err) {
@@ -530,16 +726,16 @@ export async function adiTick(w: WhatsAppSettings): Promise<void> {
 export async function testReply(c: CustomerDoc, messages: { role: 'customer' | 'adi'; text: string }[]): Promise<AdiReply> {
   const thread = await AdiThread.findOne({ customerId: c._id })
   const plan = await planOfCustomer(c)
-  const tickets = await AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20)
-  const s = await adiSettings()
+  const [tickets, meetings, s] = await Promise.all([AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20), recentMeetings(c), adiSettings()])
   const now = Date.now()
   const lastOurs = messages.map((m) => m.role).lastIndexOf('adi')
-  const items = messages.map((m, i) => ({ role: m.role, text: m.text, media: '' as const, by: '', at: new Date(now - (messages.length - i) * MINUTE) }))
+  const items: Said[] = messages.map((m, i) => ({ role: m.role, text: m.text, media: '', by: '', at: new Date(now - (messages.length - i) * MINUTE) }))
   const conversation = transcript(items, lastOurs >= 0 ? items[lastOurs]!.at : new Date(0))
+  const said = messages.slice(lastOurs + 1).map((m) => m.text).join('\n')
   return writeReply({
     settings: s,
     program: await programOverview(plan),
-    facts: await participantFacts(c, plan),
+    facts: await factsFor(c, thread, meetings, said, s),
     memory: memoryText(thread, tickets),
     conversation,
     now: nowLine(),

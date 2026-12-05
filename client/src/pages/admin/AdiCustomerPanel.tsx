@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import type { AdiCustomerView, AdiLevel, AdiReport } from '../../lib/types'
+import { AdiBlocks, AdiMeetings } from './AdiMeetings'
 import { ago, LEVEL, OWNER, ReportCard, StatusChip, TICKET_KIND } from './adiParts'
 
 // Adi in the customer's card: status, the latest weekly report, the WhatsApp conversation, what she remembers,
@@ -18,6 +19,8 @@ const KIND_LABEL: Record<string, string> = {
   noTasks: 'תזכורת משימות',
   noReply: 'לא עונה',
   followUp: 'בדיקת מענה',
+  prep: 'הכנה לפגישה',
+  overdue: 'בדיקת משימה מהפגישה',
 }
 
 export function AdiCustomerPanel({ customerId, name }: { customerId: string; name: string }) {
@@ -108,7 +111,7 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
             aria-label="סטטוס"
           >
             <option value="">סטטוס: לפי עדי</option>
-            {(['green', 'yellow', 'red'] as const).map((l) => (
+            {(['green', 'yellow', 'orange', 'red'] as const).map((l) => (
               <option key={l} value={l}>
                 {LEVEL[l].label} (ידני)
               </option>
@@ -155,6 +158,8 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
               {olderOpen && older.map((r: AdiReport) => <ReportCard key={r.id} report={r} name={name} />)}
             </div>
           )}
+
+          <AdiMeetings customerId={customerId} data={data} onChange={load} />
 
           <h3 className="adi-panel__sub">השיחה בוואטסאפ</h3>
           <div className="adi-chat adi-chat--real" ref={chat}>
@@ -208,6 +213,7 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
               ))}
             </ul>
           )}
+          <AdiBlocks data={data} busy={busy !== null} onResolve={(id) => void patch({ resolveBlock: id })} />
           {thread?.week && (thread.week.achievement || thread.week.blocker) && (
             <>
               <h3 className="adi-panel__sub">השבוע</h3>

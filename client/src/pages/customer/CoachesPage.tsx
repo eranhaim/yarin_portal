@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import { COACH_META } from '../../lib/game'
+import { COACH_META, COACH_TITLES } from '../../lib/game'
 import type { CoachInfo, CoachModeInfo, CoachPersona, CoachSession, CoachSessionItem } from '../../lib/types'
 import './coach.css'
 
@@ -19,6 +19,7 @@ export function CoachesPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [setup, setSetup] = useState<{ persona: CoachPersona; mode: CoachModeInfo } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<CoachPersona | 'all'>('all')
 
   const load = useCallback(() => {
     api<CoachData>('/me/coach')
@@ -56,6 +57,9 @@ export function CoachesPage() {
     )
   }
 
+  const personas = [...new Set(data.sessions.map((s) => s.persona))]
+  const shown = filter === 'all' ? data.sessions : data.sessions.filter((s) => s.persona === filter)
+
   return (
     <div className="coaches">
       <header className="page-head">
@@ -86,22 +90,34 @@ export function CoachesPage() {
       )}
 
       {data.sessions.length > 0 && (
-        <section className="panel">
+        <section className="panel" id="chats">
           <h2 className="panel__title">
-            <Icon name="clock" size={18} /> אימונים קודמים
+            <Icon name="clock" size={18} /> השיחות שלכם
           </h2>
+          <p className="session-hint">כל שיחה נשמרת. נכנסים לשיחה וממשיכים בדיוק מאיפה שעצרתם.</p>
+          {personas.length > 1 && (
+            <div className="session-filter" role="group" aria-label="סינון לפי מאמן">
+              {(['all', ...personas] as const).map((p) => (
+                <button key={p} type="button" aria-pressed={filter === p} onClick={() => setFilter(p)}>
+                  {p === 'all' ? 'כל השיחות' : COACH_TITLES[p]}
+                </button>
+              ))}
+            </div>
+          )}
           <ul className="session-list">
-            {data.sessions.map((s) => (
+            {shown.map((s) => (
               <li key={s.id}>
                 <Link to={`/coach/${s.id}`} style={{ '--c': COACH_META[s.persona].color } as CSSProperties}>
                   <Icon name={COACH_META[s.persona].icon} size={18} />
                   <span>
                     <strong>{s.title}</strong>
+                    {s.preview && <em className="session-list__preview">{s.preview}</em>}
                     <small>
-                      {formatDateTime(s.updatedAt)} · {s.turns} הודעות
+                      {COACH_TITLES[s.persona]} · {formatDateTime(s.updatedAt)} · {s.turns} הודעות
                     </small>
                   </span>
                   {s.score !== null && <b>{s.score}</b>}
+                  <Icon name="chevronLeft" size={16} />
                 </Link>
               </li>
             ))}
@@ -148,6 +164,20 @@ function CoachCard({ coach, busy, onStart, onChanged }: { coach: CoachInfo; busy
             עשיתי
           </button>
         </div>
+      )}
+
+      {coach.last && (
+        <Link to={`/coach/${coach.last.id}`} className="coach-card__resume">
+          <Icon name="play" size={16} />
+          <span>
+            <b>להמשיך את השיחה האחרונה</b>
+            <small>
+              {coach.last.title} · {formatDateTime(coach.last.updatedAt)}
+            </small>
+            {coach.last.preview && <q>{coach.last.preview}</q>}
+          </span>
+          <Icon name="chevronLeft" size={16} />
+        </Link>
       )}
 
       {trained && (

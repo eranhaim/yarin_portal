@@ -3106,8 +3106,13 @@
 }
 
 .adi-status--yellow {
-  --c: var(--warning);
-  --bg: var(--warning-bg);
+  --c: #7a6200;
+  --bg: #fbf3c8;
+}
+
+.adi-status--orange {
+  --c: #a84a0a;
+  --bg: #fde5d2;
 }
 
 .adi-status--red {
@@ -3135,7 +3140,7 @@
 
 .adi-counts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -3164,7 +3169,11 @@
 }
 
 .adi-count--yellow {
-  --c: var(--warning);
+  --c: #c9a400;
+}
+
+.adi-count--orange {
+  --c: #e0701c;
 }
 
 .adi-count--red {
@@ -3263,7 +3272,11 @@
 }
 
 .adi-row--yellow .adi-row__link {
-  --c: var(--warning);
+  --c: #c9a400;
+}
+
+.adi-row--orange .adi-row__link {
+  --c: #e0701c;
 }
 
 .adi-row--red .adi-row__link {
@@ -3553,7 +3566,11 @@
 }
 
 .adi-report--yellow {
-  --c: var(--warning);
+  --c: #c9a400;
+}
+
+.adi-report--orange {
+  --c: #e0701c;
 }
 
 .adi-report--red {
@@ -3707,7 +3724,204 @@
   letter-spacing: 0.04em;
 }
 
+/* Meetings with Yarin and Oren */
+
+.adi-meetings {
+  margin-top: 18px;
+}
+
+.adi-meetings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.adi-meetings__head .adi-panel__sub {
+  margin: 0;
+}
+
+.adi-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.adi-next--edit {
+  align-items: flex-end;
+}
+
+.adi-next--edit .field {
+  margin: 0;
+}
+
+.adi-next--edit .adi-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.adi-meetings__list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.adi-meeting {
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 4px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.adi-meeting__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.adi-meeting__head small {
+  color: var(--text-muted);
+}
+
+.adi-meeting__actions {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.adi-meeting__fields {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.adi-meeting__fields dt {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.adi-meeting__fields dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.adi-meeting__tasks {
+  margin-top: 10px;
+}
+
+.adi-meeting__tasks > b {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.adi-meeting__tasks ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.adi-meeting__tasks .toggle span {
+  display: flex;
+  flex-direction: column;
+}
+
+.adi-meeting__tasks small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.adi-meeting__tasks li.is-done .toggle span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.adi-meeting-form {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 14px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.adi-meeting-form h4 {
+  margin: 0;
+}
+
+.adi-meeting-form .field {
+  margin: 0;
+}
+
+.adi-meeting-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adi-meeting-form__tasks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.adi-meeting-form__task {
+  display: flex;
+  gap: 6px;
+}
+
+.adi-meeting-form__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.adi-modes {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.adi-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.adi-mode span {
+  display: flex;
+  flex-direction: column;
+}
+
+.adi-mode small {
+  color: var(--text-muted);
+}
+
+.adi-mode .select {
+  width: auto;
+}
+
 @media (max-width: 900px) {
+  .adi-meeting-form__row {
+    grid-template-columns: 1fr;
+  }
+
   .adi-counts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

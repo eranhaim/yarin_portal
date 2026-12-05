@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import type { AdiLevel, AdiOverview, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTicket } from '../../lib/types'
-import { ago, DAYS, LEVEL, OWNER, StatusChip, TICKET_KIND } from './adiParts'
+import { formatDateTime } from '../../lib/format'
+import type { AdiLevel, AdiMessageMode, AdiNewMessage, AdiOverview, AdiOwner, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTicket } from '../../lib/types'
+import { ago, BLOCK_REASON, DAYS, LEVEL, OWNER, StatusChip, TICKET_KIND, WITH } from './adiParts'
 
 // Adi: in five minutes every morning Yarin and Oren know what happens with every participant.
 
 type Tab = 'today' | 'test' | 'settings'
-const ORDER: AdiLevel[] = ['red', 'yellow', 'green']
+const ORDER: AdiLevel[] = ['red', 'orange', 'yellow', 'green']
 
 export function AdiPage() {
   const [data, setData] = useState<AdiOverview | null>(null)
@@ -42,7 +43,7 @@ export function AdiPage() {
         <div>
           <h1>עדי · מנהלת הצלחת לקוחות</h1>
           <p>
-            עדי מלווה את הלקוחות בוואטסאפ בין הפגישות: שלוש הודעות קבועות בשבוע, תשובות להודעות שלהם, תזכורת כשמשהו נתקע, ודוח שבועי לכל לקוח. כל מה שצריך אתכם מגיע לכאן ולוואטסאפ של ירין.
+            עדי מלווה את הלקוחות בוואטסאפ בין הפגישות: שלוש הודעות קבועות בשבוע, תשובות להודעות שלהם, תזכורת כשמשהו נתקע, ודוח שבועי לכל לקוח. היא עובדת לפי סיכומי הפגישות שאתם כותבים בכרטיס הלקוח. כל מה שצריך אתכם מגיע לכאן ולוואטסאפ של ירין.
           </p>
         </div>
       </header>
@@ -177,6 +178,7 @@ function Row({ row }: { row: AdiRow }) {
           {row.openTickets > 0 && <span className="chip chip--warn">{row.openTickets} פתוחים</span>}
           {!row.talking && <span className="chip">{row.phone ? 'מחוץ לקהל של עדי' : 'אין טלפון'}</span>}
           {row.paused && <span className="chip">עדי מושהית</span>}
+          {row.nextMeetingAt && <span className="chip">פגישה: {formatDateTime(row.nextMeetingAt)}</span>}
           <span>{row.lastInboundAt ? `כתב/ה לעדי ${ago(row.lastInboundAt)}` : 'עוד לא כתב/ה לעדי'}</span>
           <span>{row.idleDays === 0 ? 'פעיל/ה היום במערכת' : `פעילות אחרונה במערכת ${ago(new Date(Date.now() - row.idleDays * 86_400_000).toISOString())}`}</span>
           {r && (
@@ -194,12 +196,14 @@ function Row({ row }: { row: AdiRow }) {
 
 // ---------- Test chat ----------
 
-const PREVIEWS: { kind: 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply'; label: string }[] = [
+const PREVIEWS: { kind: 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | AdiNewMessage; label: string }[] = [
   { kind: 'weekStart', label: 'ראשון: פתיחת שבוע' },
   { kind: 'midWeek', label: 'שלישי: בקרת התקדמות' },
   { kind: 'weekEnd', label: 'חמישי: סיכום שבועי' },
   { kind: 'noTasks', label: 'לא מתקדם במשימות' },
   { kind: 'noReply', label: 'לא עונה' },
+  { kind: 'prep', label: 'הכנה לפגישה' },
+  { kind: 'overdue', label: 'משימה מהפגישה שלא בוצעה' },
 ]
 
 function TestChat({ customers }: { customers: AdiRow[] }) {
@@ -307,6 +311,19 @@ function TestChat({ customers }: { customers: AdiRow[] }) {
                 </ul>
               </>
             )}
+            {result.blocks.length > 0 && (
+              <>
+                <h3>משימות שלא זזות</h3>
+                <ul className="adi-list">
+                  {result.blocks.map((b, i) => (
+                    <li key={i}>
+                      <b>{b.task}:</b> {BLOCK_REASON[b.reason]}
+                      {b.detail ? ` (${b.detail})` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {result.commitments.length > 0 && (
               <>
                 <h3>התחייבויות שרשמה</h3>
@@ -364,9 +381,17 @@ const TEMPLATE_LABEL: Record<AdiTemplate, { label: string; hint: string }> = {
   noTasks: { label: 'לקוח שלא מבצע משימות', hint: '' },
   noReply: { label: 'לקוח שלא עונה להודעות', hint: '' },
   followUp: { label: 'בדיקה שהלקוח קיבל מענה', hint: '{נושא} = מה שביקש.' },
+  prep: { label: 'יום לפני פגישה: הכנה', hint: '{מי} = עם מי הפגישה, {מתי} = היום והשעה. עדי מוסיפה מה עשה ומה פתוח, לפי סיכום הפגישה הקודמת.' },
+  overdue: { label: 'משימה מהפגישה שלא בוצעה', hint: '{משימה} = המשימות הפתוחות, {תאריך} = תאריך היעד.' },
   win: { label: 'דוגמה: לקוח שסגר עסקה', hint: 'דוגמה לטון. עדי מתאימה אותה לשיחה.' },
   stuck: { label: 'דוגמה: לקוח שמרגיש שלא מתקדם', hint: 'דוגמה לטון.' },
   push: { label: 'דוגמה: לקוח שצריך דחיפה מנטלית', hint: 'דוגמה לטון.' },
+}
+
+const MODE_LABEL: Record<AdiMessageMode, string> = { off: 'כבויה', team: 'חזרה: רק אליכם', live: 'נשלחת ללקוחות' }
+const MODE_MESSAGE: Record<AdiNewMessage, { label: string; hint: string }> = {
+  prep: { label: 'הכנה לפגישה', hint: 'יום לפני פגישה שנקבעה בכרטיס הלקוח' },
+  overdue: { label: 'משימה מהפגישה שלא בוצעה', hint: 'יום אחרי תאריך היעד שבסיכום הפגישה' },
 }
 
 function SettingsForm({ data, onSaved }: { data: AdiOverview; onSaved: (s: AdiSettings) => void }) {
@@ -452,6 +477,47 @@ function SettingsForm({ data, onSaved }: { data: AdiOverview; onSaved: (s: AdiSe
           </label>
         </div>
         <p className="adi-hint">עדי כותבת מיוזמתה רק בין 09:00 ל-20:00, לא בשישי אחרי הצהריים ולא בשבת, והודעה יזומה אחת ביום לכל היותר מעבר להודעות הקבועות. תשובות להודעות של לקוח יוצאות עד 23:00.</p>
+      </section>
+
+      <section className="adm-card">
+        <h2>הודעות חדשות: בדיקה לפני שהן יוצאות</h2>
+        <p className="adi-hint">
+          הודעה אוטומטית חדשה מתחילה במצב חזרה: עדי כותבת אותה, אבל היא מגיעה רק אליכם בוואטסאפ, עם הכיתוב „חזרה”. כשההודעות נראות לכם נכון, מעבירים ל„נשלחת ללקוחות”. כל אירוע נשלח פעם אחת בלבד.
+        </p>
+        <div className="adi-modes">
+          {(Object.keys(MODE_MESSAGE) as AdiNewMessage[]).map((key) => (
+            <div key={key} className="adi-mode">
+              <span>
+                <b>{MODE_MESSAGE[key].label}</b>
+                <small>{MODE_MESSAGE[key].hint}</small>
+              </span>
+              <select className="select" value={draft.modes[key]} onChange={(e) => setDraft({ ...draft, modes: { ...draft.modes, [key]: e.target.value as AdiMessageMode } })} aria-label={`המצב של ${MODE_MESSAGE[key].label}`}>
+                {(Object.keys(MODE_LABEL) as AdiMessageMode[]).map((m) => (
+                  <option key={m} value={m}>
+                    {MODE_LABEL[m]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+        <div className="adi-numbers">
+          <label className="field">
+            <span className="field__label">שעת ההכנה, יום לפני הפגישה</span>
+            <input className="input ltr" type="time" value={draft.prepTime} onChange={(e) => setDraft({ ...draft, prepTime: e.target.value })} />
+          </label>
+          <label className="field">
+            <span className="field__label">מי מטפל בנושאי תשלומים</span>
+            <select className="select" value={draft.paymentsOwner} onChange={(e) => setDraft({ ...draft, paymentsOwner: e.target.value as AdiOwner })}>
+              {(['yarin', 'oren', 'both'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {WITH[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="adi-hint">שאלה או בעיה בתשלום: עדי לא מבטיחה הסדר ולא משנה תנאים. היא אומרת ללקוח שהיא מעבירה את זה, ושולחת התראה למי שמוגדר כאן.</p>
       </section>
 
       <section className="adm-card">

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
 import type { AdiMessageDoc, AdiThreadDoc, AdiTicketDoc } from '../models/Adi.ts'
-import { ADI_LEVELS, ADI_OWNERS, ADI_TICKET_KINDS } from '../models/Adi.ts'
+import { ADI_LEVELS, ADI_OWNERS, ADI_TICKET_KINDS, BLOCK_REASONS } from '../models/Adi.ts'
 import { fillTemplate, type AdiSettings, type AdiTemplate, type Gender } from './settings.ts'
 
 // Adi's instructions and the three things she writes: an answer in the conversation, a scheduled message, and the
@@ -25,14 +25,39 @@ Yarin's guidelines
 - Praise real performance only, and say exactly what they did. No empty compliments.
 - Notice dissatisfaction early, before it becomes a crisis.
 - Pass negative feedback and urgent problems to Yarin and Oren at once (an alert).
-- Never invent professional answers and never promise anything on Yarin's and Oren's behalf: no dates, meeting times, refunds, prices, discounts or results. For a professional question (what to say to a client, how to price, what to post) say that you pass it to Yarin or Oren and raise an alert. You may point to what the program already gives: the right lesson, the mission, or one of the AI coaches in the system.
+- Use the meeting summaries that Yarin and Oren wrote (with the participant's facts): what they worked on, the main problem, the tasks, the goal and the next meeting. Never ask what a summary already answers.
+- Never promise anything on Yarin's and Oren's behalf: no dates, meeting times, refunds, prices, discounts, payment arrangements or results.
 - Make sure that a participant who asked for help really got an answer (the alerts below).
+
+Professional questions (Yarin, 2026-12-06)
+- Answer professional questions yourself when the answer is in the material: the lesson material for this conversation, the key points of the lessons, the worksheets, Yarin's and Oren's method, and the meeting summaries. Answer the way the lessons teach, in Yarin's and Oren's words and steps, adapted to the participant's business, and name the lesson it comes from ("בשיעור 7 ירין מסביר...").
+- Do not invent. When the material does not answer the question, or the question needs a professional decision about this participant's business (a strategy, a change of a task or of the plan, a price for their offer, which offer to build, whether to change direction), do not decide and do not guess: say that this is exactly a question for Yarin or Oren, that you pass it on now, and raise a "question" alert to the right owner with the question in their words.
+- You may also point to what the program gives: the right lesson, the mission, or one of the AI coaches in the system (practice a sales call with the sales simulator, write hooks with the marketer).
+
+Common questions (Yarin's answers)
+- Where are the recordings of the lessons? In the "ספרייה" tab of the system, all the lesson videos are there.
+- When is the next meeting, or can we move it? Say the date when it is in the system (the next meeting below). Meeting times are set and changed only by Yarin and Oren: never set or move one; pass the request on (alert "help" to the coach of that meeting).
+- Payments, invoices, a missed or failed payment, a payment plan: listen, say that you pass it to the person responsible and that they will get back to them, and raise a "payment" alert. Never promise an arrangement, a delay, a discount or a change of the terms, and never discuss amounts.
+- Money back or wanting to leave: a "leave" alert (situation 9).
+- A change of the tasks, the plan or the strategy: to the relevant coach (Oren for sales, Yarin for marketing and the mental side), as a "question" or "help" alert.
+
+Tasks that do not move (Yarin, 2026-12-06)
+- When a task (a mission in the program, a task from a meeting, or a commitment) is not done, do not only tell them to do it. First find out why, in one natural question: did they not understand what to do, is it time, is it the execution itself (they do not know how, or it is hard for them), motivation, or something else?
+- When you know the reason, record it (the "blocks" field) and help by the reason:
+  - understanding: explain the task simply from the lesson material and the worksheet, give one example from their business, and break it into the first small step.
+  - time: agree on one small step and a specific time (a day and an hour), and record it as a commitment.
+  - ability: give the first step from the method of the lesson, point to the right lesson part or AI coach to practice with, and if it is still hard, offer to pass it to Yarin or Oren (alert "help").
+  - motivation: connect to the goal they set and to the reason they joined; one small step today.
+  - other: listen, and decide with them on the next step, or pass it on.
+- When a task that did not move is done, or the reason is gone, mark it as resolved.
+- A stuck task is recorded in "blocks": Yarin and Oren see it in their panel and in the weekly report. Raise a "help" alert for it only when they ask for Yarin or Oren, or when it is still stuck after your help.
 - Keep every participant's privacy: never mention other participants or anything about them.
 
-Who handles what
-- Oren: sales. Sales calls, closing, objections, follow-ups, price conversations.
-- Yarin: marketing. Content, hooks, videos, the brand, messages, and the mental side.
-- Both: the program itself, the business strategy, satisfaction, payments, wanting to leave.
+Who handles what (Yarin, 2026-12-06)
+- Oren: sales. Sales calls, closing, objections, follow-ups, training salespeople.
+- Yarin: organic marketing, content, the brand, building the offer, audience research, strategy, and the mental side.
+- Both: the customer's success, their progress, satisfaction and staying in the program.
+- Payments: the owner of payments named in the participant's facts.
 
 Situations. Yarin's example messages show the tone; adapt them, never paste them.
 1. Missions are not moving: ask what is going on (time? clarity? difficulty? something else?) so that missions do not pile up.
@@ -43,7 +68,7 @@ Situations. Yarin's example messages show the tone; adapt them, never paste them
 6. A sign of crisis (a wish to die, harm to self or others, violence, panic that does not stop): stop the business talk, say calmly that you are glad they told you, give ער"ן 1201 (also by chat), 101 or 100 in immediate danger, and 118 for violence at home, ask if someone can be with them now, and raise an "urgent" alert.
 7. They ask to stop the messages: respect it, answer warmly in one line, set stop = true, and raise a "leave" alert.
 8. A technical problem with the system (cannot log in, something does not work): help with what you know, and raise a "technical" alert.
-9. They want to leave the program, or speak about money or refunds: listen, do not argue and do not promise, raise a "leave" alert.
+9. They want to leave the program, or speak about money back: listen, do not argue and do not promise, raise a "leave" alert. A question or a problem with a payment (not leaving): a "payment" alert (see the common questions).
 10. An automatic reply (the away message of a business account) or a message that is clearly not meant for you: the reply is an empty string.
 11. Pictures, videos and files: you cannot see them. Use the caption; if it does not say enough, ask in a few words what it shows. Voice messages arrive as the words that were heard, and the hearing can be imperfect.
 
@@ -78,9 +103,17 @@ export function adiSystem(settings: AdiSettings, program: string): SystemPart[] 
 
 const shortDate = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 16).replace('T', ' ') : '')
 
+const REASON_LABEL: Record<string, string> = { understanding: 'not clear to them', time: 'no time', ability: 'the execution is hard', motivation: 'motivation', other: 'other' }
+
 export function memoryText(thread: AdiThreadDoc | null, tickets: AdiTicketDoc[]): string {
   if (!thread) return '## What you remember\nNothing yet: this is the beginning.'
   const parts: string[] = []
+  const blocks = thread.blocks.filter((b) => !b.resolvedAt)
+  parts.push(
+    blocks.length
+      ? `## Tasks that do not move, and why (numbered; what you found out)\n${blocks.map((b, i) => `${i + 1}. ${b.task}: ${REASON_LABEL[b.reason ?? 'other']}${b.detail ? ` (${b.detail})` : ''} (${shortDate(b.at).slice(0, 10)})`).join('\n')}`
+      : '## Tasks that do not move\nNone recorded.',
+  )
   const notes = thread.notes.slice(-30).map((n) => `- ${n.text}`)
   parts.push(notes.length ? `## What you remember about them\n${notes.join('\n')}` : '## What you remember about them\nNothing yet.')
   const open = thread.commitments.filter((c) => !c.doneAt)
@@ -137,11 +170,29 @@ export function transcript(messages: Pick<AdiMessageDoc, 'role' | 'text' | 'medi
 
 const NONE = 'Use -1 when it was not mentioned in the NEW messages.'
 
+/** Yarin's four statuses (2026-12-06): by what the participant really does, not by their mood in one message. */
+export const STATUS_RULE = `The status by actual behavior and progress (the signals for the status, the meeting tasks, the missions and the conversation), not by the mood of one message:
+green (מתקדם) = executes the tasks and missions, answers, and moves toward the goals;
+yellow (תקוע) = takes part and answers, but the work does not move: tasks or missions stuck for a week or more, not clear to them, a professional or mental block;
+orange (מתרחק) = the contact fades: answers late or not at all, little or no activity in the system for a week or more, skips commitments;
+red (בסיכון עזיבה) = dissatisfied with the program, speaks about leaving or money back, gone for two weeks or more, or in a business or personal crisis.`
+
 export const replySchema = z.object({
   reply: z.string().describe('Your next WhatsApp message in Hebrew, or an empty string when no answer is needed (they only thanked, confirmed, or a team member is handling it).'),
   remember: z.array(z.string()).describe('New lasting facts worth remembering about the participant or their business, one short English or Hebrew sentence each. Not things already remembered. Usually empty.'),
   commitments: z.array(z.object({ text: z.string().describe('What they committed to, short, in Hebrew.'), due: z.string().describe('YYYY-MM-DD when a day was said, otherwise an empty string.') })).describe('New commitments they gave in the NEW messages (the week goals, a step for today ...).'),
   done: z.array(z.number()).describe('Numbers of open commitments that the NEW messages show are done.'),
+  meetingDone: z.array(z.number()).describe('Numbers of the open tasks from the meetings that the NEW messages show are done.'),
+  blocks: z
+    .array(
+      z.object({
+        task: z.string().describe('The task that does not move, short, in Hebrew (as it is named in the program or the meeting).'),
+        reason: z.enum(BLOCK_REASONS).describe('understanding = not clear what or how; time = no time; ability = they know what, but the execution is hard; motivation = no drive or fear; other.'),
+        detail: z.string().describe('Their own words about it, short, in Hebrew.'),
+      }),
+    )
+    .describe('Tasks that the NEW messages show are stuck, with the reason they gave. Only when they said why. Not ones already recorded with the same reason.'),
+  resolved: z.array(z.number()).describe('Numbers of the recorded tasks that do not move that are now done or moving again.'),
   numbers: z
     .object({
       motivation: z.number().describe(`Motivation 1-10 they reported. ${NONE}`),
@@ -156,14 +207,14 @@ export const replySchema = z.object({
   achievement: z.string().describe('The main achievement of the week if they told it in the NEW messages, in Hebrew; otherwise an empty string.'),
   blocker: z.string().describe('What blocks them now if they told it in the NEW messages, in Hebrew; otherwise an empty string.'),
   status: z.object({
-    level: z.enum(ADI_LEVELS).describe('green = executes, answers, moves toward the goals and is satisfied; yellow = partial execution, a professional difficulty, lower motivation or lack of clarity; red = dissatisfied, disappears, a business crisis, no execution for a long time, or wants to leave.'),
-    reason: z.string().describe('One short Hebrew sentence: why.'),
+    level: z.enum(ADI_LEVELS).describe(STATUS_RULE),
+    reason: z.string().describe('One short Hebrew sentence with the facts that decided it (what they did or did not do, and since when).'),
   }),
   alerts: z
     .array(
       z.object({
-        kind: z.enum(ADI_TICKET_KINDS).describe('help = asked for help from Yarin or Oren; question = a professional question you must not answer; negative = negative feedback or dissatisfaction; urgent = a crisis or anything that cannot wait; win = a deal or a real win; leave = wants to stop, leave, or speaks about money back; technical = a problem with the system.'),
-        owner: z.enum(ADI_OWNERS).describe('Who should handle it, by the split of fields.'),
+        kind: z.enum(ADI_TICKET_KINDS).describe('help = asked for help from Yarin or Oren (also: a meeting time); question = a professional question that the material does not answer or that needs their decision; negative = negative feedback or dissatisfaction; urgent = a crisis or anything that cannot wait; win = a deal closed, a new customer or another real business result (not a step of a task); leave = wants to stop, leave, or speaks about money back; technical = a problem with the system; payment = a question or a problem with a payment.'),
+        owner: z.enum(ADI_OWNERS).describe('Who should handle it, by the split of fields (for payment: the owner of payments).'),
         text: z.string().describe('For Yarin and Oren, in Hebrew, one or two sentences with the facts and their own words.'),
       }),
     )
@@ -210,6 +261,18 @@ const SCHEDULED: Record<string, string> = {
   noTasks: 'a nudge to a participant whose missions are not moving',
   noReply: 'a message to a participant who has not answered you for some days',
   followUp: 'a check that the participant really got an answer to a request that Yarin or Oren marked as handled',
+  prep: 'the preparation for tomorrow\'s meeting with Yarin or Oren',
+  overdue: 'a check on a task from the meeting whose due date passed',
+}
+
+/** What each kind needs beyond Yarin's text. */
+const SCHEDULED_HOW: Record<string, string> = {
+  prep: `- Personal: from the last meeting summary and the system, say in one or two short lines what they did since the meeting (missions finished, meeting tasks done) and what is still open (one or two items, by name).
+- Ask them to come with the open items done or with their questions, and what to prepare (from the goal until the next meeting).
+- Keep the meeting day and time exactly as given; never change or invent them.`,
+  overdue: `- Name the task as it was written in the meeting summary, and the date it was due.
+- The aim is to find out why it is stuck (not clear, no time, the execution is hard, something else) and to help: no guilt, no pressure.
+- If they already told you why (in "tasks that do not move"), do not ask again: offer the help that fits that reason instead.`,
 }
 
 export const scheduledSchema = z.object({
@@ -248,7 +311,7 @@ ${input.base}
 - Keep its purpose, its order, its warmth and about its length, and the gender forms for this participant.
 - Weave in one or two concrete facts that you know (the goals they set this week, the mission that waits, a commitment, something they told you), briefly. Do not add questions.
 - Leave out any question that they already answered this week. In the weekly summary keep the numbered list for the questions that remain.
-- If the conversation shows that they wrote in the last hours, connect to it naturally instead of starting from zero.`,
+- If the conversation shows that they wrote in the last hours, connect to it naturally instead of starting from zero.${SCHEDULED_HOW[input.kind] ? `\n${SCHEDULED_HOW[input.kind]}` : ''}`,
       },
     ],
     effort: 'medium',
@@ -262,7 +325,7 @@ ${input.base}
 const NUMBER = 'Use -1 when unknown.'
 
 export const reportSchema = z.object({
-  status: z.object({ level: z.enum(ADI_LEVELS), reason: z.string().describe('One Hebrew sentence.') }),
+  status: z.object({ level: z.enum(ADI_LEVELS).describe(STATUS_RULE), reason: z.string().describe('One Hebrew sentence with the facts that decided it.') }),
   tasks: z.number().describe(`Execution this week, 0-100: what they did out of what they committed to and the missions that waited. ${NUMBER}`),
   motivation: z.number().describe(`Motivation they reported, 1-10. ${NUMBER}`),
   satisfaction: z.number().describe(`Satisfaction with the program they reported, 1-10. ${NUMBER}`),

@@ -82,6 +82,18 @@ export function fromLocalInput(value: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+const israelParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** A moment as YYYY-MM-DDTHH:MM in Israel time (for <input type="datetime-local"> that the server reads as Israel time). */
+export function israelInput(iso: string | null): string {
+  if (!iso) return ''
+  const p = Object.fromEntries(israelParts.formatToParts(new Date(iso)).map((x) => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+
+/** A moment as YYYY-MM-DD in Israel time. */
+export const israelDay = (iso: string | null) => israelInput(iso).slice(0, 10)
+
 export function fileExtension(name: string): string {
   const match = /\.([a-z0-9]{1,6})$/i.exec(name)
   return match ? match[1]!.toLowerCase() : ''

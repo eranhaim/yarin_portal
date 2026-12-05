@@ -21,6 +21,25 @@ const DIRECT = 15 * 1024 * 1024
 const MAX_RECORDING = 600 * 1024 * 1024
 const SPEAKER_NAME = { yarin: 'ירין', oren: 'אורן' } as const
 
+// The answers are read aloud in Yarin's or Oren's own voice by default; a customer who turns it off stays with that.
+const VOICE_KEY = 'coach-voice'
+type VoicePref = 'on' | 'off' | null
+const readVoicePref = (): VoicePref => {
+  try {
+    const value = window.localStorage.getItem(VOICE_KEY)
+    return value === 'on' || value === 'off' ? value : null
+  } catch {
+    return null
+  }
+}
+const saveVoicePref = (value: 'on' | 'off') => {
+  try {
+    window.localStorage.setItem(VOICE_KEY, value)
+  } catch {
+    // Private mode: the choice holds for this page only.
+  }
+}
+
 const isMedia = (file: File) => /^(audio|video)\//.test(file.type) || /\.(mp3|m4a|wav|ogg|oga|opus|aac|amr|3gp|flac|mp4|mov|webm)$/i.test(file.name)
 
 export function CoachChatPage() {
@@ -39,7 +58,9 @@ function CoachChat({ id }: { id: string }) {
   /** Seconds of the attached recordings, for the waiting time. */
   const lengths = useRef(new Map<string, number>())
   const [call, setCall] = useState(false)
-  const [aloud, setAloud] = useState(false)
+  const [voicePref, setVoicePref] = useState<VoicePref>(readVoicePref)
+  /** Reads an answer aloud when it arrives later (a recording that the coach listened to in the background). */
+  const announce = useRef<(s: CoachSession) => void>(() => undefined)
   const voice = useHebrewVoice()
   const recorder = useRecorder()
   const dictation = useDictation(setText, true)
@@ -60,6 +81,15 @@ function CoachChat({ id }: { id: string }) {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [session?.messages.length, busy, session?.pending])
   useEffect(() => stopSpeaking, [])
+  useEffect(() => {
+    announce.current = (s) => {
+      const cloned = s.speaker !== null
+      if (!(voicePref ? voicePref === 'on' : cloned)) return
+      const at = s.messages.length - 1
+      const last = s.messages[at]
+      if (last?.role === 'assistant') speakAnswer({ session: s.id, at, text: last.text, cloned, voice })
+    }
+  })
 
   // The coach listens to a recording on the server; the answer arrives here, also after leaving and coming back.
   const waiting = Boolean(session?.pending)
@@ -68,7 +98,11 @@ function CoachChat({ id }: { id: string }) {
     let stopped = false
     const timer = window.setInterval(() => {
       api<{ session: CoachSession }>(`/me/coach/${id}`)
-        .then((res) => !stopped && setSession(res.session))
+        .then((res) => {
+          if (stopped) return
+          setSession(res.session)
+          if (!res.session.pending) announce.current(res.session)
+        })
         .catch(() => undefined)
     }, 4000)
     return () => {
@@ -105,6 +139,8 @@ function CoachChat({ id }: { id: string }) {
   const meta = COACH_META[session.persona]
   const roleplay = session.scenario !== null
   const cloned = session.speaker !== null
+  // Yarin's and Oren's voices play by default; the device's own voice only when asked.
+  const aloud = voicePref ? voicePref === 'on' : cloned
   const userTurns = session.messages.filter((m) => m.role === 'user').length
   const canWork = !roleplay && session.persona !== 'mental'
   const empty = !text.trim() && files.length === 0 && work.length === 0
@@ -424,8 +460,20 @@ function CoachChat({ id }: { id: string }) {
               </>
             )}
             {(voice || cloned) && (
-              <button type="button" className="btn btn--sm btn--ghost-light" aria-pressed={aloud} onClick={() => (stopSpeaking(), primeAudio(), setAloud((v) => !v))} title="השמעת התשובות בקול">
-                <Icon name={aloud ? 'volume' : 'volumeMute'} size={16} /> {aloud ? 'בקול' : 'בשקט'}
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost-light"
+                aria-pressed={aloud}
+                onClick={() => {
+                  stopSpeaking()
+                  primeAudio()
+                  const next = aloud ? 'off' : 'on'
+                  setVoicePref(next)
+                  saveVoicePref(next)
+                }}
+                title={aloud ? 'התשובות מושמעות בקול. לחיצה: בשקט' : 'התשובות בשקט. לחיצה: להשמיע בקול'}
+              >
+                <Icon name={aloud ? 'volume' : 'volumeMute'} size={16} /> {aloud ? (session.speaker ? `בקול של ${SPEAKER_NAME[session.speaker]}` : 'בקול') : 'בשקט'}
               </button>
             )}
             <button type="submit" className="btn btn--game" disabled={busy !== null || uploading !== null || empty || waiting || dictation.state !== 'idle'}>

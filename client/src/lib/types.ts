@@ -428,7 +428,8 @@ export type CoachSession = {
   speaker: HostVoiceKey | null
   updatedAt: string
 }
-export type CoachSessionItem = { id: string; persona: CoachPersona; title: string; turns: number; score: number | null; updatedAt: string }
+/** A saved chat with a coach; preview = the first words the customer wrote. */
+export type CoachSessionItem = { id: string; persona: CoachPersona; title: string; preview: string; turns: number; score: number | null; updatedAt: string }
 export type CoachInfo = {
   persona: CoachPersona
   title: string
@@ -437,6 +438,8 @@ export type CoachInfo = {
   paused: boolean
   modes: CoachModeInfo[]
   sessions: number
+  /** The last chat with this coach, to continue it. */
+  last: CoachSessionItem | null
   scores: { id: string; score: number; at: string }[]
   dimensions: { key: string; label: string; score: number | null }[]
   notes: { id: string; text: string; at: string }[]
@@ -649,11 +652,15 @@ export type VoicesStatus = {
 
 // ---------- Adi: the digital customer success manager on WhatsApp ----------
 
-export type AdiLevel = 'green' | 'yellow' | 'red'
+export type AdiLevel = 'green' | 'yellow' | 'orange' | 'red'
 export type AdiSlot = 'weekStart' | 'midWeek' | 'weekEnd'
-export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'win' | 'stuck' | 'push'
-export type AdiTicketKind = 'help' | 'question' | 'negative' | 'urgent' | 'win' | 'leave' | 'technical'
+export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'prep' | 'overdue' | 'win' | 'stuck' | 'push'
+export type AdiTicketKind = 'help' | 'question' | 'negative' | 'urgent' | 'win' | 'leave' | 'technical' | 'payment'
 export type AdiOwner = 'yarin' | 'oren' | 'both'
+/** off = not sent; team = rehearsal (to Yarin and Oren only); live = to the participant. */
+export type AdiMessageMode = 'off' | 'team' | 'live'
+export type AdiNewMessage = 'prep' | 'overdue'
+export type AdiBlockReason = 'understanding' | 'time' | 'ability' | 'motivation' | 'other'
 
 export type AdiSettings = {
   audience: 'none' | 'selected' | 'all'
@@ -663,7 +670,25 @@ export type AdiSettings = {
   noTasksDays: number
   noReplyDays: number
   personalize: boolean
+  prepTime: string
+  modes: Record<AdiNewMessage, AdiMessageMode>
+  paymentsOwner: AdiOwner
   templates: Record<AdiTemplate, string>
+}
+
+/** A meeting summary (Yarin's six fields). */
+export type AdiMeeting = {
+  id: string
+  at: string
+  with: AdiOwner
+  workedOn: string
+  problem: string
+  tasks: { id: string; text: string; doneAt: string | null; checkedAt: string | null }[]
+  due: string | null
+  goal: string
+  personal: string
+  by: string
+  createdAt: string
 }
 
 export type AdiTicket = {
@@ -716,6 +741,7 @@ export type AdiRow = {
   idleDays: number
   lastInboundAt: string | null
   lastOutboundAt: string | null
+  nextMeetingAt: string | null
   openTickets: number
   report: Pick<AdiReport, 'week' | 'tasks' | 'deals' | 'revenue' | 'satisfaction' | 'blocker'> | null
 }
@@ -752,11 +778,15 @@ export type AdiCustomerView = {
     introducedAt: string | null
     notes: { id: string; text: string; at: string }[]
     commitments: { id: string; text: string; at: string; due: string | null; doneAt: string | null }[]
+    blocks: { id: string; task: string; reason: AdiBlockReason; detail: string; at: string; resolvedAt: string | null }[]
+    nextMeetingAt: string | null
+    nextMeetingWith: '' | AdiOwner
     week: { key: string; motivation: number | null; satisfaction: number | null; outreach: number | null; content: number | null; calls: number | null; deals: number | null; revenue: number | null; achievement: string; blocker: string } | null
   } | null
   messages: AdiMessageView[]
   reports: AdiReport[]
   tickets: AdiTicket[]
+  meetings: AdiMeeting[]
 }
 
 export type AdiTestResult = {
@@ -765,6 +795,7 @@ export type AdiTestResult = {
   commitments: { text: string; due: string }[]
   status: { level: AdiLevel; reason: string }
   alerts: { kind: AdiTicketKind; owner: AdiOwner; text: string }[]
+  blocks: { task: string; reason: AdiBlockReason; detail: string }[]
   blocker: string
   achievement: string
   stop: boolean

@@ -185,6 +185,9 @@ try {
   const v13 = await review(l13.id)
   show('lesson 13', v13)
   check((v13.review?.filesRead.length ?? 0) === 2, `the examiner read both parts (${v13.review?.filesRead.join(', ')})`)
+} catch (err) {
+  failures++
+  console.log(`STOPPED  ${err instanceof Error ? err.message : String(err)}`)
 } finally {
   if (customerId) console.log('\ncleanup (customer, files, data):', await ok<{ ok: boolean }>('admin', `/admin/customers/${customerId}`, { method: 'DELETE' }).then((r) => r.ok))
   console.log(failures ? `\n${failures} checks FAILED` : '\nall checks passed')

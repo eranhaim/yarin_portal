@@ -1,12 +1,24 @@
-import type { AdiLevel, AdiOwner, AdiReport, AdiTicketKind } from '../../lib/types'
+import type { AdiBlockReason, AdiLevel, AdiOwner, AdiReport, AdiTicketKind } from '../../lib/types'
 
 // Shared pieces of Adi's admin screens: labels, the status chip, and the weekly report card.
 
+// Yarin's four statuses (2026-12-06), set by what the participant really does.
 export const LEVEL: Record<AdiLevel, { label: string; hint: string }> = {
-  green: { label: 'מתקדם', hint: 'מבצע משימות, מגיב להודעות, מתקדם לעבר היעדים ומרוצה מהליווי' },
-  yellow: { label: 'דורש תשומת לב', hint: 'ביצוע חלקי, קושי מקצועי, ירידה במוטיבציה או חוסר בהירות' },
-  red: { label: 'דורש התערבות אישית', hint: 'חוסר שביעות רצון, היעלמות, משבר עסקי, חוסר ביצוע מתמשך או רצון לעזוב' },
+  green: { label: 'מתקדם', hint: 'מבצע משימות, עונה ומתקדם לעבר היעדים' },
+  yellow: { label: 'תקוע', hint: 'משתתף ועונה, אבל העבודה לא זזה: לא ברור לו, חסם מקצועי או מנטלי' },
+  orange: { label: 'מתרחק', hint: 'הקשר נחלש: עונה באיחור או לא עונה, מעט פעילות במערכת' },
+  red: { label: 'בסיכון עזיבה', hint: 'לא מרוצה, מדבר על עזיבה או החזר, נעלם לזמן ארוך או במשבר' },
 }
+
+export const BLOCK_REASON: Record<AdiBlockReason, string> = {
+  understanding: 'לא ברור לו מה או איך',
+  time: 'אין זמן',
+  ability: 'הביצוע קשה לו',
+  motivation: 'מוטיבציה',
+  other: 'סיבה אחרת',
+}
+
+export const WITH: Record<AdiOwner, string> = { yarin: 'ירין', oren: 'אורן', both: 'ירין ואורן' }
 
 export const TICKET_KIND: Record<AdiTicketKind, string> = {
   help: 'בקשת עזרה',
@@ -16,6 +28,7 @@ export const TICKET_KIND: Record<AdiTicketKind, string> = {
   win: 'הצלחה',
   leave: 'רוצה להפסיק',
   technical: 'בעיה טכנית',
+  payment: 'תשלום',
 }
 
 export const OWNER: Record<AdiOwner, string> = { yarin: 'לירין', oren: 'לאורן', both: 'לשניכם' }
