@@ -1,0 +1,178 @@
+import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
+import { deleteObjects, signedUrl } from '../storage.ts'
+
+// A follow-up task ("משימת המשך"): after Yarin or Oren check a customer's work (or in a meeting), they give the
+// customer a personal next step: a title, a description and sometimes files. The customer hands in the finished
+// files; Yarin approves the hand-in or returns it with a note. Open tasks show on the customer's home screen.
+//
+// Files live in the bucket under follow/<customerId>/<taskId>/…; these documents hold the details.
+
+const fileSchema = new Schema(
+  {
+    key: { type: String, required: true },
+    fileName: { type: String, required: true, maxlength: 255 },
+    contentType: { type: String, required: true, maxlength: 200 },
+    size: { type: Number, required: true },
+    // "pending" until the browser finishes the upload to the bucket.
+    status: { type: String, enum: ['pending', 'ready'], default: 'pending' },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: true },
+)
+
+const handInSchema = new Schema(
+  {
+    number: { type: Number, required: true },
+    note: { type: String, trim: true, default: '', maxlength: 2000 },
+    files: { type: [fileSchema], default: [] },
+    at: { type: Date, default: Date.now },
+    // Yarin's answer to this hand-in ("replaced": the customer handed in a newer version before he answered).
+    verdict: { type: String, enum: ['approved', 'returned', 'replaced', null], default: null },
+    feedback: { type: String, trim: true, default: '', maxlength: 4000 },
+    feedbackBy: { type: String, default: '' },
+    feedbackAt: { type: Date, default: null },
+  },
+  { _id: true },
+)
+
+export const FOLLOW_STATUSES = ['open', 'submitted', 'returned', 'done'] as const
+export type FollowStatus = (typeof FOLLOW_STATUSES)[number]
+
+const followTaskSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    description: { type: String, trim: true, default: '', maxlength: 4000 },
+    priority: { type: String, enum: ['high', 'normal'], default: 'normal' },
+    dueAt: { type: Date, default: null },
+    // Where the task came from: the check of a work (with the lesson's title), a meeting, or by hand.
+    source: { type: String, enum: ['review', 'meeting', 'manual'], default: 'manual' },
+    workId: { type: Schema.Types.ObjectId, default: null },
+    planTaskId: { type: Schema.Types.ObjectId, default: null },
+    sourceTitle: { type: String, default: '', maxlength: 200 },
+    // Files from Yarin (examples, templates, his corrections).
+    files: { type: [fileSchema], default: [] },
+    // The customer's files that are uploaded and not handed in yet.
+    draft: { type: [fileSchema], default: [] },
+    handIns: { type: [handInSchema], default: [] },
+    status: { type: String, enum: FOLLOW_STATUSES, default: 'open' },
+    submittedAt: { type: Date, default: null },
+    doneAt: { type: Date, default: null },
+    by: { type: String, default: '' },
+    byId: { type: String, default: '' },
+    // null = the customer has not opened it since it was given (or since Yarin answered).
+    customerSeenAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+)
+
+followTaskSchema.index({ customerId: 1, status: 1, createdAt: -1 })
+followTaskSchema.index({ status: 1, submittedAt: -1 })
+followTaskSchema.index({ workId: 1 })
+
+export type FollowTaskDoc = HydratedDocument<InferSchemaType<typeof followTaskSchema>>
+type FileDoc = FollowTaskDoc['files'][number]
+
+export const FollowTask = model('FollowTask', followTaskSchema)
+
+/** At most this many files in each list (Yarin's files, the customer's files of one hand-in). */
+export const MAX_FOLLOW_FILES = 20
+export const MAX_HAND_INS = 50
+/** At most this many follow-up tasks per customer. */
+export const MAX_FOLLOW_TASKS = 200
+
+export const followKey = (customerId: Types.ObjectId | string, taskId: Types.ObjectId | string, safeName: string, id: string) =>
+  `follow/${customerId.toString()}/${taskId.toString()}/${id}-${safeName}`
+
+async function fileView(f: FileDoc) {
+  const [url, downloadUrl] = await Promise.all([signedUrl(f.key).catch(() => null), signedUrl(f.key, { downloadName: f.fileName }).catch(() => null)])
+  return { id: f._id.toString(), fileName: f.fileName, contentType: f.contentType, size: f.size, at: f.at, url, downloadUrl }
+}
+
+const readyFiles = (files: FileDoc[]) => Promise.all(files.filter((f) => f.status === 'ready').map(fileView))
+
+/** Open first: sent back, then waiting, then handed in, then done. High priority and the nearest due date first. */
+const STATUS_ORDER: Record<string, number> = { returned: 0, open: 1, submitted: 2, done: 3 }
+export function sortFollowTasks<T extends { status: string; priority: string; dueAt?: Date | null; createdAt: Date }>(tasks: T[]): T[] {
+  const due = (t: T) => (t.dueAt ? new Date(t.dueAt).getTime() : Number.MAX_SAFE_INTEGER)
+  return [...tasks].sort(
+    (a, b) =>
+      (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) ||
+      Number(b.priority === 'high') - Number(a.priority === 'high') ||
+      due(a) - due(b) ||
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  )
+}
+
+export async function toFollowTaskView(t: FollowTaskDoc) {
+  const [files, draft, handIns] = await Promise.all([
+    readyFiles(t.files),
+    readyFiles(t.draft),
+    Promise.all(
+      t.handIns.map(async (h) => ({
+        id: h._id.toString(),
+        number: h.number,
+        note: h.note,
+        at: h.at,
+        files: await readyFiles(h.files),
+        verdict: (h.verdict ?? null) as 'approved' | 'returned' | 'replaced' | null,
+        feedback: h.feedback,
+        feedbackBy: h.feedbackBy,
+        feedbackAt: h.feedbackAt,
+      })),
+    ),
+  ])
+  return {
+    id: t.id as string,
+    customerId: t.customerId.toString(),
+    title: t.title,
+    description: t.description,
+    priority: t.priority as 'high' | 'normal',
+    dueAt: t.dueAt,
+    source: t.source as 'review' | 'meeting' | 'manual',
+    workId: t.workId?.toString() ?? null,
+    planTaskId: t.planTaskId?.toString() ?? null,
+    sourceTitle: t.sourceTitle,
+    files,
+    draft,
+    handIns,
+    status: t.status as FollowStatus,
+    submittedAt: t.submittedAt,
+    doneAt: t.doneAt,
+    by: t.by,
+    seen: Boolean(t.customerSeenAt),
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+  }
+}
+
+export type FollowTaskView = Awaited<ReturnType<typeof toFollowTaskView>>
+
+/** All the object keys of a task: Yarin's files, the draft and every hand-in. */
+export function followKeys(t: FollowTaskDoc): string[] {
+  return [...t.files, ...t.draft, ...t.handIns.flatMap((h) => h.files)].map((f) => f.key)
+}
+
+/** Deletes the tasks and their files in the bucket. */
+export async function deleteFollowTasks(tasks: FollowTaskDoc[]): Promise<void> {
+  if (tasks.length === 0) return
+  const keys = tasks.flatMap(followKeys)
+  if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete follow-up task files', err))
+  await FollowTask.deleteMany({ _id: { $in: tasks.map((t) => t._id) } })
+}
+
+const DAY = 86_400_000
+
+/** Removes uploads that never finished (a closed tab, a lost connection) after a day. Returns the keys to delete. */
+export function dropStaleUploads(t: FollowTaskDoc): string[] {
+  const limit = Date.now() - DAY
+  const keys: string[] = []
+  for (const list of [t.files, t.draft]) {
+    const stale = list.filter((f) => f.status === 'pending' && new Date(f.at).getTime() < limit)
+    for (const f of stale) {
+      keys.push(f.key)
+      list.pull(f._id)
+    }
+  }
+  return keys
+}

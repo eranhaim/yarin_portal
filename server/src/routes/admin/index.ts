@@ -15,6 +15,7 @@ import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
+import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
 import { labRouter } from './lab.ts'
@@ -92,6 +93,7 @@ adminRouter.use(assetsRouter)
 adminRouter.use(submissionsRouter)
 adminRouter.use(adminGameRouter)
 adminRouter.use(worksRouter)
+adminRouter.use(followRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)

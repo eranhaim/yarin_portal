@@ -3,6 +3,7 @@ import { env } from '../env.ts'
 import { worksheetGuide, type Worksheet } from '../game/content.ts'
 import type { AdiMeetingDoc, AdiThreadDoc } from '../models/Adi.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
+import { FollowTask, sortFollowTasks } from '../models/FollowTask.ts'
 import { BusinessReport, CoachSession, KnowledgeItem, LessonNote, WatchProgress, WorksheetResponse, XpEvent } from '../models/Game.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
 import { israelTime } from '../whatsapp/notify.ts'
@@ -104,11 +105,12 @@ export async function programOverview(plan: PlanDoc | null): Promise<string> {
 
 export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Promise<string> {
   const since = new Date(Date.now() - 14 * DAY)
-  const [file, last, sessions, works] = await Promise.all([
+  const [file, last, sessions, works, follow] = await Promise.all([
     businessFile(c, { plan }),
     lastActivity(c),
     CoachSession.find({ customerId: c._id, updatedAt: { $gte: since } }).select('persona title evaluation updatedAt').sort({ updatedAt: -1 }).limit(8),
     WorksheetResponse.find({ customerId: c._id, $or: [{ 'human.status': 'requested' }, { 'human.at': { $gte: since } }] }).select('taskId human'),
+    FollowTask.find({ customerId: c._id, $or: [{ status: { $ne: 'done' } }, { doneAt: { $gte: since } }] }).limit(30),
   ])
   const gender = genderOf(c)
   const parts = [
@@ -144,6 +146,21 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
     parts.push(`## In the program\n${lines.join('\n')}`)
   } else {
     parts.push('## In the program\nNo plan is assigned yet.')
+  }
+  if (follow.length) {
+    const now = Date.now()
+    const STATE: Record<string, string> = { open: 'waiting for the participant', returned: 'returned to the participant for a fix', submitted: 'handed in, waiting for Yarin or Oren', done: 'approved' }
+    const lines = sortFollowTasks(follow).slice(0, 12).map((t) => {
+      const lastHandIn = t.handIns[t.handIns.length - 1]
+      const late = t.dueAt && t.status !== 'done' && t.dueAt.getTime() < now ? `, ${Math.floor((now - t.dueAt.getTime()) / DAY)} days late` : ''
+      return [
+        `- "${t.title}"${t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
+        t.priority === 'high' ? ', high priority' : '',
+        t.dueAt ? `, due ${day(t.dueAt)}${late}` : '',
+        t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 200)}"` : '',
+      ].join('')
+    })
+    parts.push(`## Follow-up tasks from Yarin and Oren (personal next steps after their checks; the participant sees them on the home screen, hands in files there, and Yarin approves)\n${lines.join('\n')}`)
   }
   if (sessions.length) {
     const lines = sessions.map((s) => `- ${day(s.updatedAt)}: ${PERSONA_LABEL[s.persona] ?? s.persona}${s.title ? `, "${s.title}"` : ''}${typeof s.evaluation?.score === 'number' ? `, score ${s.evaluation.score}` : ''}`)

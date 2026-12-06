@@ -7,6 +7,7 @@ import { CoachesPage } from './pages/customer/CoachesPage'
 import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
 import { DiagnosisPage } from './pages/customer/DiagnosisPage'
+import { FollowTasksPage } from './pages/customer/FollowTasksPage'
 import { LearningPage } from './pages/customer/LearningPage'
 import { LevelPage } from './pages/customer/LevelPage'
 import { LibraryPage } from './pages/customer/LibraryPage'
@@ -29,6 +30,8 @@ export default function App() {
       {/* Customer area: the game */}
       <Route element={<CustomerLayout />}>
         <Route path="/map" element={<MapPage />} />
+        <Route path="/focus" element={<FollowTasksPage />} />
+        <Route path="/focus/:taskId" element={<FollowTasksPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />

@@ -19,6 +19,7 @@ import {
 import { CustomerFormModal } from './CustomerFormModal'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
+import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
 
@@ -382,6 +383,11 @@ function CustomerDetail({ id }: { id: string }) {
               </section>
             </div>
           )}
+
+          <section className="adm-card">
+            <h2>משימות המשך</h2>
+            <FollowTasksPanel customerId={customer.id} />
+          </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />
 

@@ -6,6 +6,7 @@ import { checkStateOf, finalScoreOf, versionOf } from '../../game/flow.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, toCustomerView } from '../../models/Customer.ts'
+import { FollowTask } from '../../models/FollowTask.ts'
 import { WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
 import { Plan, toPlanProgressView, toTaskView, type PlanDoc } from '../../models/Plan.ts'
 import { Submission, toSubmissionView } from '../../models/Submission.ts'
@@ -20,8 +21,13 @@ export const worksRouter = Router()
 export const OPEN_WORKS: Record<string, object> = { submittedAt: { $ne: null }, $or: [{ 'human.status': 'requested' }, { seenAt: null, 'human.status': { $in: ['none', null] } }] }
 
 worksRouter.get('/works/summary', async (_req, res) => {
-  const [open, requested] = await Promise.all([WorksheetResponse.countDocuments(OPEN_WORKS), WorksheetResponse.countDocuments({ 'human.status': 'requested' })])
-  res.json({ open, requested })
+  const [open, requested, follow] = await Promise.all([
+    WorksheetResponse.countDocuments(OPEN_WORKS),
+    WorksheetResponse.countDocuments({ 'human.status': 'requested' }),
+    // Follow-up tasks that a customer handed in and nobody answered yet.
+    FollowTask.countDocuments({ status: 'submitted' }),
+  ])
+  res.json({ open, requested, follow })
 })
 
 async function worksOf(responses: WorksheetResponseDoc[]) {

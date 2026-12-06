@@ -1,7 +1,7 @@
 import { api } from './api'
 import { fileExtension } from './format'
 import { inspectVideo } from './media'
-import type { Asset, MyPlan, Submission } from './types'
+import type { Asset, FollowTask, MyPlan, Submission } from './types'
 
 const TYPES_BY_EXTENSION: Record<string, string> = {
   mp4: 'video/mp4',
@@ -104,6 +104,29 @@ export async function uploadSubmission({ taskId, file, note, onProgress, signal 
     return done.plan
   } catch (err) {
     await api(`/me/submissions/${submission.id}`, { method: 'DELETE' }).catch(() => undefined)
+    throw err
+  }
+}
+
+type FollowUploadOptions = {
+  /** "/admin/follow-tasks/<id>" (Yarin's files) or "/me/follow-tasks/<id>" (the customer's draft). */
+  base: string
+  file: File
+  onProgress?: (fraction: number) => void
+  signal?: AbortSignal
+}
+
+/** Uploads one file to a follow-up task. Returns the task with the new file. */
+export async function uploadFollowFile({ base, file, onProgress, signal }: FollowUploadOptions): Promise<FollowTask> {
+  const { file: created, upload } = await api<{ file: { id: string }; upload: SignedUpload }>(`${base}/files`, {
+    body: { fileName: file.name, contentType: contentTypeOf(file), size: file.size },
+  })
+  try {
+    await putFile(upload.url, file, upload.headers, onProgress, signal)
+    const done = await api<{ task: FollowTask }>(`${base}/files/${created.id}/complete`, { method: 'POST' })
+    return done.task
+  } catch (err) {
+    await api(`${base}/files/${created.id}`, { method: 'DELETE' }).catch(() => undefined)
     throw err
   }
 }

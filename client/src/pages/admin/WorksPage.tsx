@@ -7,6 +7,7 @@ import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { formatBytes, formatDateTime } from '../../lib/format'
 import type { CheckState, WorkDetail, WorkItem } from '../../lib/types'
+import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
 import { ReviewView } from './ReviewView'
 
@@ -30,6 +31,9 @@ export function WorkTabs() {
     <div className="adm-tabs">
       <NavLink to="/admin/works" className="adm-tab">
         עבודות לבדיקה {works.open > 0 && <span className="adm-tab__count">{works.open}</span>}
+      </NavLink>
+      <NavLink to="/admin/follow" className="adm-tab">
+        משימות המשך {works.follow > 0 && <span className="adm-tab__count">{works.follow}</span>}
       </NavLink>
       <NavLink to="/admin/inbox" className="adm-tab">
         קבצים {summary.unread > 0 && <span className="adm-tab__count">{summary.unread}</span>}
@@ -245,6 +249,10 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
             )}
           </div>
           <div className="adm-work__review">{work.review ? <ReviewView review={work.review} chat={work.chat} /> : <p className="empty-note">הבוחן עוד לא בדק את העבודה.</p>}</div>
+          <section className="adm-work__follow">
+            <h3>משימות המשך מהעבודה הזאת</h3>
+            <FollowTasksPanel customerId={work.customer.id} workId={work.id} />
+          </section>
         </div>
       )}
     </Modal>

@@ -538,6 +538,46 @@ export type WorkDetail = WorkItem & {
   files: Submission[]
 }
 
+// ---------- Follow-up tasks (personal next steps from Yarin and Oren) ----------
+
+export type FollowStatus = 'open' | 'submitted' | 'returned' | 'done'
+export type FollowFile = { id: string; fileName: string; contentType: string; size: number; at: string; url: string | null; downloadUrl: string | null }
+export type FollowHandIn = {
+  id: string
+  number: number
+  note: string
+  at: string
+  files: FollowFile[]
+  verdict: 'approved' | 'returned' | 'replaced' | null
+  feedback: string
+  feedbackBy: string
+  feedbackAt: string | null
+}
+export type FollowTask = {
+  id: string
+  customerId: string
+  title: string
+  description: string
+  priority: 'high' | 'normal'
+  dueAt: string | null
+  source: 'review' | 'meeting' | 'manual'
+  workId: string | null
+  planTaskId: string | null
+  sourceTitle: string
+  files: FollowFile[]
+  draft: FollowFile[]
+  handIns: FollowHandIn[]
+  status: FollowStatus
+  submittedAt: string | null
+  doneAt: string | null
+  by: string
+  seen: boolean
+  createdAt: string
+  updatedAt: string
+}
+/** In the admin queue: with the customer. */
+export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+
 // ---------- The coach lab ----------
 
 export type BotKey = 'reviewer' | CoachPersona

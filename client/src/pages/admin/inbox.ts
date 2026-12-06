@@ -6,9 +6,9 @@ const EMPTY: SubmissionSummary = { unread: 0, byCustomer: {}, latestAt: null }
 const POLL_MS = 30_000
 const BASE_TITLE = typeof document === 'undefined' ? '' : document.title
 
-/** Work (handed-in worksheets) that waits for Yarin and Oren. */
-export type WorksSummary = { open: number; requested: number }
-const NO_WORKS: WorksSummary = { open: 0, requested: 0 }
+/** Work (handed-in worksheets) and follow-up task hand-ins that wait for Yarin and Oren. */
+export type WorksSummary = { open: number; requested: number; follow: number }
+const NO_WORKS: WorksSummary = { open: 0, requested: 0, follow: 0 }
 
 export type InboxState = { summary: SubmissionSummary; works: WorksSummary; refresh: () => Promise<void> }
 
@@ -60,12 +60,12 @@ export function useInboxPolling(): InboxState {
   }, [refresh])
 
   useEffect(() => {
-    const count = summary.unread + works.open
+    const count = summary.unread + works.open + works.follow
     document.title = count > 0 ? `(${count}) ${BASE_TITLE}` : BASE_TITLE
     return () => {
       document.title = BASE_TITLE
     }
-  }, [summary.unread, works.open])
+  }, [summary.unread, works.open, works.follow])
 
   return { summary, works, refresh }
 }

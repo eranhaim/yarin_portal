@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { DISTRICT_COLORS, formatShekels, minutesLabel, missionLabel, monthLabel, STEP_ICON } from '../../lib/game'
 import type { GameSummary, MyPlan } from '../../lib/types'
 import { focusPath, useCustomer } from './customerContext'
+import { FollowCard } from './FollowCard'
 import './map.css'
 import { NoPlan } from './NoPlan'
 
@@ -66,6 +67,7 @@ function PlanCity({ plan }: { plan: MyPlan }) {
       />
       <FocusCard plan={plan} onGo={go} leaving={leaving} />
       {game && <Meters plan={plan} game={game} />}
+      <FollowCard />
     </div>
   )
 }

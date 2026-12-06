@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { businessRouter } from './business.ts'
 import { chatRouter } from './chat.ts'
 import { coachRouter } from './coach.ts'
+import { followRouter } from './follow.ts'
 import { gameRouter } from './game.ts'
 import { homeworkRouter } from './homework.ts'
 import { planRouter } from './plan.ts'
@@ -14,6 +15,7 @@ export const meRouter = Router()
 meRouter.use(requireCustomer)
 meRouter.use(planRouter)
 meRouter.use(homeworkRouter)
+meRouter.use(followRouter)
 meRouter.use(gameRouter)
 meRouter.use(businessRouter)
 meRouter.use(coachRouter)

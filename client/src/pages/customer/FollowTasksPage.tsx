@@ -1,0 +1,372 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { FileBadge } from '../../components/FileList'
+import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
+import { Icon } from '../../components/Icon'
+import { api, errorMessage } from '../../lib/api'
+import { dueInfo, formatBytes, formatDate, formatDateTime } from '../../lib/format'
+import type { FollowFile, FollowStatus, FollowTask } from '../../lib/types'
+
+// The customer's follow-up tasks: the personal next steps from Yarin and Oren. The customer uploads the finished
+// files, hands them in together, and sees Yarin's answer here.
+
+const STATUS: Record<FollowStatus, { label: string; tone: string }> = {
+  open: { label: 'מחכה לכם', tone: 'brand' },
+  returned: { label: 'חזר לתיקון', tone: 'warn' },
+  submitted: { label: 'הוגש · מחכה לירין', tone: 'success' },
+  done: { label: 'אושר', tone: 'success' },
+}
+
+export function FollowTasksPage() {
+  const { taskId } = useParams()
+  const [tasks, setTasks] = useState<FollowTask[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api<{ tasks: FollowTask[] }>('/me/follow-tasks')
+      setTasks(res.tasks)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const replace = useCallback((task: FollowTask) => setTasks((list) => (list ?? []).map((t) => (t.id === task.id ? task : t))), [])
+
+  if (error) {
+    return (
+      <div className="alert alert--error" role="alert">
+        <Icon name="alert" size={18} /> {error}
+      </div>
+    )
+  }
+  if (!tasks) {
+    return (
+      <div className="page-loader">
+        <span className="spinner" />
+      </div>
+    )
+  }
+
+  if (taskId) {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) {
+      return (
+        <div className="follow-page">
+          <BackLink />
+          <p className="empty-note">המשימה לא נמצאה. אולי ירין ואורן מחקו אותה.</p>
+        </div>
+      )
+    }
+    return <FollowTaskView key={task.id} task={task} onTask={replace} />
+  }
+
+  const active = tasks.filter((t) => t.status !== 'done')
+  const done = tasks.filter((t) => t.status === 'done')
+  return (
+    <div className="follow-page">
+      <header className="page-head">
+        <span className="gta-eyebrow">המיקוד שלכם</span>
+        <h1 className="gta-title">משימות המשך</h1>
+        <p>אחרי שירין ואורן בודקים את העבודה שלכם, הם נותנים לכם את הצעד הבא. מגישים כאן את הקבצים, והם מאשרים או מחזירים עם הערות.</p>
+      </header>
+      {tasks.length === 0 ? (
+        <p className="empty-note">עוד אין משימות המשך. כשירין ואורן יבדקו עבודה שלכם, הצעד הבא יופיע כאן ובמסך הבית.</p>
+      ) : (
+        <>
+          {active.length > 0 ? <TaskList tasks={active} /> : <p className="empty-note">סיימתם את כל המשימות הפתוחות. כל הכבוד!</p>}
+          {done.length > 0 && (
+            <>
+              <h2 className="section-title">הושלמו</h2>
+              <TaskList tasks={done} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link to="/focus" className="follow-page__back">
+      <Icon name="chevronRight" size={16} /> לכל משימות ההמשך
+    </Link>
+  )
+}
+
+function TaskList({ tasks }: { tasks: FollowTask[] }) {
+  return (
+    <ul className="follow-list">
+      {tasks.map((t, i) => {
+        const due = t.status === 'done' ? null : dueInfo(t.dueAt, t.status === 'submitted')
+        return (
+          <li key={t.id} style={{ animationDelay: `${i * 50}ms` }}>
+            <Link to={`/focus/${t.id}`} className={`follow-list__item is-${t.status}`}>
+              <span className="follow-list__text">
+                <strong>{t.title}</strong>
+                <small>
+                  {t.sourceTitle ? `מתוך „${t.sourceTitle}” · ` : ''}
+                  {t.status === 'done' && t.doneAt ? `אושר ${formatDate(t.doneAt)}` : `ניתנה ${formatDate(t.createdAt)}`}
+                </small>
+              </span>
+              <span className="follow-card__tags">
+                {!t.seen && <b className="follow-tag follow-tag--new">חדש</b>}
+                {t.priority === 'high' && t.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+                {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
+                <span className={`chip chip--${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
+              </span>
+              <Icon name="chevronLeft" size={18} />
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: FollowTask) => void }) {
+  const base = `/me/follow-tasks/${task.id}`
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [sent, setSent] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const { uploads, busy: uploading, start, dismiss } = useFollowUploads(base, onTask)
+  const latest = task.handIns.at(-1)
+  const due = task.status === 'done' ? null : dueInfo(task.dueAt, task.status === 'submitted')
+  const canHandIn = task.draft.length > 0 || note.trim().length > 0
+
+  // Opening the task marks it as seen ("new" goes away, on the home screen too).
+  const seen = task.seen
+  useEffect(() => {
+    if (seen) return
+    api<{ task: FollowTask }>(`${base}/seen`, { method: 'POST' })
+      .then((res) => onTask(res.task))
+      .catch(() => undefined)
+  }, [base, seen, onTask])
+
+  const removeDraft = async (file: FollowFile) => {
+    if (!window.confirm(`להסיר את „${file.fileName}”?`)) return
+    setError(null)
+    try {
+      const res = await api<{ task: FollowTask }>(`${base}/files/${file.id}`, { method: 'DELETE' })
+      onTask(res.task)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  const handIn = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<{ task: FollowTask }>(`${base}/hand-in`, { body: { note } })
+      onTask(res.task)
+      setNote('')
+      setSent(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    setDragOver(false)
+    void start([...e.dataTransfer.files])
+  }
+
+  return (
+    <div className="follow-page">
+      <BackLink />
+      <header className="follow-view__head">
+        <span className="follow-card__tags">
+          <span className={`chip chip--${STATUS[task.status].tone}`}>{STATUS[task.status].label}</span>
+          {task.priority === 'high' && task.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+          {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
+        </span>
+        <h1 className="gta-title">{task.title}</h1>
+        <p>
+          מאת {task.by || 'ירין ואורן'} · {formatDate(task.createdAt)}
+          {task.sourceTitle && ` · אחרי השיעור „${task.sourceTitle}”`}
+        </p>
+      </header>
+
+      {task.status === 'returned' && latest?.feedback && (
+        <div className="follow-view__callout is-fix">
+          <Icon name="edit" size={18} />
+          <div>
+            <b>{latest.feedbackBy || 'ירין ואורן'} ביקשו לתקן:</b>
+            <p>{latest.feedback}</p>
+          </div>
+        </div>
+      )}
+      {task.status === 'done' && (
+        <div className="follow-view__callout is-done">
+          <Icon name="check" size={18} />
+          <div>
+            <b>המשימה אושרה{task.doneAt ? ` ב־${formatDate(task.doneAt)}` : ''}. כל הכבוד!</b>
+            {latest?.verdict === 'approved' && latest.feedback && <p>{latest.feedback}</p>}
+          </div>
+        </div>
+      )}
+
+      <section className="panel follow-view__brief">
+        <h2 className="panel__title">
+          <Icon name="list" size={18} /> מה לעשות
+        </h2>
+        {task.description ? <p className="follow-view__text">{task.description}</p> : <p className="follow-view__muted">אין פירוט נוסף. הכותרת אומרת הכול.</p>}
+        {task.files.length > 0 && (
+          <>
+            <h3 className="follow-view__sub">קבצים מירין ואורן</h3>
+            <FileRows files={task.files} />
+          </>
+        )}
+      </section>
+
+      {task.status !== 'done' && (
+        <section className="cx-paper cx-homework follow-view__handin" aria-labelledby={`handin-${task.id}`}>
+          <header className="cx-homework__head">
+            <span className="cx-homework__icon" aria-hidden="true">
+              <Icon name="upload" size={22} />
+            </span>
+            <div>
+              <h2 id={`handin-${task.id}`}>{task.status === 'returned' ? 'הגשה מתוקנת' : task.status === 'submitted' ? 'גרסה חדשה' : 'ההגשה שלכם'}</h2>
+              <p>
+                {task.status === 'submitted'
+                  ? 'כבר הגשתם, וירין ואורן יענו כאן. רוצים לשנות משהו? אפשר להגיש גרסה חדשה במקום.'
+                  : 'העלו את הקבצים המוכנים, כתבו מה עשיתם, ולחצו „הגשה”. ירין ואורן יקבלו את הכול יחד.'}
+              </p>
+            </div>
+          </header>
+
+          {sent && (
+            <div className="cx-homework__sent" role="status">
+              <Icon name="check" size={20} /> הוגש! ירין ואורן יבדקו ויענו כאן.
+            </div>
+          )}
+          {error && (
+            <div className="alert alert--error" role="alert">
+              <Icon name="alert" size={18} /> {error}
+            </div>
+          )}
+
+          {task.draft.length > 0 && <FileRows files={task.draft} onRemove={(f) => void removeDraft(f)} />}
+          <UploadRows uploads={uploads} onDismiss={dismiss} />
+
+          <div
+            className={`cx-homework__drop${dragOver ? ' is-over' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragOver(true)
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={onDrop}
+          >
+            <div className="cx-homework__actions">
+              <button type="button" className="btn btn--outline" onClick={() => picker.current?.click()} disabled={uploading}>
+                {uploading ? <span className="spinner" /> : <Icon name="clip" size={18} />}
+                {uploading ? 'מעלים…' : 'צירוף קבצים'}
+              </button>
+              <span>או גררו קבצים לכאן · עד 5GB לקובץ</span>
+            </div>
+            <label className="field">
+              <span className="field__label">
+                מה עשיתם <small>(לא חובה כשיש קובץ)</small>
+              </span>
+              <textarea className="textarea" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: תיקנתי את המחירון ושיניתי את הכותרת לפי ההערה" />
+            </label>
+            <div className="cx-homework__actions">
+              <button type="button" className="btn btn--game" onClick={() => void handIn()} disabled={busy || uploading || !canHandIn}>
+                {busy ? <span className="spinner" /> : <Icon name="send" size={18} />} הגשה לירין ואורן
+              </button>
+              {task.draft.length > 0 && <span>{task.draft.length === 1 ? 'קובץ אחד מוכן להגשה' : `${task.draft.length} קבצים מוכנים להגשה`}</span>}
+            </div>
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                const picked = [...(e.target.files ?? [])]
+                e.target.value = ''
+                setSent(false)
+                void start(picked)
+              }}
+            />
+          </div>
+        </section>
+      )}
+
+      {task.handIns.length > 0 && (
+        <section className="panel">
+          <h2 className="panel__title">
+            <Icon name="clock" size={18} /> ההגשות שלכם
+          </h2>
+          <ol className="follow-history">
+            {[...task.handIns].reverse().map((h) => (
+              <li key={h.id}>
+                <header>
+                  <b>הגשה {h.number}</b>
+                  <small>{formatDateTime(h.at)}</small>
+                  <span className={`chip chip--${h.verdict === 'approved' ? 'success' : h.verdict === 'returned' ? 'warn' : 'brand'}`}>
+                    {h.verdict === 'approved' ? 'אושר' : h.verdict === 'returned' ? 'חזר לתיקון' : h.verdict === 'replaced' ? 'הוחלף בגרסה חדשה' : 'מחכה לירין'}
+                  </span>
+                </header>
+                {h.note && <p className="follow-history__note">{h.note}</p>}
+                {h.files.length > 0 && <FileRows files={h.files} />}
+                {h.feedback && (
+                  <p className="follow-history__feedback">
+                    <b>{h.feedbackBy || 'ירין ואורן'}:</b> {h.feedback}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function FileRows({ files, onRemove }: { files: FollowFile[]; onRemove?: (file: FollowFile) => void }) {
+  return (
+    <ul className="cx-homework__list">
+      {files.map((f) => (
+        <li key={f.id} className="cx-homework__item">
+          <FileBadge fileName={f.fileName} />
+          <div className="cx-homework__text">
+            <span className="cx-homework__name">
+              <bdi>{f.fileName}</bdi>
+            </span>
+            <span className="cx-homework__meta">
+              <span className="ltr">{formatBytes(f.size)}</span>
+            </span>
+          </div>
+          {f.url && (
+            <a className="icon-btn" href={f.url} target="_blank" rel="noreferrer" aria-label={`פתיחת ${f.fileName}`} title="פתיחה">
+              <Icon name="eye" size={17} />
+            </a>
+          )}
+          {f.downloadUrl && (
+            <a className="icon-btn" href={f.downloadUrl} aria-label={`הורדת ${f.fileName}`} title="הורדה">
+              <Icon name="download" size={17} />
+            </a>
+          )}
+          {onRemove && (
+            <button type="button" className="icon-btn icon-btn--danger" onClick={() => onRemove(f)} aria-label={`הסרת ${f.fileName}`} title="הסרה">
+              <Icon name="trash" size={17} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}

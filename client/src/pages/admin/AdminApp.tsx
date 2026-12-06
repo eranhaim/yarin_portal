@@ -11,6 +11,7 @@ import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
+import { FollowPage } from './FollowPage'
 import { HostsPage } from './HostsPage'
 import { InboxContext, useInboxPolling } from './inbox'
 import { InboxPage } from './InboxPage'
@@ -129,7 +130,7 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
 function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void }) {
   const [status, setStatus] = useState<AdminStatus | null>(null)
   const inbox = useInboxPolling()
-  const unread = inbox.summary.unread + inbox.works.open
+  const unread = inbox.summary.unread + inbox.works.open + inbox.works.follow
   const [newLeads, setNewLeads] = useState(0)
   const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
   const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
@@ -192,7 +193,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="layers" size={18} /> תוכניות
             </NavLink>
             <NavLink
-              to={inbox.works.open > 0 || inbox.summary.unread === 0 ? '/admin/works' : '/admin/inbox'}
+              to={inbox.works.open > 0 ? '/admin/works' : inbox.works.follow > 0 ? '/admin/follow' : inbox.summary.unread > 0 ? '/admin/inbox' : '/admin/works'}
               className={`adm-top__link adm-top__inbox${unread > 0 ? ' has-unread' : ''}`}
               aria-label={unread > 0 ? `עבודות, ${unread} חדשות` : 'עבודות'}
             >
@@ -267,6 +268,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="plans" element={<PlansPage />} />
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />
+            <Route path="follow" element={<FollowPage />} />
             <Route path="inbox" element={<InboxPage />} />
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />
