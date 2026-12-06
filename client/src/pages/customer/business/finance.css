@@ -1,0 +1,504 @@
+/* The finance table: a spreadsheet on the dark game surface. Sticky months on top, sticky line names on the right. */
+
+.finance__panel {
+  padding: 14px;
+}
+
+.finance__alert {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.finance__alert span {
+  flex: 1 1 260px;
+}
+
+/* ---------- The bar above the table ---------- */
+
+.sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+
+.sheet-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sheet-bar__end {
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.sheet-bar__line {
+  padding: 2px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sheet-bar__name {
+  max-width: 200px;
+  padding-inline: 10px 6px;
+  overflow: hidden;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx .icon-btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.save-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin-inline-end: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.save-chip--saved {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.save-chip--saving svg {
+  animation: save-spin 0.9s linear infinite;
+}
+
+.save-chip--error,
+.save-chip--conflict {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+@keyframes save-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- The table ---------- */
+
+.sheet-scroll {
+  --name-w: 224px;
+  --col-w: 112px;
+  --row-h: 42px;
+  --surface: #0f141b;
+  --sticky: #131a22;
+  position: relative;
+  max-height: min(66vh, 680px);
+  overflow: auto;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: var(--surface);
+  scroll-padding-top: 48px;
+  scroll-padding-inline-start: var(--name-w);
+  overscroll-behavior-x: contain;
+}
+
+.sheet {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet th,
+.sheet td {
+  height: var(--row-h);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-c);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sheet .sheet__num {
+  min-width: var(--col-w);
+}
+
+/* The months on top. */
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 48px;
+  border-bottom-color: var(--line-strong);
+  background: #161d26;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.sheet thead th.is-current {
+  color: #fff;
+  box-shadow: inset 0 3px 0 var(--biz);
+}
+
+.sheet thead th small {
+  display: block;
+  color: var(--biz);
+  font-size: 0.7rem;
+}
+
+/* The line names on the right. */
+.sheet .sheet__name {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  width: var(--name-w);
+  min-width: var(--name-w);
+  max-width: var(--name-w);
+  overflow: hidden;
+  border-inline-end: 1px solid var(--line-strong);
+  background: var(--sticky);
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.sheet thead .sheet__corner {
+  z-index: 4;
+  background: #161d26;
+}
+
+.sheet .sheet__sum {
+  border-inline-start: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.025);
+  font-weight: 700;
+}
+
+/* The editable cells. */
+.sheet td.sheet__cell {
+  position: relative;
+}
+
+.sheet__cell {
+  cursor: cell;
+}
+
+.sheet tbody tr:hover > td.sheet__cell {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sheet tbody tr:hover > th.sheet__cell,
+.sheet tr.is-active-row > th.sheet__name {
+  background: #18202a;
+  color: #fff;
+}
+
+.sheet td.is-current {
+  background: rgba(95, 202, 146, 0.055);
+}
+
+.sheet tbody tr:hover > td.sheet__cell.is-current {
+  background: rgba(95, 202, 146, 0.085);
+}
+
+.sheet .is-active {
+  box-shadow: inset 0 0 0 2px rgba(106, 170, 244, 0.45);
+}
+
+.sheet:focus .is-active,
+.sheet .is-editing {
+  box-shadow: inset 0 0 0 2px var(--learn);
+}
+
+.sheet:focus td.is-active {
+  background: rgba(106, 170, 244, 0.08);
+}
+
+.sheet__label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet__placeholder {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.sheet__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  outline: 2px solid var(--learn);
+  outline-offset: -2px;
+  background: #0a0e14;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  text-align: right;
+}
+
+.sheet__input.is-invalid {
+  outline-color: var(--danger);
+  background: #22121499;
+}
+
+.sheet__cur {
+  margin-inline-end: 1px;
+  color: var(--text-muted);
+  font-size: 0.86em;
+}
+
+.sheet__neg {
+  color: var(--danger);
+}
+
+.sheet__neg .sheet__cur {
+  color: inherit;
+}
+
+.sheet__none {
+  color: rgba(255, 255, 255, 0.22);
+}
+
+/* Sections: a header with the add button, then the lines, then the total. */
+.sheet__section > * {
+  height: 46px;
+  border-bottom-color: transparent;
+}
+
+.sheet__section th.sheet__name {
+  color: #fff;
+  font-weight: 800;
+}
+
+.sheet__section th > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sheet__section th > span::before {
+  width: 4px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--biz);
+  content: '';
+}
+
+.sheet__group--expense .sheet__section th > span::before {
+  background: var(--gold);
+}
+
+.sheet__group--expense .sheet__section > * {
+  border-top: 10px solid var(--surface);
+}
+
+.sheet__group--expense .sheet__section th.sheet__name {
+  border-top-color: var(--sticky);
+}
+
+.sheet__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  margin-inline-start: 10px;
+  padding: 0 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.sheet__add:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--biz) 60%, transparent);
+  background: rgba(95, 202, 146, 0.08);
+  color: #fff;
+}
+
+.sheet__add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sheet__blank th.sheet__name {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-style: italic;
+}
+
+.sheet__total > * {
+  border-bottom-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.035);
+  color: #fff;
+  font-weight: 700 !important;
+}
+
+.sheet__total th.sheet__name {
+  background: #19212b;
+}
+
+/* Profit and the ratios at the bottom. */
+.sheet tfoot tr:first-child > * {
+  border-top: 10px solid var(--surface);
+}
+
+.sheet tfoot tr:first-child th.sheet__name {
+  border-top-color: var(--sticky);
+}
+
+.sheet__profit > * {
+  height: 48px;
+  background: #18212b;
+  color: #fff;
+  font-weight: 800 !important;
+}
+
+.sheet__profit th.sheet__name {
+  background: #1b2530;
+}
+
+.sheet__ratio > * {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.sheet__trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.sheet__trend--up {
+  color: var(--success);
+}
+
+.sheet__trend--down {
+  color: var(--danger);
+}
+
+.sheet__trend--partial {
+  color: var(--text-muted);
+}
+
+.sheet__flat {
+  color: var(--text-muted);
+}
+
+/* ---------- Help under the table ---------- */
+
+.sheet-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.sheet-help svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--gold);
+}
+
+.sheet-help kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+
+@media (hover: none) {
+  .sheet-help--keys {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .sheet-help--touch {
+    display: none;
+  }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 760px) {
+  .finance__panel {
+    margin-inline: -6px;
+    padding: 8px;
+  }
+
+  .sheet-scroll {
+    --name-w: 116px;
+    --col-w: 88px;
+    --row-h: 46px;
+    max-height: 64vh;
+  }
+
+  .sheet {
+    font-size: 0.9rem;
+  }
+
+  .sheet th,
+  .sheet td {
+    padding: 0 9px;
+  }
+
+  .sheet__add {
+    width: 30px;
+    height: 30px;
+    margin-inline-start: 6px;
+    padding: 0;
+  }
+
+  .sheet__add span {
+    display: none;
+  }
+
+  .sheet-bar {
+    gap: 8px;
+  }
+
+  .sheet-bar__name {
+    max-width: 104px;
+  }
+
+  .sheet-bar__end {
+    margin-inline-start: 0;
+  }
+}
