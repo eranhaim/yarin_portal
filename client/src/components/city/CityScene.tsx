@@ -180,7 +180,7 @@ function Haze() {
 
 function SkyLevels({ scene }: { scene: THREE.Scene }) {
   useEffect(() => {
-    scene.environmentIntensity = 1.25
+    scene.environmentIntensity = 1.5
     scene.backgroundIntensity = 1.4
   }, [scene])
   return null
@@ -444,7 +444,7 @@ function Effects({ quality }: { quality: Quality }) {
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.22} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <HueSaturation saturation={0.05} />
-      <BrightnessContrast contrast={0.07} />
+      <BrightnessContrast contrast={0.04} />
       <Vignette offset={0.3} darkness={0.35} />
       <SMAA />
     </EffectComposer>
@@ -453,7 +453,7 @@ function Effects({ quality }: { quality: Quality }) {
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.2} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <HueSaturation saturation={0.05} />
-      <BrightnessContrast contrast={0.07} />
+      <BrightnessContrast contrast={0.04} />
       <SMAA />
     </EffectComposer>
   )
@@ -485,7 +485,7 @@ function World(props: CitySceneProps) {
       {/* Aerial depth: little haze near the car, then more and more; the end of the built city is under it. */}
       <fogExp2 attach="fog" args={[HAZE, 0.0052]} />
       {/* Cool light from the sky in the shade, warm light bounced from the street. */}
-      <hemisphereLight args={['#c3d9ff', '#d6b088', 0.72]} />
+      <hemisphereLight args={['#d6e2f8', '#dcb98f', 1.25]} />
       <Sun car={car} state={state} quality={quality} />
       <Street layout={layout} range={range} />
       <Buildings layout={layout} range={range} />
