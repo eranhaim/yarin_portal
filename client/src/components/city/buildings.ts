@@ -129,6 +129,50 @@ function coloredBox(w: number, h: number, d: number, c: string) {
   return g
 }
 
+/**
+ * Balconies and ledges that stand out of the plaster facades, just where their texture paints them, so they cast
+ * real shade on the wall. Built in the box's own space (x across the depth, z along the street), then placed.
+ */
+function relief(b: Building, base: number, height: number, seedX: number): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = []
+  const [tw] = FACADE_TILE[b.facade]
+  // The same tiling as block(): whole quarter tiles across, shifted by an eighth.
+  const across = Math.max(0.25, Math.round((b.width / tw) * 4) / 4)
+  const shift = Math.floor(seedX * 8) / 8
+  const floors = Math.round(height / 3.2)
+  // The street face is at x = -side * depth / 2. Along it, the texture runs to +z on the right side, to -z on the left.
+  const out = -b.side
+  const face = out * (b.depth / 2)
+  const zOf = (t: number) => {
+    const u = (t - shift) / across
+    return b.side === 1 ? -b.width / 2 + u * b.width : b.width / 2 - u * b.width
+  }
+  const add = (g: THREE.BufferGeometry, x: number, y: number, z: number) => parts.push(placed(g.translate(x, y, z), b, 0).toNonIndexed())
+  for (let n = 0; n < floors; n++) {
+    const floor = base + n * 3.2
+    if (b.facade === 'ribbon') {
+      // A thin ledge under each band of windows, along the whole front.
+      add(coloredBox(b.width - 0.2, 0.16, 0.5, b.tint), face + out * 0.25, floor + 0.35, 0)
+      continue
+    }
+    // Two balconies in each tile (see plasterFacade 'balcony'): a slab and a solid rail.
+    for (let k = Math.floor(shift) - 1; k <= Math.ceil(across + shift); k++) {
+      for (const half of [0, 0.5]) {
+        let z0 = zOf(k + half + 0.023)
+        let z1 = zOf(k + half + 0.313)
+        if (z0 > z1) [z0, z1] = [z1, z0]
+        z0 = Math.max(z0, -b.width / 2 + 0.25)
+        z1 = Math.min(z1, b.width / 2 - 0.25)
+        if (z1 - z0 < 1.2) continue
+        const middle = (z0 + z1) / 2
+        add(coloredBox(z1 - z0, 0.14, 0.95, b.tint), face + out * 0.475, floor + 0.22, middle)
+        add(coloredBox(z1 - z0, 0.9, 0.07, '#f2eee6'), face + out * 0.93, floor + 0.74, middle)
+      }
+    }
+  }
+  return parts
+}
+
 const AWNINGS = ['#b8483c', '#2f6f6a', '#d9a441', '#31506e', '#8a3f52', '#e7e0d2', '#4d6b46']
 
 export type BuildingMeshes = {
@@ -167,6 +211,8 @@ export function buildChunk(list: Building[], seed: number): BuildingMeshes {
     } else {
       roofs.push(placed(new THREE.BoxGeometry(b.depth + 0.5, 0.7, b.width + 0.5), b, b.height + 0.2))
     }
+
+    if (!tall && b.shop && (b.facade === 'balcony' || b.facade === 'ribbon')) trim.push(...relief(b, base, bodyHeight, seedX))
 
     const f = new THREE.Vector3(-Math.sin(b.angle), 0, -Math.cos(b.angle))
     const right = new THREE.Vector3(Math.cos(b.angle), 0, -Math.sin(b.angle))

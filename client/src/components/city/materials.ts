@@ -442,6 +442,37 @@ function leafCluster() {
   return t
 }
 
+// ---------- Wind ----------
+
+/** Seconds of wind, moved by the scene (it stays 0 with reduced motion, and the leaves stand still). */
+export const wind = { value: 0 }
+
+/**
+ * Leaves that move in the wind: the whole crown sways slowly, the far ends of the leaves flutter faster. Each tree
+ * has its own phase, from where it stands. `low`..`high` is the height (in the model) where the sway begins and is full.
+ */
+function swaying(material: THREE.MeshStandardMaterial, low: number, high: number, sway: number, flutter: number, center: [number, number]) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = wind
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float windTime;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float phase = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17;
+      #else
+        float phase = 0.0;
+      #endif
+      float lift = smoothstep(${low.toFixed(2)}, ${high.toFixed(2)}, position.y);
+      float reach = length(position.xz - vec2(${center[0].toFixed(2)}, ${center[1].toFixed(2)}));
+      transformed.x += (sin(windTime * 1.3 + phase) * ${sway.toFixed(3)} + sin(windTime * 3.7 + phase + reach * 1.7) * reach * ${flutter.toFixed(3)}) * lift;
+      transformed.z += cos(windTime * 1.1 + phase * 1.3) * ${(sway * 0.6).toFixed(3)} * lift;
+      transformed.y += sin(windTime * 3.1 + phase + reach * 2.0) * reach * ${(flutter * 1.4).toFixed(3)} * lift;`,
+    )
+  }
+  material.customProgramCacheKey = () => `sway-${low}-${high}-${sway}-${flutter}`
+  return material
+}
+
 // ---------- The set ----------
 
 export type FacadeKey = 'balcony' | 'ribbon' | 'window' | 'brick' | 'concrete' | 'stone' | 'glassDark' | 'glassLight'
@@ -458,8 +489,67 @@ export const FACADE_TILE: Record<FacadeKey, [number, number]> = {
   glassLight: [19, 27],
 }
 
+// ---------- Asphalt wear ----------
+
+/**
+ * The avenue is not one flat grey: soft blotches, a dark oil line in the middle of each lane, darker repair patches,
+ * and dust along the curb. The road geometry carries `street` = (meters to the right of the middle, meters along);
+ * side streets carry x = 100 and get only the blotches.
+ */
+const ROAD_WEAR = /* glsl */ `
+  varying vec2 vStreet;
+  float wearHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float wearNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(wearHash(i), wearHash(i + vec2(1.0, 0.0)), f.x), mix(wearHash(i + vec2(0.0, 1.0)), wearHash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  vec3 roadWear(vec2 s) {
+    float blotch = wearNoise(vec2(s.x * 0.16, s.y * 0.045)) * 0.6 + wearNoise(s * 0.7) * 0.4;
+    float k = 0.9 + 0.2 * blotch;
+    if (s.x > 90.0) return vec3(k);
+    float ax = abs(s.x);
+    // Oil drops in the middle of each lane, broken up along the road.
+    float lane = exp(-pow((ax - 6.5) / 0.42, 2.0)) + exp(-pow((ax - 3.3) / 0.42, 2.0));
+    k *= 1.0 - 0.16 * lane * (0.45 + 0.55 * wearNoise(vec2(s.x * 3.0, s.y * 0.35)));
+    // Repair patches: a few rectangles of newer, darker asphalt.
+    vec2 cell = vec2(floor((s.x + 9.4) / 3.2), floor(s.y / 13.0));
+    float h = wearHash(cell + 17.0);
+    if (h > 0.84) {
+      vec2 local = vec2(fract((s.x + 9.4) / 3.2), fract(s.y / 13.0));
+      float lo = 0.1 + 0.3 * wearHash(cell + 3.0);
+      vec2 box = step(vec2(0.12, lo), local) * step(local, vec2(0.88, lo + 0.25 + 0.3 * h));
+      k *= 1.0 - 0.17 * box.x * box.y;
+    }
+    // Dust in the gutter along the curb.
+    float gutter = smoothstep(8.4, 9.3, ax);
+    return vec3(k) * mix(vec3(1.0), vec3(1.16, 1.11, 1.02), gutter);
+  }
+`
+
+function wornRoad(material: THREE.MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 street;\nvarying vec2 vStreet;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvStreet = street;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${ROAD_WEAR}`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= roadWear(vStreet);')
+  }
+  material.customProgramCacheKey = () => 'road-wear'
+  return material
+}
+
 function makeMaterials() {
-  const road = surface(asphalt, asphaltN, asphaltO, { metalness: 0, color: '#9aa0a8', normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.6 })
+  // The asphalt photo is dark (albedo 0.06); sun-bleached asphalt is about 0.1, so its color is above 1.
+  const road = wornRoad(
+    surface(asphalt, asphaltN, asphaltO, { metalness: 0, color: new THREE.Color().setRGB(1.75, 1.72, 1.66), normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.6 }),
+  )
   road.roughness = 1
   const facades: Record<FacadeKey, THREE.MeshStandardMaterial> = {
     balcony: plaster(11, 'balcony'),
@@ -480,7 +570,7 @@ function makeMaterials() {
     curb: new THREE.MeshStandardMaterial({ color: '#c9c4ba', roughness: 0.9 }),
     paint: new THREE.MeshStandardMaterial({ color: '#ece9e1', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     yellow: new THREE.MeshStandardMaterial({ color: '#e0b13c', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    grass: new THREE.MeshStandardMaterial({ map: texture(grass, true), roughness: 1, color: '#b9c29a' }),
+    grass: new THREE.MeshStandardMaterial({ map: texture(grass, true), roughness: 1, color: new THREE.Color().setRGB(0.95, 1, 0.75) }),
     ground: new THREE.MeshStandardMaterial({ color: '#a8a294', roughness: 1 }),
     sea: new THREE.MeshStandardMaterial({ color: '#1d4f63', roughness: 0.16, metalness: 0.1, envMapIntensity: 1.3 }),
     sand: new THREE.MeshStandardMaterial({ color: '#e2cfa4', roughness: 1 }),
@@ -490,8 +580,8 @@ function makeMaterials() {
     shop: shopFront(),
     trunk: new THREE.MeshStandardMaterial({ color: '#8d7660', roughness: 1 }),
     bark: new THREE.MeshStandardMaterial({ color: '#6b5a4a', roughness: 1 }),
-    palm: new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75, color: '#cfe0b0' }),
-    leaves: new THREE.MeshStandardMaterial({ map: cluster, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }),
+    palm: swaying(new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75, color: '#cfe0b0' }), 7.6, 9.4, 0.1, 0.03, [0.5, 0.12]),
+    leaves: swaying(new THREE.MeshStandardMaterial({ map: cluster, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }), 1.8, 5, 0.06, 0.02, [0, 0]),
   }
 }
 

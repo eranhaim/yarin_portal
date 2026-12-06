@@ -77,6 +77,18 @@ function pad(layout: CityLayout, at: number, offset: number, w: number, l: numbe
   return g
 }
 
+/** Where a piece of road is, for the wear of the asphalt: avenue strips (made with tile 5) get their place, side streets 100. */
+function tagRoad(g: THREE.BufferGeometry, avenue: boolean) {
+  const uv = g.attributes.uv as THREE.BufferAttribute
+  const street = new Float32Array(uv.count * 2)
+  for (let i = 0; i < uv.count; i++) {
+    street[i * 2] = avenue ? uv.getX(i) * 5 : 100
+    street[i * 2 + 1] = avenue ? uv.getY(i) * 5 : 0
+  }
+  g.setAttribute('street', new THREE.BufferAttribute(street, 2))
+  return g
+}
+
 const CURB = 0.16
 /** Half of the opening that a side street needs in the sidewalks. */
 export const CROSS_HALF = 6.5
@@ -87,7 +99,7 @@ const SIDE_STREET = 80
 function streetGeometry(layout: CityLayout, [from, to]: [number, number]) {
   const crossings = layout.crossings.filter((c) => c > from + CROSS_HALF && c < to - CROSS_HALF)
   const parts = {
-    road: [ribbon(layout, from, to, -ROAD.half, ROAD.half, 0, [5, 5])] as THREE.BufferGeometry[],
+    road: [tagRoad(ribbon(layout, from, to, -ROAD.half, ROAD.half, 0, [5, 5]), true)] as THREE.BufferGeometry[],
     sidewalk: [] as THREE.BufferGeometry[],
     curb: [] as THREE.BufferGeometry[],
     paint: [] as THREE.BufferGeometry[],
@@ -123,7 +135,7 @@ function streetGeometry(layout: CityLayout, [from, to]: [number, number]) {
   for (const c of crossings) {
     // The side street, on both sides of the avenue.
     for (const side of [-1, 1]) {
-      parts.road.push(pad(layout, c, side * (ROAD.half + SIDE_STREET / 2), SIDE_STREET, CROSS_HALF * 2 - 2, 0.002, 5))
+      parts.road.push(tagRoad(pad(layout, c, side * (ROAD.half + SIDE_STREET / 2), SIDE_STREET, CROSS_HALF * 2 - 2, 0.002, 5), false))
       for (let k = 0; k < Math.floor((SIDE_STREET - 14) / 9); k++) parts.paint.push(pad(layout, c, side * (ROAD.half + 14 + k * 9), 3.2, 0.14, 0.014))
     }
     // Zebra crossings before and after it, and stop lines.
