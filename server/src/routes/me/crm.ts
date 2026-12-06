@@ -1,0 +1,120 @@
+import { Router, type Response } from 'express'
+import { isValidObjectId, type Types } from 'mongoose'
+import { z } from 'zod'
+import { israelDay, stepDays } from '../../game/crm.ts'
+import { gameSummary } from '../../game/xp.ts'
+import { parseBody } from '../../http.ts'
+import { CRM_SOURCES, CRM_STATUSES, CrmLead, MAX_CRM_LEADS, toCrmLeadView, type CrmLeadDoc, type CrmStatus } from '../../models/Business.ts'
+import { customerOf, planOf } from './shared.ts'
+
+// The customer's CRM: the people who asked about their business, from the first message to a closed deal.
+// Every lead belongs to the signed-in customer; a lead of someone else answers "not found".
+// Phone numbers are private: they are never written to the logs.
+export const crmRouter = Router()
+
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+
+const fields = {
+  name: z.string().trim().min(1, 'מה השם?').max(80, 'השם ארוך מדי'),
+  phone: z
+    .string()
+    .trim()
+    .max(30, 'המספר ארוך מדי')
+    .regex(/^[\d\s+()\-.]*$/, 'רק ספרות, רווחים, + ו־-'),
+  source: z.enum(CRM_SOURCES),
+  want: z.string().trim().max(300, 'עד 300 תווים'),
+  value: z.number().min(0, 'הסכום לא יכול להיות שלילי').max(100_000_000, 'הסכום גבוה מדי').nullable(),
+  status: z.enum(CRM_STATUSES),
+  followUpOn: z.string().regex(DAY, 'תאריך לא תקין').nullable(),
+  notes: z.string().trim().max(2000, 'עד 2000 תווים'),
+  receivedOn: z.string().regex(DAY, 'תאריך לא תקין'),
+}
+
+const createSchema = z.object({
+  ...fields,
+  phone: fields.phone.default(''),
+  source: fields.source.default('other'),
+  want: fields.want.default(''),
+  value: fields.value.default(null),
+  status: fields.status.default('new'),
+  followUpOn: fields.followUpOn.default(null),
+  notes: fields.notes.default(''),
+  receivedOn: fields.receivedOn.optional(),
+})
+
+const updateSchema = z
+  .object({
+    ...fields,
+    /** A board drop: the lead goes to the top of its column. */
+    toTop: z.boolean(),
+  })
+  .partial()
+
+/** Returns `{ game }` when the move changed the numbers of the funnel. */
+async function withGame(res: Response, changed: boolean) {
+  if (!changed) return {}
+  const customer = customerOf(res)
+  return { game: await gameSummary(customer, await planOf(customer)) }
+}
+
+async function findLead(id: string, res: Response): Promise<CrmLeadDoc | null> {
+  const lead = isValidObjectId(id) ? await CrmLead.findOne({ _id: id, customerId: customerOf(res)._id }) : null
+  if (!lead) res.status(404).json({ error: 'הפנייה לא נמצאה' })
+  return lead
+}
+
+async function topRank(customerId: Types.ObjectId, status: CrmStatus): Promise<number> {
+  const first = await CrmLead.findOne({ customerId, status }, { rank: 1 }).sort({ rank: 1 })
+  return (first?.rank ?? 0) - 1
+}
+
+crmRouter.get('/crm', async (_req, res) => {
+  const leads = await CrmLead.find({ customerId: customerOf(res)._id }).sort({ rank: 1, createdAt: -1 }).limit(MAX_CRM_LEADS)
+  res.json({ leads: leads.map(toCrmLeadView), today: israelDay(), max: MAX_CRM_LEADS })
+})
+
+crmRouter.post('/crm', async (req, res) => {
+  const body = parseBody(createSchema, req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  if ((await CrmLead.countDocuments({ customerId: customer._id })) >= MAX_CRM_LEADS) {
+    res.status(400).json({ error: `אפשר לשמור עד ${MAX_CRM_LEADS.toLocaleString('en-US')} פניות. מחקו פניות ישנות כדי להוסיף חדשות.` })
+    return
+  }
+  const receivedOn = body.receivedOn ?? israelDay()
+  // A lead added after the fact (already in a meeting, already closed) reached its steps on the day it came in.
+  const steps = stepDays({ status: 'new', receivedOn, meetingOn: null, wonOn: null, lostOn: null }, body.status, receivedOn)
+  const lead = await CrmLead.create({ ...body, ...steps, receivedOn, customerId: customer._id, rank: await topRank(customer._id, body.status) })
+  res.status(201).json({ lead: toCrmLeadView(lead), ...(await withGame(res, true)) })
+})
+
+crmRouter.patch('/crm/:id', async (req, res) => {
+  const body = parseBody(updateSchema, req, res)
+  if (!body) return
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  const { toTop, status, ...rest } = body
+  const before = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value])
+
+  lead.set(rest)
+  if (status && status !== lead.status) {
+    lead.set(stepDays({ status: lead.status as CrmStatus, receivedOn: lead.receivedOn, meetingOn: lead.meetingOn ?? null, wonOn: lead.wonOn ?? null, lostOn: lead.lostOn ?? null }, status, israelDay()))
+    lead.status = status
+  }
+  // A step cannot come before the lead came in (when the day it came in moves later).
+  for (const key of ['meetingOn', 'wonOn', 'lostOn'] as const) {
+    const day = lead[key]
+    if (day && day < lead.receivedOn) lead[key] = lead.receivedOn
+  }
+  if (toTop) lead.rank = await topRank(lead.customerId, lead.status as CrmStatus)
+  await lead.save()
+  const changed = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value]) !== before
+  res.json({ lead: toCrmLeadView(lead), ...(await withGame(res, changed)) })
+})
+
+crmRouter.delete('/crm/:id', async (req, res) => {
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  await lead.deleteOne()
+  res.json({ ok: true, ...(await withGame(res, true)) })
+})
