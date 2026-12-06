@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FileBadge } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
@@ -50,7 +50,9 @@ export function WorksPage() {
   const { works: counts, refresh } = useInbox()
   const [filter, setFilter] = useState<'open' | 'all'>('open')
   const [items, setItems] = useState<WorkItem[] | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // ?work=<id> opens one work at once (a link from the customer's status card).
+  const [params, setParams] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('work'))
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -69,6 +71,7 @@ export function WorksPage() {
 
   const close = () => {
     setOpenId(null)
+    if (params.has('work')) setParams({}, { replace: true })
     void load()
     void refresh()
   }

@@ -15,6 +15,7 @@ import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
+import { customerStatusRouter } from './customerStatus.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
@@ -88,6 +89,7 @@ adminRouter.get('/status', async (_req, res) => {
 })
 
 adminRouter.use('/customers', customersRouter)
+adminRouter.use(customerStatusRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)
 adminRouter.use(assetsRouter)
