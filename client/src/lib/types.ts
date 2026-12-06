@@ -580,6 +580,8 @@ export type FollowTask = {
   source: 'review' | 'meeting' | 'manual'
   workId: string | null
   planTaskId: string | null
+  /** A task from a meeting summary: the summary. */
+  meetingId: string | null
   sourceTitle: string
   files: FollowFile[]
   draft: FollowFile[]

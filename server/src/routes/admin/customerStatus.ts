@@ -141,7 +141,8 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
   const lateTasks = tasks.filter((t) => !t.completed && !t.locked && t.dueAt && new Date(t.dueAt).getTime() < now)
   if (lateTasks.length) reasons.push({ tone: 'warn', text: lateTasks.length === 1 ? `משימה במסלול עברה את תאריך היעד: „${quote(lateTasks[0]!.title, 60)}”.` : `${lateTasks.length} משימות במסלול עברו את תאריך היעד.` })
 
-  const meetingTasks = meetings.flatMap((m) => m.tasks.filter((t) => !t.doneAt).map((t) => ({ meeting: m, text: t.text ?? '', late: Boolean(m.due && m.due.getTime() < now) })))
+  // A meeting task with a follow-up task is counted there (one task, not two).
+  const meetingTasks = meetings.flatMap((m) => m.tasks.filter((t) => !t.doneAt && !t.followTaskId).map((t) => ({ meeting: m, text: t.text ?? '', late: Boolean(m.due && m.due.getTime() < now) })))
   const lateMeeting = meetingTasks.filter((t) => t.late)
   if (lateMeeting.length) reasons.push({ tone: 'warn', text: lateMeeting.length === 1 ? 'משימה אחת מהפגישה באיחור.' : `${lateMeeting.length} משימות מהפגישות באיחור.` })
 
@@ -173,7 +174,7 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
       kind: 'follow',
       title: t.title,
       detail: [
-        'משימת המשך',
+        t.source === 'meeting' ? `מ${t.sourceTitle || 'פגישה'}` : 'משימת המשך',
         t.status === 'returned' ? 'החזרתם לתיקון' : '',
         t.priority === 'high' ? 'דחוף' : '',
         late !== null ? `באיחור של ${span(Math.max(1, late))}` : t.dueAt ? `עד ${dayMonth(t.dueAt)}` : '',

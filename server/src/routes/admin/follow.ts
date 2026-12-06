@@ -5,6 +5,7 @@ import { israelAt } from '../../adi/engine.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { completeUpload, removeFile, sendTask, startUpload, uploadBody } from '../../follow.ts'
 import { parseBody } from '../../http.ts'
+import { forgetMeetingTask, mirrorToMeeting } from '../../meetingTasks.ts'
 import { Customer, toCustomerView } from '../../models/Customer.ts'
 import {
   deleteFollowTasks,
@@ -133,12 +134,14 @@ followRouter.put('/follow-tasks/:id', async (req, res) => {
   task.priority = body.priority
   task.dueAt = dueOf(body.dueAt)
   await task.save()
+  await mirrorToMeeting(task)
   await sendTask(res, task)
 })
 
 followRouter.delete('/follow-tasks/:id', async (req, res) => {
   const task = await findTask(req.params.id, res)
   if (!task) return
+  await forgetMeetingTask(task)
   await deleteFollowTasks([task])
   res.json({ ok: true })
 })
@@ -199,5 +202,6 @@ followRouter.post('/follow-tasks/:id/review', async (req, res) => {
     waiting.feedbackAt = new Date()
   }
   await task.save()
+  await mirrorToMeeting(task)
   await sendTask(res, task)
 })

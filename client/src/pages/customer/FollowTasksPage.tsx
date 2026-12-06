@@ -72,7 +72,7 @@ export function FollowTasksPage() {
       <header className="page-head">
         <span className="gta-eyebrow">המיקוד שלכם</span>
         <h1 className="gta-title">משימות המשך</h1>
-        <p>אחרי שירין ואורן בודקים את העבודה שלכם, הם נותנים לכם את הצעד הבא. מגישים כאן את הקבצים, והם מאשרים או מחזירים עם הערות.</p>
+        <p>אחרי כל פגישה, ואחרי שירין ואורן בודקים את העבודה שלכם, הם נותנים לכם את הצעד הבא. מגישים כאן את הקבצים, והם מאשרים או מחזירים עם הערות.</p>
       </header>
       {tasks.length === 0 ? (
         <p className="empty-note">עוד אין משימות המשך. כשירין ואורן יבדקו עבודה שלכם, הצעד הבא יופיע כאן ובמסך הבית.</p>
@@ -89,6 +89,12 @@ export function FollowTasksPage() {
       )}
     </div>
   )
+}
+
+/** Where the task came from: a meeting ("מהפגישה עם ירין ב-7.12") or the check of a lesson. */
+function sourceLabel(t: FollowTask): string {
+  if (!t.sourceTitle) return ''
+  return t.source === 'meeting' ? `מ${t.sourceTitle} · ` : `מתוך „${t.sourceTitle}” · `
 }
 
 function BackLink() {
@@ -110,7 +116,7 @@ function TaskList({ tasks }: { tasks: FollowTask[] }) {
               <span className="follow-list__text">
                 <strong>{t.title}</strong>
                 <small>
-                  {t.sourceTitle ? `מתוך „${t.sourceTitle}” · ` : ''}
+                  {sourceLabel(t)}
                   {t.status === 'done' && t.doneAt ? `אושר ${formatDate(t.doneAt)}` : `ניתנה ${formatDate(t.createdAt)}`}
                 </small>
               </span>
@@ -195,7 +201,7 @@ function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: Fol
         <h1 className="gta-title">{task.title}</h1>
         <p>
           מאת {task.by || 'ירין ואורן'} · {formatDate(task.createdAt)}
-          {task.sourceTitle && ` · אחרי השיעור „${task.sourceTitle}”`}
+          {task.sourceTitle && (task.source === 'meeting' ? ` · מ${task.sourceTitle}` : ` · אחרי השיעור „${task.sourceTitle}”`)}
         </p>
       </header>
 
