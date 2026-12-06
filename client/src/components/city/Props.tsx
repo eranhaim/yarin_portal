@@ -139,15 +139,68 @@ function trafficLightParts() {
   }
 }
 
+/** A cafe table on the sidewalk: a round top, two chairs and a parasol (the canopy is a separate, colored mesh). */
+function cafeParts() {
+  const chair = (z: number, turn: number) =>
+    [
+      new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.46, 0),
+      new THREE.BoxGeometry(0.42, 0.42, 0.035).translate(0, 0.7, 0.2),
+      ...[-1, 1].flatMap((x) => [-1, 1].map((y) => new THREE.CylinderGeometry(0.016, 0.016, 0.46, 5).translate(x * 0.18, 0.23, y * 0.18))),
+    ].map((g) => g.rotateY(turn).translate(0, 0, z))
+  const frame = [
+    new THREE.CylinderGeometry(0.36, 0.36, 0.035, 18).translate(0, 0.74, 0),
+    new THREE.CylinderGeometry(0.035, 0.05, 0.72, 6).translate(0, 0.36, 0),
+    new THREE.CylinderGeometry(0.2, 0.22, 0.03, 10).translate(0, 0.015, 0),
+    new THREE.CylinderGeometry(0.022, 0.022, 2.3, 5).translate(0, 1.15, 0),
+    ...chair(0.72, 0),
+    ...chair(-0.72, Math.PI),
+  ]
+  // A parasol of eight panels, a little dished, with a short skirt.
+  const canopy = new THREE.ConeGeometry(1.3, 0.42, 8, 1, true).translate(0, 2.42, 0)
+  const skirt = new THREE.CylinderGeometry(1.3, 1.3, 0.16, 8, 1, true).translate(0, 2.13, 0)
+  return { frame: mergeGeometries(frame.map(strip))!, canopy: mergeGeometries([canopy, skirt].map(strip))! }
+}
+
+/** The square of soil and grate around a tree on the sidewalk. */
+const pitGeometry = () => strip(new THREE.BoxGeometry(1.5, 0.03, 1.5).translate(0, 0.015, 0))
+
 const GREEN = new THREE.MeshStandardMaterial({ color: '#34d27b', emissive: '#22c16a', emissiveIntensity: 1.6 })
 const WOOD = new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.8 })
+const BISTRO = new THREE.MeshStandardMaterial({ color: '#3b3a36', roughness: 0.5, metalness: 0.55 })
+const CANVAS = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide })
+const SOIL = new THREE.MeshStandardMaterial({ color: '#6e5d4b', roughness: 1 })
+/** Parasol colors: the colors of the awnings, softer. */
+const PARASOLS = ['#f1ebdf', '#c4553f', '#2f7470', '#e0b04e', '#f1ebdf', '#3d5f82']
+
+/** Like Instances, with a color for each place. */
+function ColoredInstances({ geometry, material, places, colors }: { geometry: THREE.BufferGeometry; material: THREE.Material; places: Placement[]; colors: string[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  useEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    const dummy = new THREE.Object3D()
+    const c = new THREE.Color()
+    places.forEach((p, i) => {
+      dummy.position.copy(p.position)
+      dummy.rotation.set(0, p.rotation, 0)
+      dummy.scale.setScalar(p.scale)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+      mesh.setColorAt(i, c.set(colors[i % colors.length]!))
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [places, colors])
+  return <instancedMesh ref={ref} args={[geometry, material, Math.max(1, places.length)]} castShadow frustumCulled={false} />
+}
 
 /** Places along a part of the avenue. The avenue runs to -Z, so Z is a good measure of the way along it. */
 const inRange = ([from, to]: [number, number]) => (p: Placement) => -p.position.z > from && -p.position.z < to
 
 export function StreetLife({ layout, range }: { layout: CityLayout; range: [number, number] }) {
   const m = cityMaterials()
-  const parts = useMemo(() => ({ palm: palmParts(), tree: treeParts(), lamp: lampParts(), bench: benchParts(), traffic: trafficLightParts() }), [])
+  const parts = useMemo(() => ({ palm: palmParts(), tree: treeParts(), lamp: lampParts(), bench: benchParts(), traffic: trafficLightParts(), cafe: cafeParts(), pit: pitGeometry() }), [])
   const places = useMemo(() => {
     const random = seeded(515)
     const free = (d: number, margin: number) => !layout.crossings.some((c) => Math.abs(c - d) < CROSS_HALF + margin)
@@ -159,6 +212,8 @@ export function StreetLife({ layout, range }: { layout: CityLayout; range: [numb
     const lamps: Placement[] = []
     const benches: Placement[] = []
     const lights: Placement[] = []
+    const pits: Placement[] = []
+    const cafes: Placement[] = []
     // The gate of a closed district stands on the median; palms keep away from it.
     const gates = layout.spans.map((s) => s.from + 4)
     for (let d = from; d < to; d += 15) if (free(d, 7) && !gates.some((g) => d > g - 46 && d < g + 3)) palms.push(at(d, 0, 0.92 + random() * 0.32))
@@ -167,8 +222,18 @@ export function StreetLife({ layout, range }: { layout: CityLayout; range: [numb
         if (!free(d, 4)) continue
         // Keep the view to the mission signs open.
         if (side > 0 && layout.missionAt.some((a) => d > a - 26 && d < a + 5)) continue
-        if (Math.round(d / 17) % 2 === 0) palms.push(at(d, side * (ROAD.half + 1.5), 0.78 + random() * 0.28))
-        else trees.push(at(d, side * (ROAD.half + 1.7), 0.9 + random() * 0.35))
+        const palm = Math.round(d / 17) % 2 === 0
+        const offset = side * (ROAD.half + (palm ? 1.5 : 1.7))
+        if (palm) palms.push(at(d, offset, 0.78 + random() * 0.28))
+        else trees.push(at(d, offset, 0.9 + random() * 0.35))
+        pits.push({ position: layout.point(d, offset, 0.16), rotation: layout.frame(d).angle, scale: 1 })
+      }
+      // Cafe tables in front of the shops, in pairs, here and there.
+      for (let d = from + (side > 0 ? 20 : 7); d < to; d += 26) {
+        if (!free(d, 6) || random() > 0.6) continue
+        if (side > 0 && layout.missionAt.some((a) => d > a - 30 && d < a + 8)) continue
+        const f = layout.frame(d)
+        for (const k of [0, 3.1]) cafes.push({ position: layout.point(d + k, side * (ROAD.half + 4.3), 0.16), rotation: f.angle + (random() - 0.5) * 0.5, scale: 1 })
       }
       for (let d = from + 9; d < to; d += 34) {
         if (!free(d, 3)) continue
@@ -184,7 +249,7 @@ export function StreetLife({ layout, range }: { layout: CityLayout; range: [numb
       lights.push({ position: layout.point(c + CROSS_HALF + 1, -ROAD.half - 0.6, 0.16), rotation: after.angle + Math.PI, scale: 1 })
     }
     const near = inRange(range)
-    return { palms: palms.filter(near), trees: trees.filter(near), lamps: lamps.filter(near), benches: benches.filter(near), lights: lights.filter(near) }
+    return { palms: palms.filter(near), trees: trees.filter(near), lamps: lamps.filter(near), benches: benches.filter(near), lights: lights.filter(near), pits: pits.filter(near), cafes: cafes.filter(near) }
   }, [layout, range])
   return (
     <>
@@ -197,6 +262,9 @@ export function StreetLife({ layout, range }: { layout: CityLayout; range: [numb
       <Instances geometry={parts.bench} material={WOOD} places={places.benches} />
       <Instances geometry={parts.traffic.metal} material={m.metal} places={places.lights} />
       <Instances geometry={parts.traffic.green} material={GREEN} places={places.lights} castShadow={false} />
+      <Instances geometry={parts.pit} material={SOIL} places={places.pits} castShadow={false} receiveShadow />
+      <Instances geometry={parts.cafe.frame} material={BISTRO} places={places.cafes} />
+      <ColoredInstances geometry={parts.cafe.canopy} material={CANVAS} places={places.cafes} colors={PARASOLS} />
     </>
   )
 }
