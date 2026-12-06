@@ -173,14 +173,17 @@ type DriveProps = {
 /** Moves the car: first from the last mission to the current one, and then into the marker when the customer goes. */
 function Drive({ layout, from, to, leaving, reducedMotion, car, state, onArrive, onLeft, onPark }: DriveProps) {
   // Its own time, not the scene clock: the clock starts again from 0 after a pause.
-  const clock = useRef({ time: 0, start: -1, left: -1, arrived: false, done: false })
+  const clock = useRef({ time: 0, start: -1, left: -1, arrived: false, done: false, frames: 0 })
   const distance = Math.abs(to - from)
   const seconds = reducedMotion || distance < 1 ? 0 : Math.min(10, 2.6 + distance / 30)
 
   useFrame((_, delta) => {
     const s = state.current
     const k = clock.current
-    k.time += delta
+    // The first frames compile the shaders behind the curtain and can take seconds: the drive starts when the
+    // curtain opens (frame 3), and one slow frame moves the car at most a tenth of a second.
+    k.frames += 1
+    k.time += k.frames <= 3 ? 0 : Math.min(delta, 0.1)
     const t = k.time
     if (k.start < 0) k.start = t
     const before = s.distance
