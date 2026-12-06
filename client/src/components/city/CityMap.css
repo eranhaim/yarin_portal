@@ -79,10 +79,12 @@
   height: 212px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 24px;
-  background: #11151b;
-  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.85);
+  background: #0d1218;
+  box-shadow:
+    0 24px 50px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   cursor: pointer;
   transition:
     transform 0.2s ease,
@@ -94,140 +96,256 @@
   transform: scale(1.03);
 }
 
-.minimap svg {
+/* The ground leans back, like the view from the driver's seat of a navigation app. */
+.minimap__view {
+  position: absolute;
+  inset: 0;
+  perspective: 300px;
+  perspective-origin: 50% 20%;
+}
+
+.minimap__plane {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(36deg) scale(1.42);
+  transform-origin: 50% 70%;
+}
+
+.minimap__plane svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
+/* The pulses of the target and of the car (sizes in parts of the 240 m view). */
+.minimap__pulse {
+  position: absolute;
+  width: 16.7%;
+  height: 16.7%;
+  margin: -8.35% 0 0 -8.35%;
+  border-radius: 50%;
+  background: rgba(240, 184, 74, 0.3);
+  pointer-events: none;
+  animation: gps-pulse 2.2s ease-out infinite;
+}
+
+.minimap__pulse--me {
+  width: 13.3%;
+  height: 13.3%;
+  margin: -6.65% 0 0 -6.65%;
+  background: rgba(88, 199, 232, 0.35);
+  animation-duration: 2.6s;
+}
+
+/* The far end fades into the sky of the card. */
+.minimap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #0d1218 0%, rgba(13, 18, 24, 0.7) 16%, transparent 40%),
+    radial-gradient(120% 70% at 50% 100%, transparent 60%, rgba(5, 8, 12, 0.45));
+  pointer-events: none;
+}
+
 .minimap__open {
   position: absolute;
+  z-index: 1;
   right: 10px;
   bottom: 10px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 99px;
-  background: rgba(11, 14, 19, 0.86);
+  background: rgba(11, 14, 19, 0.88);
   color: #fff;
   font: 700 0.8rem var(--font-ui);
 }
 
-/* ---------- Map drawing ---------- */
+.minimap__open svg {
+  color: var(--gold);
+}
 
-.gps__sea {
-  fill: #14303d;
+/* ---------- Map drawing (in meters) ---------- */
+
+.gps__shallow {
+  fill: none;
+  stroke: #1b6a85;
+  stroke-opacity: 0.35;
+  stroke-width: 20;
+}
+
+.gps__surf {
+  fill: none;
+  stroke: rgba(170, 225, 240, 0.2);
+  stroke-dasharray: 14 10;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
 }
 
 .gps__beach {
-  fill: none;
-  stroke: #6f6650;
-  stroke-width: 12;
+  fill: #6f6347;
+}
+
+.gps__park {
+  fill: #13261c;
+}
+
+.gps__lot {
+  fill: #121921;
+}
+
+.gps__shade path {
+  fill: rgba(0, 0, 0, 0.55);
 }
 
 .gps__blocks path {
-  fill: #1b222b;
+  fill: #1e2731;
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 0.8;
 }
 
 .gps__blocks .is-tall {
-  fill: #232c37;
+  fill: #283341;
+}
+
+.gps__case {
+  fill: none;
+  stroke: #080b0f;
+  stroke-width: 10;
+}
+
+.gps__case--thin {
+  stroke-width: 7.5;
 }
 
 .gps__street {
   fill: none;
-  stroke: #343f4c;
+  stroke: #232c37;
   stroke-width: 7;
 }
 
 .gps__street--thin {
-  stroke: #2b3540;
+  stroke: #1d252f;
   stroke-width: 5;
+}
+
+.gps__avenue-case {
+  fill: none;
+  stroke: #06080b;
+  stroke-linejoin: round;
+  stroke-width: 20;
 }
 
 .gps__avenue {
   fill: none;
-  stroke: #55616f;
-  stroke-width: 15;
+  stroke: #303b48;
   stroke-linejoin: round;
+  stroke-width: 15.5;
 }
 
-.gps__past,
-.gps__route,
-.gps__future {
+.gps__avenue-line {
+  fill: none;
+  stroke: rgba(210, 220, 232, 0.28);
+  stroke-dasharray: 5 6;
+  stroke-width: 0.7;
+}
+
+/* Where a district starts: a dashed line across the city in its color. */
+.gps__edge {
+  fill: none;
+  stroke-dasharray: 7 6;
+  stroke-opacity: 0.75;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The route: in pixels, the same at every zoom. Done is calm green; the way ahead glows. */
+.gps__routes path {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.gps__rest {
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-dasharray: 0.1 9;
+  stroke-width: 3.5;
+}
+
+.gps__past-case {
+  stroke: #07170f;
+  stroke-width: 8.5;
 }
 
 .gps__past {
-  stroke: #3aa76d;
-  stroke-width: 6;
+  stroke: #3fb67a;
+  stroke-width: 5;
 }
 
-.gps__route {
-  stroke: #f0b84a;
-  stroke-width: 8;
+.gps__glow {
+  stroke: rgba(255, 196, 84, 0.2);
+  stroke-width: 13;
 }
 
-.gps__future {
-  stroke: rgba(255, 255, 255, 0.4);
-  stroke-dasharray: 2 12;
-  stroke-width: 4;
+.gps__glow--wide {
+  stroke: rgba(255, 196, 84, 0.09);
+  stroke-width: 24;
 }
 
-.gps__pin circle:last-of-type {
-  fill: #dfe5ec;
-  stroke: #11151b;
+.gps__ahead-case {
+  stroke: #2e2006;
+  stroke-width: 8.5;
+}
+
+.gps__ahead {
+  stroke: #ffc75a;
+  stroke-width: 5;
+}
+
+/* The markers of the small map. */
+.gps__pin {
+  fill: #e9eef4;
+  stroke: #0b0f14;
   stroke-width: 2;
 }
 
-.gps__pin--done circle:last-of-type {
-  fill: #3aa76d;
+.gps__pin.is-done {
+  fill: #3fb67a;
 }
 
-.gps__pin--locked circle:last-of-type {
-  fill: #6b7685;
-}
-
-.gps__pin .gps__hit {
-  fill: transparent;
-  stroke: none;
-}
-
-.gps__pin--open,
-.gps__pin--done,
-.gps__pin--current {
-  cursor: pointer;
-}
-
-.gps__pin text {
-  fill: #11151b;
-  font: 800 8px var(--font-ui);
-  pointer-events: none;
-}
-
-.gps__pin--done text {
-  fill: #fff;
+.gps__pin.is-locked {
+  fill: #3a4452;
 }
 
 .gps__target circle {
-  fill: #f0b84a;
-  stroke: #11151b;
+  fill: var(--gold);
+  stroke: #0b0f14;
   stroke-width: 2.5;
 }
 
-.gps__target .gps__pulse {
-  fill: rgba(240, 184, 74, 0.26);
+.gps__target .gps__dot {
+  fill: #0b0f14;
   stroke: none;
-  animation: gps-pulse 2.2s ease-out infinite;
-  transform-origin: center;
-  transform-box: fill-box;
 }
 
-.gps__target .gps__dot {
-  fill: #11151b;
-  stroke: none;
+.gps__me-disc {
+  fill: #2f9ccc;
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.gps__me path {
+  fill: #fff;
+}
+
+.gps__finish path {
+  fill: var(--gold);
+  stroke: #0b0f14;
+  stroke-width: 2;
 }
 
 @keyframes gps-pulse {
@@ -242,35 +360,462 @@
   }
 }
 
-.gps__player path {
-  fill: #fff;
-  stroke: #0b0e13;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
+/* ---------- The layer of markers and names (the full map) ---------- */
+
+/* Each item keeps its place in meters (--x, --z); the view (--cx, --cz, --s) moves them all at once. */
+/* The markers and the names. The canvas cuts them at its edge; a drag moves the whole layer as one picture. */
+.gpsx {
+  --cx: 0;
+  --cz: 0;
+  --s: 1;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
 }
 
-.gps__finish path {
-  fill: #f0b84a;
-  stroke: #11151b;
+.gpsx__at {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  transform: translate3d(calc((var(--x) - var(--cx)) / var(--s) * 1px), calc((var(--z) - var(--cz)) / var(--s) * 1px), 0);
+  will-change: transform;
+}
+
+.gpsx__at:focus-visible {
+  outline: none;
+}
+
+/* A mission: a round marker, and its name beside it. */
+.gpsx__m {
+  --gap: 19px;
+  z-index: 1;
+}
+
+.gpsx__dot {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #0b0f14;
+  border-radius: 50%;
+  background: #e9eef4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  color: #10151b;
+  font: 800 10.5px/1 var(--font-ui);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.15s ease;
+}
+
+/* A larger target for a finger. */
+.gpsx__dot::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+
+.gpsx__dot svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+/* No hover effects while the map moves under the mouse: they would paint again on every frame. */
+.fullmap__canvas:not(.is-dragging) .gpsx__m:hover .gpsx__dot {
+  transform: scale(1.15);
+}
+
+.gpsx__m.is-done .gpsx__dot {
+  background: #2f9e63;
+  color: #fff;
+}
+
+.gpsx__m.is-locked .gpsx__dot {
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px dashed #566272;
+  background: #18202a;
+  box-shadow: none;
+  color: #7f8c9d;
+  cursor: default;
+}
+
+.gpsx__m.is-locked .gpsx__dot svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.4;
+}
+
+.gpsx__m.is-next .gpsx__dot {
+  box-shadow:
+    0 0 0 3px rgba(11, 15, 20, 0.9),
+    0 0 0 5px rgba(255, 199, 90, 0.75);
+}
+
+.gpsx__m.is-focus {
+  z-index: 3;
+}
+
+.gpsx__m.is-focus .gpsx__dot {
+  box-shadow:
+    0 0 0 3px #0b0f14,
+    0 0 0 5.5px #fff;
+}
+
+/* The current mission: a destination pin that stands on its point. */
+.gpsx__m.is-current {
+  --gap: 19px;
+  z-index: 3;
+}
+
+.gpsx__m.is-current::before {
+  content: '';
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(240, 184, 74, 0.35);
+  animation: gps-ring 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.gpsx__pin {
+  position: absolute;
+  top: -42px;
+  left: -16px;
+  width: 32px;
+  height: 42px;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gpsx__pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gpsx__pin path {
+  fill: var(--gold);
+  stroke: #0b0f14;
   stroke-width: 2;
 }
 
-.gps__name text {
-  fill: #fff;
-  font: 800 15px var(--font-ui);
-  paint-order: stroke;
-  stroke: rgba(13, 17, 22, 0.9);
+.gpsx__pin b {
+  position: absolute;
+  top: 5.5px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #11151b;
+  color: var(--gold);
+  font: 800 10.5px/1 var(--font-ui);
+}
+
+/* The names. */
+.gpsx__label {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(200px, var(--room, 200px));
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(13, 17, 23, 0.92);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.7);
+  color: #eef2f6;
+  font: 600 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  /* --gap and --dy come from the placement in GpsMap.tsx. */
+  transform: translateY(calc(-50% + var(--dy, 0px)));
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s;
+}
+
+.gpsx__label.is-r,
+.gpsx__label.is-hidden {
+  left: var(--gap);
+}
+
+.gpsx__label.is-l {
+  right: var(--gap);
+}
+
+.gpsx__label.is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A name with no room still shows under the mouse. */
+.fullmap__canvas:not(.is-dragging) .gpsx__m:hover {
+  z-index: 5;
+}
+
+.fullmap__canvas:not(.is-dragging) .gpsx__m:hover .gpsx__label.is-hidden {
+  visibility: visible;
+  opacity: 1;
+}
+
+.gpsx__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gpsx__label em {
+  color: var(--gold);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.gpsx__m.is-done .gpsx__label {
+  background: rgba(13, 17, 23, 0.8);
+  color: #a3b0be;
+  font-weight: 500;
+}
+
+.gpsx__m.is-locked .gpsx__label {
+  border-style: dashed;
+  background: rgba(13, 17, 23, 0.74);
+  color: #7f8c9d;
+  font-weight: 500;
+  cursor: default;
+}
+
+.gpsx__m.is-next .gpsx__label {
+  border-color: rgba(255, 199, 90, 0.45);
+}
+
+.gpsx__m.is-focus .gpsx__label {
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+.gpsx__m.is-current .gpsx__label {
+  top: -27px;
+  height: 30px;
+  max-width: min(230px, var(--room, 230px));
+  border-color: transparent;
+  background: var(--gold);
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.75);
+  color: #1b1405;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.gpsx__m.is-current .gpsx__label em {
+  color: rgba(27, 20, 5, 0.72);
+}
+
+/* Far away: small dots; only the names that matter now. */
+.gpsx.is-far .gpsx__m:not(.is-current) {
+  --gap: 20px;
+}
+
+.gpsx.is-far .gpsx__dot {
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  font-size: 0;
+}
+
+.gpsx.is-far .gpsx__dot svg {
+  display: none;
+}
+
+.gpsx.is-far .gpsx__m.is-locked .gpsx__dot {
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+}
+
+/* The gate of a district: a small diamond on the route and the district's name. */
+.gpsx__gate {
+  --gap: 22px;
+}
+
+.gpsx__gate::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #0b0f14;
+  border-radius: 2px;
+  background: var(--c);
+  transform: rotate(45deg);
+}
+
+/* A district name moved up or down from its gate (far away), and the line that leads to it. */
+.gpsx__lead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gpsx__lead path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  stroke-opacity: 0.9;
   stroke-linejoin: round;
-  stroke-width: 5px;
 }
 
-.gps__name .gps__name-small {
-  fill: var(--c);
-  font: 700 10.5px var(--font-ui);
+.gpsx__label--gate {
+  gap: 7px;
+  max-width: min(250px, var(--room, 250px));
+  height: 28px;
+  padding-inline: 8px 10px;
+  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  border-inline-start: 3px solid var(--c);
+  background: rgba(10, 13, 18, 0.94);
+  font-weight: 700;
+  cursor: default;
+  pointer-events: none;
 }
 
-.gps__name--locked {
-  opacity: 0.55;
+.gpsx__label--gate b {
+  color: var(--c);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.gpsx__label--gate small {
+  color: #93a0b0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gpsx__gate.is-locked .gpsx__label {
+  color: #8a96a6;
+}
+
+.gpsx__icon {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.6;
+}
+
+.gpsx__icon--done {
+  color: #3fb67a;
+}
+
+/* The finish. */
+.gpsx__finish {
+  --gap: 21px;
+}
+
+.gpsx__flag {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: #11151b;
+  box-shadow: 0 0 0 4px rgba(240, 184, 74, 0.16);
+  color: var(--gold);
+}
+
+.gpsx__label--finish {
+  color: var(--gold);
+  font-weight: 700;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The customer: a heading arrow with a soft pulse. */
+.gpsx__me {
+  z-index: 4;
+}
+
+.gpsx__me-pulse,
+.gpsx__me-disc {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.gpsx__me-pulse {
+  background: rgba(88, 199, 232, 0.4);
+  animation: gps-ring 2.6s ease-out infinite;
+}
+
+.gpsx__me-disc {
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #fff;
+  background: radial-gradient(circle at 35% 30%, #7fd8f2, #2a92c4 70%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+
+.gpsx__me-disc svg {
+  width: 17px;
+  height: 17px;
+  fill: #fff;
+  transform: rotate(var(--a));
+}
+
+@keyframes gps-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
 }
 
 /* ---------- The full map ---------- */
@@ -289,14 +834,13 @@
   grid-column: 1;
 }
 
-
 .fullmap {
   position: absolute;
   z-index: 20;
   inset: 0;
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  background: #0e1217;
+  background: #0d1218;
   animation: fade-in 0.25s ease both;
 }
 
@@ -305,18 +849,26 @@
   grid-column: 2;
   grid-row: 1;
   overflow: hidden;
+  background: #0d1218;
   cursor: grab;
   touch-action: none;
 }
 
-.fullmap__canvas:active {
+.fullmap__canvas:active,
+.fullmap__canvas.is-dragging {
   cursor: grabbing;
 }
 
-.fullmap__canvas svg {
+/* The ground is twice the size of the map (see OVER in GpsMap.tsx), so a drag moves a picture that is already drawn. */
+.fullmap__canvas > svg {
+  position: absolute;
+  top: -50%;
+  left: -50%;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 200%;
+  height: 200%;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .fullmap__list {
@@ -433,6 +985,28 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
+.fullmap__list ul button b {
+  flex: 1;
+  min-width: 0;
+  font-weight: inherit;
+}
+
+.fullmap__list ul button.is-focus {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.fullmap__list ul button em {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(240, 184, 74, 0.16);
+  color: var(--gold);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
 .fullmap__list ul span {
   display: grid;
   flex-shrink: 0;
@@ -460,16 +1034,28 @@
   color: #1b1405;
 }
 
-.fullmap__zoom {
+/* The buttons on the map: zoom, and back to me. */
+.fullmap__tools {
   position: absolute;
+  z-index: 6;
   bottom: 24px;
   left: 24px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  direction: ltr;
+  cursor: default;
+}
+
+.fullmap__zoom {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
-  background: #171d26;
+  background: rgba(20, 26, 34, 0.94);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
 }
 
 .fullmap__zoom button {
@@ -480,16 +1066,65 @@
   border: 0;
   background: none;
   color: #fff;
-  font-size: 1.3rem;
   cursor: pointer;
 }
 
+.fullmap__zoom svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
 .fullmap__zoom button + button {
-  border-top: 1px solid var(--line-c);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .fullmap__zoom button:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+
+.fullmap__locate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: rgba(20, 26, 34, 0.94);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8);
+  color: #58c7e8;
+  font: 700 0.85rem var(--font-ui);
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.fullmap__locate svg {
+  flex-shrink: 0;
+  margin-inline: -1.5px;
+}
+
+.fullmap__locate svg path {
+  fill: currentColor;
+}
+
+.fullmap__locate span {
+  display: none;
+  direction: rtl;
+}
+
+.fullmap__locate.is-away {
+  border-color: transparent;
+  background: #58c7e8;
+  color: #06202a;
+}
+
+.fullmap__locate.is-away span {
+  display: inline;
 }
 
 @media (max-width: 760px) {
@@ -502,25 +1137,52 @@
     border-radius: 18px;
   }
 
+  .minimap__open {
+    right: 6px;
+    bottom: 6px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+  }
+
+  .gps__routes .gps__glow--wide {
+    stroke-width: 14;
+  }
+
+  .gps__routes .gps__glow {
+    stroke-width: 9;
+  }
+
   .city__hint {
     display: none;
   }
 
-  .gps__name text {
-    font-size: 11px;
+  .gpsx__label {
+    max-width: min(158px, var(--room, 158px));
+    height: 24px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
-  .gps__name .gps__name-small {
-    font-size: 8.5px;
+  .gpsx__m.is-current .gpsx__label {
+    max-width: min(176px, var(--room, 176px));
+    height: 28px;
+    font-size: 12.5px;
+  }
+
+  /* Narrower than --room: far away the district names stand in a column beside the route. */
+  .gpsx__label--gate {
+    max-width: min(190px, calc(var(--room, 214px) - 24px));
+    height: 26px;
   }
 
   .fullmap.fullmap--base {
     grid-template-rows: 1fr;
   }
 
-  .fullmap--base .fullmap__zoom {
+  .fullmap--base .fullmap__tools {
     top: 108px;
     bottom: auto;
+    left: 10px;
   }
 
   .fullmap {
@@ -538,14 +1200,21 @@
     border-top: 1px solid var(--line-c);
   }
 
-  .fullmap__zoom {
-    bottom: calc(46% + 12px);
+  .fullmap__tools {
+    bottom: 12px;
     left: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gps__target .gps__pulse {
+  .minimap__pulse,
+  .gpsx__m.is-current::before,
+  .gpsx__me-pulse {
     animation: none;
+  }
+
+  .minimap__pulse,
+  .gpsx__me-pulse {
+    opacity: 0;
   }
 }
