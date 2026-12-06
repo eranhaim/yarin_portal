@@ -321,7 +321,9 @@ export type Review = {
 }
 /** One version of the work that was handed in. */
 export type Attempt = { number: number; files: string[]; submittedAt: string; score: number | null; summary: string }
-export type HumanCheck = { status: 'none' | 'requested' | 'approved' | 'returned'; request: string; note: string; by: string; at: string | null }
+/** One comment of a person's check, next to one answer ('' fieldId = the work as a whole). "must" blocks approval. */
+export type HumanComment = { fieldId: string; label: string; quote: string; problem: string; why: string; fix: string; output: string; level: 'must' | 'nice' }
+export type HumanCheck = { status: 'none' | 'requested' | 'approved' | 'returned'; request: string; note: string; comments?: HumanComment[]; by: string; at: string | null }
 export type WorksheetView = {
   answers: WorksheetAnswers
   submittedAt: string | null
@@ -528,9 +530,24 @@ export type WorkItem = {
   human: HumanCheck | null
   seen: boolean
 }
+/** The AI's draft of Yarin's check, for him to edit and send. */
+export type ReviewDraft = {
+  attempt: number
+  verdict: 'approve' | 'return'
+  note: string
+  comments: HumanComment[]
+  fixes: { item: string; status: 'fixed' | 'partly' | 'open'; note: string }[]
+  tasks: { title: string; description: string; priority: 'high' | 'normal'; dueInDays: number }[]
+  points: string
+  createdAt: string
+}
+export type ReviewExample = { id: string; source: 'pasted' | 'sent'; taskTitle: string; work: string; draft: string; final: string; edited: boolean; by: string; createdAt: string }
 export type WorkDetail = WorkItem & {
   description: string
   rubric: string[]
+  /** The worksheet's answers that a comment can point at. */
+  fields: { id: string; label: string }[]
+  draft: ReviewDraft | null
   text: string
   review: Review | null
   chat: ChatTurn[]

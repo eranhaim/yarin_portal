@@ -4278,3 +4278,337 @@
     justify-content: flex-start;
   }
 }
+
+/* ---------- Yarin's check in the work modal: the AI draft and the comments ---------- */
+
+.adm-check {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.adm-check__head h3 {
+  font-size: 1.1rem;
+}
+
+.adm-check__head p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.adm-check__draft {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.adm-check__draft .textarea {
+  flex: 1;
+}
+
+.adm-check__draft .btn {
+  flex-shrink: 0;
+}
+
+.adm-check__wait {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.adm-check__verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  font-weight: 600;
+}
+
+.adm-check__verdict.is-approve {
+  background: var(--success-bg);
+}
+
+.adm-check__fixes h4,
+.adm-check__tasks h4 {
+  margin-bottom: 6px;
+  font-size: 0.95rem;
+}
+
+.adm-check__fixes ul,
+.adm-check__tasks ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-check__fixes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.adm-check__fixes li > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-check__fixes small {
+  color: var(--text-muted);
+}
+
+.adm-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 4px solid var(--blue);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.adm-comment.is-must {
+  border-inline-start-color: var(--gold-dark);
+}
+
+.adm-comment__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-comment__head .select {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.adm-comment__level {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.adm-comment__level button {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.adm-comment__level button[aria-checked='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.adm-comment__quote {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--border-strong);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.adm-comment__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.adm-comment__field > span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.adm-check__add {
+  align-self: flex-start;
+}
+
+.adm-check__tasks > p {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.adm-check__tasks li {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.adm-check__tasks li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-check__tasks li.is-off {
+  opacity: 0.55;
+}
+
+.adm-check__pick input {
+  width: 18px;
+  height: 18px;
+  margin-top: 8px;
+}
+
+.adm-check__task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.adm-check__task-meta label:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-check__task-meta .input {
+  width: auto;
+}
+
+.adm-decision .btn.is-suggested {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 65%, transparent);
+}
+
+@media (max-width: 640px) {
+  .adm-check__draft {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ---------- Yarin's style page ---------- */
+
+.adm-style {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.adm-style__examples {
+  grid-column: 1 / -1;
+}
+
+.adm-style .adm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.adm-style__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.2rem;
+}
+
+.adm-style__title small {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.adm-style__hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.adm-style__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-style__saved {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.adm-style__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-style__list details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.adm-style__list summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.adm-style__list summary small {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.adm-style__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+
+.adm-style__body pre {
+  width: 100%;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 860px) {
+  .adm-style {
+    grid-template-columns: 1fr;
+  }
+}

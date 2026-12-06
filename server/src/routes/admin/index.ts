@@ -21,6 +21,7 @@ import { brainRouter } from './brain.ts'
 import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
 import { plansRouter } from './plans.ts'
+import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
 import { voicesRouter } from './voices.ts'
 import { whatsappRouter } from './whatsapp.ts'
@@ -94,6 +95,7 @@ adminRouter.use(submissionsRouter)
 adminRouter.use(adminGameRouter)
 adminRouter.use(worksRouter)
 adminRouter.use(followRouter)
+adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)

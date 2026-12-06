@@ -3,6 +3,7 @@ import { Icon } from '../../../components/Icon'
 import { isMediaUpload } from '../../../lib/game'
 import type { MyPlan, MyTask, WorksheetView } from '../../../lib/types'
 import { HomeworkPanel } from '../HomeworkPanel'
+import { HumanComments } from './HumanComments'
 
 // The work handed in as files (since 2026-12-01): the task's Word file filled in on the customer's own business,
 // a video (camera lessons, since 2026-12-06), or both. When the work came back with notes, they stay in view while
@@ -37,7 +38,8 @@ export function HandInStep({ task, view, onPlan }: Props) {
           <h2>
             <Icon name="users" size={17} /> הערות של {view.human.by || 'ירין ואורן'}
           </h2>
-          <p>{view.human.note}</p>
+          {view.human.note && <p>{view.human.note}</p>}
+          <HumanComments comments={view.human.comments ?? []} />
         </section>
       )}
       {toFix.length > 0 && (
