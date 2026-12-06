@@ -123,7 +123,10 @@ try {
   )
   const afterFix = await task('שיעור 01')
   check(afterFix.flow.fresh && afterFix.flow.check === 'none', `after the corrected file, a new version waits for a check (fresh=${afterFix.flow.fresh}, check=${afterFix.flow.check})`)
-  check(afterFix.flow.current === 'check', `the next step is the check (${afterFix.flow.current})`)
+  // The bug: the screen went back to the upload. Now the hand-in is done and the check step waits for the new version
+  // (this customer did not watch the lesson, so the flow may still ask for that first).
+  const checkStep = afterFix.flow.steps.find((x: { key: string }) => x.key === 'check') as { state: string; note: string } | undefined
+  check(afterFix.flow.current !== 'files' && checkStep?.note === 'גרסה חדשה מחכה לבדיקה', `the screen does not go back to the upload; the check waits for the new version (${afterFix.flow.current}, "${checkStep?.note}")`)
   const v2 = await review(l01.id)
   show('version 2', v2)
   check(v2.attempts.length === 2 && v2.review?.attempt === 2, 'the check of the corrected file makes version 2')
