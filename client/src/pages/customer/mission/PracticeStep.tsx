@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import type { MyPlan, MyTask, Worksheet, WorksheetView, WorkResult } from '../../../lib/types'
 import { HomeworkPanel } from '../HomeworkPanel'
+import { HumanComments } from './HumanComments'
 import { WorksheetPanel } from './WorksheetPanel'
 
 // Practice on the customer's own business. When the work came back with notes, they stay in view while fixing.
@@ -19,6 +20,11 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan }: 
   const [files, setFiles] = useState(task.submissions.length > 0)
   const { check } = task.flow
   const toFix = check === 'fix' && view.review ? view.review.improvements : []
+  // Comments on one answer show next to it; the rest show with the general note.
+  const comments = check === 'returned' ? (view.human?.comments ?? []) : []
+  const fieldIds = new Set(worksheet.sections.flatMap((s) => s.fields.map((f) => f.id)))
+  const general = comments.filter((c) => !fieldIds.has(c.fieldId))
+  const beside = comments.length - general.length
   return (
     <div className="practice">
       {check === 'returned' && view.human && (
@@ -26,7 +32,9 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan }: 
           <h2>
             <Icon name="users" size={17} /> הערות של {view.human.by || 'ירין ואורן'}
           </h2>
-          <p>{view.human.note}</p>
+          {view.human.note && <p>{view.human.note}</p>}
+          <HumanComments comments={general} />
+          {beside > 0 && <p className="practice__beside">{beside === 1 ? 'הערה אחת מחכה ליד התשובה שלה, למטה.' : `${beside} הערות מחכות ליד התשובות שלהן, למטה.`}</p>}
         </section>
       )}
       {toFix.length > 0 && (
@@ -41,7 +49,7 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan }: 
           </ol>
         </section>
       )}
-      <WorksheetPanel taskId={task.id} worksheet={worksheet} view={view} onView={onView} onWork={onWork} examiner={task.flow.steps.some((s) => s.key === 'check')} />
+      <WorksheetPanel taskId={task.id} worksheet={worksheet} view={view} onView={onView} onWork={onWork} examiner={task.flow.steps.some((s) => s.key === 'check')} comments={comments} />
       {task.fileRule !== 'none' && task.fileRule !== 'required' && (
         <div className="practice__files">
           <button type="button" className="btn btn--sm btn--ghost-light" onClick={() => setFiles((v) => !v)} aria-expanded={files}>

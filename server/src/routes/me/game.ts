@@ -64,7 +64,14 @@ export function responseView(response: WorksheetResponseDoc | null) {
     accepted: Boolean(response.acceptedAt),
     human:
       response.human && response.human.status !== 'none'
-        ? { status: response.human.status, request: response.human.request, note: response.human.note, by: response.human.by, at: response.human.at }
+        ? {
+            status: response.human.status,
+            request: response.human.request,
+            note: response.human.note,
+            comments: (response.human.comments ?? []).map((c) => ({ fieldId: c.fieldId, label: c.label, quote: c.quote, problem: c.problem, why: c.why, fix: c.fix, output: c.output, level: c.level })),
+            by: response.human.by,
+            at: response.human.at,
+          }
         : null,
   }
 }
@@ -411,7 +418,7 @@ gameRouter.post('/tasks/:taskId/move-on', async (req, res) => {
     return
   }
   response.acceptedAt = new Date()
-  response.human = { status: 'requested', request: 'הלקוח המשיך הלאה עם עבודה שלא עברה את הבוחן.', note: '', by: '', at: null }
+  response.set('human', { status: 'requested', request: 'הלקוח המשיך הלאה עם עבודה שלא עברה את הבוחן.', note: '', comments: [], by: '', at: null })
   await response.save()
   tellAdminsRequest(customer.name, response.id as string, found.task.title, response.human.request ?? '')
   const completed = await syncTask(customer, found.plan, found.task)
@@ -430,7 +437,7 @@ gameRouter.post('/tasks/:taskId/human-check', async (req, res) => {
     res.status(409).json({ error: 'הגישו קודם את העבודה.' })
     return
   }
-  response.human = { status: 'requested', request: body.message, note: response.human?.note ?? '', by: '', at: null }
+  response.human = { status: 'requested', request: body.message, note: response.human?.note ?? '', comments: response.human?.comments ?? [], by: '', at: null }
   response.seenAt = null
   await response.save()
   tellAdminsRequest(customer.name, response.id as string, found.task.title, body.message)

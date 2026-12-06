@@ -19,6 +19,7 @@ import { LabPage } from './LabPage'
 import { LeadsPage } from './LeadsPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
+import { ReviewStylePage } from './ReviewStylePage'
 import { WorksPage } from './WorksPage'
 import './admin.css'
 
@@ -269,6 +270,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />
             <Route path="follow" element={<FollowPage />} />
+            <Route path="review-style" element={<ReviewStylePage />} />
             <Route path="inbox" element={<InboxPage />} />
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />

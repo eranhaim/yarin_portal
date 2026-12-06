@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { Link, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FileBadge } from '../../components/FileList'
-import { Board } from '../../components/Board'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
 import { TaskStatusControl } from '../../components/TaskStatusControl'
@@ -19,6 +18,7 @@ import {
 import { CustomerFormModal } from './CustomerFormModal'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
+import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
@@ -215,11 +215,22 @@ function CustomerDetail({ id }: { id: string }) {
         </aside>
 
         <div className="adm-detail__main">
+          <CustomerStatusPanel
+            customerId={customer.id}
+            name={customer.name}
+            gender={customer.gender}
+            version={progress}
+            onOpenChapter={(chapterId) => {
+              setOpenChapter(chapterId)
+              requestAnimationFrame(() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+            }}
+          />
+
           <section className="adm-card">
             <div className="adm-card__head">
               <div>
                 <h2>תוכנית</h2>
-                <p>הלקוח רואה את התוכנית כלוח משחק. כל שלב הוא קבוצת צבע בלוח.</p>
+                <p>השלבים והמשימות שהלקוח עובר באפליקציה.</p>
               </div>
               <select
                 className="select adm-plan-select"
@@ -273,118 +284,101 @@ function CustomerDetail({ id }: { id: string }) {
           </section>
 
           {progress && (
-            <div className="adm-detail__split">
-              <section className="adm-card adm-card--map">
-                <h2>המיקום בלוח</h2>
-                <Board
-                  chapters={progress.chapters}
-                  player={{
-                    id: customer.id,
-                    name: customer.name,
-                    avatarUrl: customer.avatarUrl,
-                    position: progress.level.position,
-                  }}
-                  onSelectChapter={(i) => setOpenChapter(progress.chapters[i]!.id)}
-                  onSelectTask={(i) => setOpenChapter(progress.chapters[i]!.id)}
-                />
-              </section>
-
-              <section className="adm-card">
-                <div className="adm-card__head">
-                  <div>
-                    <h2>משימות והגשות</h2>
-                    <p>אפשר לשנות את הסטטוס של כל משימה, ולהוריד את הקבצים שהלקוח הגיש.</p>
-                  </div>
-                  {unseenIds.length > 0 && (
-                    <button type="button" className="btn btn--sm" onClick={() => void markSeen(unseenIds)}>
-                      <Icon name="check" size={15} /> סימון ההגשות כנקראו
-                    </button>
-                  )}
+            <section className="adm-card" id="tasks">
+              <div className="adm-card__head">
+                <div>
+                  <h2>משימות והגשות</h2>
+                  <p>אפשר לשנות את הסטטוס של כל משימה, ולהוריד את הקבצים שהלקוח הגיש.</p>
                 </div>
-                <div className="adm-chapters">
-                  {progress.chapters.map((chapter, i) => {
-                    const open = openChapter === chapter.id
-                    const chapterFiles = chapter.tasks.reduce((sum, t) => sum + (submissionsByTask.get(t.id)?.length ?? 0), 0)
-                    return (
-                      <div key={chapter.id} className={`adm-chapter adm-chapter--${chapter.state}`} style={{ '--group': groupColor(i) } as CSSProperties}>
-                        <button
-                          type="button"
-                          className="adm-chapter__head"
-                          onClick={() => setOpenChapter(open ? null : chapter.id)}
-                          aria-expanded={open}
-                        >
-                          <span className="adm-chapter__num">{chapter.state === 'completed' ? <Icon name="check" size={14} /> : i + 1}</span>
-                          <span className="adm-chapter__title">{chapter.title}</span>
-                          {chapterFiles > 0 && (
-                            <span className="adm-chapter__files" title="קבצים שהוגשו">
-                              <Icon name="clip" size={14} /> {chapterFiles}
-                            </span>
-                          )}
-                          <span className="adm-chapter__count">
-                            {chapter.completedCount}/{chapter.tasks.length}
+                {unseenIds.length > 0 && (
+                  <button type="button" className="btn btn--sm" onClick={() => void markSeen(unseenIds)}>
+                    <Icon name="check" size={15} /> סימון ההגשות כנקראו
+                  </button>
+                )}
+              </div>
+              <div className="adm-chapters">
+                {progress.chapters.map((chapter, i) => {
+                  const open = openChapter === chapter.id
+                  const chapterFiles = chapter.tasks.reduce((sum, t) => sum + (submissionsByTask.get(t.id)?.length ?? 0), 0)
+                  return (
+                    <div key={chapter.id} className={`adm-chapter adm-chapter--${chapter.state}`} style={{ '--group': groupColor(i) } as CSSProperties}>
+                      <button
+                        type="button"
+                        className="adm-chapter__head"
+                        onClick={() => setOpenChapter(open ? null : chapter.id)}
+                        aria-expanded={open}
+                      >
+                        <span className="adm-chapter__num">{chapter.state === 'completed' ? <Icon name="check" size={14} /> : i + 1}</span>
+                        <span className="adm-chapter__title">{chapter.title}</span>
+                        {chapterFiles > 0 && (
+                          <span className="adm-chapter__files" title="קבצים שהוגשו">
+                            <Icon name="clip" size={14} /> {chapterFiles}
                           </span>
-                          <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
-                        </button>
-                        {open && (
-                          <ul className="adm-chapter__tasks">
-                            {chapter.tasks.length === 0 && <li className="adm-muted">אין משימות בשלב הזה.</li>}
-                            {chapter.tasks.map((task) => {
-                              const due = dueInfo(task.dueAt, task.completed)
-                              const files = submissionsByTask.get(task.id) ?? []
-                              return (
-                                <li key={task.id}>
-                                  <div className="adm-task-row">
-                                    <div>
-                                      <span className="adm-task-row__title">{task.title}</span>
-                                      {due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>}
-                                    </div>
-                                    <TaskStatusControl
-                                      size="sm"
-                                      value={taskStatus(task)}
-                                      disabled={busyTask === task.id}
-                                      onChange={(s) => void setStatus(task.id, s)}
-                                    />
-                                  </div>
-                                  {files.length > 0 && (
-                                    <ul className="adm-subs">
-                                      {files.map((s) => (
-                                        <li key={s.id} className={`adm-subs__item${s.seenAt ? '' : ' is-new'}`}>
-                                          <FileBadge fileName={s.fileName} />
-                                          <span className="adm-subs__text">
-                                            <bdi>{s.fileName}</bdi>
-                                            <small>
-                                              {formatDateTime(s.createdAt)} · <span className="ltr">{formatBytes(s.size)}</span>
-                                              {!s.seenAt && <span className="chip chip--warn">חדש</span>}
-                                            </small>
-                                            {s.note && <span className="adm-subs__note">„{s.note}”</span>}
-                                          </span>
-                                          {s.downloadUrl && (
-                                            <a
-                                              className="btn btn--sm"
-                                              href={s.downloadUrl}
-                                              onClick={() => !s.seenAt && void markSeen([s.id])}
-                                            >
-                                              <Icon name="download" size={15} /> הורדה
-                                            </a>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  )}
-                                </li>
-                              )
-                            })}
-                          </ul>
                         )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            </div>
+                        <span className="adm-chapter__count">
+                          {chapter.completedCount}/{chapter.tasks.length}
+                        </span>
+                        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
+                      </button>
+                      {open && (
+                        <ul className="adm-chapter__tasks">
+                          {chapter.tasks.length === 0 && <li className="adm-muted">אין משימות בשלב הזה.</li>}
+                          {chapter.tasks.map((task) => {
+                            const due = dueInfo(task.dueAt, task.completed)
+                            const files = submissionsByTask.get(task.id) ?? []
+                            return (
+                              <li key={task.id}>
+                                <div className="adm-task-row">
+                                  <div>
+                                    <span className="adm-task-row__title">{task.title}</span>
+                                    {due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>}
+                                  </div>
+                                  <TaskStatusControl
+                                    size="sm"
+                                    value={taskStatus(task)}
+                                    disabled={busyTask === task.id}
+                                    onChange={(s) => void setStatus(task.id, s)}
+                                  />
+                                </div>
+                                {files.length > 0 && (
+                                  <ul className="adm-subs">
+                                    {files.map((s) => (
+                                      <li key={s.id} className={`adm-subs__item${s.seenAt ? '' : ' is-new'}`}>
+                                        <FileBadge fileName={s.fileName} />
+                                        <span className="adm-subs__text">
+                                          <bdi>{s.fileName}</bdi>
+                                          <small>
+                                            {formatDateTime(s.createdAt)} · <span className="ltr">{formatBytes(s.size)}</span>
+                                            {!s.seenAt && <span className="chip chip--warn">חדש</span>}
+                                          </small>
+                                          {s.note && <span className="adm-subs__note">„{s.note}”</span>}
+                                        </span>
+                                        {s.downloadUrl && (
+                                          <a
+                                            className="btn btn--sm"
+                                            href={s.downloadUrl}
+                                            onClick={() => !s.seenAt && void markSeen([s.id])}
+                                          >
+                                            <Icon name="download" size={15} /> הורדה
+                                          </a>
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
           )}
 
-          <section className="adm-card">
+          <section className="adm-card" id="follow">
             <h2>משימות המשך</h2>
             <FollowTasksPanel customerId={customer.id} />
           </section>

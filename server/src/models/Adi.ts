@@ -178,15 +178,29 @@ const adiMeetingSchema = new Schema(
     problem: { type: String, default: '', maxlength: 2000 },
     /** המשימות שקיבל, each with its own state. */
     tasks: {
-      type: [new Schema({ text: { type: String, maxlength: 400 }, doneAt: { type: Date, default: null }, checkedAt: { type: Date, default: null } })],
+      type: [
+        new Schema({
+          text: { type: String, maxlength: 400 },
+          doneAt: { type: Date, default: null },
+          checkedAt: { type: Date, default: null },
+          /** The customer's follow-up task for it (meetingTasks.ts). */
+          followTaskId: { type: Schema.Types.ObjectId, default: null },
+        }),
+      ],
       default: [],
     },
     /** תאריך יעד for the tasks. */
     due: { type: Date, default: null },
     /** המטרה עד הפגישה הבאה */
     goal: { type: String, default: '', maxlength: 2000 },
-    /** דגשים אישיים ומנטליים */
+    /** דגשים אישיים ומנטליים (only for Yarin, Oren and Adi). */
     personal: { type: String, default: '', maxlength: 2000 },
+    /** ההחלטות שהתקבלו */
+    decisions: { type: String, default: '', maxlength: 2000 },
+    /** A link to the recording (Zoom, Drive, YouTube). */
+    recordingUrl: { type: String, default: '', maxlength: 500 },
+    /** The customer sees the summary in "הליווי האישי שלי" (without the problem and the personal points). */
+    shared: { type: Boolean, default: true },
     /** Who wrote it. */
     by: { type: String, default: '', maxlength: 120 },
   },

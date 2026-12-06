@@ -86,6 +86,55 @@ const reviewSchema = new Schema(
   { _id: false },
 )
 
+/**
+ * One comment of a person's check, next to one answer (like a comment in a shared document): what the customer
+ * wrote, what is missing, why it matters to the business, how to fix it and what the fixed answer must contain.
+ * "must" blocks approval; "nice" is a recommendation.
+ */
+export const COMMENT_LEVELS = ['must', 'nice'] as const
+const humanCommentSchema = new Schema(
+  {
+    /** The worksheet field it is about ('' = the work as a whole, or its files). */
+    fieldId: { type: String, default: '', maxlength: 80 },
+    label: { type: String, default: '', maxlength: 300 },
+    quote: { type: String, default: '', maxlength: 600 },
+    problem: { type: String, default: '', maxlength: 1200 },
+    why: { type: String, default: '', maxlength: 1200 },
+    fix: { type: String, default: '', maxlength: 1200 },
+    output: { type: String, default: '', maxlength: 1200 },
+    level: { type: String, enum: COMMENT_LEVELS, default: 'must' },
+  },
+  { _id: false },
+)
+
+/** The AI's draft of Yarin's check, for him to edit and send. It belongs to one version of the work. */
+const reviewDraftSchema = new Schema(
+  {
+    attempt: { type: Number, required: true },
+    verdict: { type: String, enum: ['approve', 'return'], required: true },
+    note: { type: String, default: '', maxlength: 4000 },
+    comments: { type: [humanCommentSchema], default: [] },
+    /** What the previous check asked, and whether this version fixed it. */
+    fixes: {
+      type: [new Schema({ item: { type: String, maxlength: 600 }, status: { type: String, enum: ['fixed', 'partly', 'open'] }, note: { type: String, maxlength: 600 } }, { _id: false })],
+      default: [],
+    },
+    tasks: {
+      type: [
+        new Schema(
+          { title: { type: String, maxlength: 200 }, description: { type: String, maxlength: 4000 }, priority: { type: String, enum: ['high', 'normal'] }, dueInDays: Number },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    /** What Yarin asked the draft to focus on. */
+    points: { type: String, default: '', maxlength: 2000 },
+    createdAt: { type: Date, default: () => new Date() },
+  },
+  { _id: false },
+)
+
 const worksheetResponseSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
@@ -125,6 +174,7 @@ const worksheetResponseSchema = new Schema(
           status: { type: String, enum: ['none', 'requested', 'approved', 'returned'], default: 'none' },
           request: { type: String, default: '', maxlength: 1000 },
           note: { type: String, default: '', maxlength: 4000 },
+          comments: { type: [humanCommentSchema], default: [] },
           by: { type: String, default: '', maxlength: 120 },
           at: { type: Date, default: null },
         },
@@ -132,6 +182,7 @@ const worksheetResponseSchema = new Schema(
       ),
       default: () => ({}),
     },
+    draft: { type: reviewDraftSchema, default: null },
     /** The text of the handed-in files, as the examiner read it (for the business file). */
     fileText: { type: String, default: '', maxlength: 10_000 },
     /** When an admin last opened this work (for the review queue). */
@@ -424,6 +475,13 @@ const businessReportSchema = new Schema(
     note: { type: String, default: '', maxlength: 1000 },
     /** The starting point, from the diagnosis. */
     baseline: { type: Boolean, default: false },
+    /**
+     * The numbers that come from the finance table ('revenue', 'expenses'). The table is their one source:
+     * the monthly form shows them but does not change them.
+     */
+    sheet: { type: [String], enum: ['revenue', 'expenses'], default: [] },
+    /** The finance table made this month, and the customer did not save the monthly form for it yet. */
+    sheetOnly: { type: Boolean, default: false },
   },
   { timestamps: true, collection: 'revenuereports' },
 )

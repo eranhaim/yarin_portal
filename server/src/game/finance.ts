@@ -1,0 +1,166 @@
+import { Types } from 'mongoose'
+import { FinanceSheet, MAX_FINANCE_MONTHS, type FinanceKind } from '../models/Business.ts'
+import { BusinessReport } from '../models/Game.ts'
+import { currentMonth, monthBefore } from './business.ts'
+
+// The finance table and the monthly business numbers have ONE source for each number:
+// - Income and expenses of a month: the finance table, when it has a value in that month. It writes the totals into
+//   the month's report (BusinessReport), so the charts, the rank, the business file and Adi all keep reading one place.
+//   The monthly form shows these two numbers but cannot change them; the customer changes them in the table.
+// - When the table has no value in a month, the monthly form keeps them, as before.
+
+export const monthAfter = (key: string) => {
+  const [year, month] = key.split('-').map(Number) as [number, number]
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`
+}
+
+/** The month columns: from the first one to the current month. */
+export function monthsFrom(from: string, to = currentMonth()): string[] {
+  const months: string[] = []
+  for (let m = from; m <= to && months.length < MAX_FINANCE_MONTHS; m = monthAfter(m)) months.push(m)
+  return months
+}
+
+/** The earliest first column: three years back (36 columns with the current month). */
+export function earliestMonth(now = currentMonth()): string {
+  let m = now
+  for (let i = 1; i < MAX_FINANCE_MONTHS; i++) m = monthBefore(m)
+  return m
+}
+
+type Line = { kind: FinanceKind | string; values: Map<string, number> | Record<string, number> }
+
+export type MonthTotals = { income: number | null; expenses: number | null }
+
+const entries = (values: Line['values']) => (values instanceof Map ? [...values.entries()] : Object.entries(values))
+
+/** Income and expenses per month. A month that has no value in a kind stays null (unknown), not zero. */
+export function sheetTotals(lines: Line[]): Map<string, MonthTotals> {
+  const totals = new Map<string, MonthTotals>()
+  for (const line of lines) {
+    for (const [month, value] of entries(line.values)) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      const t = totals.get(month) ?? { income: null, expenses: null }
+      if (line.kind === 'income') t.income = (t.income ?? 0) + value
+      else t.expenses = (t.expenses ?? 0) + value
+      totals.set(month, t)
+    }
+  }
+  return totals
+}
+
+const money = (value: number) => Math.round(Math.max(0, value))
+
+/**
+ * Writes the table's totals into the monthly reports. Returns true when a report changed.
+ * - A month with income in the table gets a report (made by the table when there is none).
+ * - A month with expenses only changes the report that is there; it does not make one (the income is unknown).
+ * - When the table lets go of a number, the last value stays in the report and the monthly form can change it again.
+ *   A report that only the table made, with nothing else in it, goes away.
+ */
+export async function syncReports(customerId: Types.ObjectId, totals: Map<string, MonthTotals>): Promise<boolean> {
+  const now = currentMonth()
+  const reports = await BusinessReport.find({ customerId })
+  const byMonth = new Map(reports.map((r) => [r.month, r]))
+  const months = new Set([...totals.keys(), ...reports.filter((r) => r.sheet.length > 0).map((r) => r.month)])
+  let changed = false
+
+  for (const month of months) {
+    if (month > now) continue
+    const t = totals.get(month) ?? { income: null, expenses: null }
+    const report = byMonth.get(month)
+
+    if (!report) {
+      if (t.income === null) continue
+      await BusinessReport.create({
+        customerId,
+        month,
+        amount: money(t.income),
+        expenses: t.expenses === null ? null : money(t.expenses),
+        sheet: t.expenses === null ? ['revenue'] : ['revenue', 'expenses'],
+        sheetOnly: true,
+      })
+      changed = true
+      continue
+    }
+
+    const owned = new Set(report.sheet)
+    const before = JSON.stringify([report.amount, report.expenses, [...owned].sort()])
+    if (t.income !== null) {
+      report.amount = money(t.income)
+      owned.add('revenue')
+    } else owned.delete('revenue')
+    if (t.expenses !== null) {
+      report.expenses = money(t.expenses)
+      owned.add('expenses')
+    } else owned.delete('expenses')
+
+    const empty = report.leads == null && report.calls == null && report.deals == null && !report.note && !report.baseline
+    if (owned.size === 0 && report.sheetOnly && empty) {
+      await report.deleteOne()
+      changed = true
+      continue
+    }
+    if (owned.size === 0) report.sheetOnly = false
+    report.sheet = [...owned].sort()
+    if (JSON.stringify([report.amount, report.expenses, report.sheet]) !== before) {
+      await report.save()
+      changed = true
+    }
+  }
+  return changed
+}
+
+export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
+export type SheetView = { from: string; rev: number; lines: SheetLineView[]; saved: boolean }
+
+/**
+ * The customer's table. Before the first save it is a starting table: their monthly reports are already in it
+ * (one income line and one expense line), so nothing they reported is lost.
+ */
+export async function sheetOf(customerId: Types.ObjectId): Promise<SheetView> {
+  const sheet = await FinanceSheet.findOne({ customerId })
+  if (sheet) {
+    return {
+      from: sheet.from,
+      rev: sheet.rev,
+      saved: true,
+      lines: sheet.lines.map((l) => ({ id: l._id.toString(), kind: l.kind as FinanceKind, name: l.name, values: Object.fromEntries(l.values ?? new Map()) })),
+    }
+  }
+
+  const now = currentMonth()
+  const reports = await BusinessReport.find({ customerId }).sort({ month: 1 })
+  // Six columns at least; a year back at most, so the table opens readable.
+  let from = now
+  for (let i = 0; i < 5; i++) from = monthBefore(from)
+  let yearBack = now
+  for (let i = 0; i < 11; i++) yearBack = monthBefore(yearBack)
+  const oldest = reports[0]?.month
+  if (oldest && oldest < from) from = oldest < yearBack ? yearBack : oldest
+
+  const income: Record<string, number> = {}
+  const expenses: Record<string, number> = {}
+  for (const r of reports) {
+    if (r.month < from || r.month > now) continue
+    income[r.month] = r.amount
+    if (r.expenses != null) expenses[r.month] = r.expenses
+  }
+  const id = () => new Types.ObjectId().toString()
+  const lines: SheetLineView[] = Object.keys(income).length
+    ? [
+        { id: id(), kind: 'income', name: 'הכנסות (מהעדכון החודשי)', values: income },
+        { id: id(), kind: 'income', name: 'מכירות', values: {} },
+        { id: id(), kind: 'expense', name: 'הוצאות (מהעדכון החודשי)', values: expenses },
+        { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
+        { id: id(), kind: 'expense', name: 'כלים ותוכנות', values: {} },
+      ]
+    : [
+        { id: id(), kind: 'income', name: 'מכירות', values: {} },
+        { id: id(), kind: 'income', name: 'שירותים', values: {} },
+        { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
+        { id: id(), kind: 'expense', name: 'כלים ותוכנות', values: {} },
+        { id: id(), kind: 'expense', name: 'ספקים וחומרים', values: {} },
+      ]
+  return { from, rev: 0, saved: false, lines }
+}

@@ -3,6 +3,8 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { completeUpload, removeFile, sendTask, startUpload, uploadBody } from '../../follow.ts'
 import { parseBody } from '../../http.ts'
+import { meetingGiver, mirrorToMeeting } from '../../meetingTasks.ts'
+import { AdiMeeting, AdiThread } from '../../models/Adi.ts'
 import type { CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, MAX_HAND_INS, sortFollowTasks, toFollowTaskView, type FollowTaskDoc } from '../../models/FollowTask.ts'
 import { customerOf } from './shared.ts'
@@ -24,10 +26,50 @@ function isOpen(task: FollowTaskDoc, res: Response): boolean {
   return false
 }
 
+/** The next meeting with Yarin and Oren (until two hours after it starts), or null. */
+async function nextMeetingOf(customer: CustomerDoc) {
+  const thread = await AdiThread.findOne({ customerId: customer._id }).select('nextMeetingAt nextMeetingWith')
+  const at = thread?.nextMeetingAt
+  if (!at || at.getTime() < Date.now() - 2 * 3_600_000) return null
+  return { at, with: meetingGiver({ with: thread.nextMeetingWith || 'both' }) }
+}
+
 followRouter.get('/follow-tasks', async (_req, res) => {
   const customer = customerOf(res)
-  const tasks = await FollowTask.find({ customerId: customer._id })
-  res.json({ tasks: await Promise.all(sortFollowTasks(tasks).map(toFollowTaskView)) })
+  const [tasks, nextMeeting] = await Promise.all([FollowTask.find({ customerId: customer._id }), nextMeetingOf(customer)])
+  res.json({ tasks: await Promise.all(sortFollowTasks(tasks).map(toFollowTaskView)), nextMeeting })
+})
+
+/**
+ * "הליווי האישי שלי" (PDF task 09): the next meeting and the summaries of the past meetings, with the decisions,
+ * the recording and the tasks. The main problem and the personal points stay with Yarin, Oren and Adi.
+ */
+followRouter.get('/meetings', async (_req, res) => {
+  const customer = customerOf(res)
+  const [meetings, nextMeeting] = await Promise.all([
+    AdiMeeting.find({ customerId: customer._id, shared: { $ne: false } }).sort({ at: -1 }).limit(40),
+    nextMeetingOf(customer),
+  ])
+  const linked = await FollowTask.find({ _id: { $in: meetings.flatMap((m) => m.tasks.map((t) => t.followTaskId).filter((id) => id !== null && id !== undefined)) } }).select('status')
+  const statusOf = new Map(linked.map((t) => [t.id as string, t.status]))
+  res.json({
+    nextMeeting,
+    meetings: meetings.map((m) => ({
+      id: m.id as string,
+      at: m.at,
+      with: meetingGiver(m),
+      workedOn: m.workedOn,
+      decisions: m.decisions,
+      goal: m.goal,
+      recordingUrl: m.recordingUrl,
+      due: m.due,
+      tasks: m.tasks.map((t) => {
+        const followTaskId = t.followTaskId?.toString() ?? null
+        const status = followTaskId ? statusOf.get(followTaskId) : undefined
+        return { id: t._id.toString(), text: t.text ?? '', followTaskId: status ? followTaskId : null, status: status ?? (t.doneAt ? 'done' : 'open') }
+      }),
+    })),
+  })
 })
 
 /** The customer opened the task: it is no longer "new". */
@@ -92,5 +134,6 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   task.submittedAt = new Date()
   task.customerSeenAt = new Date()
   await task.save()
+  await mirrorToMeeting(task)
   await sendTask(res, task)
 })

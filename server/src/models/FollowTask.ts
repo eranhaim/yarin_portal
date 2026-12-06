@@ -50,6 +50,8 @@ const followTaskSchema = new Schema(
     workId: { type: Schema.Types.ObjectId, default: null },
     planTaskId: { type: Schema.Types.ObjectId, default: null },
     sourceTitle: { type: String, default: '', maxlength: 200 },
+    // A task from a meeting summary: the summary (its task points back with followTaskId).
+    meetingId: { type: Schema.Types.ObjectId, default: null },
     // Files from Yarin (examples, templates, his corrections).
     files: { type: [fileSchema], default: [] },
     // The customer's files that are uploaded and not handed in yet.
@@ -69,6 +71,7 @@ const followTaskSchema = new Schema(
 followTaskSchema.index({ customerId: 1, status: 1, createdAt: -1 })
 followTaskSchema.index({ status: 1, submittedAt: -1 })
 followTaskSchema.index({ workId: 1 })
+followTaskSchema.index({ meetingId: 1 }, { partialFilterExpression: { meetingId: { $type: 'objectId' } } })
 
 export type FollowTaskDoc = HydratedDocument<InferSchemaType<typeof followTaskSchema>>
 type FileDoc = FollowTaskDoc['files'][number]
@@ -132,6 +135,7 @@ export async function toFollowTaskView(t: FollowTaskDoc) {
     source: t.source as 'review' | 'meeting' | 'manual',
     workId: t.workId?.toString() ?? null,
     planTaskId: t.planTaskId?.toString() ?? null,
+    meetingId: t.meetingId?.toString() ?? null,
     sourceTitle: t.sourceTitle,
     files,
     draft,
