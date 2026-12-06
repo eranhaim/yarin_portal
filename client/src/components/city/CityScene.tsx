@@ -491,7 +491,7 @@ function World(props: CitySceneProps) {
       <Buildings layout={layout} range={range} />
       <StreetLife layout={layout} range={propRange} />
       <Traffic layout={layout} avoid={parkedAt} range={carRange} />
-      <Missions layout={layout} districts={districts} missions={missions} playerAt={playerAt} parkedAt={parkedAt} range={range} onSelect={props.onSelectMission} />
+      <Missions layout={layout} districts={districts} missions={missions} playerAt={playerAt} parkedAt={parkedAt} range={range} onSelect={props.onSelectMission} reducedMotion={reducedMotion} />
       <PlayerCar state={state} root={car} />
       <>
         {/* One of the hosts waits at the mission; the player stands by the car until they drive. Real sizes. Both
