@@ -336,9 +336,13 @@ function Governor({ quality, onQuality }: { quality: Quality; onQuality: (q: Qua
 }
 
 function Ready({ onReady }: { onReady: () => void }) {
+  const { gl, scene, camera } = useThree()
   const count = useRef(0)
   useFrame(() => {
     count.current += 1
+    // Hidden things (the player, who steps out when the car parks) are prepared behind the curtain too, so that
+    // they do not stop the drive when they first show.
+    if (count.current === 2) gl.compile(scene, camera)
     if (count.current === 3) onReady()
   })
   return null
@@ -397,17 +401,16 @@ function World(props: CitySceneProps) {
       <Missions layout={layout} districts={districts} missions={missions} playerAt={playerAt} parkedAt={parkedAt} range={range} onSelect={props.onSelectMission} />
       <PlayerCar state={state} root={car} />
       <>
-        {/* One of the hosts waits at the mission; the player stands by the car until they drive. Real sizes. */}
+        {/* One of the hosts waits at the mission; the player stands by the car until they drive. Real sizes. Both
+            load before the street opens: a model that loads later would hide the whole city meanwhile. */}
         {host && (
           <group position={layout.point(target + 2.6, ROAD.half + 0.9, 0.16)} rotation={[0, here.angle + 0.35, 0]}>
             <Person look={host.look} pose="wave" reducedMotion={reducedMotion} rate={30} />
           </group>
         )}
-        {parked && (
-          <group position={layout.point(parkedAt + 1.4, ROAD.half + 1.0, 0.16)} rotation={[0, beside.angle + 0.5, 0]}>
-            <Person look={playerLook} pose="idle" reducedMotion={reducedMotion} rate={30} />
-          </group>
-        )}
+        <group visible={parked} position={layout.point(parkedAt + 1.4, ROAD.half + 1.0, 0.16)} rotation={[0, beside.angle + 0.5, 0]}>
+          <Person look={playerLook} pose="idle" reducedMotion={reducedMotion} rate={30} />
+        </group>
       </>
       <Drive layout={layout} from={from} to={parkedAt} leaving={props.leaving} reducedMotion={reducedMotion} car={car} state={state} onArrive={props.onArrive} onLeft={props.onLeft} onPark={setParked} />
       <ChaseCamera car={car} state={state} shift={props.shift} leaving={props.leaving} reducedMotion={reducedMotion} />
