@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
@@ -44,8 +44,11 @@ export type CitySceneProps = {
   paused?: boolean
 }
 
-// The sun comes from the sea, over the left shoulder: it lights the street and draws the palms on the road.
-const SUN = new THREE.Vector3(-0.62, 0.74, 0.34).normalize()
+// A late afternoon sun from the sea, over the left shoulder: warm light on the street ahead, long shadows that fall
+// forward, and the sea side of the street in shade.
+const SUN = new THREE.Vector3(-0.5, 0.52, 0.7).normalize()
+/** The air far away: the fog and the bottom of the sky have this color, so the city melts into the horizon. */
+const HAZE = '#d9d6cf'
 
 /** Turns the sky photo (by whole columns) so that its own sun stands where the light comes from. */
 function alignSky(hdr: THREE.DataTexture) {
@@ -74,14 +77,51 @@ function alignSky(hdr: THREE.DataTexture) {
   hdr.needsUpdate = true
 }
 
+/** The brightest the sky may be in the light it gives. The photo's sun is 60000 and carries half of its light: that
+ * light has no shadows, so it washed them out. The sun's light comes from the Sun below, with shadows. */
+const SKY_LIGHT_CAP = 6
+
+/** A copy of the sky photo without its sun, for the light of the sky. */
+function skyWithoutSun(hdr: THREE.DataTexture) {
+  const { data, width, height } = hdr.image as { data: Uint16Array | Float32Array; width: number; height: number }
+  const copy = data.slice()
+  const half = copy instanceof Uint16Array
+  const read = (v: number) => (half ? THREE.DataUtils.fromHalfFloat(v) : v)
+  const write = (v: number) => (half ? THREE.DataUtils.toHalfFloat(v) : v)
+  // Half floats grow with their bits: a fast test skips the (many) dim pixels.
+  const dim = half ? THREE.DataUtils.toHalfFloat(SKY_LIGHT_CAP / 2) : SKY_LIGHT_CAP / 2
+  for (let i = 0; i < copy.length; i += 4) {
+    if (copy[i]! < dim && copy[i + 1]! < dim && copy[i + 2]! < dim) continue
+    const r = read(copy[i]!)
+    const g = read(copy[i + 1]!)
+    const b = read(copy[i + 2]!)
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if (y <= SKY_LIGHT_CAP) continue
+    const k = SKY_LIGHT_CAP / y
+    copy[i] = write(r * k)
+    copy[i + 1] = write(g * k)
+    copy[i + 2] = write(b * k)
+  }
+  const texture = new THREE.DataTexture(copy, width, height, THREE.RGBAFormat, hdr.type)
+  texture.mapping = THREE.EquirectangularReflectionMapping
+  texture.colorSpace = hdr.colorSpace
+  texture.minFilter = THREE.LinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.generateMipmaps = false
+  texture.needsUpdate = true
+  return texture
+}
+
 function Sky() {
   const hdr = useLoader(HDRLoader, skyUrl)
   const { gl, scene } = useThree()
   const env = useMemo(() => {
     alignSky(hdr)
+    const source = skyWithoutSun(hdr)
     const pmrem = new THREE.PMREMGenerator(gl)
-    const target = pmrem.fromEquirectangular(hdr)
+    const target = pmrem.fromEquirectangular(source)
     pmrem.dispose()
+    source.dispose()
     return target.texture
   }, [gl, hdr])
   hdr.mapping = THREE.EquirectangularReflectionMapping
@@ -94,13 +134,61 @@ function Sky() {
   )
 }
 
+/** A thin warm haze over the bottom of the sky, the color of the fog, and a soft glow around the sun. It lies behind
+ * everything (only the sky shows it) and moves with the camera. */
+function Haze() {
+  const mesh = useRef<THREE.Mesh>(null)
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { haze: { value: new THREE.Color(HAZE) }, glow: { value: new THREE.Color('#ffd9a8') }, sun: { value: SUN.clone() } },
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform vec3 haze;
+          uniform vec3 glow;
+          uniform vec3 sun;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float band = 1.0 - smoothstep(-0.02, 0.16, d.y);
+            float halo = pow(max(dot(d, sun), 0.0), 6.0);
+            float a = clamp(band * 0.85 + halo * 0.3, 0.0, 1.0);
+            gl_FragColor = vec4(mix(haze, glow * 1.4, halo * 0.6), a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.BackSide,
+        fog: false,
+      }),
+    [],
+  )
+  useEffect(() => () => material.dispose(), [material])
+  useFrame(({ camera }) => mesh.current?.position.copy(camera.position))
+  return (
+    <mesh ref={mesh} material={material} scale={820} renderOrder={-1} frustumCulled={false}>
+      <sphereGeometry args={[1, 32, 16]} />
+    </mesh>
+  )
+}
+
 function SkyLevels({ scene }: { scene: THREE.Scene }) {
   useEffect(() => {
-    scene.environmentIntensity = 0.95
+    scene.environmentIntensity = 1.25
     scene.backgroundIntensity = 1.4
   }, [scene])
   return null
 }
+
+/** Half the side of the shadow box, and how far ahead of the car its middle is. */
+const SHADE = 80
+const SHADE_AHEAD = 34
 
 /** Sunlight whose shadow area follows the car. */
 function Sun({ car, state, quality }: { car: RefObject<THREE.Group | null>; state: RefObject<CarState>; quality: Quality }) {
@@ -120,8 +208,8 @@ function Sun({ car, state, quality }: { car: RefObject<THREE.Group | null>; stat
     gl.shadowMap.autoUpdate = false
     if (n < 30 || n % every === 0) gl.shadowMap.needsUpdate = true
     // Steps of a few meters keep the shadow edges from swimming.
-    const x = Math.round((c.position.x + Math.sin(-c.rotation.y) * 26) / 4) * 4
-    const z = Math.round((c.position.z - Math.cos(c.rotation.y) * 26) / 4) * 4
+    const x = Math.round((c.position.x + Math.sin(-c.rotation.y) * SHADE_AHEAD) / 4) * 4
+    const z = Math.round((c.position.z - Math.cos(c.rotation.y) * SHADE_AHEAD) / 4) * 4
     target.position.set(x, 0, z)
     l.position.set(x + SUN.x * 160, SUN.y * 160, z + SUN.z * 160)
     target.updateMatrixWorld()
@@ -131,14 +219,14 @@ function Sun({ car, state, quality }: { car: RefObject<THREE.Group | null>; stat
       <directionalLight
         ref={light}
         target={target}
-        color="#fff1da"
-        intensity={3.9}
+        color="#ffdcb0"
+        intensity={4.8}
         castShadow
         shadow-mapSize={[size, size]}
-        shadow-camera-left={-75}
-        shadow-camera-right={75}
-        shadow-camera-top={75}
-        shadow-camera-bottom={-75}
+        shadow-camera-left={-SHADE}
+        shadow-camera-right={SHADE}
+        shadow-camera-top={SHADE}
+        shadow-camera-bottom={-SHADE}
         shadow-camera-near={20}
         shadow-camera-far={340}
         shadow-bias={-0.0004}
@@ -355,7 +443,8 @@ function Effects({ quality }: { quality: Quality }) {
       <N8AO halfRes aoRadius={2} intensity={1.7} distanceFalloff={1} quality="performance" />
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.22} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-      <HueSaturation saturation={-0.06} />
+      <HueSaturation saturation={0.05} />
+      <BrightnessContrast contrast={0.07} />
       <Vignette offset={0.3} darkness={0.35} />
       <SMAA />
     </EffectComposer>
@@ -363,7 +452,8 @@ function Effects({ quality }: { quality: Quality }) {
     <EffectComposer multisampling={0}>
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.2} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-      <HueSaturation saturation={-0.06} />
+      <HueSaturation saturation={0.05} />
+      <BrightnessContrast contrast={0.07} />
       <SMAA />
     </EffectComposer>
   )
@@ -391,8 +481,11 @@ function World(props: CitySceneProps) {
   return (
     <>
       <Sky />
-      <fog attach="fog" args={['#bfd5e7', 120, RANGE.ahead + 60]} />
-      <hemisphereLight args={['#dfeeff', '#c9baa0', 0.75]} />
+      <Haze />
+      {/* Aerial depth: little haze near the car, then more and more; the end of the built city is under it. */}
+      <fogExp2 attach="fog" args={[HAZE, 0.0052]} />
+      {/* Cool light from the sky in the shade, warm light bounced from the street. */}
+      <hemisphereLight args={['#c3d9ff', '#d6b088', 0.72]} />
       <Sun car={car} state={state} quality={quality} />
       <Street layout={layout} range={range} />
       <Buildings layout={layout} range={range} />
