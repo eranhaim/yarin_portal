@@ -424,6 +424,13 @@ const businessReportSchema = new Schema(
     note: { type: String, default: '', maxlength: 1000 },
     /** The starting point, from the diagnosis. */
     baseline: { type: Boolean, default: false },
+    /**
+     * The numbers that come from the finance table ('revenue', 'expenses'). The table is their one source:
+     * the monthly form shows them but does not change them.
+     */
+    sheet: { type: [String], enum: ['revenue', 'expenses'], default: [] },
+    /** The finance table made this month, and the customer did not save the monthly form for it yet. */
+    sheetOnly: { type: Boolean, default: false },
   },
   { timestamps: true, collection: 'revenuereports' },
 )

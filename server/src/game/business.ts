@@ -1,4 +1,5 @@
 import type { BusinessReportDoc } from '../models/Game.ts'
+import type { CrmMonth } from './crm.ts'
 import { rankFor } from './rules.ts'
 
 // The second metric: how the business really performs. It is separate from learning on purpose.
@@ -19,16 +20,31 @@ export type BusinessNumbers = {
   leadToCall: number | null
   callToDeal: number | null
   averageDeal: number | null
+  /** The numbers that the finance table writes ('revenue', 'expenses'). The monthly form cannot change them. */
+  sheet: string[]
+  /** The funnel numbers that come from the CRM because the customer did not type them ('leads', 'calls', 'deals'). */
+  fromCrm: string[]
+  /** What the CRM counted in this month, when it was in use. */
+  crm: CrmMonth | null
 }
+
+type Funnel = 'leads' | 'calls' | 'deals'
+const FUNNEL: Funnel[] = ['leads', 'calls', 'deals']
 
 const ratio = (part: number | null, whole: number | null) => (part !== null && whole !== null && whole > 0 ? part / whole : null)
 
-export function numbersOf(report: BusinessReportDoc): BusinessNumbers {
+/**
+ * The numbers of one month. The funnel has one source per number: a number the customer typed in the monthly form
+ * always wins; when they left it empty and the CRM was in use that month, the CRM's count fills it.
+ * The two are never added together, so a lead that is in the CRM and also in a typed number counts once.
+ */
+export function numbersOf(report: BusinessReportDoc, crm: CrmMonth | null = null): BusinessNumbers {
   const revenue = report.amount
   const expenses = report.expenses ?? null
-  const leads = report.leads ?? null
-  const calls = report.calls ?? null
-  const deals = report.deals ?? null
+  const typed = { leads: report.leads ?? null, calls: report.calls ?? null, deals: report.deals ?? null }
+  const fromCrm = crm ? FUNNEL.filter((key) => typed[key] === null) : []
+  const pick = (key: Funnel) => (crm && typed[key] === null ? crm[key] : typed[key])
+  const [leads, calls, deals] = [pick('leads'), pick('calls'), pick('deals')]
   const profit = expenses === null ? null : revenue - expenses
   return {
     month: report.month,
@@ -44,6 +60,9 @@ export function numbersOf(report: BusinessReportDoc): BusinessNumbers {
     leadToCall: ratio(calls, leads),
     callToDeal: ratio(deals, calls),
     averageDeal: deals !== null && deals > 0 ? revenue / deals : null,
+    sheet: [...(report.sheet ?? [])],
+    fromCrm,
+    crm,
   }
 }
 
@@ -97,8 +116,14 @@ export function insightsFrom(history: BusinessNumbers[]): Insight[] {
   return insights.slice(0, 4)
 }
 
-export function businessSummary(reports: BusinessReportDoc[]) {
-  const history = [...reports].sort((a, b) => a.month.localeCompare(b.month)).map(numbersOf)
+export function businessSummary(reports: BusinessReportDoc[], crm: Map<string, CrmMonth> = new Map()) {
+  const history = [...reports].sort((a, b) => a.month.localeCompare(b.month)).map((r) => numbersOf(r, crm.get(r.month) ?? null))
+  // The CRM's last months, also those without a report, so the monthly form can offer them.
+  const recent: Record<string, CrmMonth> = {}
+  for (let m = currentMonth(), i = 0; i < 13; m = monthBefore(m), i++) {
+    const counts = crm.get(m)
+    if (counts) recent[m] = counts
+  }
   const latest = history.at(-1) ?? null
   const best = history.reduce((max, h) => Math.max(max, h.revenue), 0)
   const rank = rankFor(latest?.revenue ?? 0)
@@ -111,5 +136,6 @@ export function businessSummary(reports: BusinessReportDoc[]) {
     history,
     due: dueMonth(history),
     insights: insightsFrom(history),
+    crm: recent,
   }
 }

@@ -192,12 +192,24 @@ businessRouter.post('/business/reports', async (req, res) => {
   if (!body) return
   const customer = customerOf(res)
   const { month, revenue, ...rest } = body
-  await BusinessReport.updateOne({ customerId: customer._id, month }, { $set: { amount: Math.round(revenue), ...rest } }, { upsert: true, setDefaultsOnInsert: true })
+  // Income and expenses that the finance table writes stay as the table has them (it is their one source).
+  const existing = await BusinessReport.findOne({ customerId: customer._id, month }, { sheet: 1 })
+  const owned = new Set(existing?.sheet ?? [])
+  const set: Record<string, unknown> = { ...rest, sheetOnly: false }
+  if (owned.has('expenses')) delete set.expenses
+  if (!owned.has('revenue')) set.amount = Math.round(revenue)
+  await BusinessReport.updateOne({ customerId: customer._id, month }, { $set: set }, { upsert: true, setDefaultsOnInsert: true })
   res.json({ game: await gameSummary(customer, await planOf(customer)) })
 })
 
 businessRouter.delete('/business/reports/:month', async (req, res) => {
   const customer = customerOf(res)
-  await BusinessReport.deleteOne({ customerId: customer._id, month: req.params.month })
+  const report = await BusinessReport.findOne({ customerId: customer._id, month: String(req.params.month) })
+  if (report && report.sheet.length > 0) {
+    // The finance table still holds income or expenses for this month: only the monthly form's part goes away.
+    Object.assign(report, { leads: null, calls: null, deals: null, note: '', sheetOnly: true })
+    if (!report.sheet.includes('expenses')) report.expenses = null
+    await report.save()
+  } else if (report) await report.deleteOne()
   res.json({ game: await gameSummary(customer, await planOf(customer)) })
 })
