@@ -11,6 +11,7 @@ import { Person } from '../person/Person'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
 import { Missions } from './Missions'
 import { PlayerCar, type CarState } from './PlayerCar'
+import { Birds } from './Birds'
 import { StreetLife, Traffic } from './Props'
 import { Buildings, Street } from './Street'
 import type { CityDistrict, CityMission, Quality } from './types'
@@ -489,7 +490,8 @@ function World(props: CitySceneProps) {
       <Sun car={car} state={state} quality={quality} />
       <Street layout={layout} range={range} />
       <Buildings layout={layout} range={range} />
-      <StreetLife layout={layout} range={propRange} />
+      <StreetLife layout={layout} range={propRange} reducedMotion={reducedMotion} />
+      {!reducedMotion && <Birds layout={layout} />}
       <Traffic layout={layout} avoid={parkedAt} range={carRange} />
       <Missions layout={layout} districts={districts} missions={missions} playerAt={playerAt} parkedAt={parkedAt} range={range} onSelect={props.onSelectMission} reducedMotion={reducedMotion} />
       <PlayerCar state={state} root={car} />

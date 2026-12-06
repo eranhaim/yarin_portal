@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROAD, seeded, type CityLayout } from './layout'
-import { cityMaterials } from './materials'
+import { cityMaterials, wind } from './materials'
 import { TRAFFIC_CAR_URL, withMeshopt } from './PlayerCar'
 import { CROSS_HALF } from './Street'
 
@@ -198,8 +198,12 @@ function ColoredInstances({ geometry, material, places, colors }: { geometry: TH
 /** Places along a part of the avenue. The avenue runs to -Z, so Z is a good measure of the way along it. */
 const inRange = ([from, to]: [number, number]) => (p: Placement) => -p.position.z > from && -p.position.z < to
 
-export function StreetLife({ layout, range }: { layout: CityLayout; range: [number, number] }) {
+export function StreetLife({ layout, range, reducedMotion = false }: { layout: CityLayout; range: [number, number]; reducedMotion?: boolean }) {
   const m = cityMaterials()
+  // The wind clock of the leaves. It stays still with reduced motion.
+  useFrame(({ clock }) => {
+    if (!reducedMotion) wind.value = clock.elapsedTime
+  })
   const parts = useMemo(() => ({ palm: palmParts(), tree: treeParts(), lamp: lampParts(), bench: benchParts(), traffic: trafficLightParts(), cafe: cafeParts(), pit: pitGeometry() }), [])
   const places = useMemo(() => {
     const random = seeded(515)

@@ -442,6 +442,37 @@ function leafCluster() {
   return t
 }
 
+// ---------- Wind ----------
+
+/** Seconds of wind, moved by the scene (it stays 0 with reduced motion, and the leaves stand still). */
+export const wind = { value: 0 }
+
+/**
+ * Leaves that move in the wind: the whole crown sways slowly, the far ends of the leaves flutter faster. Each tree
+ * has its own phase, from where it stands. `low`..`high` is the height (in the model) where the sway begins and is full.
+ */
+function swaying(material: THREE.MeshStandardMaterial, low: number, high: number, sway: number, flutter: number, center: [number, number]) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = wind
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float windTime;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float phase = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17;
+      #else
+        float phase = 0.0;
+      #endif
+      float lift = smoothstep(${low.toFixed(2)}, ${high.toFixed(2)}, position.y);
+      float reach = length(position.xz - vec2(${center[0].toFixed(2)}, ${center[1].toFixed(2)}));
+      transformed.x += (sin(windTime * 1.3 + phase) * ${sway.toFixed(3)} + sin(windTime * 3.7 + phase + reach * 1.7) * reach * ${flutter.toFixed(3)}) * lift;
+      transformed.z += cos(windTime * 1.1 + phase * 1.3) * ${(sway * 0.6).toFixed(3)} * lift;
+      transformed.y += sin(windTime * 3.1 + phase + reach * 2.0) * reach * ${(flutter * 1.4).toFixed(3)} * lift;`,
+    )
+  }
+  material.customProgramCacheKey = () => `sway-${low}-${high}-${sway}-${flutter}`
+  return material
+}
+
 // ---------- The set ----------
 
 export type FacadeKey = 'balcony' | 'ribbon' | 'window' | 'brick' | 'concrete' | 'stone' | 'glassDark' | 'glassLight'
@@ -458,40 +489,6 @@ export const FACADE_TILE: Record<FacadeKey, [number, number]> = {
   glassLight: [19, 27],
 }
 
-function makeMaterials() {
-  // The asphalt photo is dark (albedo 0.06); sun-bleached asphalt is about 0.1, so its color is above 1.
-  const road = wornRoad(
-    surface(asphalt, asphaltN, asphaltO, { metalness: 0, color: new THREE.Color().setRGB(1.75, 1.72, 1.66), normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.6 }),
-  )
-  road.roughness = 1
-  const facades: Record<FacadeKey, THREE.MeshStandardMaterial> = {
-    balcony: plaster(11, 'balcony'),
-    ribbon: plaster(23, 'ribbon'),
-    window: plaster(37, 'window'),
-    brick: surface(brick, brickN, brickO, { vertexColors: true }),
-    concrete: surface(concrete, concreteN, concreteO, { vertexColors: true }),
-    stone: surface(stone, stoneN, stoneO, { vertexColors: true }),
-    glassDark: surface(glassDark, glassDarkN, glassDarkO, { vertexColors: true, envMapIntensity: 1.5, roughness: 0.55 }),
-    glassLight: surface(glassLight, glassLightN, glassLightO, { vertexColors: true, envMapIntensity: 1.35, roughness: 0.6 }),
-  }
-  const leaf = palmLeaf()
-  const cluster = leafCluster()
-  return {
-    road,
-    facades,
-    sidewalk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.9, color: '#e6e0d5' }),
-    curb: new THREE.MeshStandardMaterial({ color: '#c9c4ba', roughness: 0.9 }),
-    paint: new THREE.MeshStandardMaterial({ color: '#ece9e1', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    yellow: new THREE.MeshStandardMaterial({ color: '#e0b13c', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    grass: new THREE.MeshStandardMaterial({ map: texture(grass, true), roughness: 1, color: new THREE.Color().setRGB(0.95, 1, 0.75) }),
-    ground: new THREE.MeshStandardMaterial({ color: '#a8a294', roughness: 1 }),
-    sea: new THREE.MeshStandardMaterial({ color: '#1d4f63', roughness: 0.16, metalness: 0.1, envMapIntensity: 1.3 }),
-    sand: new THREE.MeshStandardMaterial({ color: '#e2cfa4', roughness: 1 }),
-    roof: new THREE.MeshStandardMaterial({ color: '#b5b0a6', roughness: 0.95 }),
-    metal: new THREE.MeshStandardMaterial({ color: '#3c4248', roughness: 0.45, metalness: 0.75 }),
-    lamp: new THREE.MeshStandardMaterial({ color: '#fff6df', emissive: '#ffe3a6', emissiveIntensity: 0.7 }),
-    shop: shopFront(),
-    trunk: new THREE.MeshStandardMaterial({ color: '#8d7660', roughness: 1 }),
 // ---------- Asphalt wear ----------
 
 /**
@@ -548,9 +545,43 @@ function wornRoad(material: THREE.MeshStandardMaterial) {
   return material
 }
 
+function makeMaterials() {
+  // The asphalt photo is dark (albedo 0.06); sun-bleached asphalt is about 0.1, so its color is above 1.
+  const road = wornRoad(
+    surface(asphalt, asphaltN, asphaltO, { metalness: 0, color: new THREE.Color().setRGB(1.75, 1.72, 1.66), normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.6 }),
+  )
+  road.roughness = 1
+  const facades: Record<FacadeKey, THREE.MeshStandardMaterial> = {
+    balcony: plaster(11, 'balcony'),
+    ribbon: plaster(23, 'ribbon'),
+    window: plaster(37, 'window'),
+    brick: surface(brick, brickN, brickO, { vertexColors: true }),
+    concrete: surface(concrete, concreteN, concreteO, { vertexColors: true }),
+    stone: surface(stone, stoneN, stoneO, { vertexColors: true }),
+    glassDark: surface(glassDark, glassDarkN, glassDarkO, { vertexColors: true, envMapIntensity: 1.5, roughness: 0.55 }),
+    glassLight: surface(glassLight, glassLightN, glassLightO, { vertexColors: true, envMapIntensity: 1.35, roughness: 0.6 }),
+  }
+  const leaf = palmLeaf()
+  const cluster = leafCluster()
+  return {
+    road,
+    facades,
+    sidewalk: new THREE.MeshStandardMaterial({ map: paving(), roughness: 0.9, color: '#e6e0d5' }),
+    curb: new THREE.MeshStandardMaterial({ color: '#c9c4ba', roughness: 0.9 }),
+    paint: new THREE.MeshStandardMaterial({ color: '#ece9e1', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    yellow: new THREE.MeshStandardMaterial({ color: '#e0b13c', roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    grass: new THREE.MeshStandardMaterial({ map: texture(grass, true), roughness: 1, color: new THREE.Color().setRGB(0.95, 1, 0.75) }),
+    ground: new THREE.MeshStandardMaterial({ color: '#a8a294', roughness: 1 }),
+    sea: new THREE.MeshStandardMaterial({ color: '#1d4f63', roughness: 0.16, metalness: 0.1, envMapIntensity: 1.3 }),
+    sand: new THREE.MeshStandardMaterial({ color: '#e2cfa4', roughness: 1 }),
+    roof: new THREE.MeshStandardMaterial({ color: '#b5b0a6', roughness: 0.95 }),
+    metal: new THREE.MeshStandardMaterial({ color: '#3c4248', roughness: 0.45, metalness: 0.75 }),
+    lamp: new THREE.MeshStandardMaterial({ color: '#fff6df', emissive: '#ffe3a6', emissiveIntensity: 0.7 }),
+    shop: shopFront(),
+    trunk: new THREE.MeshStandardMaterial({ color: '#8d7660', roughness: 1 }),
     bark: new THREE.MeshStandardMaterial({ color: '#6b5a4a', roughness: 1 }),
-    palm: new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75, color: '#cfe0b0' }),
-    leaves: new THREE.MeshStandardMaterial({ map: cluster, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }),
+    palm: swaying(new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75, color: '#cfe0b0' }), 7.6, 9.4, 0.1, 0.03, [0.5, 0.12]),
+    leaves: swaying(new THREE.MeshStandardMaterial({ map: cluster, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 }), 1.8, 5, 0.06, 0.02, [0, 0]),
   }
 }
 
