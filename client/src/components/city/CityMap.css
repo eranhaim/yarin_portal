@@ -126,7 +126,7 @@
   stroke-width: 12;
 }
 
-.gps__blocks rect {
+.gps__blocks path {
   fill: #1b222b;
 }
 

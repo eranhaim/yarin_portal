@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { Icon } from '../Icon'
 import { planBuildings } from './buildings'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
@@ -6,8 +6,12 @@ import type { CityDistrict, CityMission } from './types'
 
 // The navigation map: the same city from above. A small map in the corner shows where the customer is and the way to
 // the current mission; the large one shows the whole route, all districts and every mission. Up is forward.
+// The map stays light: the buildings are a few long paths (not an element each), the parts that do not move never
+// render again, and a drag moves the view straight on the screen, once per frame, without React.
 
-type View = { x: number; y: number; width: number; height: number }
+/** The center of the view and the zoom (meters per pixel). */
+type Camera = { x: number; z: number; scale: number }
+type Box = { w: number; h: number }
 
 type Props = {
   districts: CityDistrict[]
@@ -28,6 +32,24 @@ const path = (layout: CityLayout, from: number, to: number, offset = 0) => {
   return `M${points.join('L')}`
 }
 
+/** The buildings as rectangles, one path per 300 meters of street and kind. */
+function blockPaths(layout: CityLayout) {
+  const groups = new Map<string, string[]>()
+  for (const b of planBuildings(layout)) {
+    const key = `${Math.floor(b.at / 300)}${b.height > 45 ? 't' : 'n'}`
+    const cos = Math.cos(-b.angle)
+    const sin = Math.sin(-b.angle)
+    const w = b.depth / 2
+    const h = b.width / 2
+    const corner = (dx: number, dy: number) => `${(b.center.x + dx * cos - dy * sin).toFixed(1)},${(b.center.z + dx * sin + dy * cos).toFixed(1)}`
+    const shape = `M${corner(-w, -h)}L${corner(w, -h)}L${corner(w, h)}L${corner(-w, h)}Z`
+    const list = groups.get(key)
+    if (list) list.push(shape)
+    else groups.set(key, [shape])
+  }
+  return [...groups].map(([key, shapes]) => ({ key, tall: key.endsWith('t'), d: shapes.join('') }))
+}
+
 /** Everything that does not depend on where the customer is. */
 function useBase(districts: CityDistrict[], missions: CityMission[]) {
   return useMemo(() => {
@@ -35,7 +57,7 @@ function useBase(districts: CityDistrict[], missions: CityMission[]) {
     const end = layout.length + 120
     const avenue = path(layout, -70, end)
     // Streets that run along the avenue, and the side streets.
-    const along = [-190, -118, 118, 190, 262, 350, 450, 560].map((o) => path(layout, -70, end, o))
+    const along = [-190, -118, 118, 190, 262, 350, 450, 560].map((o) => path(layout, -70, end, o)).join('')
     // The beach follows the avenue; the sea fills everything past it.
     const first = layout.point(-80, SHORE)
     const last = layout.point(layout.length + 260, SHORE)
@@ -47,11 +69,8 @@ function useBase(districts: CityDistrict[], missions: CityMission[]) {
       const a = f.position.clone().addScaledVector(f.right, -190)
       const b = f.position.clone().addScaledVector(f.right, 900)
       return `M${a.x.toFixed(1)},${a.z.toFixed(1)}L${b.x.toFixed(1)},${b.z.toFixed(1)}`
-    })
-    const blocks = planBuildings(layout).map((b) => {
-      const degrees = (-b.angle * 180) / Math.PI
-      return { x: b.center.x, z: b.center.z, w: b.depth, h: b.width, degrees, tall: b.height > 45 }
-    })
+    }).join('')
+    const blocks = blockPaths(layout)
     const pins = missions.map((m) => layout.point(layout.missionAt[m.index]!, 0))
     const names = districts
       .filter((d) => layout.spans[d.index]!.to > layout.spans[d.index]!.from)
@@ -66,29 +85,46 @@ function useBase(districts: CityDistrict[], missions: CityMission[]) {
 
 type Base = ReturnType<typeof useBase>
 
-function MapShapes({ base, missions, playerAt, detail, onSelect }: { base: Base; missions: CityMission[]; playerAt: number; detail: 'small' | 'large'; onSelect?: (m: CityMission) => void }) {
-  const { layout } = base
-  const here = parkingFor(layout, playerAt)
-  const target = layout.missionAt[playerAt] ?? layout.finishAt
-  const car = layout.frame(here)
-  const large = detail === 'large'
-  const place = layout.point(here, ROAD.lane - 2)
+/** The sea, the buildings and the streets: drawn once. */
+const Ground = memo(function Ground({ base }: { base: Base }) {
   return (
     <>
       <path d={base.sea} className="gps__sea" />
       <path d={base.shore} className="gps__beach" />
       <g className="gps__blocks">
-        {base.blocks.map((b, i) => (
-          <rect key={i} x={-b.w / 2} y={-b.h / 2} width={b.w} height={b.h} transform={`translate(${b.x.toFixed(1)} ${b.z.toFixed(1)}) rotate(${b.degrees.toFixed(1)})`} className={b.tall ? 'is-tall' : undefined} />
+        {base.blocks.map((b) => (
+          <path key={b.key} d={b.d} className={b.tall ? 'is-tall' : undefined} />
         ))}
       </g>
-      <path d={base.sides.join('')} className="gps__street" />
-      <path d={base.along.join('')} className="gps__street gps__street--thin" />
+      <path d={base.sides} className="gps__street" />
+      <path d={base.along} className="gps__street gps__street--thin" />
       <path d={base.avenue} className="gps__avenue" />
+    </>
+  )
+})
+
+type ShapesProps = { base: Base; missions: CityMission[]; playerAt: number; detail: 'small' | 'large'; onSelect?: (m: CityMission) => void }
+
+const MapShapes = memo(function MapShapes({ base, missions, playerAt, detail, onSelect }: ShapesProps) {
+  const { layout } = base
+  const here = parkingFor(layout, playerAt)
+  const target = layout.missionAt[playerAt] ?? layout.finishAt
+  const large = detail === 'large'
+  const ways = useMemo(
+    () => ({ past: path(layout, -20, here), route: path(layout, here, target), future: path(layout, target, layout.finishAt) }),
+    [layout, here, target],
+  )
+  const car = layout.frame(here)
+  const place = layout.point(here, ROAD.lane - 2)
+  const finish = layout.point(layout.finishAt, 0)
+  const goal = layout.point(target, 0)
+  return (
+    <>
+      <Ground base={base} />
       {/* The way so far, and the way to the mission. */}
-      <path d={path(layout, -20, here)} className="gps__past" />
-      <path d={path(layout, here, target)} className="gps__route" />
-      <path d={path(layout, target, layout.finishAt)} className="gps__future" />
+      <path d={ways.past} className="gps__past" />
+      <path d={ways.route} className="gps__route" />
+      <path d={ways.future} className="gps__future" />
       {missions.map((m) => {
         const p = base.pins[m.index]!
         const current = m.state === 'current'
@@ -110,11 +146,11 @@ function MapShapes({ base, missions, playerAt, detail, onSelect }: { base: Base;
           </g>
         )
       })}
-      <g transform={`translate(${layout.point(layout.finishAt, 0).x.toFixed(1)} ${layout.point(layout.finishAt, 0).z.toFixed(1)})`} className="gps__finish">
+      <g transform={`translate(${finish.x.toFixed(1)} ${finish.z.toFixed(1)})`} className="gps__finish">
         <path d="M0-13 3.6-4.6 12.600-3.800 5.800 2.200 7.800 11 0 6.300-7.800 11-5.800 2.200-12.600-3.800-3.600-4.600z" />
       </g>
       {/* The current mission. */}
-      <g transform={`translate(${layout.point(target, 0).x.toFixed(1)} ${layout.point(target, 0).z.toFixed(1)})`} className="gps__target">
+      <g transform={`translate(${goal.x.toFixed(1)} ${goal.z.toFixed(1)})`} className="gps__target">
         <circle r={22} className="gps__pulse" />
         <circle r={9} />
         <circle r={3.5} className="gps__dot" />
@@ -125,7 +161,22 @@ function MapShapes({ base, missions, playerAt, detail, onSelect }: { base: Base;
       </g>
     </>
   )
-}
+})
+
+const Names = memo(function Names({ base }: { base: Base }) {
+  return (
+    <>
+      {base.names.map(({ district, x, z }) => (
+        <g key={district.id} className={`gps__name gps__name--${district.state}`} transform={`translate(${x.toFixed(1)} ${z.toFixed(1)})`} style={{ '--c': district.color } as CSSProperties}>
+          <text textAnchor="end" className="gps__name-small" y={-13}>
+            שלב {district.index + 1}
+          </text>
+          <text textAnchor="end">{district.title}</text>
+        </g>
+      ))}
+    </>
+  )
+})
 
 /** The small map in the corner. */
 export function MiniMap({ districts, missions, playerAt, onOpen }: Props & { onOpen: () => void }) {
@@ -146,6 +197,20 @@ export function MiniMap({ districts, missions, playerAt, onOpen }: Props & { onO
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+const MIN_SCALE = 0.22
+const MAX_SCALE = 2.6
+
+const viewBoxOf = (v: Camera, b: Box) => {
+  const w = b.w * v.scale
+  const h = b.h * v.scale
+  return `${(v.x - w / 2).toFixed(2)} ${(v.z - h / 2).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`
+}
+
+/** Zoom by a factor and keep the point under (px, py) in place; px and py are pixels from the center. */
+const zoomAt = (v: Camera, factor: number, px: number, py: number): Camera => {
+  const scale = clamp(v.scale * factor, MIN_SCALE, MAX_SCALE)
+  return { x: v.x + px * (v.scale - scale), z: v.z + py * (v.scale - scale), scale }
+}
 
 type FullMapProps = {
   /** The one thing to do now, and the way to it. */
@@ -156,34 +221,78 @@ type FullMapProps = {
   onClose?: () => void
 }
 
+type Gesture = { moved: boolean; points: Map<number, { x: number; y: number }> }
+
 /** The full map: the whole route, the districts, and a list that leads to every mission. */
 export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSelect, onClose }: Props & FullMapProps) {
   const base = useBase(districts, missions)
   const { layout } = base
   const frame = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState({ w: 800, h: 700 })
-  const here = layout.point(parkingFor(layout, playerAt), 0)
-  // The view is a center and a zoom (meters per pixel).
-  const [view, setView] = useState({ x: here.x, z: here.z - 60, scale: 0.62 })
-  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const svg = useRef<SVGSVGElement>(null)
+  const [box, setBox] = useState<Box>({ w: 800, h: 700 })
+  const home = useMemo<Camera>(() => {
+    const here = layout.point(parkingFor(layout, playerAt), 0)
+    return { x: here.x, z: here.z - 60, scale: 0.62 }
+  }, [layout, playerAt])
+  // React keeps the view of the last stop; `live` is the view on the screen, also in the middle of a drag.
+  const [view, setView] = useState<Camera>(home)
+  const live = useRef<Camera>(home)
+  const boxNow = useRef<Box>(box)
+  const pending = useRef(0)
+  const settle = useRef(0)
+  const gesture = useRef<Gesture>({ moved: false, points: new Map() })
+
+  const limit = useCallback(
+    (v: Camera): Camera => ({ scale: v.scale, x: clamp(v.x, -260, 300), z: clamp(v.z, -layout.length - 120, 60) }),
+    [layout.length],
+  )
+  /** Show a view now (once per frame), without a render. */
+  const draw = useCallback(
+    (next: Camera) => {
+      live.current = limit(next)
+      if (pending.current) return
+      pending.current = requestAnimationFrame(() => {
+        pending.current = 0
+        svg.current?.setAttribute('viewBox', viewBoxOf(live.current, boxNow.current))
+      })
+    },
+    [limit],
+  )
+  /** Keep a view: buttons, the end of a drag. */
+  const commit = useCallback(
+    (next: Camera) => {
+      live.current = limit(next)
+      setView(live.current)
+    },
+    [limit],
+  )
 
   useEffect(() => {
     const el = frame.current
     if (!el) return
-    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight })
+    const read = () => {
+      boxNow.current = { w: el.clientWidth, h: el.clientHeight }
+      setBox(boxNow.current)
+      setView(live.current)
+    }
     read()
     const observer = new ResizeObserver(read)
     observer.observe(el)
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      setView((v) => ({ ...v, scale: clamp(v.scale * Math.exp(e.deltaY * 0.0012), 0.22, 2.6) }))
+      const r = el.getBoundingClientRect()
+      draw(zoomAt(live.current, Math.exp(e.deltaY * 0.0012), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2))
+      window.clearTimeout(settle.current)
+      settle.current = window.setTimeout(() => setView(live.current), 180)
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
       observer.disconnect()
       el.removeEventListener('wheel', wheel)
+      window.clearTimeout(settle.current)
+      cancelAnimationFrame(pending.current)
     }
-  }, [])
+  }, [draw])
 
   useEffect(() => {
     if (!onClose) return
@@ -193,41 +302,73 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
   }, [onClose])
 
   const down = (e: PointerEvent) => {
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+    const g = gesture.current
+    if (g.points.size === 0) g.moved = false
+    g.points.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
   const move = (e: PointerEvent) => {
-    const d = drag.current
-    if (!d || d.id !== e.pointerId) return
-    const dx = e.clientX - d.x
-    const dy = e.clientY - d.y
-    if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true
-    drag.current = { ...d, x: e.clientX, y: e.clientY }
-    setView((v) => ({ ...v, x: clamp(v.x - dx * v.scale, -260, 300), z: clamp(v.z - dy * v.scale, -layout.length - 120, 60) }))
+    const g = gesture.current
+    const before = g.points.get(e.pointerId)
+    if (!before) return
+    const now = { x: e.clientX, y: e.clientY }
+    g.points.set(e.pointerId, now)
+    const v = live.current
+    if (g.points.size === 1) {
+      const dx = now.x - before.x
+      const dy = now.y - before.y
+      if (!g.moved && Math.abs(dx) + Math.abs(dy) <= 3) {
+        // Not a drag yet: a click on a pin stays a click.
+        g.points.set(e.pointerId, before)
+        return
+      }
+      if (!g.moved) {
+        g.moved = true
+        // From here the canvas follows the finger, also outside it.
+        frame.current?.setPointerCapture(e.pointerId)
+      }
+      draw({ ...v, x: v.x - dx * v.scale, z: v.z - dy * v.scale })
+      return
+    }
+    // Two fingers: pinch to zoom, and move with the middle point.
+    const other = [...g.points].find(([id]) => id !== e.pointerId)?.[1]
+    const el = frame.current
+    if (!other || !el) return
+    g.moved = true
+    const r = el.getBoundingClientRect()
+    const gap = (a: { x: number; y: number }) => Math.hypot(a.x - other.x, a.y - other.y) || 1
+    const mid = (a: { x: number; y: number }) => ({ x: (a.x + other.x) / 2 - r.left - r.width / 2, y: (a.y + other.y) / 2 - r.top - r.height / 2 })
+    const m0 = mid(before)
+    const m1 = mid(now)
+    const zoomed = zoomAt(v, gap(before) / gap(now), m1.x, m1.y)
+    draw({ ...zoomed, x: zoomed.x - (m1.x - m0.x) * zoomed.scale, z: zoomed.z - (m1.y - m0.y) * zoomed.scale })
   }
-  const up = () => {
-    window.setTimeout(() => (drag.current = null), 0)
+  const up = (e: PointerEvent) => {
+    const g = gesture.current
+    g.points.delete(e.pointerId)
+    if (g.points.size > 0) return
+    // The next press starts a new gesture; until then a click still sees the drag.
+    if (g.moved) setView(live.current)
   }
 
-  const fit: View = { x: view.x - (box.w * view.scale) / 2, y: view.z - (box.h * view.scale) / 2, width: box.w * view.scale, height: box.h * view.scale }
+  const select = useCallback(
+    (m: CityMission) => {
+      if (!gesture.current.moved) onSelect(m)
+    },
+    [onSelect],
+  )
+  const zoom = (factor: number) => commit(zoomAt(live.current, factor, 0, 0))
   const goTo = (m: CityMission) => {
     const p = base.pins[m.index]!
-    setView((v) => ({ ...v, x: p.x, z: p.z, scale: Math.min(v.scale, 0.45) }))
+    commit({ x: p.x, z: p.z, scale: Math.min(live.current.scale, 0.45) })
   }
   const doneCount = missions.filter((m) => m.state === 'done').length
 
   return (
     <div className={`fullmap${onClose ? '' : ' fullmap--base'}`} role={onClose ? 'dialog' : undefined} aria-modal={onClose ? true : undefined} aria-label="מפת המסלול">
       <div ref={frame} className="fullmap__canvas" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <svg viewBox={`${fit.x} ${fit.y} ${fit.width} ${fit.height}`} aria-hidden="true">
-          <MapShapes base={base} missions={missions} playerAt={playerAt} detail="large" onSelect={(m) => !drag.current?.moved && onSelect(m)} />
-          {base.names.map(({ district, x, z }) => (
-            <g key={district.id} className={`gps__name gps__name--${district.state}`} transform={`translate(${x.toFixed(1)} ${z.toFixed(1)})`} style={{ '--c': district.color } as CSSProperties}>
-              <text textAnchor="end" className="gps__name-small" y={-13}>
-                שלב {district.index + 1}
-              </text>
-              <text textAnchor="end">{district.title}</text>
-            </g>
-          ))}
+        <svg ref={svg} viewBox={viewBoxOf(view, box)} aria-hidden="true">
+          <MapShapes base={base} missions={missions} playerAt={playerAt} detail="large" onSelect={select} />
+          <Names base={base} />
         </svg>
       </div>
 
@@ -280,13 +421,13 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
       </aside>
 
       <div className="fullmap__zoom">
-        <button type="button" onClick={() => setView((v) => ({ ...v, scale: clamp(v.scale / 1.35, 0.22, 2.6) }))} aria-label="הגדלה">
+        <button type="button" onClick={() => zoom(1 / 1.35)} aria-label="הגדלה">
           +
         </button>
-        <button type="button" onClick={() => setView((v) => ({ ...v, scale: clamp(v.scale * 1.35, 0.22, 2.6) }))} aria-label="הקטנה">
+        <button type="button" onClick={() => zoom(1.35)} aria-label="הקטנה">
           −
         </button>
-        <button type="button" onClick={() => setView({ x: here.x, z: here.z - 60, scale: 0.62 })} aria-label="חזרה למיקום שלי" title="המיקום שלי">
+        <button type="button" onClick={() => commit(home)} aria-label="חזרה למיקום שלי" title="המיקום שלי">
           <Icon name="compass" size={18} />
         </button>
       </div>

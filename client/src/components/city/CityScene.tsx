@@ -40,6 +40,8 @@ export type CitySceneProps = {
   onReady: () => void
   /** Part of the width and height that the cards in front cover, so the car stays in the free area. */
   shift: { x: number; y: number }
+  /** The full map covers the street: draw nothing until it closes. */
+  paused?: boolean
 }
 
 // The sun comes from the sea, over the left shoulder: it lights the street and draws the palms on the road.
@@ -170,14 +172,16 @@ type DriveProps = {
 
 /** Moves the car: first from the last mission to the current one, and then into the marker when the customer goes. */
 function Drive({ layout, from, to, leaving, reducedMotion, car, state, onArrive, onLeft, onPark }: DriveProps) {
-  const clock = useRef({ start: -1, left: -1, arrived: false, done: false })
+  // Its own time, not the scene clock: the clock starts again from 0 after a pause.
+  const clock = useRef({ time: 0, start: -1, left: -1, arrived: false, done: false })
   const distance = Math.abs(to - from)
   const seconds = reducedMotion || distance < 1 ? 0 : Math.min(10, 2.6 + distance / 30)
 
-  useFrame(({ clock: c }, delta) => {
+  useFrame((_, delta) => {
     const s = state.current
-    const t = c.elapsedTime
     const k = clock.current
+    k.time += delta
+    const t = k.time
     if (k.start < 0) k.start = t
     const before = s.distance
     if (leaving && k.arrived) {
@@ -223,7 +227,7 @@ function Drive({ layout, from, to, leaving, reducedMotion, car, state, onArrive,
 
 function ChaseCamera({ car, state, shift, leaving, reducedMotion }: { car: RefObject<THREE.Group | null>; state: RefObject<CarState>; shift: { x: number; y: number }; leaving: boolean; reducedMotion: boolean }) {
   const { camera, gl, size } = useThree()
-  const look = useRef({ yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, first: true })
+  const look = useRef({ yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, first: true, time: 0 })
   const focus = useMemo(() => new THREE.Vector3(), [])
   const place = useMemo(() => new THREE.Vector3(), [])
 
@@ -277,17 +281,18 @@ function ChaseCamera({ car, state, shift, leaving, reducedMotion }: { car: RefOb
     }
   }, [gl])
 
-  useFrame(({ clock }, delta) => {
+  useFrame((_, delta) => {
     const g = car.current
     if (!g) return
     const l = look.current
+    l.time += delta
     const k = l.first ? 1 : Math.min(1, delta * 6)
     l.yaw += (l.yawTo - l.yaw) * k
     l.pitch += (l.pitchTo - l.pitch) * k
     l.zoom += (l.zoomTo - l.zoom) * k
     const speed = Math.max(0, state.current.speed)
     // A hint of life while the car waits.
-    const sway = reducedMotion ? 0 : Math.sin(clock.elapsedTime * 0.35) * 0.02
+    const sway = reducedMotion ? 0 : Math.sin(l.time * 0.35) * 0.02
     const far = (9.3 + Math.min(2.4, speed * 0.08)) * l.zoom
     const pitch = l.pitch
     const high = 2.3 + l.zoom * 0.4 + Math.sin(pitch) * far
@@ -414,6 +419,7 @@ export default function CityScene(props: CitySceneProps) {
   const low = props.quality === 'low'
   return (
     <Canvas
+      frameloop={props.paused ? 'never' : 'always'}
       dpr={DPR[props.quality]}
       shadows={low ? 'basic' : 'soft'}
       camera={{ fov: 46, near: 0.3, far: 900, position: [0, 6, 20] }}

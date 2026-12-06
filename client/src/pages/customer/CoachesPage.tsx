@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
@@ -254,7 +255,8 @@ function Trend({ scores }: { scores: number[] }) {
 function SimulationSetup({ data, busy, onClose, onStart }: { data: CoachData; busy: boolean; onClose: () => void; onStart: (scenario: string, difficulty: string) => void }) {
   const [scenario, setScenario] = useState(data.scenarios[0]!.key)
   const [difficulty, setDifficulty] = useState(data.difficulties[1]?.key ?? data.difficulties[0]!.key)
-  return (
+  // On the body: the page moves in with a transform, and a fixed box inside it would sit in the page, not on the screen.
+  return createPortal(
     <div className="setup" role="dialog" aria-modal="true" aria-label="הגדרת הסימולציה" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="setup__card">
         <h2>באיזה מצב מתאמנים?</h2>
@@ -282,6 +284,7 @@ function SimulationSetup({ data, busy, onClose, onStart }: { data: CoachData; bu
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

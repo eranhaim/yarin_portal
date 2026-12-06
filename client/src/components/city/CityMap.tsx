@@ -135,6 +135,7 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
               onSelectMission={select}
               onReady={() => setReady(true)}
               shift={shift}
+              paused={mapOpen}
             />
           </Suspense>
           <div className={`city__curtain${ready ? ' is-open' : ''}${leaving ? ' is-leaving' : ''}`} aria-hidden="true">

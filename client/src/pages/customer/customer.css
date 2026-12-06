@@ -439,8 +439,10 @@
   padding: 0;
 }
 
+/* Backwards, not both: a transform kept after the entrance makes the page the frame of every fixed dialog in it,
+   and a dialog then opens in the middle of a long page instead of the middle of the screen. */
 .cx-page {
-  animation: rise-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: rise-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
 }
 
 /* The one thing to do now, on every screen. */
