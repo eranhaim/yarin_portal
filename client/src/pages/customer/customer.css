@@ -346,6 +346,7 @@
 }
 
 .cx-top__link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -364,6 +365,45 @@
 
 .cx-top__link:hover {
   color: #fff;
+}
+
+.cx-top__badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e23a2e;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The community fills the screen under the top bar; the conversation scrolls inside it, not the page. */
+.cx--chat .cx-main {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 61px);
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.cx--chat .cx-page,
+.cx-community {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cx-community .cm-shell {
+  flex: 1;
+  background: var(--panel);
+}
+
+.cx-community .cm-rooms {
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .cx-top__link.active {
@@ -540,6 +580,21 @@
 
   .cx-main {
     padding: 18px 14px 110px;
+  }
+
+  .cx-top__badge {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 2px;
+    min-width: 16px;
+    font-size: 0.6rem;
+    line-height: 16px;
+  }
+
+  /* Above the navigation at the bottom of the screen. */
+  .cx--chat .cx-main {
+    height: calc(100dvh - 61px - var(--cx-nav-h, 60px) - env(safe-area-inset-bottom));
+    padding: 8px 6px;
   }
 }
 

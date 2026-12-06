@@ -1,0 +1,736 @@
+/* ==========================================================================
+   The community: chat rooms of a plan. The same pieces serve the customer area (dark)
+   and the admin area (light); they read the shared tokens (--paper, --border, --text...).
+   ========================================================================== */
+
+.cm-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+/* ---------- Rooms ---------- */
+
+.cm-rooms {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-inline-end: 1px solid var(--border);
+  background: var(--paper-2);
+}
+
+.cm-rooms__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 8px 14px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.cm-rooms__list {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cm-room {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+
+.cm-room:hover,
+.cm-room.is-active {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.cm-room__main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cm-room.is-active .cm-room__main,
+.cm-room.has-unread .cm-room__main {
+  color: var(--text-strong);
+}
+
+.cm-room.has-unread .cm-room__name {
+  font-weight: 800;
+}
+
+.cm-room__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-room__badge {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e23a2e;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-room .cm-room__edit {
+  margin-inline-end: 4px;
+  opacity: 0;
+}
+
+.cm-room:hover .cm-room__edit,
+.cm-room.is-active .cm-room__edit,
+.cm-room .cm-room__edit:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- The open room ---------- */
+
+.cm-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cm-view__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.cm-view__head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.02rem;
+}
+
+.cm-view__head p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-view__head > div {
+  min-width: 0;
+}
+
+.cm-list {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cm-list__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.cm-list__older {
+  display: block;
+  margin: 6px auto 10px;
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.cm-list__start {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 20px 14px;
+  color: var(--text-muted);
+}
+
+.cm-list__start svg {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-strong);
+}
+
+.cm-list__start b {
+  color: var(--text-strong);
+  font-size: 1.15rem;
+}
+
+.cm-day,
+.cm-unread-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 18px 6px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cm-day::before,
+.cm-day::after,
+.cm-unread-line::before,
+.cm-unread-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.cm-unread-line {
+  color: #e23a2e;
+}
+
+.cm-unread-line::before,
+.cm-unread-line::after {
+  background: color-mix(in srgb, #e23a2e 55%, transparent);
+}
+
+/* ---------- One message ---------- */
+
+.cm-msg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  padding: 6px 18px 4px 12px;
+}
+
+.cm-msg.is-grouped {
+  padding-top: 1px;
+}
+
+.cm-msg:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.cm-msg__side {
+  padding-top: 2px;
+}
+
+.cm-msg__hover-time {
+  display: block;
+  padding-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  opacity: 0;
+}
+
+.cm-msg:hover .cm-msg__hover-time {
+  opacity: 1;
+}
+
+.cm-msg__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cm-msg__head b {
+  color: var(--text-strong);
+  font-size: 0.95rem;
+}
+
+.cm-msg.is-staff .cm-msg__head b {
+  color: #e23a2e;
+}
+
+.cm-msg__staff {
+  padding: 0 7px;
+  border-radius: 6px;
+  background: #e23a2e;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.cm-msg__head time {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+}
+
+.cm-msg__text {
+  margin: 1px 0 0;
+  color: var(--text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cm-msg__text a {
+  color: var(--info);
+  text-decoration: underline;
+}
+
+.cm-msg__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.cm-msg__tools {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 14px;
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+}
+
+.cm-msg:hover .cm-msg__tools,
+.cm-msg__tools:focus-within,
+.cm-msg__tools.is-open {
+  opacity: 1;
+}
+
+/* No hover on a phone: the tools of your own messages are always there, quietly. */
+@media (hover: none) {
+  .cm-msg__tools {
+    opacity: 0.75;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+
+  .cm-msg__hover-time {
+    opacity: 0.7;
+  }
+}
+
+/* ---------- Files in a message ---------- */
+
+.cm-file {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.cm-file--image {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--paper-2);
+  cursor: zoom-in;
+}
+
+.cm-file--image img,
+.cm-file--video {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 320px;
+  height: auto;
+  object-fit: contain;
+}
+
+.cm-file--image img:not([style]) {
+  min-width: 120px;
+  min-height: 90px;
+}
+
+.cm-file--video {
+  border: 1px solid var(--border);
+  background: #000;
+}
+
+.cm-file--video:not([style]) {
+  width: 360px;
+  aspect-ratio: 16 / 9;
+}
+
+.cm-file--audio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--paper-2);
+}
+
+.cm-file--audio audio {
+  width: min(320px, 100%);
+}
+
+.cm-file--doc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--paper-2);
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.cm-file--doc:hover {
+  border-color: var(--border-strong);
+}
+
+.cm-file--doc.is-missing {
+  width: auto;
+  color: var(--text-muted);
+}
+
+.cm-file__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-file__name small {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
+/* ---------- New messages below ---------- */
+
+.cm-fresh {
+  position: absolute;
+  bottom: 86px;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #e23a2e;
+  color: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+/* ---------- Writing ---------- */
+
+.cm-compose {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.cm-compose__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-att {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 6px 6px 6px 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper-2);
+  color: var(--text-muted);
+}
+
+.cm-att img {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.cm-att.is-error {
+  border-color: var(--danger);
+}
+
+.cm-att.is-error small {
+  color: var(--danger);
+}
+
+.cm-att__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-att__name small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.cm-att__bar {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 0;
+  height: 3px;
+  background: #e23a2e;
+  transition: inline-size 0.2s ease;
+}
+
+.cm-compose__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cm-compose__text {
+  flex: 1;
+  min-height: 42px;
+  max-height: 180px;
+  padding: 9px 14px;
+  resize: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper-2);
+  color: var(--text-strong);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.cm-compose__text:focus {
+  border-color: var(--border-strong);
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* With the parent in the selector: these buttons also carry .btn / .icon-btn, and the order of the CSS files
+   is not fixed (this file comes with a page chunk). */
+.cm-compose .cm-compose__attach {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+.cm-compose .cm-compose__send {
+  flex: none;
+  width: 46px;
+  height: 42px;
+  padding: 0;
+}
+
+.cm-compose__send svg {
+  flex: none;
+}
+
+/* The paper plane points forward, and forward is left on a Hebrew page. */
+.cm-send-icon {
+  transform: scaleX(-1);
+}
+
+.cm-compose__error {
+  margin: 6px 4px 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+/* ---------- Drop files on the room ---------- */
+
+.cm-drop {
+  position: absolute;
+  inset: 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed #e23a2e;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--text-strong);
+  pointer-events: none;
+}
+
+/* ---------- A picture, full screen ---------- */
+
+.cm-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(5, 7, 10, 0.9);
+  cursor: zoom-out;
+}
+
+.cm-viewer img {
+  max-width: 100%;
+  max-height: calc(100dvh - 110px);
+  border-radius: 8px;
+  object-fit: contain;
+  cursor: default;
+}
+
+.cm-viewer__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  color: #fff;
+  cursor: default;
+}
+
+.cm-viewer__bar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-viewer__bar .icon-btn {
+  color: #fff;
+}
+
+/* ---------- Phone: the rooms become a row of tabs above the conversation ---------- */
+
+@media (max-width: 760px) {
+  .cm-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border-radius: 12px;
+  }
+
+  .cm-rooms {
+    flex-direction: row;
+    align-items: center;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cm-rooms__head {
+    min-height: 0;
+    padding: 0 4px 0 0;
+  }
+
+  .cm-rooms__head span {
+    display: none;
+  }
+
+  .cm-rooms__list {
+    display: flex;
+    gap: 4px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .cm-room {
+    flex: none;
+  }
+
+  .cm-room__main {
+    padding: 6px 10px;
+  }
+
+  .cm-room__name {
+    max-width: 140px;
+  }
+
+  .cm-room__edit {
+    display: none;
+  }
+
+  .cm-room.is-active .cm-room__edit {
+    display: inline-flex;
+  }
+
+  .cm-view__head {
+    display: none;
+  }
+
+  .cm-msg {
+    grid-template-columns: 42px minmax(0, 1fr);
+    padding-inline: 8px 10px;
+  }
+
+  .cm-msg .avatar {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .cm-file--doc {
+    width: 100%;
+  }
+
+  .cm-compose {
+    padding: 8px;
+  }
+
+  .cm-fresh {
+    bottom: 74px;
+  }
+}

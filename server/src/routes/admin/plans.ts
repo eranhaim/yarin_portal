@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { forgetKnowledge } from '../../ai/knowledge.ts'
 import { parseBody } from '../../http.ts'
 import { Asset, deleteAssets } from '../../models/Asset.ts'
+import { ChatRoom, deleteRooms } from '../../models/Chat.ts'
 import { Customer } from '../../models/Customer.ts'
 import { LessonNote } from '../../models/Game.ts'
 import { Plan, planTaskIds, toPlanView, type PlanDoc } from '../../models/Plan.ts'
@@ -145,6 +146,8 @@ plansRouter.delete('/:id', async (req, res) => {
   }
   await deleteAssets(await Asset.find({ planId: plan._id }))
   await LessonNote.deleteMany({ planId: plan._id })
+  // The plan's community goes with it.
+  await deleteRooms(await ChatRoom.find({ planId: plan._id }))
   await plan.deleteOne()
   forgetKnowledge()
   res.json({ ok: true })

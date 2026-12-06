@@ -4,6 +4,7 @@ import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
 import { CoachesPage } from './pages/customer/CoachesPage'
+import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
 import { DiagnosisPage } from './pages/customer/DiagnosisPage'
 import { LearningPage } from './pages/customer/LearningPage'
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
+        <Route path="/community" element={<CommunityPage />} />
         <Route path="/rewards" element={<RewardsPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/character" element={<CharacterPage />} />

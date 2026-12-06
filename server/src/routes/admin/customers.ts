@@ -6,6 +6,7 @@ import { hashPassword, temporaryPassword } from '../../auth/password.ts'
 import { BOTTLENECK_KEYS, STAGE_KEYS, TRACK_KEYS } from '../../game/tracks.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, setTaskStatus, toAdminView, type CustomerDoc } from '../../models/Customer.ts'
+import { deleteChatOfCustomer } from '../../models/Chat.ts'
 import { deleteGameData } from '../../models/Game.ts'
 import { Plan, planTaskIds, toPlanProgressView, type PlanDoc } from '../../models/Plan.ts'
 import { deleteSubmissions, Submission } from '../../models/Submission.ts'
@@ -140,6 +141,7 @@ customersRouter.delete('/:id', async (req, res) => {
   await deleteSubmissions(await Submission.find({ customerId: customer._id }))
   const keys = await deleteGameData(customer._id)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
+  await deleteChatOfCustomer(customer.id as string)
   await Promise.all([AdiThread.deleteMany({ customerId: customer._id }), AdiMessage.deleteMany({ customerId: customer._id }), AdiTicket.deleteMany({ customerId: customer._id }), AdiReport.deleteMany({ customerId: customer._id }), AdiMeeting.deleteMany({ customerId: customer._id })])
   forgetChats()
   if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete coach files', err))

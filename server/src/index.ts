@@ -1,6 +1,7 @@
 import { env, isProduction } from './env.ts'
 import { app } from './app.ts'
 import { startCaretaker } from './ai/caretaker.ts'
+import { startChatSweep } from './chat/sweep.ts'
 import { closeStaleRuns } from './ai/lab/run.ts'
 import { warmUpSpeech } from './ai/speech.ts'
 import { connectDb, disconnectDb } from './db.ts'
@@ -18,6 +19,8 @@ warmUpSpeech()
 if (isProduction) startCaretaker()
 // WhatsApp messages go out only from the server (a developer's computer with test data sends nothing).
 if (isProduction) startWhatsApp()
+// Chat files that went up for a message that never went out. The bucket is shared with developers' computers.
+if (isProduction) startChatSweep()
 
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on port ${env.PORT} (${env.NODE_ENV})`)

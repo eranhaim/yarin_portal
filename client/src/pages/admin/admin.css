@@ -3946,3 +3946,50 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---- The community (chat rooms of a plan) ---- */
+
+.adm-community {
+  gap: 16px;
+}
+
+.adm-community .cm-shell {
+  height: max(440px, calc(100dvh - 250px));
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-community__plan {
+  min-width: 240px;
+}
+
+.adm-community__name {
+  position: relative;
+  display: block;
+}
+
+.adm-community__name > span {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 14px;
+  color: var(--text-muted);
+  font-weight: 700;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.adm-community__name .input {
+  padding-inline-start: 30px;
+}
+
+.adm-community__delete {
+  margin-inline-end: auto;
+  color: var(--danger);
+}
+
+.adm-community__confirm {
+  margin-inline-end: auto;
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+}

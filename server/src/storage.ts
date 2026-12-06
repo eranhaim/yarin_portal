@@ -3,6 +3,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
@@ -55,6 +56,16 @@ export async function deleteObjects(keys: string[]): Promise<void> {
   for (const [i, result] of results.entries()) {
     if (result.status === 'rejected') console.warn(`Could not delete ${keys[i]}`, result.reason)
   }
+}
+
+/** Lists the objects under a prefix, a page (up to 1000) at a time. */
+export async function* listObjects(prefix: string): AsyncGenerator<{ key: string; lastModified: Date }[]> {
+  let token: string | undefined
+  do {
+    const res = await requireClient().send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }))
+    yield (res.Contents ?? []).flatMap((o) => (o.Key && o.LastModified ? [{ key: o.Key, lastModified: o.LastModified }] : []))
+    token = res.IsTruncated ? res.NextContinuationToken : undefined
+  } while (token)
 }
 
 /** Reads a whole (small) object, for example an avatar image. */

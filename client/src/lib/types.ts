@@ -800,3 +800,40 @@ export type AdiTestResult = {
   achievement: string
   stop: boolean
 }
+
+// ---------- The community (chat rooms per plan) ----------
+
+export type ChatRoom = {
+  id: string
+  name: string
+  description: string
+  /** The general room of the plan: every plan has one, and it cannot be deleted. */
+  isDefault: boolean
+  lastMessageAt: string | null
+  /** Messages of others that this reader did not see yet (up to 100). */
+  unread: number
+}
+
+export type ChatFile = {
+  fileName: string
+  contentType: string
+  size: number
+  width: number | null
+  height: number | null
+  url: string | null
+  downloadUrl: string | null
+}
+
+export type ChatMessage = {
+  id: string
+  roomId: string
+  author: { kind: 'customer' | 'admin'; id: string; name: string; avatarUrl: string | null }
+  text: string
+  files: ChatFile[]
+  createdAt: string
+}
+
+export type ChatEvent =
+  | { type: 'message'; roomId: string; message: ChatMessage }
+  | { type: 'delete'; roomId: string; id: string }
+  | { type: 'rooms' }

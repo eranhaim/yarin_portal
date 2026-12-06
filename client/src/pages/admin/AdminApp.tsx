@@ -5,6 +5,7 @@ import { Logo } from '../../components/Logo'
 import { ADMIN_UNAUTHORIZED, api, errorMessage } from '../../lib/api'
 import type { AdminIdentity, AdminStatus } from '../../lib/types'
 import { AdiPage } from './AdiPage'
+import { AdminCommunityPage } from './AdminCommunityPage'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
@@ -130,6 +131,26 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const inbox = useInboxPolling()
   const unread = inbox.summary.unread + inbox.works.open
   const [newLeads, setNewLeads] = useState(0)
+  const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
+  const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
+
+  const loadChat = useCallback(() => {
+    if (document.visibilityState !== 'visible') return
+    api<{ plans: Record<string, number> }>('/admin/chat/unread')
+      .then((res) => setChatUnread(res.plans))
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    loadChat()
+    // Customers write in the communities all day; a look every minute is enough for the badge.
+    const timer = setInterval(loadChat, 60_000)
+    document.addEventListener('visibilitychange', loadChat)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', loadChat)
+    }
+  }, [loadChat])
 
   const loadLeads = useCallback(() => {
     api<{ new: number }>('/admin/leads/summary')
@@ -181,6 +202,10 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
+            </NavLink>
+            <NavLink to="/admin/community" className="adm-top__link adm-top__inbox" aria-label={chatTotal > 0 ? `קהילה, ${chatTotal} הודעות חדשות` : 'קהילה'}>
+              <Icon name="chat" size={18} /> קהילה
+              {chatTotal > 0 && <span className="adm-top__badge">{chatTotal > 99 ? '99+' : chatTotal}</span>}
             </NavLink>
             <NavLink to="/admin/leads" className="adm-top__link adm-top__inbox" aria-label={newLeads > 0 ? `חבר מביא חבר, ${newLeads} חדשים` : 'חבר מביא חבר'}>
               <Icon name="star" size={18} /> חבר מביא חבר
@@ -246,6 +271,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />
             <Route path="leads" element={<LeadsPage onChange={loadLeads} />} />
+            <Route path="community" element={<AdminCommunityPage me={me} unreadByPlan={chatUnread} onRead={loadChat} />} />
             <Route path="hosts" element={<HostsPage />} />
             <Route path="admins" element={<AdminsPage me={me} />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />

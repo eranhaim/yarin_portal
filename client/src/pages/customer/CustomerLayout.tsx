@@ -15,6 +15,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/learning', label: 'הלמידה', icon: 'star' },
   { to: '/business', label: 'העסק', icon: 'chart' },
   { to: '/coach', label: 'מאמנים', icon: 'users' },
+  { to: '/community', label: 'קהילה', icon: 'chat' },
   { to: '/rewards', label: 'פרסים', icon: 'trophy' },
   { to: '/library', label: 'ספרייה', icon: 'video' },
 ]
@@ -107,6 +108,34 @@ export function CustomerLayout() {
     [refreshGame],
   )
 
+  // The community badge: messages of others in the plan's rooms that the customer did not see yet.
+  const [chatUnread, setChatUnread] = useState(0)
+  const hasPlan = Boolean(plan)
+  const inCommunity = location.pathname === '/community'
+  // In the community everything gets read, so the count from before must not come back on the way out.
+  const [wasInCommunity, setWasInCommunity] = useState(inCommunity)
+  if (wasInCommunity !== inCommunity) {
+    setWasInCommunity(inCommunity)
+    if (inCommunity) setChatUnread(0)
+  }
+  const communityBadge = hasPlan && !inCommunity ? chatUnread : 0
+  useEffect(() => {
+    if (!hasPlan || inCommunity) return
+    const load = () => {
+      if (document.visibilityState !== 'visible') return
+      api<{ unread: number }>('/me/chat/unread')
+        .then((res) => setChatUnread(res.unread))
+        .catch(() => undefined)
+    }
+    load()
+    const timer = setInterval(load, 90_000)
+    document.addEventListener('visibilitychange', load)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', load)
+    }
+  }, [hasPlan, inCommunity, location.pathname])
+
   const celebrateTask = useCallback((taskId: string) => setCelebration({ kind: 'task', taskId }), [])
   const dropToast = useCallback((id: string) => setToasts((list) => list.filter((t) => t.id !== id)), [])
 
@@ -118,10 +147,11 @@ export function CustomerLayout() {
   const fullBleed = location.pathname === '/map'
   const focus = plan?.focus
   // The bar points to the one thing to do now; on the mission itself (and in the diagnosis) it would be noise.
-  const showFocus = Boolean(plan && focus && focus.kind !== 'finished' && !fullBleed && location.pathname !== focusPath(plan))
+  // In the community the conversation needs the whole height.
+  const showFocus = Boolean(plan && focus && focus.kind !== 'finished' && !fullBleed && !inCommunity && location.pathname !== focusPath(plan))
 
   return (
-    <div className={`cx${fullBleed ? ' cx--full' : ''}`}>
+    <div className={`cx${fullBleed ? ' cx--full' : ''}${inCommunity ? ' cx--chat' : ''}`}>
       <header className="cx-top">
         <div className="cx-top__inner">
           <NavLink to="/map" className="cx-top__logo" aria-label="לעמוד הבית">
@@ -136,6 +166,11 @@ export function CustomerLayout() {
               <NavLink key={item.to} to={item.to} className="cx-top__link">
                 <Icon name={item.icon} size={18} />
                 <span>{item.label}</span>
+                {item.to === '/community' && communityBadge > 0 && (
+                  <b className="cx-top__badge" aria-label={`${communityBadge} הודעות חדשות`}>
+                    {communityBadge > 99 ? '99+' : communityBadge}
+                  </b>
+                )}
               </NavLink>
             ))}
           </nav>
