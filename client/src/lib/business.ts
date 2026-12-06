@@ -1,0 +1,182 @@
+import type { CrmSource, CrmStatus, FinanceLine } from './types'
+
+// Helpers of the customer's business tools: the finance table and the CRM.
+
+export const monthAfter = (key: string) => {
+  const [year, month] = key.split('-').map(Number) as [number, number]
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`
+}
+
+export const monthBefore = (key: string) => {
+  const [year, month] = key.split('-').map(Number) as [number, number]
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`
+}
+
+export function monthsBetween(from: string, to: string): string[] {
+  const months: string[] = []
+  for (let m = from; m <= to && months.length < 60; m = monthAfter(m)) months.push(m)
+  return months
+}
+
+/** An id that the server keeps as the line's ObjectId (24 hex characters). */
+export function newId(): string {
+  const time = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0')
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')
+  return time + random
+}
+
+/** "1,234.5" with no currency sign. Whole numbers show no decimals. */
+export function formatAmount(value: number): string {
+  return value.toLocaleString('he-IL', { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 })
+}
+
+/**
+ * Reads a typed or pasted amount: "₪1,234", "1 234.50", "(300)" (negative), "-300", "1200+350*2".
+ * Returns undefined when the text is not a number; null when it is empty.
+ */
+export function parseAmount(raw: string): number | null | undefined {
+  let text = raw.replace(/[₪$€\s ‏‎]/g, '').replace(/,(?=\d{3}(\D|$))/g, '')
+  if (text === '') return null
+  if (/^\(.*\)$/.test(text)) text = `-${text.slice(1, -1)}`
+  if (text.startsWith('=')) text = text.slice(1)
+  text = text.replace(/,/g, '.')
+  if (!/^[\d.+\-*/()]+$/.test(text)) return undefined
+  const value = calculate(text)
+  return value === undefined || !Number.isFinite(value) || Math.abs(value) > 100_000_000 ? undefined : Math.round(value * 100) / 100
+}
+
+/** A small, safe calculator: numbers, + - * / and brackets (no eval). */
+function calculate(text: string): number | undefined {
+  let i = 0
+  const peek = () => text[i]
+  const number = (): number | undefined => {
+    if (peek() === '(') {
+      i++
+      const v = sum()
+      if (peek() !== ')') return undefined
+      i++
+      return v
+    }
+    if (peek() === '-') {
+      i++
+      const v = number()
+      return v === undefined ? undefined : -v
+    }
+    if (peek() === '+') {
+      i++
+      return number()
+    }
+    const start = i
+    while (i < text.length && /[\d.]/.test(text[i]!)) i++
+    const part = text.slice(start, i)
+    return part && /^\d*\.?\d*$/.test(part) && part !== '.' ? Number(part) : undefined
+  }
+  const product = (): number | undefined => {
+    let v = number()
+    while (v !== undefined && (peek() === '*' || peek() === '/')) {
+      const op = text[i++]
+      const next = number()
+      if (next === undefined) return undefined
+      v = op === '*' ? v * next : next === 0 ? undefined : v / next
+    }
+    return v
+  }
+  const sum = (): number | undefined => {
+    let v = product()
+    while (v !== undefined && (peek() === '+' || peek() === '-')) {
+      const op = text[i++]
+      const next = product()
+      if (next === undefined) return undefined
+      v = op === '+' ? v + next : v - next
+    }
+    return v
+  }
+  const result = sum()
+  return i === text.length ? result : undefined
+}
+
+/** A pasted block from Sheets or Excel: rows of tab-separated cells. */
+export function parseBlock(text: string): string[][] {
+  const rows = text.replace(/\r\n?/g, '\n').split('\n')
+  while (rows.length && rows.at(-1)!.trim() === '') rows.pop()
+  return rows.map((row) => row.split('\t'))
+}
+
+export type MonthTotal = { income: number | null; expenses: number | null }
+
+/** Income and expenses per month. A month with no value in a kind stays null (unknown), not zero. */
+export function totalsOf(lines: FinanceLine[], months: string[]): Record<string, MonthTotal> {
+  const totals: Record<string, MonthTotal> = {}
+  for (const month of months) totals[month] = { income: null, expenses: null }
+  for (const line of lines) {
+    for (const month of months) {
+      const value = line.values[month]
+      if (typeof value !== 'number') continue
+      const t = totals[month]!
+      if (line.kind === 'income') t.income = (t.income ?? 0) + value
+      else t.expenses = (t.expenses ?? 0) + value
+    }
+  }
+  return totals
+}
+
+/** A CSV file that Excel opens in Hebrew (a BOM, CRLF lines). */
+export function downloadCsv(name: string, rows: (string | number | null)[][]): void {
+  const cell = (v: string | number | null) => {
+    const text = v === null ? '' : String(v)
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  const csv = '﻿' + rows.map((row) => row.map(cell).join(',')).join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// ---------- CRM ----------
+
+export const CRM_STATUSES: CrmStatus[] = ['new', 'talking', 'meeting', 'won', 'lost']
+export const CRM_OPEN: CrmStatus[] = ['new', 'talking', 'meeting']
+
+export const CRM_STATUS_LABEL: Record<CrmStatus, string> = {
+  new: 'חדש',
+  talking: 'בשיחה',
+  meeting: 'פגישה / הצעה',
+  won: 'נסגר',
+  lost: 'לא נסגר',
+}
+
+export const CRM_SOURCES: CrmSource[] = ['instagram', 'whatsapp', 'facebook', 'referral', 'website', 'other']
+
+export const CRM_SOURCE_LABEL: Record<CrmSource, string> = {
+  instagram: 'אינסטגרם',
+  whatsapp: 'וואטסאפ',
+  facebook: 'פייסבוק',
+  referral: 'המלצה',
+  website: 'אתר',
+  other: 'אחר',
+}
+
+/** Today as an Israel day ("YYYY-MM-DD"), and a day some days from it. */
+export function israelDay(offset = 0): string {
+  const date = new Date(Date.now() + offset * 86_400_000)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+}
+
+/** "2026-12-06" -> "6.12" (this year) or "6.12.25". */
+export function dayLabel(day: string): string {
+  const [year, month, d] = day.split('-').map(Number) as [number, number, number]
+  const thisYear = Number(israelDay().slice(0, 4))
+  return year === thisYear ? `${d}.${month}` : `${d}.${month}.${String(year).slice(2)}`
+}
+
+/** A link that opens WhatsApp with an Israeli number (a leading 0 becomes the 972 country code). */
+export function whatsappLink(phone: string): string | null {
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = `972${digits.slice(1)}`
+  return digits.length >= 9 ? `https://wa.me/${digits}` : null
+}

@@ -13,6 +13,7 @@ import { storageStatus } from '../../storage.ts'
 import { adiRouter } from './adi.ts'
 import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
+import { adminBusinessRouter } from './business.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
 import { customerStatusRouter } from './customerStatus.ts'
@@ -105,3 +106,4 @@ adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
 adminRouter.use(adiRouter)
 adminRouter.use(adminChatRouter)
+adminRouter.use(adminBusinessRouter)

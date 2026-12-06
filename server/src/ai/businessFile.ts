@@ -1,5 +1,7 @@
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/content.ts'
-import { businessSummary } from '../game/business.ts'
+import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
+import { crmMonths } from '../game/crm.ts'
+import { CrmLead, FinanceSheet } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, CoachMemory, Diagnosis, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
@@ -15,11 +17,17 @@ const percent = (value: number | null) => (value === null ? 'unknown' : `${Math.
 
 export async function businessFile(customer: CustomerDoc, options: { plan?: PlanDoc | null; persona?: CoachPersona; skipTaskId?: string } = {}): Promise<string> {
   const plan = options.plan !== undefined ? options.plan : customer.planId ? await Plan.findById(customer.planId) : null
-  const [diagnosis, reports, responses, memories] = await Promise.all([
+  const [diagnosis, reports, responses, memories, crm, sheet, openLeads] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
     plan ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
     CoachMemory.find({ customerId: customer._id, ...(options.persona ? { persona: options.persona } : {}) }),
+    crmMonths(customer._id),
+    FinanceSheet.findOne({ customerId: customer._id }),
+    CrmLead.aggregate<{ _id: string; n: number; value: number }>([
+      { $match: { customerId: customer._id, status: { $in: ['new', 'talking', 'meeting'] } } },
+      { $group: { _id: '$status', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
+    ]),
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -28,15 +36,32 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
   }
   if (diagnosis) parts.push(`## Opening diagnosis (${diagnosis.submittedAt!.toISOString().slice(0, 10)})\n${diagnosisAsText((diagnosis.answers ?? {}) as DiagnosisAnswers)}`)
 
-  const business = businessSummary(reports)
+  const business = businessSummary(reports, crm)
   if (business.history.length > 0) {
     const lines = business.history
       .slice(-4)
       .map(
         (h) =>
-          `- ${h.month}${h.baseline ? ' (starting point)' : ''}: revenue ${shekels(h.revenue)}, profit ${shekels(h.profit)} (${percent(h.margin)}), leads ${h.leads ?? 'unknown'}, sales calls ${h.calls ?? 'unknown'}, new customers ${h.deals ?? 'unknown'}, leads to calls ${percent(h.leadToCall)}, calls to customers ${percent(h.callToDeal)}`,
+          `- ${h.month}${h.baseline ? ' (starting point)' : ''}: revenue ${shekels(h.revenue)}, profit ${shekels(h.profit)} (${percent(h.margin)}), leads ${h.leads ?? 'unknown'}, sales calls ${h.calls ?? 'unknown'}, new customers ${h.deals ?? 'unknown'}, leads to calls ${percent(h.leadToCall)}, calls to customers ${percent(h.callToDeal)}${h.fromCrm.length ? ` (${h.fromCrm.join(', ')} counted by their CRM)` : ''}`,
       )
     parts.push(`## Business numbers by month\n${lines.join('\n')}`)
+  }
+
+  // Their finance table: where the money goes, line by line, in the last three months.
+  if (sheet && sheet.lines.length > 0) {
+    const months = [monthBefore(monthBefore(currentMonth())), monthBefore(currentMonth()), currentMonth()]
+    const lines = sheet.lines.flatMap((line) => {
+      const values = months.map((m) => line.values?.get(m)).map((v) => (typeof v === 'number' ? shekels(v) : '-'))
+      return values.every((v) => v === '-') ? [] : [`- ${line.kind === 'income' ? 'Income' : 'Expense'}: ${line.name || 'no name'}: ${values.join(' | ')}`]
+    })
+    if (lines.length) parts.push(`## Finance table (${months.join(' | ')})\n${lines.slice(0, 20).join('\n')}`)
+  }
+
+  // Their CRM: the open deals right now (never names or phones).
+  if (openLeads.length > 0) {
+    const label: Record<string, string> = { new: 'new', talking: 'in conversation', meeting: 'meeting or offer' }
+    const open = openLeads.map((o) => `${o.n} ${label[o._id] ?? o._id}${o.value > 0 ? ` (${shekels(o.value)})` : ''}`)
+    parts.push(`## Open leads in their CRM\n${open.join(', ')}`)
   }
 
   if (plan) {

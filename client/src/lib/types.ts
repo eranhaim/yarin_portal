@@ -361,7 +361,16 @@ export type BusinessNumbers = {
   leadToCall: number | null
   callToDeal: number | null
   averageDeal: number | null
+  /** The numbers that the finance table writes ('revenue', 'expenses'); the monthly form shows them read-only. */
+  sheet: ('revenue' | 'expenses')[]
+  /** The funnel numbers that come from the CRM, because the customer left them empty in the monthly form. */
+  fromCrm: ('leads' | 'calls' | 'deals')[]
+  /** What the CRM counted in this month, when it was in use. */
+  crm: CrmMonth | null
 }
+
+/** The CRM's numbers of one month: new leads, meetings and offers, closed deals and their value. */
+export type CrmMonth = { leads: number; calls: number; deals: number; value: number }
 
 export type BusinessSummary = {
   latest: BusinessNumbers | null
@@ -373,6 +382,8 @@ export type BusinessSummary = {
   /** The month that waits for a report. */
   due: string | null
   insights: { tone: 'good' | 'warn' | 'info'; text: string }[]
+  /** The CRM's last months, also the months without a report. */
+  crm: Record<string, CrmMonth>
 }
 
 /** Both metrics, side by side and never mixed. The points belong to learning only. */
@@ -896,3 +907,47 @@ export type ChatEvent =
   | { type: 'message'; roomId: string; message: ChatMessage }
   | { type: 'delete'; roomId: string; id: string }
   | { type: 'rooms' }
+
+// ---------- The customer's business tools: the finance table and the CRM ----------
+
+export type FinanceKind = 'income' | 'expense'
+export type FinanceLine = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
+export type FinanceSheet = { from: string; rev: number; saved: boolean; lines: FinanceLine[] }
+export type FinanceResponse = { sheet: FinanceSheet; months: string[]; current: string; earliest: string; game?: GameSummary }
+
+export type CrmSource = 'instagram' | 'whatsapp' | 'facebook' | 'referral' | 'website' | 'other'
+export type CrmStatus = 'new' | 'talking' | 'meeting' | 'won' | 'lost'
+export type CrmLead = {
+  id: string
+  name: string
+  phone: string
+  source: CrmSource
+  want: string
+  value: number | null
+  status: CrmStatus
+  followUpOn: string | null
+  notes: string
+  receivedOn: string
+  meetingOn: string | null
+  wonOn: string | null
+  lostOn: string | null
+  rank: number
+  /** Came from an outside tool (ManyChat). */
+  fromOutside: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** What the admins see of a customer's business tools (no lead names or phones). */
+export type AdminBusinessTools = {
+  finance: { saved: boolean; months: string[]; current: string; lines: FinanceLine[]; totals: Record<string, { income: number | null; expenses: number | null }> }
+  crm: {
+    total: number
+    byStatus: Record<CrmStatus, number>
+    openCount: number
+    openValue: number
+    wonThisMonth: { count: number; value: number }
+    followUpsDue: number
+    lastActivityAt: string | null
+  }
+}

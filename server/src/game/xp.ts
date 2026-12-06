@@ -3,6 +3,7 @@ import type { CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, Lead, RewardDelivery, WorksheetResponse, XpEvent } from '../models/Game.ts'
 import { levelState, progressSummary, type PlanDoc } from '../models/Plan.ts'
 import { businessSummary } from './business.ts'
+import { crmMonths } from './crm.ts'
 import { finalScoreOf } from './flow.ts'
 import {
   conditionLabel,
@@ -84,7 +85,7 @@ export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
     RewardDelivery.find({ customerId: customer._id }),
     WorksheetResponse.find({ customerId: customer._id, ...(plan ? { planId: plan._id } : {}) }, { answers: 0, 'attempts.answers': 0 }),
   ])
-  const activeDays = await XpEvent.distinct('day', { customerId: customer._id })
+  const [activeDays, crm] = await Promise.all([XpEvent.distinct('day', { customerId: customer._id }), crmMonths(customer._id)])
 
   const bySkill = new Map(events.map((e) => [e._id, e.points]))
   const skills = SKILLS.map((s) => {
@@ -93,7 +94,7 @@ export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
   })
   const xp = skills.reduce((sum, s) => sum + s.points, 0)
 
-  const business = businessSummary(reports)
+  const business = businessSummary(reports, crm)
 
   // The quality of the work: checked tasks, their scores, and how much versions improve.
   const scores = responses.flatMap((r) => {
