@@ -1,0 +1,46 @@
+import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
+
+// A log of actions that the other records do not keep (PDF task 68): team alerts (sent, or only written here in
+// rehearsal) and the "view as the customer" sessions of the admins (task 31). Adi's messages and the WhatsApp queue
+// keep their own records; the automation log reads them too.
+
+export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer'] as const
+export type ActionKind = (typeof ACTION_KINDS)[number]
+export const ACTION_RESULTS = ['done', 'queued', 'rehearsal', 'skipped', 'failed'] as const
+export type ActionResult = (typeof ACTION_RESULTS)[number]
+
+const actionLogSchema = new Schema(
+  {
+    at: { type: Date, default: () => new Date() },
+    kind: { type: String, enum: ACTION_KINDS, required: true },
+    /** Who did it: an admin's name, or "המערכת". */
+    actor: { type: String, default: '', maxlength: 120 },
+    actorId: { type: String, default: '', maxlength: 60 },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', default: null },
+    /** Who it was for, as the admins see it (a name; never a phone number). */
+    to: { type: String, default: '', maxlength: 120 },
+    text: { type: String, default: '', maxlength: 2000 },
+    result: { type: String, enum: ACTION_RESULTS, required: true },
+    detail: { type: String, default: '', maxlength: 300 },
+  },
+  { timestamps: false },
+)
+actionLogSchema.index({ customerId: 1, at: -1 })
+// A year of history is enough (the same index sorts the log by time).
+actionLogSchema.index({ at: 1 }, { expireAfterSeconds: 365 * 86_400 })
+
+export type ActionLogDoc = HydratedDocument<InferSchemaType<typeof actionLogSchema>>
+export const ActionLog = model('ActionLog', actionLogSchema)
+
+export async function logAction(entry: {
+  kind: ActionKind
+  actor: string
+  actorId?: string
+  customerId?: Types.ObjectId | string | null
+  to?: string
+  text?: string
+  result: ActionResult
+  detail?: string
+}): Promise<void> {
+  await ActionLog.create({ ...entry, text: (entry.text ?? '').slice(0, 2000), detail: (entry.detail ?? '').slice(0, 300) }).catch(() => undefined)
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
@@ -16,7 +16,9 @@ export function FollowPage() {
   const { works: counts, refresh } = useInbox()
   const [filter, setFilter] = useState<'waiting' | 'all'>('waiting')
   const [items, setItems] = useState<FollowTaskItem[] | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  // "?task=<id>" opens one hand-in at once (a link from the control center).
+  const [openId, setOpenId] = useState<string | null>(() => params.get('task'))
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -35,6 +37,7 @@ export function FollowPage() {
 
   const close = () => {
     setOpenId(null)
+    if (params.has('task')) setParams({}, { replace: true })
     void load()
     void refresh()
   }

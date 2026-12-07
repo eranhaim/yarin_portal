@@ -285,7 +285,17 @@ export type DiagnosisView = { questions: DiagnosisQuestion[]; answers: Diagnosis
 
 export type AdminIdentity = { id: string; name: string; email: string | null; owner: boolean }
 
-export type AdminAccount = { id: string; name: string; email: string; createdAt: string; lastLoginAt: string | null }
+export type AdminAccount = {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+  lastLoginAt: string | null
+  /** Who this account is in the team (the control center moves alerts to "oren"). */
+  team: '' | 'yarin' | 'oren'
+  /** A WhatsApp number for team alerts, or empty. */
+  phone: string
+}
 
 export type AdminStatus = {
   db: string
