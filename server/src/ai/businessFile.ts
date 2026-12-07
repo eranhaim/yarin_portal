@@ -1,9 +1,9 @@
 import { checkBefore } from '../game/compare.ts'
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/content.ts'
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
-import { crmMonths } from '../game/crm.ts'
+import { crmMonths, israelDay } from '../game/crm.ts'
 import { goalFor } from '../game/finance.ts'
-import { CrmLead, FinanceSheet } from '../models/Business.ts'
+import { CRM_OPEN_STATUSES, CrmLead, FinanceSheet } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { FollowTask, sortFollowTasks } from '../models/FollowTask.ts'
@@ -35,7 +35,8 @@ export async function businessFile(
   const { ai } = await privacySettings()
   // The coaches (PDF task 20) also see the personal tasks from Yarin and Oran, in their order, and their last feedback.
   const forCoach = Boolean(options.persona) && ai.works
-  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history, follow] = await Promise.all([
+  const weekAgo = israelDay(new Date(Date.now() - 7 * 86_400_000))
+  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history, follow, week] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
     plan && ai.works ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
@@ -44,12 +45,14 @@ export async function businessFile(
     ai.finance ? FinanceSheet.findOne({ customerId: customer._id }) : null,
     ai.crm
       ? CrmLead.aggregate<{ _id: string; n: number; value: number }>([
-          { $match: { customerId: customer._id, status: { $in: ['new', 'talking', 'meeting'] } } },
+          { $match: { customerId: customer._id, status: { $in: CRM_OPEN_STATUSES } } },
           { $group: { _id: '$status', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
         ])
       : [],
     ai.history ? HistoryItem.find({ customerId: customer._id, aiUse: true }).sort({ at: -1, createdAt: -1 }).limit(16) : [],
     forCoach ? FollowTask.find({ customerId: customer._id }).sort({ updatedAt: -1 }).limit(30) : [],
+    // The work of the last 7 days in the CRM (Yarin: Adi compares the contacts and follow-ups with the tasks).
+    ai.crm ? crmWeek(customer, weekAgo) : null,
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -94,9 +97,14 @@ export async function businessFile(
 
   // Their CRM: the open deals right now (never names or phones).
   if (openLeads.length > 0) {
-    const label: Record<string, string> = { new: 'new', talking: 'in conversation', meeting: 'meeting or offer' }
+    const label: Record<string, string> = { new: 'new', talking: 'in the DM conversation', fit: 'a fit, call not booked yet', meeting: 'sales call booked', followup: 'follow-up after the price' }
     const open = openLeads.map((o) => `${o.n} ${label[o._id] ?? o._id}${o.value > 0 ? ` (${shekels(o.value)})` : ''}`)
     parts.push(`## Open leads in their CRM\n${open.join(', ')}`)
+  }
+  if (week && (week.leads > 0 || week.contacts > 0 || week.due > 0)) {
+    parts.push(
+      `## Their CRM work in the last 7 days\nNew leads: ${week.leads}. Contacts logged: ${week.contacts} (follow-ups: ${week.followups}, calls: ${week.calls}, meetings: ${week.meetings}, messages: ${week.messages}). Follow-ups due today or late: ${week.due}. Open leads by heat: ${week.heat}. Leads who asked not to be contacted are not counted, and nobody writes to them.`,
+    )
   }
 
   // The history from before the portal, newest first: what Yarin and Oran already said and decided with them.
@@ -181,4 +189,35 @@ export async function businessFile(
   }
 
   return parts.join('\n\n').slice(0, MAX)
+}
+
+/** The CRM work of the last 7 days, in numbers only: no names and no phone numbers. */
+async function crmWeek(customer: CustomerDoc, from: string) {
+  const today = israelDay()
+  const [leads, log, due, heat] = await Promise.all([
+    CrmLead.countDocuments({ customerId: customer._id, receivedOn: { $gte: from } }),
+    CrmLead.aggregate<{ _id: string; n: number }>([
+      { $match: { customerId: customer._id, 'log.on': { $gte: from } } },
+      { $unwind: '$log' },
+      { $match: { 'log.on': { $gte: from } } },
+      { $group: { _id: '$log.kind', n: { $sum: 1 } } },
+    ]),
+    CrmLead.countDocuments({ customerId: customer._id, followUpOn: { $ne: null, $lte: today }, optOut: { $ne: true }, status: { $in: CRM_OPEN_STATUSES } }),
+    CrmLead.aggregate<{ _id: number | null; n: number }>([
+      { $match: { customerId: customer._id, status: { $in: CRM_OPEN_STATUSES }, optOut: { $ne: true } } },
+      { $group: { _id: '$heat', n: { $sum: 1 } } },
+    ]),
+  ])
+  const kind = (k: string) => log.find((l) => l._id === k)?.n ?? 0
+  const HEAT: Record<string, string> = { 1: 'contacted us', 2: 'answered a call to action', 3: 'warm after an interaction', 4: 'cold', null: 'heat not set' }
+  return {
+    leads,
+    contacts: log.reduce((sum, l) => sum + l.n, 0),
+    followups: kind('followup'),
+    calls: kind('call'),
+    meetings: kind('meeting'),
+    messages: kind('message'),
+    due,
+    heat: heat.length ? heat.sort((a, b) => (a._id ?? 9) - (b._id ?? 9)).map((h) => `${h.n} ${HEAT[String(h._id)]}`).join(', ') : 'none',
+  }
 }

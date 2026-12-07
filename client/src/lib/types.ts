@@ -1398,8 +1398,10 @@ export type FinanceResponse = {
   game?: GameSummary
 }
 
-export type CrmSource = 'instagram' | 'whatsapp' | 'facebook' | 'referral' | 'website' | 'other'
-export type CrmStatus = 'new' | 'talking' | 'meeting' | 'won' | 'lost'
+export type CrmSource = 'instagram' | 'whatsapp' | 'facebook' | 'referral' | 'website' | 'paid' | 'other'
+export type CrmStatus = 'new' | 'talking' | 'fit' | 'meeting' | 'followup' | 'won' | 'lost' | 'unfit'
+/** 1 = they contacted us, 2 = answered a call to action, 3 = warm after an interaction, 4 = cold. */
+export type CrmHeat = 1 | 2 | 3 | 4
 export type CrmLead = {
   id: string
   name: string
@@ -1408,6 +1410,11 @@ export type CrmLead = {
   want: string
   value: number | null
   status: CrmStatus
+  heat: CrmHeat | null
+  /** Why the lead is stuck, if it is. */
+  stuck: string
+  /** Asked not to get more messages. */
+  optOut: boolean
   followUpOn: string | null
   notes: string
   receivedOn: string
@@ -1430,7 +1437,7 @@ export type CrmLead = {
 }
 
 export type CrmLostReason = 'price' | 'timing' | 'no-answer' | 'not-fit' | 'competitor' | 'other'
-export type CrmLogKind = 'call' | 'meeting' | 'message'
+export type CrmLogKind = 'call' | 'meeting' | 'message' | 'followup'
 export type CrmLogEntry = { id: string; kind: CrmLogKind; on: string; note: string }
 export type CrmPayment = { id: string; on: string; amount: number }
 

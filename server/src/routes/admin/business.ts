@@ -3,7 +3,7 @@ import { isValidObjectId, Types } from 'mongoose'
 import { currentMonth, monthBefore } from '../../game/business.ts'
 import { crmMonths, israelDay } from '../../game/crm.ts'
 import { goalFor, monthsFrom, sheetOf, sheetTotals } from '../../game/finance.ts'
-import { CRM_LOST_REASONS, CRM_STATUSES, CrmLead } from '../../models/Business.ts'
+import { CRM_LOST_REASONS, CRM_OPEN_STATUSES, CRM_STATUSES, CrmLead } from '../../models/Business.ts'
 import { CONTENT_STAGES, ContentHook, ContentItem } from '../../models/Content.ts'
 import { Customer } from '../../models/Customer.ts'
 
@@ -21,7 +21,7 @@ const talked = {
   $cond: [
     {
       $or: [
-        { $in: ['$status', ['talking', 'meeting', 'won']] },
+        { $in: ['$status', ['talking', 'fit', 'meeting', 'followup', 'won']] },
         { $eq: [{ $type: '$meetingOn' }, 'string'] },
         { $gt: [{ $size: { $filter: { input: { $ifNull: ['$log', []] }, cond: { $in: ['$$this.kind', ['call', 'meeting']] } } } }, 0] },
       ],
@@ -51,7 +51,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
       { $group: { _id: null, n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
     ]),
     // The same rule as the customer's "to call today" list: every lead with a follow-up day that has come.
-    CrmLead.countDocuments({ customerId, followUpOn: { $ne: null, $lte: today } }),
+    CrmLead.countDocuments({ customerId, followUpOn: { $ne: null, $lte: today }, optOut: { $ne: true } }),
     CrmLead.findOne({ customerId }, { updatedAt: 1 }).sort({ updatedAt: -1 }),
     CrmLead.aggregate<{ leads: number; talked: number; meeting: number; won: number; collected: number }>([
       { $match: { customerId } },
@@ -72,7 +72,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
   ])
 
   const counts = Object.fromEntries(CRM_STATUSES.map((s) => [s, byStatus.find((b) => b._id === s)?.n ?? 0]))
-  const open = byStatus.filter((b) => ['new', 'talking', 'meeting'].includes(b._id))
+  const open = byStatus.filter((b) => (CRM_OPEN_STATUSES as string[]).includes(b._id))
   const totals = sheetTotals(sheet.lines)
   const shown: string[] = []
   for (let m = month; shown.length < CRM_MONTHS; m = monthBefore(m)) shown.unshift(m)

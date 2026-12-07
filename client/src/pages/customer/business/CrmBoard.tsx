@@ -3,7 +3,7 @@ import { Icon } from '../../../components/Icon'
 import { CRM_SOURCE_LABEL, CRM_STATUS_LABEL, CRM_STATUSES } from '../../../lib/business'
 import { formatShekels } from '../../../lib/game'
 import type { CrmLead, CrmStatus } from '../../../lib/types'
-import { FollowUp, StageSelect, StatusTag } from './CrmParts'
+import { FollowUp, HeatTag, StageSelect, StatusTag } from './CrmParts'
 
 // The board: a column for every stage. On a computer you drag a card to another column;
 // on a phone every card has a menu of the stages. Opening a card (click or Enter) shows all its details.
@@ -81,7 +81,9 @@ export function CrmBoard({ leads, today, onOpen, onMove }: Props) {
                       {lead.value !== null && <span className="crm-card__value">{formatShekels(lead.value)}</span>}
                     </span>
                     {lead.want && <span className="crm-card__want">{lead.want}</span>}
+                    {lead.stuck && <span className="crm-card__stuck">תקוע: {lead.stuck}</span>}
                     <span className="crm-card__meta">
+                      {lead.heat && <HeatTag heat={lead.heat} />}
                       <span>{CRM_SOURCE_LABEL[lead.source]}</span>
                       {lead.followUpOn && <FollowUp day={lead.followUpOn} today={today} />}
                     </span>

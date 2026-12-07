@@ -3,10 +3,13 @@ import { Icon } from '../../../components/Icon'
 import { Modal } from '../../../components/Modal'
 import { ApiError, errorMessage } from '../../../lib/api'
 import {
+  CRM_HEAT_LABEL,
+  CRM_HEATS,
   CRM_LOST_REASON_LABEL,
   CRM_LOST_REASONS,
   CRM_SOURCE_LABEL,
   CRM_SOURCES,
+  CRM_STATUS_HINT,
   CRM_STATUS_ICON,
   CRM_STATUS_LABEL,
   CRM_STATUSES,
@@ -15,7 +18,7 @@ import {
   israelDay,
   parseAmount,
 } from '../../../lib/business'
-import type { CrmLead, CrmLostReason, CrmSource, CrmStatus } from '../../../lib/types'
+import type { CrmHeat, CrmLead, CrmLostReason, CrmSource, CrmStatus } from '../../../lib/types'
 import { CrmLog, CrmPayments, type SendActivity } from './CrmActivity'
 
 // The full card of a lead: every field, the log of calls and meetings, the money that came in, the days of its steps,
@@ -32,6 +35,9 @@ export type LeadFields = {
   notes: string
   receivedOn: string
   lostReason: CrmLostReason | null
+  heat: CrmHeat | null
+  stuck: string
+  optOut: boolean
 }
 
 type Draft = Omit<LeadFields, 'value' | 'followUpOn' | 'lostReason'> & { value: string; followUpOn: string; lostReason: CrmLostReason | '' }
@@ -43,6 +49,8 @@ type Props = {
   onClose: () => void
   /** Sends the fields (only the changed ones for a lead that exists). Throws an ApiError when the server says no. */
   onSave: (fields: Partial<LeadFields>) => Promise<void>
+  /** Opens another lead (the card that already has this phone number). */
+  onOpenOther: (id: string) => void
   onDelete: () => Promise<void>
   /** Saves an entry of the log or a payment at once (a lead that exists). */
   send: SendActivity
@@ -59,6 +67,9 @@ const draftOf = (lead: CrmLead | null, today: string): Draft => ({
   notes: lead?.notes ?? '',
   receivedOn: lead?.receivedOn ?? today,
   lostReason: lead?.lostReason ?? '',
+  heat: lead?.heat ?? null,
+  stuck: lead?.stuck ?? '',
+  optOut: lead?.optOut ?? false,
 })
 
 const QUICK_DAYS: { label: string; days: number }[] = [
@@ -67,7 +78,7 @@ const QUICK_DAYS: { label: string; days: number }[] = [
   { label: 'בשבוע הבא', days: 7 },
 ]
 
-export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Props) {
+export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete, send }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(lead, today))
   const [seen, setSeen] = useState(lead?.status)
   if (lead && lead.status !== seen) {
@@ -77,6 +88,7 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
   }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
+  const [duplicate, setDuplicate] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -108,6 +120,9 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
       notes: draft.notes.trim(),
       receivedOn: draft.receivedOn,
       lostReason: draft.status === 'lost' ? draft.lostReason || null : null,
+      heat: draft.heat,
+      stuck: draft.stuck.trim(),
+      optOut: draft.optOut,
     }
     // A lead that exists sends only what changed.
     const changes = lead
@@ -119,10 +134,12 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
     }
     setBusy(true)
     setError(null)
+    setDuplicate(null)
     try {
       await onSave(changes)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setErrors(err.fields)
+      if (err instanceof ApiError && err.status === 409 && err.duplicateId) setDuplicate(err.duplicateId)
       setError(errorMessage(err))
       setBusy(false)
     }
@@ -146,9 +163,9 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
   const steps = lead
     ? [
         { label: 'הגיעה', day: lead.receivedOn },
-        { label: 'פגישה / הצעה', day: lead.meetingOn },
+        { label: 'נקבעה שיחה', day: lead.meetingOn },
         { label: 'נסגרה', day: lead.wonOn },
-        { label: 'לא נסגרה', day: lead.lostOn },
+        { label: lead.status === 'unfit' ? 'לא מתאים' : 'לא נסגרה', day: lead.lostOn },
       ].filter((s): s is { label: string; day: string } => Boolean(s.day))
     : []
 
@@ -189,6 +206,11 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
           <p className="alert alert--error" role="alert">
             <Icon name="alert" size={18} />
             {error}
+            {duplicate && (
+              <button type="button" className="btn btn--sm btn--ghost-light crm-dialog__dup" onClick={() => onOpenOther(duplicate)}>
+                פתיחת הכרטיס הקיים
+              </button>
+            )}
           </p>
         )}
         {confirmDelete && (
@@ -242,19 +264,42 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
             />
             {fieldError('value')}
           </label>
+
+          <label className="field">
+            <span className="field__label">
+              רמת חום <small>(איך הפנייה התחילה)</small>
+            </span>
+            <select className="select" value={draft.heat ?? ''} onChange={(e) => set('heat', e.target.value ? (Number(e.target.value) as CrmHeat) : null)}>
+              <option value="">לא סומן</option>
+              {CRM_HEATS.map((h) => (
+                <option key={h} value={h}>
+                  {h} · {CRM_HEAT_LABEL[h]}
+                </option>
+              ))}
+            </select>
+            <span className="field__hint">1 הכי חם. החום נשאר גם כשהשלב משתנה.</span>
+          </label>
+          <label className="field">
+            <span className="field__label">
+              סיבת תקיעה <small>(אם יש)</small>
+            </span>
+            <input className="input" value={draft.stuck} maxLength={200} onChange={(e) => set('stuck', e.target.value)} placeholder="למשל: מחכה לאישור מבן הזוג" />
+            {fieldError('stuck')}
+          </label>
         </div>
 
         <fieldset className="crm-dialog__stages">
           <legend className="field__label">שלב</legend>
           <div className="crm-dialog__stage-row">
             {CRM_STATUSES.map((s) => (
-              <label key={s} className={`crm-stage-pick crm-stage-pick--${s}${draft.status === s ? ' is-on' : ''}`}>
+              <label key={s} className={`crm-stage-pick crm-stage-pick--${s}${draft.status === s ? ' is-on' : ''}`} title={CRM_STATUS_HINT[s]}>
                 <input type="radio" name="crm-status" value={s} checked={draft.status === s} onChange={() => set('status', s)} />
                 <Icon name={CRM_STATUS_ICON[s]} size={15} />
                 {CRM_STATUS_LABEL[s]}
               </label>
             ))}
           </div>
+          <p className="field__hint crm-dialog__stage-hint">{CRM_STATUS_HINT[draft.status]}</p>
         </fieldset>
 
         {draft.status === 'lost' && (
@@ -291,6 +336,11 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Prop
               )}
             </div>
             {fieldError('followUpOn')}
+            <label className="crm-dialog__optout">
+              <input type="checkbox" checked={draft.optOut} onChange={(e) => set('optOut', e.target.checked)} />
+              ביקש/ה לא לקבל הודעות
+            </label>
+            {draft.optOut && <span className="field__hint">הפנייה לא תופיע ברשימת הפולואפים, ואין כפתור וואטסאפ.</span>}
           </div>
           <label className="field">
             <span className="field__label">מתי הפנייה הגיעה</span>

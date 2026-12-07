@@ -55,7 +55,7 @@ export function CrmLog({ lead, today, send }: { lead: CrmLead; today: string; se
   }
 
   const shown = all ? lead.log : lead.log.slice(0, LOG_SHOWN)
-  const moves = lead.status === 'new' || lead.status === 'talking'
+  const moves = lead.status === 'new' || lead.status === 'talking' || lead.status === 'fit'
 
   return (
     <section className="crm-act" aria-labelledby="crm-log-title">
@@ -87,7 +87,7 @@ export function CrmLog({ lead, today, send }: { lead: CrmLead; today: string; se
           {error}
         </p>
       )}
-      {moves && <p className="crm-act__hint">שיחה מעבירה פנייה חדשה לשלב "בשיחה", ופגישה מעבירה אותה לשלב "פגישה / הצעה".</p>}
+      {moves && <p className="crm-act__hint">שיחה מעבירה פנייה חדשה לשלב "בשיחה", ופגישה מעבירה אותה לשלב "נקבעה שיחה". פולואפ נשמר בהיסטוריה בלי לשנות שלב.</p>}
 
       {lead.log.length > 0 && (
         <ul className="crm-act__list">

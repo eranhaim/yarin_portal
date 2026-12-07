@@ -1,11 +1,14 @@
 export class ApiError extends Error {
   status: number
   fields: Record<string, string>
+  /** The id of the record that already has this value (a 409 for a duplicate, e.g. a lead with the same phone). */
+  duplicateId: string | null
 
-  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+  constructor(status: number, message: string, fields: Record<string, string> = {}, duplicateId: string | null = null) {
     super(message)
     this.status = status
     this.fields = fields
+    this.duplicateId = duplicateId
   }
 }
 
@@ -61,12 +64,12 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
     throw new ApiError(0, 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.')
   }
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string> }
+  const data = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string>; duplicateId?: string }
   if (!res.ok) {
     if (res.status === 401 && path.startsWith('/admin/') && !['/admin/login', '/admin/me'].includes(path)) {
       window.dispatchEvent(new Event(ADMIN_UNAUTHORIZED))
     }
-    throw new ApiError(res.status, data.error ?? `הבקשה נכשלה (${res.status})`, data.fields ?? {})
+    throw new ApiError(res.status, data.error ?? `הבקשה נכשלה (${res.status})`, data.fields ?? {}, data.duplicateId ?? null)
   }
   return data as T
 }

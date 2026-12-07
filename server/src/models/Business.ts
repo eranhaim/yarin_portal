@@ -66,17 +66,30 @@ export const FinanceSheet = model('FinanceSheet', financeSheetSchema)
 
 // ---------- The CRM ----------
 
-export const CRM_SOURCES = ['instagram', 'whatsapp', 'facebook', 'referral', 'website', 'other'] as const
+/** Where the lead came from. 'paid' is a sponsored campaign (Yarin's lead sheet: "ממומן"). */
+export const CRM_SOURCES = ['instagram', 'whatsapp', 'facebook', 'referral', 'website', 'paid', 'other'] as const
 export type CrmSource = (typeof CRM_SOURCES)[number]
-/** new → talking → meeting (a meeting or an offer, the sales call) → won / lost. */
-export const CRM_STATUSES = ['new', 'talking', 'meeting', 'won', 'lost'] as const
+/**
+ * The sales funnel of the DM method (Yarin, 7 Dec): new → talking (in the DM) → fit (the needs are clear and they fit)
+ * → meeting (a call is booked: the sales call or the offer) → followup (heard the price, waiting for an answer) →
+ * won. A lead leaves the funnel as lost (did not close) or unfit (not a fit for the service).
+ */
+export const CRM_STATUSES = ['new', 'talking', 'fit', 'meeting', 'followup', 'won', 'lost', 'unfit'] as const
 export type CrmStatus = (typeof CRM_STATUSES)[number]
+/** The stages of a lead that is still in the funnel. */
+export const CRM_OPEN_STATUSES: CrmStatus[] = ['new', 'talking', 'fit', 'meeting', 'followup']
+/**
+ * The heat of a lead, apart from its stage (Yarin's method): 1 = they contacted us on their own, 2 = they answered a
+ * call to action, 3 = a warm contact after an interaction, 4 = a cold contact.
+ */
+export const CRM_HEATS = [1, 2, 3, 4] as const
+export type CrmHeat = (typeof CRM_HEATS)[number]
 export const MAX_CRM_LEADS = 3000
 /** Why a lead did not close. */
 export const CRM_LOST_REASONS = ['price', 'timing', 'no-answer', 'not-fit', 'competitor', 'other'] as const
 export type CrmLostReason = (typeof CRM_LOST_REASONS)[number]
-/** The kinds of contact in a lead's log: a call, a meeting, a message. */
-export const CRM_LOG_KINDS = ['call', 'meeting', 'message'] as const
+/** The kinds of contact in a lead's log: a call, a meeting, a message, a follow-up. */
+export const CRM_LOG_KINDS = ['call', 'meeting', 'message', 'followup'] as const
 export type CrmLogKind = (typeof CRM_LOG_KINDS)[number]
 export const MAX_CRM_LOG = 200
 export const MAX_CRM_PAYMENTS = 60
@@ -104,6 +117,12 @@ const crmLeadSchema = new Schema(
     /** The deal value in ₪, when known. */
     value: { type: Number, min: 0, max: 100_000_000, default: null },
     status: { type: String, enum: CRM_STATUSES, default: 'new' },
+    /** 1 (they contacted us) to 4 (cold). Null: not set. */
+    heat: { type: Number, min: 1, max: 4, default: null },
+    /** Why the lead is stuck, if it is ("סיבת תקיעה"). */
+    stuck: { type: String, trim: true, maxlength: 200, default: '' },
+    /** The person asked not to get more messages. The lead leaves the follow-up lists, and nobody writes to them. */
+    optOut: { type: Boolean, default: false },
     /** The next follow-up, as an Israel day ("YYYY-MM-DD"). */
     followUpOn: { type: String, match: DAY, default: null },
     notes: { type: String, trim: true, maxlength: 2000, default: '' },
@@ -150,6 +169,9 @@ export function toCrmLeadView(lead: CrmLeadDoc) {
     want: lead.want,
     value: lead.value ?? null,
     status: lead.status as CrmStatus,
+    heat: (lead.heat ?? null) as CrmHeat | null,
+    stuck: lead.stuck ?? '',
+    optOut: Boolean(lead.optOut),
     followUpOn: lead.followUpOn ?? null,
     notes: lead.notes,
     receivedOn: lead.receivedOn,

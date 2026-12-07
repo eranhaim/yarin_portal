@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
-import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_SOURCE_LABEL, CRM_SOURCES, daysBetween, monthBefore } from '../../../lib/business'
+import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_OPEN, CRM_SOURCE_LABEL, CRM_SOURCES, daysBetween, monthBefore } from '../../../lib/business'
 import { formatShekels, monthLabel, percent } from '../../../lib/game'
 import type { CrmLead, CrmLostReason, CrmSource } from '../../../lib/types'
 
@@ -24,7 +24,7 @@ const MONTHS_SHOWN = 6
  * meeting or an offer, or has a call or a meeting in its log. The admin summary on the server uses the same rule.
  */
 const talkedTo = (l: CrmLead) =>
-  l.status === 'talking' || l.status === 'meeting' || l.status === 'won' || l.meetingOn !== null || l.log.some((e) => e.kind !== 'message')
+  ['talking', 'fit', 'meeting', 'followup', 'won'].includes(l.status) || l.meetingOn !== null || l.log.some((e) => e.kind === 'call' || e.kind === 'meeting')
 
 const rate = (part: number, of: number) => (of > 0 ? part / of : null)
 
@@ -82,7 +82,7 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
     const priced = won.filter((l) => l.value !== null)
     return {
       cohort: cohort.length,
-      open: cohort.filter((l) => l.status === 'new' || l.status === 'talking' || l.status === 'meeting').length,
+      open: cohort.filter((l) => CRM_OPEN.includes(l.status)).length,
       steps,
       sources,
       lost: lost.length,

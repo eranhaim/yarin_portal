@@ -4,8 +4,10 @@ import { z } from 'zod'
 import { israelDay, stepDays } from '../../game/crm.ts'
 import { parseBody } from '../../http.ts'
 import {
+  CRM_HEATS,
   CRM_LOG_KINDS,
   CRM_LOST_REASONS,
+  CRM_OPEN_STATUSES,
   CRM_SOURCES,
   CRM_STATUSES,
   CrmLead,
@@ -37,6 +39,13 @@ const fields = {
   want: z.string().trim().max(300, 'עד 300 תווים'),
   value: z.number().min(0, 'הסכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, 'יותר מ־5 מיליון ₪? בדקו שאין אפס מיותר').nullable(),
   status: z.enum(CRM_STATUSES),
+  heat: z
+    .number()
+    .int()
+    .refine((n) => (CRM_HEATS as readonly number[]).includes(n), 'רמת חום מ־1 עד 4')
+    .nullable(),
+  stuck: z.string().trim().max(200, 'עד 200 תווים'),
+  optOut: z.boolean(),
   followUpOn: z.string().regex(DAY, 'תאריך לא תקין').nullable(),
   notes: z.string().trim().max(2000, 'עד 2000 תווים'),
   receivedOn: z.string().regex(DAY, 'תאריך לא תקין'),
@@ -50,6 +59,9 @@ const createSchema = z.object({
   want: fields.want.default(''),
   value: fields.value.default(null),
   status: fields.status.default('new'),
+  heat: fields.heat.default(null),
+  stuck: fields.stuck.default(''),
+  optOut: fields.optOut.default(false),
   followUpOn: fields.followUpOn.default(null),
   notes: fields.notes.default(''),
   receivedOn: fields.receivedOn.optional(),
@@ -61,8 +73,30 @@ const updateSchema = z
     ...fields,
     /** A board drop: the lead goes to the top of its column. */
     toTop: z.boolean(),
+    /** The customer followed up today (the list for today): a follow-up goes into the log. */
+    followedUp: z.boolean(),
   })
   .partial()
+
+/** The last 9 digits of a phone number: a local number (with 0) and the same number with the country code are the same person. */
+function phoneKey(phone: string): string | null {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length >= 7 ? digits.slice(-9) : null
+}
+
+/**
+ * No double leads (Yarin, 7 Dec): a new contact with a phone number that is already in the CRM belongs to the card
+ * that exists. Answers 409 with the id of that card, so the page opens it.
+ */
+async function duplicateOf(customerId: Types.ObjectId, phone: string, except: string | null, res: Response): Promise<boolean> {
+  const key = phoneKey(phone)
+  if (!key) return false
+  const others = await CrmLead.find({ customerId, phone: { $ne: '' }, ...(except ? { _id: { $ne: except } } : {}) }, { name: 1, phone: 1 }).limit(MAX_CRM_LEADS)
+  const same = others.find((o) => phoneKey(o.phone) === key)
+  if (!same) return false
+  res.status(409).json({ error: `המספר הזה כבר שמור אצלכם, בכרטיס של ${same.name}. רשמו את הפנייה בכרטיס הקיים.`, duplicateId: same.id as string })
+  return true
+}
 
 // A write answers at once and says only whether the numbers of the funnel changed (`funnel: true`).
 // The full game summary is slow to build, so the page asks for it once, after the last of a few quick moves.
@@ -91,6 +125,7 @@ crmRouter.post('/crm', async (req, res) => {
     res.status(400).json({ error: `אפשר לשמור עד ${MAX_CRM_LEADS.toLocaleString('en-US')} פניות. מחקו פניות ישנות כדי להוסיף חדשות.` })
     return
   }
+  if (await duplicateOf(customer._id, body.phone, null, res)) return
   const receivedOn = body.receivedOn ?? israelDay()
   // A lead added after the fact (already in a meeting, already closed) reached its steps on the day it came in.
   const steps = stepDays({ status: 'new', receivedOn, meetingOn: null, wonOn: null, lostOn: null }, body.status, receivedOn)
@@ -99,6 +134,7 @@ crmRouter.post('/crm', async (req, res) => {
     ...steps,
     receivedOn,
     lostReason: body.status === 'lost' ? body.lostReason : null,
+    followUpOn: body.optOut ? null : body.followUpOn,
     customerId: customer._id,
     rank: await topRank(customer._id, body.status),
   })
@@ -110,10 +146,17 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   if (!body) return
   const lead = await findLead(String(req.params.id), res)
   if (!lead) return
-  const { toTop, status, ...rest } = body
+  const { toTop, status, followedUp, ...rest } = body
+  if (rest.phone !== undefined && rest.phone !== lead.phone && (await duplicateOf(lead.customerId, rest.phone, lead.id as string, res))) return
   const before = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value])
 
   lead.set(rest)
+  if (followedUp) {
+    if (lead.log.length >= MAX_CRM_LOG) lead.log.shift()
+    lead.log.push({ kind: 'followup', on: israelDay(), note: '' })
+  }
+  // Somebody who asked not to get messages leaves the follow-up list.
+  if (lead.optOut) lead.followUpOn = null
   if (status && status !== lead.status) {
     lead.set(stepDays({ status: lead.status as CrmStatus, receivedOn: lead.receivedOn, meetingOn: lead.meetingOn ?? null, wonOn: lead.wonOn ?? null, lostOn: lead.lostOn ?? null }, status, israelDay()))
     lead.status = status
@@ -139,9 +182,9 @@ const logSchema = z.object({
   note: z.string().trim().max(300, 'עד 300 תווים').default(''),
 })
 
-/** A call moves a new lead to "talking"; a meeting moves a new or talking lead to "meeting". Never backwards. */
-const STEP_OF_LOG: Record<(typeof CRM_LOG_KINDS)[number], CrmStatus | null> = { call: 'talking', meeting: 'meeting', message: null }
-const ORDER: CrmStatus[] = ['new', 'talking', 'meeting']
+/** A call moves a new lead to "talking"; a meeting moves a new, talking or fit lead to "meeting". Never backwards. */
+const STEP_OF_LOG: Record<(typeof CRM_LOG_KINDS)[number], CrmStatus | null> = { call: 'talking', meeting: 'meeting', message: null, followup: null }
+const ORDER: CrmStatus[] = CRM_OPEN_STATUSES.slice(0, 4)
 
 crmRouter.post('/crm/:id/log', async (req, res) => {
   const body = parseBody(logSchema, req, res)

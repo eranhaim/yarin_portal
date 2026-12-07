@@ -3,9 +3,12 @@
 .crm {
   --stage-new: var(--learn);
   --stage-talking: var(--gold);
+  --stage-fit: #6fd6c4;
   --stage-meeting: #b79cf5;
+  --stage-followup: #f39a6b;
   --stage-won: var(--success);
   --stage-lost: var(--text-muted);
+  --stage-unfit: #8a8f99;
 }
 
 .crm .input,
@@ -91,6 +94,27 @@
 .crm-col--lost,
 .crm-stage-pick--lost {
   --stage: var(--stage-lost);
+}
+
+.crm-tag--fit,
+.crm-stage--fit,
+.crm-col--fit,
+.crm-stage-pick--fit {
+  --stage: var(--stage-fit);
+}
+
+.crm-tag--followup,
+.crm-stage--followup,
+.crm-col--followup,
+.crm-stage-pick--followup {
+  --stage: var(--stage-followup);
+}
+
+.crm-tag--unfit,
+.crm-stage--unfit,
+.crm-col--unfit,
+.crm-stage-pick--unfit {
+  --stage: var(--stage-unfit);
 }
 
 .crm-stage {
@@ -340,7 +364,7 @@
 
 .crm-add {
   display: grid;
-  grid-template-columns: auto minmax(120px, 1.2fr) minmax(110px, 1fr) minmax(104px, 0.8fr) minmax(140px, 1.7fr) minmax(90px, 0.7fr) auto;
+  grid-template-columns: auto minmax(120px, 1.2fr) minmax(110px, 1fr) minmax(104px, 0.8fr) minmax(112px, 0.9fr) minmax(140px, 1.5fr) minmax(90px, 0.7fr) auto;
   align-items: center;
   gap: 8px;
   padding: 10px;
@@ -448,6 +472,14 @@
   padding-bottom: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* 12 views do not fit in one line: on a wide screen they wrap, so none is hidden off the edge. */
+@media (min-width: 761px) {
+  .crm-filters {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
 }
 
 .crm-filter {
@@ -731,9 +763,12 @@ th[aria-sort] .crm-sort {
 
 .crm-board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(220px, 1fr);
   gap: 10px;
   margin-top: 14px;
+  overflow-x: auto;
+  padding-bottom: 6px;
 }
 
 .crm-col {
@@ -1434,8 +1469,9 @@ th[aria-sort] .crm-sort {
     grid-column: span 2;
   }
 
+  .crm-add__heat,
   .crm-add__want {
-    grid-column: span 3;
+    grid-column: span 2;
   }
 
   .crm-add__value,
@@ -1444,9 +1480,7 @@ th[aria-sort] .crm-sort {
   }
 
   .crm-board {
-    grid-template-columns: repeat(5, minmax(210px, 1fr));
-    overflow-x: auto;
-    padding-bottom: 6px;
+    grid-auto-columns: minmax(210px, 1fr);
   }
 
   .crm-today__item {
@@ -1476,6 +1510,7 @@ th[aria-sort] .crm-sort {
 
   .crm-add__phone,
   .crm-add__source,
+  .crm-add__heat,
   .crm-add__value {
     grid-column: span 1;
   }
@@ -1483,6 +1518,10 @@ th[aria-sort] .crm-sort {
   .crm-add__want {
     grid-column: 1 / -1;
     grid-row: 4;
+  }
+
+  .crm-add__go {
+    grid-row: 5;
   }
 
   .crm-add__go {
@@ -1504,7 +1543,7 @@ th[aria-sort] .crm-sort {
   }
 
   .crm-board {
-    grid-template-columns: repeat(5, 82%);
+    grid-auto-columns: 82%;
     margin-inline: -10px;
     padding-inline: 10px;
     scroll-snap-type: x mandatory;
@@ -1615,5 +1654,265 @@ th[aria-sort] .crm-sort {
 
   .cx .modal__footer {
     padding: 12px 16px 16px;
+  }
+}
+
+/* ---------- Heat (Yarin, 7 Dec): how warm the lead came in, apart from the stage ---------- */
+
+.crm {
+  --heat-1: #ff7a59;
+  --heat-2: var(--gold);
+  --heat-3: #e9c88f;
+  --heat-4: var(--learn);
+}
+
+.crm-heat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.crm-heat--1 {
+  --heat: var(--heat-1);
+}
+
+.crm-heat--2 {
+  --heat: var(--heat-2);
+}
+
+.crm-heat--3 {
+  --heat: var(--heat-3);
+}
+
+.crm-heat--4 {
+  --heat: var(--heat-4);
+}
+
+.crm-heat--none {
+  color: var(--text-muted);
+}
+
+.crm-heat__dots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.crm-heat__dots i {
+  width: 5px;
+  height: 12px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.crm-heat__dots i.is-on {
+  background: var(--heat);
+}
+
+/* ---------- Cells of the table that change in place ---------- */
+
+.crm-cell-select,
+.crm-cell-input {
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  color-scheme: dark;
+}
+
+.crm-cell-select {
+  cursor: pointer;
+}
+
+.crm-cell-select:hover,
+.crm-cell-input:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.crm-cell-select:focus-visible,
+.crm-cell-input:focus {
+  border-color: var(--biz);
+  background: rgba(255, 255, 255, 0.05);
+  outline: none;
+}
+
+.crm-cell-input {
+  width: 100%;
+  min-width: 120px;
+  text-overflow: ellipsis;
+}
+
+.crm-cell-input::placeholder {
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.crm-heat-select--1 {
+  color: var(--heat-1);
+  font-weight: 700;
+}
+
+.crm-heat-select--2 {
+  color: var(--heat-2);
+  font-weight: 700;
+}
+
+.crm-heat-select--3 {
+  color: var(--heat-3);
+  font-weight: 700;
+}
+
+.crm-heat-select--4 {
+  color: var(--heat-4);
+  font-weight: 700;
+}
+
+.crm-heat-select option,
+.crm-cell-select option {
+  background: #161b24;
+  color: #fff;
+}
+
+.crm-table--sheet {
+  font-size: 0.88rem;
+}
+
+.crm-table--sheet th,
+.crm-table--sheet td {
+  padding: 6px 6px;
+}
+
+.crm-table--sheet .crm-table__who {
+  min-width: 130px;
+  max-width: 190px;
+}
+
+.crm-table--sheet .crm-stage select {
+  padding-inline: 26px 22px;
+}
+
+.crm-table--sheet .crm-cell-input {
+  min-width: 0;
+}
+
+.crm-table--sheet .crm-table__phone {
+  margin-top: 2px;
+  font-size: 0.84rem;
+}
+
+.crm-table__text {
+  min-width: 104px;
+  max-width: 180px;
+}
+
+/* ---------- The order of work for today ---------- */
+
+.crm-order__heats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-order__heats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.crm-order__heats b {
+  color: #fff;
+}
+
+.crm-order__next {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.crm-order__next svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--gold);
+}
+
+.crm-order__next b {
+  color: #fff;
+}
+
+.crm-due--wait {
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.crm-card__stuck {
+  display: block;
+  color: var(--warning);
+  font-size: 0.82rem;
+}
+
+.crm-optout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* ---------- The card: opt out, a duplicate phone, the hint of the stage ---------- */
+
+.crm-dialog__optout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.crm-dialog__optout input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--biz);
+}
+
+.crm-dialog__dup {
+  margin-inline-start: auto;
+}
+
+.crm-dialog__stage-hint {
+  margin: 8px 0 0;
+}
+
+.crm-add__error .crm-link {
+  margin-inline-start: 8px;
+}
+
+@media (max-width: 760px) {
+  .crm-order__next {
+    font-size: 0.92rem;
   }
 }

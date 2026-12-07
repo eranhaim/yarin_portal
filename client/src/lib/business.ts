@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine } from './types'
+import type { CrmHeat, CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine } from './types'
 
 // Helpers of the customer's business tools: the finance table and the CRM.
 
@@ -176,18 +176,34 @@ export function downloadCsv(name: string, rows: (string | number | null)[][]): v
 
 // ---------- CRM ----------
 
-export const CRM_STATUSES: CrmStatus[] = ['new', 'talking', 'meeting', 'won', 'lost']
-export const CRM_OPEN: CrmStatus[] = ['new', 'talking', 'meeting']
+/** The sales funnel of the DM method, then the two ways out (did not close, not a fit). */
+export const CRM_STATUSES: CrmStatus[] = ['new', 'talking', 'fit', 'meeting', 'followup', 'won', 'lost', 'unfit']
+export const CRM_OPEN: CrmStatus[] = ['new', 'talking', 'fit', 'meeting', 'followup']
 
 export const CRM_STATUS_LABEL: Record<CrmStatus, string> = {
-  new: 'חדש',
-  talking: 'בשיחה',
-  meeting: 'פגישה / הצעה',
-  won: 'נסגר',
+  new: 'מתעניין חדש',
+  talking: 'בשיחה ב־DM',
+  fit: 'מתאים',
+  meeting: 'נקבעה שיחה',
+  followup: 'פולואפ אחרי מחיר',
+  won: 'נסגר כלקוח',
   lost: 'לא נסגר',
+  unfit: 'לא מתאים',
 }
 
-export const CRM_SOURCES: CrmSource[] = ['instagram', 'whatsapp', 'facebook', 'referral', 'website', 'other']
+/** What each stage means, for the stage picker. */
+export const CRM_STATUS_HINT: Record<CrmStatus, string> = {
+  new: 'פנה או הגיב, ועוד לא ענינו לו',
+  talking: 'אנחנו בשיחה, מבררים צרכים',
+  fit: 'הצרכים ברורים והוא מתאים. עוד לא נקבעה שיחה',
+  meeting: 'נקבעה שיחת התאמה או מכירה',
+  followup: 'שמע מחיר ועוד לא החליט',
+  won: 'הפך ללקוח',
+  lost: 'לא נסגר הפעם',
+  unfit: 'לא מתאים לשירות',
+}
+
+export const CRM_SOURCES: CrmSource[] = ['instagram', 'whatsapp', 'facebook', 'referral', 'website', 'paid', 'other']
 
 export const CRM_SOURCE_LABEL: Record<CrmSource, string> = {
   instagram: 'אינסטגרם',
@@ -195,8 +211,29 @@ export const CRM_SOURCE_LABEL: Record<CrmSource, string> = {
   facebook: 'פייסבוק',
   referral: 'המלצה',
   website: 'אתר',
+  paid: 'ממומן',
   other: 'אחר',
 }
+
+/** The heat of a lead, apart from its stage (the order of Yarin's method). */
+export const CRM_HEATS: CrmHeat[] = [1, 2, 3, 4]
+
+export const CRM_HEAT_LABEL: Record<CrmHeat, string> = {
+  1: 'פנו אלינו מיוזמתם',
+  2: 'הגיבו לקריאה לפעולה',
+  3: 'פנייה חמה אחרי אינטראקציה',
+  4: 'פנייה קרה',
+}
+
+export const CRM_HEAT_SHORT: Record<CrmHeat, string> = {
+  1: 'פנו אלינו',
+  2: 'הגיבו לקריאה',
+  3: 'חמה',
+  4: 'קרה',
+}
+
+/** The order of work: a lead without heat comes after the warm ones and before the cold ones. */
+export const heatRank = (heat: CrmHeat | null) => (heat === null ? 3.5 : heat)
 
 /** Today as an Israel day ("YYYY-MM-DD"), and a day some days from it. */
 export function israelDay(offset = 0): string {
@@ -222,9 +259,12 @@ export function whatsappLink(phone: string): string | null {
 export const CRM_STATUS_ICON: Record<CrmStatus, IconName> = {
   new: 'inbox',
   talking: 'chat',
-  meeting: 'briefcase',
+  fit: 'target',
+  meeting: 'calendar',
+  followup: 'clock',
   won: 'check',
   lost: 'x',
+  unfit: 'eyeOff',
 }
 
 export const CRM_LOST_REASONS: CrmLostReason[] = ['price', 'timing', 'no-answer', 'not-fit', 'competitor', 'other']
@@ -239,18 +279,20 @@ export const CRM_LOST_REASON_LABEL: Record<CrmLostReason, string> = {
   other: 'סיבה אחרת',
 }
 
-export const CRM_LOG_KINDS: CrmLogKind[] = ['call', 'meeting', 'message']
+export const CRM_LOG_KINDS: CrmLogKind[] = ['call', 'meeting', 'message', 'followup']
 
 export const CRM_LOG_LABEL: Record<CrmLogKind, string> = {
   call: 'שיחה',
   meeting: 'פגישה',
   message: 'הודעה',
+  followup: 'פולואפ',
 }
 
 export const CRM_LOG_ICON: Record<CrmLogKind, IconName> = {
   call: 'phone',
   meeting: 'briefcase',
   message: 'chat',
+  followup: 'refresh',
 }
 
 /** Whole days from one "YYYY-MM-DD" to another (negative when `to` is earlier). */
@@ -263,7 +305,10 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /** A follow-up day that has come (today or earlier). */
-export const isDue = (lead: CrmLead, today: string) => lead.followUpOn !== null && lead.followUpOn <= today
+export const isDue = (lead: CrmLead, today: string) => !lead.optOut && lead.followUpOn !== null && lead.followUpOn <= today
+
+/** A new lead that nobody answered yet, with no later day set (Yarin: "פניות שמחכות למענה"). */
+export const isWaiting = (lead: CrmLead, today: string) => lead.status === 'new' && !lead.optOut && !(lead.followUpOn !== null && lead.followUpOn > today)
 
 /** Does the lead match the search text? Name, phone (digits only), what they want and the notes. */
 export function matchesSearch(lead: CrmLead, query: string): boolean {
@@ -271,5 +316,5 @@ export function matchesSearch(lead: CrmLead, query: string): boolean {
   if (!q) return true
   const digits = q.replace(/\D/g, '')
   if (digits.length >= 3 && lead.phone.replace(/\D/g, '').includes(digits)) return true
-  return [lead.name, lead.want, lead.notes].some((text) => text.toLowerCase().includes(q))
+  return [lead.name, lead.want, lead.notes, lead.stuck].some((text) => text.toLowerCase().includes(q))
 }

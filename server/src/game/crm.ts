@@ -17,12 +17,16 @@ export function stepDays(lead: Steps, status: CrmStatus, day: string): Omit<Step
   switch (status) {
     case 'new':
     case 'talking':
+    case 'fit':
       return { meetingOn: null, wonOn: null, lostOn: null }
+    // A follow-up after the price comes after the call: the call counts too.
     case 'meeting':
+    case 'followup':
       return { meetingOn: meetingOn ?? day, wonOn: null, lostOn: null }
     case 'won':
       return { meetingOn: meetingOn ?? day, wonOn: lead.wonOn ?? day, lostOn: null }
     case 'lost':
+    case 'unfit':
       return { meetingOn, wonOn: null, lostOn: lead.lostOn ?? day }
   }
 }
