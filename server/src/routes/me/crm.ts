@@ -14,7 +14,9 @@ import {
   MAX_CRM_LEADS,
   MAX_CRM_LOG,
   MAX_CRM_PAYMENTS,
+  FinanceSheet,
   MAX_MONTH_MONEY,
+  SalesPlan,
   toCrmLeadView,
   type CrmLeadDoc,
   type CrmStatus,
@@ -112,9 +114,55 @@ async function topRank(customerId: Types.ObjectId, status: CrmStatus): Promise<n
   return (first?.rank ?? 0) - 1
 }
 
+type PlanDoc = { income: number; deal: number; closeRate: number; callRate: number; weeks: number; updatedAt?: Date }
+const planView = (p: PlanDoc | null) =>
+  p ? { income: p.income, deal: p.deal, closeRate: p.closeRate, callRate: p.callRate, weeks: p.weeks, savedAt: p.updatedAt ?? null } : null
+
+/** The income goal of the money page for a month: the newest one set in it or before it (zero means none). */
+function financeGoal(goals: Map<string, number> | undefined, month: string): number | null {
+  let key = ''
+  for (const m of goals?.keys() ?? []) if (m <= month && m > key) key = m
+  const goal = key ? goals!.get(key) : undefined
+  return typeof goal === 'number' && goal > 0 ? goal : null
+}
+
 crmRouter.get('/crm', async (_req, res) => {
-  const leads = await CrmLead.find({ customerId: customerOf(res)._id }).sort({ rank: 1, createdAt: -1 }).limit(MAX_CRM_LEADS)
-  res.json({ leads: leads.map(toCrmLeadView), today: israelDay(), max: MAX_CRM_LEADS })
+  const customerId = customerOf(res)._id
+  const today = israelDay()
+  const [leads, plan, sheet] = await Promise.all([
+    CrmLead.find({ customerId }).sort({ rank: 1, createdAt: -1 }).limit(MAX_CRM_LEADS),
+    SalesPlan.findOne({ customerId }).lean(),
+    FinanceSheet.findOne({ customerId }, { goals: 1 }),
+  ])
+  res.json({ leads: leads.map(toCrmLeadView), today, max: MAX_CRM_LEADS, plan: planView(plan), financeGoal: financeGoal(sheet?.goals, today.slice(0, 7)) })
+})
+
+// The conversion calculator: the customer saves the goal and the numbers behind it. Whole numbers only.
+const whole = (min: number, max: number) =>
+  z
+    .number({ error: 'כתבו מספר' })
+    .int('מספר שלם בלבד')
+    .min(min, `לפחות ${min.toLocaleString('en-US')}`)
+    .max(max, `עד ${max.toLocaleString('en-US')}`)
+const planInput = z.object({
+  income: whole(1, MAX_MONTH_MONEY),
+  deal: whole(1, MAX_MONTH_MONEY),
+  closeRate: whole(1, 100),
+  callRate: whole(1, 100),
+  weeks: whole(1, 5),
+})
+
+crmRouter.put('/crm/plan', async (req, res) => {
+  const body = parseBody(planInput, req, res)
+  if (!body) return
+  const customerId = customerOf(res)._id
+  const plan = await SalesPlan.findOneAndUpdate({ customerId }, { $set: body }, { upsert: true, returnDocument: 'after', runValidators: true }).lean()
+  res.json({ plan: planView(plan) })
+})
+
+crmRouter.delete('/crm/plan', async (_req, res) => {
+  await SalesPlan.deleteOne({ customerId: customerOf(res)._id })
+  res.json({ plan: null })
 })
 
 crmRouter.post('/crm', async (req, res) => {

@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { CrmHeat, CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine, FinanceSale } from './types'
+import type { CrmHeat, CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine, FinanceSale, SalesPlanInput } from './types'
 
 // Helpers of the customer's business tools: the finance table and the CRM.
 
@@ -332,4 +332,68 @@ export function matchesSearch(lead: CrmLead, query: string): boolean {
   const digits = q.replace(/\D/g, '')
   if (digits.length >= 3 && lead.phone.replace(/\D/g, '').includes(digits)) return true
   return [lead.name, lead.want, lead.notes, lead.stuck].some((text) => text.toLowerCase().includes(q))
+}
+
+// ---------- The conversion calculator ----------
+
+/** The assumptions before the CRM has enough real numbers (the ones of Yarin's original calculator). */
+export const PLAN_DEFAULTS = { closeRate: 25, callRate: 40, weeks: 4 }
+/** How much the CRM needs before its rates mean something. */
+export const PLAN_MIN_LEADS = 20
+export const PLAN_MIN_CALLS = 8
+export const PLAN_MIN_DEALS = 3
+
+/** What a plan asks for in a month and in a week. Every count goes up to a whole number; the server does the same for Adi. */
+export function planNumbers(p: SalesPlanInput) {
+  const clients = Math.ceil(p.income / p.deal)
+  const calls = Math.ceil((clients * 100) / p.closeRate)
+  const leads = Math.ceil((calls * 100) / p.callRate)
+  const week = (n: number) => Math.ceil(n / p.weeks)
+  return { month: { clients, calls, leads }, week: { clients: week(clients), calls: week(calls), leads: week(leads) } }
+}
+
+/**
+ * The real rates of the CRM, from the leads of the last 3 months: the leads that got to a sales call, and the calls
+ * that became clients (only calls whose lead is no longer open). Null when there is not enough data yet.
+ */
+export function measuredPlan(leads: CrmLead[], today: string) {
+  const from = `${monthBefore(monthBefore(today.slice(0, 7)))}-01`
+  const cohort = leads.filter((l) => l.receivedOn >= from)
+  const calls = cohort.filter((l) => l.meetingOn !== null)
+  const decided = calls.filter((l) => !CRM_OPEN.includes(l.status))
+  const won = decided.filter((l) => l.status === 'won').length
+  const priced = leads.filter((l) => l.status === 'won' && l.value !== null && l.value > 0 && (l.wonOn ?? l.receivedOn) >= from)
+  return {
+    leads: cohort.length,
+    calls: calls.length,
+    decided: decided.length,
+    deals: priced.length,
+    callRate: cohort.length >= PLAN_MIN_LEADS ? Math.round((calls.length / cohort.length) * 100) : null,
+    closeRate: decided.length >= PLAN_MIN_CALLS ? Math.round((won / decided.length) * 100) : null,
+    deal: priced.length >= PLAN_MIN_DEALS ? Math.round(priced.reduce((sum, l) => sum + l.value!, 0) / priced.length) : null,
+  }
+}
+
+/**
+ * The work of the last 7 days (today too), to hold next to the weekly goal: new leads, sales calls booked, new
+ * clients. And the money of this month, kept apart: the value of the deals that closed and the money that came in.
+ */
+export function planProgress(leads: CrmLead[], today: string) {
+  const inWeek = (day: string | null) => day !== null && day <= today && daysBetween(day, today) < 7
+  const month = today.slice(0, 7)
+  let dealValue = 0
+  let received = 0
+  for (const l of leads) {
+    if (l.status === 'won' && l.wonOn?.startsWith(month)) dealValue += l.value ?? 0
+    for (const p of l.payments) if (p.on.startsWith(month)) received += p.amount
+  }
+  return {
+    week: {
+      leads: leads.filter((l) => inWeek(l.receivedOn)).length,
+      calls: leads.filter((l) => inWeek(l.meetingOn)).length,
+      clients: leads.filter((l) => l.status === 'won' && inWeek(l.wonOn)).length,
+    },
+    dealValue,
+    received,
+  }
 }

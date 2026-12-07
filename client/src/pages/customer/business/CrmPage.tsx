@@ -23,13 +23,14 @@ import {
   parseAmount,
 } from '../../../lib/business'
 import { formatShekels, monthLabel } from '../../../lib/game'
-import type { CrmHeat, CrmLead, CrmSource, CrmStatus } from '../../../lib/types'
+import type { CrmHeat, CrmLead, CrmSource, CrmStatus, SalesPlan } from '../../../lib/types'
 import { useCustomer } from '../customerContext'
 import { BusinessTabs } from './BusinessTabs'
 import type { SendActivity } from './CrmActivity'
 import { CrmBoard } from './CrmBoard'
 import { CrmDialog, type LeadFields } from './CrmDialog'
 import { CrmNumbers } from './CrmNumbers'
+import { CrmPlan } from './CrmPlan'
 import { FollowUp, HeatSelect, HeatTag, PhoneActions, PhoneText, StageSelect, StatusTag } from './CrmParts'
 import './crm.css'
 
@@ -125,6 +126,9 @@ export function CrmPage() {
   const [today, setToday] = useState(() => israelDay())
   const [max, setMax] = useState(3000)
   const [loadError, setLoadError] = useState<string | null>(null)
+  /** The conversion calculator's saved goal, and the income goal of this month on the money page. */
+  const [plan, setPlan] = useState<SalesPlan | null>(null)
+  const [financeGoal, setFinanceGoal] = useState<number | null>(null)
 
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('open')
@@ -151,11 +155,13 @@ export function CrmPage() {
   const addName = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    api<{ leads: CrmLead[]; today: string; max: number }>('/me/crm')
+    api<{ leads: CrmLead[]; today: string; max: number; plan?: SalesPlan | null; financeGoal?: number | null }>('/me/crm')
       .then((res) => {
         setLeads(res.leads)
         setToday(res.today)
         setMax(res.max)
+        setPlan(res.plan ?? null)
+        setFinanceGoal(res.financeGoal ?? null)
       })
       .catch((err) => setLoadError(errorMessage(err)))
   }, [])
@@ -928,6 +934,8 @@ export function CrmPage() {
           </>
         )}
       </section>
+
+      <CrmPlan leads={leads} today={today} saved={plan} financeGoal={financeGoal} onSaved={setPlan} />
 
       {leads.length > 0 && <CrmNumbers leads={leads} today={today} />}
 

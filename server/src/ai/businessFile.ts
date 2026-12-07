@@ -3,7 +3,7 @@ import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/co
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths, israelDay } from '../game/crm.ts'
 import { goalFor } from '../game/finance.ts'
-import { CRM_OPEN_STATUSES, CrmLead, FinanceSheet } from '../models/Business.ts'
+import { CRM_OPEN_STATUSES, CrmLead, FinanceSheet, SalesPlan, salesPlanNumbers } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { FollowTask, sortFollowTasks } from '../models/FollowTask.ts'
@@ -103,7 +103,15 @@ export async function businessFile(
   }
   if (week && (week.leads > 0 || week.contacts > 0 || week.due > 0)) {
     parts.push(
-      `## Their CRM work in the last 7 days\nNew leads: ${week.leads}. Contacts logged: ${week.contacts} (follow-ups: ${week.followups}, calls: ${week.calls}, meetings: ${week.meetings}, messages: ${week.messages}). Follow-ups due today or late: ${week.due}. Open leads by heat: ${week.heat}. Leads who asked not to be contacted are not counted, and nobody writes to them.`,
+      `## Their CRM work in the last 7 days\nNew leads: ${week.leads}. Contacts logged: ${week.contacts} (follow-ups: ${week.followups}, calls: ${week.calls}, meetings: ${week.meetings}, messages: ${week.messages}). Sales calls booked: ${week.booked}. New clients: ${week.won}. Follow-ups due today or late: ${week.due}. Open leads by heat: ${week.heat}. Leads who asked not to be contacted are not counted, and nobody writes to them.`,
+    )
+  }
+  // The weekly activity goal they set in the conversion calculator (Yarin: Adi checks the work against the goal).
+  if (week?.plan) {
+    const p = week.plan
+    const n = salesPlanNumbers(p)
+    parts.push(
+      `## Their weekly activity goal (from the conversion calculator in their CRM)\nMonthly goal: ${shekels(p.income)} in deals (the value of the deals, not money received and not profit), average deal ${shekels(p.deal)}, ${p.closeRate}% of sales calls close, ${p.callRate}% of leads become sales calls, ${p.weeks} work weeks a month. So each month: ${n.month.leads} leads, ${n.month.calls} sales calls, ${n.month.clients} new clients. Each week: ${n.week.leads} leads, ${n.week.calls} sales calls, ${n.week.clients} new clients. In the last 7 days: ${week.leads} leads, ${week.booked} sales calls booked, ${week.won} new clients. When the work is behind the weekly goal, say so kindly and name the one action that closes the gap. The rates are their own assumptions: when the real numbers differ a lot, suggest they update the calculator.`,
     )
   }
 
@@ -194,7 +202,7 @@ export async function businessFile(
 /** The CRM work of the last 7 days, in numbers only: no names and no phone numbers. */
 async function crmWeek(customer: CustomerDoc, from: string) {
   const today = israelDay()
-  const [leads, log, due, heat] = await Promise.all([
+  const [leads, log, due, heat, booked, won, plan] = await Promise.all([
     CrmLead.countDocuments({ customerId: customer._id, receivedOn: { $gte: from } }),
     CrmLead.aggregate<{ _id: string; n: number }>([
       { $match: { customerId: customer._id, 'log.on': { $gte: from } } },
@@ -207,6 +215,9 @@ async function crmWeek(customer: CustomerDoc, from: string) {
       { $match: { customerId: customer._id, status: { $in: CRM_OPEN_STATUSES }, optOut: { $ne: true } } },
       { $group: { _id: '$heat', n: { $sum: 1 } } },
     ]),
+    CrmLead.countDocuments({ customerId: customer._id, meetingOn: { $gte: from } }),
+    CrmLead.countDocuments({ customerId: customer._id, status: 'won', wonOn: { $gte: from } }),
+    SalesPlan.findOne({ customerId: customer._id }).lean(),
   ])
   const kind = (k: string) => log.find((l) => l._id === k)?.n ?? 0
   const HEAT: Record<string, string> = { 1: 'contacted us', 2: 'answered a call to action', 3: 'warm after an interaction', 4: 'cold', null: 'heat not set' }
@@ -219,5 +230,8 @@ async function crmWeek(customer: CustomerDoc, from: string) {
     messages: kind('message'),
     due,
     heat: heat.length ? heat.sort((a, b) => (a._id ?? 9) - (b._id ?? 9)).map((h) => `${h.n} ${HEAT[String(h._id)]}`).join(', ') : 'none',
+    booked,
+    won,
+    plan,
   }
 }

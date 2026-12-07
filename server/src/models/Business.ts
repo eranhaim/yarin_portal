@@ -211,7 +211,40 @@ const otherIncomeSchema = new Schema(
 export const OtherIncome = model('OtherIncome', otherIncomeSchema)
 export const MAX_OTHER_INCOMES = 2000
 
+// ---------- The conversion calculator ----------
+
+/**
+ * The customer's sales goal and the numbers behind it (Yarin, 7 Dec: "מחשבון המרה ויעדי פעילות"): a monthly income
+ * goal, the average deal, the close rate of sales calls and the rate of leads that become calls. The page computes
+ * the clients, calls and leads it takes, and the weekly activity goal; Adi compares the week's work with it.
+ * The income here is the value of the deals, not the money received and not the profit.
+ */
+const salesPlanSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, unique: true },
+    income: { type: Number, required: true, min: 1, max: MAX_MONTH_MONEY },
+    deal: { type: Number, required: true, min: 1, max: MAX_MONTH_MONEY },
+    /** Percent of the sales calls that become clients. */
+    closeRate: { type: Number, required: true, min: 1, max: 100 },
+    /** Percent of the leads that become sales calls. */
+    callRate: { type: Number, required: true, min: 1, max: 100 },
+    /** Work weeks in a month: the monthly goal divided by them is the weekly goal. */
+    weeks: { type: Number, required: true, min: 1, max: 5 },
+  },
+  { timestamps: true },
+)
+export const SalesPlan = model('SalesPlan', salesPlanSchema)
+
+/** What a plan asks for in a month and in a week. Every count goes up to a whole number (Yarin: round up). */
+export function salesPlanNumbers(p: { income: number; deal: number; closeRate: number; callRate: number; weeks: number }) {
+  const clients = Math.ceil(p.income / p.deal)
+  const calls = Math.ceil((clients * 100) / p.closeRate)
+  const leads = Math.ceil((calls * 100) / p.callRate)
+  const week = (n: number) => Math.ceil(n / p.weeks)
+  return { month: { clients, calls, leads }, week: { clients: week(clients), calls: week(calls), leads: week(leads) } }
+}
+
 /** Removes a deleted customer's business tools: the finance table, the CRM and the content board. */
 export async function deleteBusinessTools(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), deleteContent(customerId)])
+  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), SalesPlan.deleteMany({ customerId }), deleteContent(customerId)])
 }

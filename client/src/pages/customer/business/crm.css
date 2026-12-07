@@ -1916,3 +1916,343 @@ th[aria-sort] .crm-sort {
     font-size: 0.92rem;
   }
 }
+
+/* ---------- The conversion calculator (Yarin, 7 Dec) ---------- */
+
+.crm-plan__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgba(95, 202, 146, 0.35);
+  border-radius: 999px;
+  background: rgba(95, 202, 146, 0.1);
+  color: var(--biz);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.crm-plan__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px 26px;
+  align-items: start;
+}
+
+.crm-plan__inputs {
+  display: grid;
+  gap: 16px;
+}
+
+.crm-plan__money {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.crm-plan__rate {
+  display: grid;
+  gap: 6px;
+}
+
+.crm-plan__rate-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.crm-plan__rate-head b {
+  font-size: 1.05rem;
+}
+
+.crm-plan__range {
+  width: 100%;
+  accent-color: var(--biz);
+  cursor: pointer;
+}
+
+.crm-plan__real {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.crm-plan__real b {
+  color: var(--text);
+}
+
+.crm-plan__use {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--learn);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.crm-plan__use:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.crm-plan__weeks {
+  max-width: 220px;
+}
+
+.crm-plan__result {
+  display: grid;
+  gap: 12px;
+}
+
+.crm-plan__funnel {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-plan__step {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.crm-plan__step b {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.crm-plan__step--leads {
+  width: 100%;
+  border-color: rgba(240, 184, 74, 0.45);
+  background: rgba(240, 184, 74, 0.13);
+}
+
+.crm-plan__step--calls {
+  width: 80%;
+  border-color: rgba(106, 170, 244, 0.45);
+  background: rgba(106, 170, 244, 0.13);
+}
+
+.crm-plan__step--clients {
+  width: 60%;
+  border-color: rgba(95, 202, 146, 0.5);
+  background: rgba(95, 202, 146, 0.15);
+}
+
+.crm-plan__per {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.crm-plan__week {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.crm-plan__week h3 {
+  font-size: 0.98rem;
+}
+
+.crm-plan__week h3 small {
+  margin-inline-start: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.crm-plan__week-goal {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.crm-plan__week h4 {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.crm-plan__progress {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-plan__progress li {
+  display: grid;
+  grid-template-columns: minmax(84px, 110px) minmax(0, 1fr) auto 52px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.crm-plan__progress li > b {
+  direction: ltr;
+  white-space: nowrap;
+}
+
+.crm-plan__progress li > svg {
+  color: var(--success);
+}
+
+.crm-plan__track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.crm-plan__track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--gold);
+}
+
+.crm-plan__progress li.is-met .crm-plan__track i {
+  background: var(--biz);
+}
+
+.crm-plan__gap {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.crm-plan__empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 140px;
+  padding: 18px;
+  border: 1px dashed var(--line-c);
+  border-radius: 12px;
+  color: var(--text-muted);
+}
+
+.crm-plan__basis {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(240, 184, 74, 0.08);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.crm-plan__basis svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--gold);
+}
+
+.crm-plan__basis.is-real {
+  background: rgba(95, 202, 146, 0.08);
+}
+
+.crm-plan__basis.is-real svg {
+  color: var(--biz);
+}
+
+.crm-plan__apart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin-top: 12px;
+  font-size: 0.86rem;
+}
+
+.crm-plan__apart-title {
+  font-weight: 700;
+}
+
+.crm-plan__apart a {
+  color: var(--learn);
+}
+
+.crm-plan__apart small {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.crm-plan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-c);
+}
+
+.crm-plan__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.crm-plan__status--error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .crm-plan__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .crm-plan__money {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .crm-plan__weeks {
+    max-width: none;
+  }
+
+  .crm-plan__progress li {
+    grid-template-columns: 76px minmax(0, 1fr) auto 44px;
+    gap: 8px;
+  }
+
+  .crm-plan__step--calls {
+    width: 88%;
+  }
+
+  .crm-plan__step--clients {
+    width: 76%;
+  }
+}

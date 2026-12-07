@@ -1448,6 +1448,10 @@ export type CrmLogKind = 'call' | 'meeting' | 'message' | 'followup'
 export type CrmLogEntry = { id: string; kind: CrmLogKind; on: string; note: string }
 export type CrmPayment = { id: string; on: string; amount: number }
 
+/** The conversion calculator (Yarin, 7 Dec): the monthly goal in deals and the rates behind it, in whole percents. */
+export type SalesPlanInput = { income: number; deal: number; closeRate: number; callRate: number; weeks: number }
+export type SalesPlan = SalesPlanInput & { savedAt: string | null }
+
 /** What the admins see of a customer's business tools (no lead names or phones). */
 export type AdminBusinessTools = {
   finance: {
