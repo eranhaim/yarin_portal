@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { AiError, aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { readFiles, type WorkFile } from '../../ai/files.ts'
-import { methodOfTask } from '../../ai/knowledge.ts'
+import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { settleScore, verdictFor } from '../../ai/prompts.ts'
 import { defendWork, reviewWork } from '../../ai/sessions.ts'
 import { answersAsText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
@@ -218,7 +218,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   const earlier = versionTimes(doc).slice(0, -1)
   const work = splitWork(files, earlier)
   const handIn = handInOf(task)
-  const [read, method, business] = await Promise.all([
+  const [read, method, standard, business] = await Promise.all([
     readFiles(
       [
         ...work.kept.map((f) => workFile(f, 'handed in with an earlier version and not replaced, so still part of this work')),
@@ -227,6 +227,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
       { camera: handIn !== 'file' },
     ),
     methodOfTask(task.id),
+    standardOfTask(task.id),
     businessFile(customer, { plan, skipTaskId: task.id }),
   ])
   const review = await reviewWork({
@@ -235,6 +236,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     passScore: passScoreOf(task),
     replaced: work.replaced.map((f) => f.fileName),
     method,
+    standard,
     business,
     worksheet: workText(task, attempt.answers),
     files: read.content,

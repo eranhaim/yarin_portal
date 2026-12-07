@@ -277,6 +277,12 @@ const lessonNoteSchema = new Schema(
     slides: { type: String, default: '', maxlength: 60_000 },
     /** The material changed after the note was written; the caretaker writes it again. */
     stale: { type: Boolean, default: false },
+    /** How Yarin checks the work of this lesson (see ai/reviewStandard.ts), for the examiner and the draft of his check. */
+    review: { type: String, default: '', maxlength: 12_000 },
+    /** The note changed after the standard was written; the caretaker writes it again (unless an admin wrote it). */
+    reviewStale: { type: Boolean, default: false },
+    /** An admin edited the standard: the caretaker never writes over it. */
+    reviewByHand: { type: Boolean, default: false },
     /** The full transcript with times: [{ start, end, text }]. */
     transcript: {
       type: [new Schema({ start: Number, end: Number, text: String }, { _id: false })],

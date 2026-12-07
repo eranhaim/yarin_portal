@@ -4,9 +4,11 @@ import { aiEnabled, aiWorks, probeAi } from './claude.ts'
 import { isRunning, startRun } from './lab/run.ts'
 import { learn } from './learn.ts'
 import { writeLessonNote } from './lessonNotes.ts'
+import { writeReviewStandard } from './reviewStandard.ts'
 import { botStatuses } from './release.ts'
 
-// Looks after the AI without a person: sees when an outage ends, writes lesson notes from new transcripts, learns
+// Looks after the AI without a person: sees when an outage ends, writes lesson notes from new transcripts and the
+// checking standard of each lesson, learns
 // material that waited, and runs the fixed tests of a coach whose prompts or knowledge changed. A version that fails
 // is tested twice at most; then it waits for a person.
 
@@ -30,6 +32,36 @@ async function refreshLessons(): Promise<void> {
     } catch (err) {
       if (!aiWorks()) return
       console.warn(`Could not write the note of ${task.title}`, err)
+    }
+  }
+}
+
+/** A standard that failed is tried again after this long, so one bad lesson does not cost a call every tick. */
+const STANDARD_RETRY_MS = 6 * 60 * 60_000
+const standardFailed = new Map<string, number>()
+
+/** Writes the checking standard of each lesson that has a method note and no standard (or an old one). */
+async function refreshStandards(): Promise<void> {
+  const notes = await LessonNote.find(
+    { method: { $ne: '' }, reviewByHand: { $ne: true }, $or: [{ review: '' }, { review: { $exists: false } }, { reviewStale: true }] },
+    { planId: 1, taskId: 1 },
+  ).limit(40)
+  for (const note of notes) {
+    const key = String(note.taskId)
+    if (Date.now() - (standardFailed.get(key) ?? 0) < STANDARD_RETRY_MS) continue
+    const plan = await Plan.findById(note.planId)
+    const task = plan?.chapters.flatMap((c) => c.tasks).find((t) => t._id.equals(note.taskId))
+    if (!task) {
+      standardFailed.set(key, Date.now())
+      continue
+    }
+    try {
+      await writeReviewStandard(task)
+      console.log(`Checking standard written: ${task.title}`)
+    } catch (err) {
+      if (!aiWorks()) return
+      standardFailed.set(key, Date.now())
+      console.warn(`Could not write the checking standard of ${task.title}`, err)
     }
   }
 }
@@ -77,6 +109,7 @@ async function tick(): Promise<void> {
     if ((!asked || !aiWorks()) && !(await probeAi())) return
     asked = true
     await refreshLessons()
+    if (aiWorks()) await refreshStandards()
     if (aiWorks()) await learnWaiting()
     if (aiWorks() && (await knowledgeRests())) await testBots()
   } catch (err) {

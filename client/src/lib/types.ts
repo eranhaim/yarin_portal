@@ -498,7 +498,17 @@ export type TaskContent = {
 }
 
 /** What a recorded lesson teaches. */
-export type LessonNote = { summary: string; keyPoints: string[]; moments: { at: number; title: string }[]; method: string; captionLines: number }
+export type LessonNote = {
+  summary: string
+  keyPoints: string[]
+  moments: { at: number; title: string }[]
+  method: string
+  /** How Yarin checks the work of this lesson (the examiner and the draft of his check read it). */
+  review: string
+  /** An admin wrote the standard, so the caretaker does not write it again. */
+  reviewByHand: boolean
+  captionLines: number
+}
 
 /** Everything the admin sees about one customer's game. */
 export type AdminCustomerGame = {
