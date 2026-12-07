@@ -1,0 +1,572 @@
+/* The service report (PDF task 62). One series per chart, in --blue; text stays in the text tokens. */
+
+.qual {
+  display: grid;
+  gap: 22px;
+}
+
+.qual-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.qual-periods {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.qual-periods button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qual-periods button.is-on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.qual-periods button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.qual-select {
+  width: auto;
+  min-width: 150px;
+  max-width: 100%;
+}
+
+.qual-section {
+  display: grid;
+  gap: 12px;
+}
+
+.qual-section > h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.qual-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.qual-note svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.qual-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1100px) {
+  .qual-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qual-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.qual-tile--warn {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.qual-tile__label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.qual-tile b {
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.qual-tile b.qual-missing {
+  font-size: 1.05rem;
+  padding-block: 0.3rem;
+}
+
+.qual-tile small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.qual-missing {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.qual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.qual-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.qual-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.qual-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.qual-small {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Column chart: thin bars from the baseline, a recessive grid, one direct label on the newest bar. */
+.qbars {
+  position: relative;
+  height: 190px;
+  padding-inline-end: 28px;
+  padding-bottom: 22px;
+}
+
+.qbars__grid {
+  position: absolute;
+  inset: 0 0 22px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.qbars__grid span {
+  position: relative;
+  border-top: 1px solid var(--border);
+}
+
+.qbars__grid span:last-child {
+  border-top-color: var(--border-strong);
+}
+
+.qbars__grid small {
+  position: absolute;
+  inset-inline-end: 0;
+  top: -0.7em;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  padding-inline-start: 4px;
+}
+
+.qbars__cols {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qbars__cols li {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 0;
+  outline: none;
+  cursor: default;
+}
+
+.qbars__bar {
+  position: relative;
+  width: min(22px, 70%);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--blue);
+}
+
+.qbars__cols li:hover .qbars__bar,
+.qbars__cols li:focus-visible .qbars__bar {
+  background: var(--info);
+}
+
+.qbars__bar em {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qbars__x {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+/* Show every second date label when the bars are many, so the labels never touch. */
+.qbars__cols li:nth-child(even) .qbars__x {
+  visibility: hidden;
+}
+
+.qbars__cols:has(li:nth-child(-n + 8):last-child) li .qbars__x {
+  visibility: visible;
+}
+
+.qbars__tip {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.qbars__cols li:hover .qbars__tip,
+.qbars__cols li:focus-visible .qbars__tip {
+  opacity: 1;
+}
+
+.qbars__cols li:first-child .qbars__tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.qbars__cols li:last-child .qbars__tip {
+  left: 0;
+  transform: none;
+}
+
+.qual-details summary {
+  color: var(--info);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.qual-mini {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.qual-mini th,
+.qual-mini td {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal bars of the actions. */
+.qact {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qact li {
+  display: grid;
+  gap: 4px;
+}
+
+.qact__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.qact__head b {
+  font-variant-numeric: tabular-nums;
+}
+
+.qact__track {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+
+.qact__track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+
+.qact small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.qual-kinds {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qual-kinds li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.qual-kinds li:last-child {
+  border-bottom: 0;
+}
+
+.qual-kinds b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minutes per action. */
+.qual-minutes summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qual-minutes[open] {
+  display: grid;
+  gap: 12px;
+}
+
+.qual-minutes__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.qual-minutes__fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.qual-minutes .btn {
+  justify-self: start;
+}
+
+.qual-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+/* Participants table. */
+.qual-table-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.qual-table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.qual-table th,
+.qual-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.qual-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--paper-2);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qual-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.qual-table tbody th,
+.qual-table td {
+  font-weight: 400;
+}
+
+.qual-table tbody th a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.qual-table tbody th a:hover {
+  text-decoration: underline;
+}
+
+.qual-table b {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.qual-table small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.qual-table small svg {
+  margin-inline-end: 2px;
+  vertical-align: -1px;
+}
+
+.qual-table tbody th {
+  min-width: 140px;
+}
+
+.qual-table small.qual-up {
+  color: var(--success);
+}
+
+.qual-table small.qual-down {
+  color: var(--danger);
+}
+
+.qual-source {
+  min-width: 210px;
+}
+
+.qual-point {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+.qual-point:last-child {
+  margin-bottom: 0;
+}
+
+.qual-point__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.qual-point .chip {
+  font-size: 0.72rem;
+}
+
+.qual-point .adm-link-btn {
+  font-size: 0.76rem;
+}
+
+@media (max-width: 640px) {
+  .qual-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qual-tile {
+    padding: 12px;
+  }
+
+  .qual-tile b {
+    font-size: 1.3rem;
+  }
+
+  .qual-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qual-periods {
+    width: 100%;
+  }
+
+  .qual-periods button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+
+  .qual-select {
+    flex: 1 1 140px;
+  }
+}

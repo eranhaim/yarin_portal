@@ -488,6 +488,12 @@ const businessReportSchema = new Schema(
     sheet: { type: [String], enum: ['revenue', 'expenses'], default: [] },
     /** The finance table made this month, and the customer did not save the monthly form for it yet. */
     sheetOnly: { type: Boolean, default: false },
+    /**
+     * Yarin or Oran checked these numbers (PDF task 62: reported numbers stay apart from checked ones). A change by
+     * the customer or by the finance table clears it.
+     */
+    verifiedAt: { type: Date, default: null },
+    verifiedBy: { type: String, default: '', maxlength: 120 },
   },
   { timestamps: true, collection: 'revenuereports' },
 )

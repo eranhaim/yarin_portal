@@ -197,7 +197,8 @@ businessRouter.post('/business/reports', async (req, res) => {
   // Income and expenses that the finance table writes stay as the table has them (it is their one source).
   const existing = await BusinessReport.findOne({ customerId: customer._id, month }, { sheet: 1 })
   const owned = new Set(existing?.sheet ?? [])
-  const set: Record<string, unknown> = { ...rest, sheetOnly: false }
+  // New numbers from the customer are not checked yet (PDF task 62).
+  const set: Record<string, unknown> = { ...rest, sheetOnly: false, verifiedAt: null, verifiedBy: '' }
   if (owned.has('expenses')) delete set.expenses
   if (!owned.has('revenue')) set.amount = Math.round(revenue)
   await BusinessReport.updateOne({ customerId: customer._id, month }, { $set: set }, { upsert: true, setDefaultsOnInsert: true })
@@ -209,7 +210,7 @@ businessRouter.delete('/business/reports/:month', async (req, res) => {
   const report = await BusinessReport.findOne({ customerId: customer._id, month: String(req.params.month) })
   if (report && report.sheet.length > 0) {
     // The finance table still holds income or expenses for this month: only the monthly form's part goes away.
-    Object.assign(report, { leads: null, calls: null, deals: null, note: '', sheetOnly: true })
+    Object.assign(report, { leads: null, calls: null, deals: null, note: '', sheetOnly: true, verifiedAt: null, verifiedBy: '' })
     if (!report.sheet.includes('expenses')) report.expenses = null
     await report.save()
   } else if (report) await report.deleteOne()

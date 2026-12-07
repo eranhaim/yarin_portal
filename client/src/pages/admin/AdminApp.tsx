@@ -24,6 +24,7 @@ import { LeadsPage } from './LeadsPage'
 import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
+import { QualityPage } from './QualityPage'
 import { ReviewStylePage } from './ReviewStylePage'
 import { WorksPage } from './WorksPage'
 import './admin.css'
@@ -236,6 +237,9 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <NavLink to="/admin/whatsapp" className="adm-top__link">
               <Icon name="phone" size={18} /> וואטסאפ
             </NavLink>
+            <NavLink to="/admin/quality" className="adm-top__link">
+              <Icon name="chart" size={18} /> מדדים
+            </NavLink>
             <NavLink to="/admin/log" className="adm-top__link">
               <Icon name="list" size={18} /> יומן פעולות
             </NavLink>
@@ -297,6 +301,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="hosts" element={<HostsPage />} />
             <Route path="admins" element={<AdminsPage me={me} />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />
+            <Route path="quality" element={<QualityPage />} />
             <Route path="log" element={<ActionLogPage />} />
             <Route path="adi" element={<AdiPage />} />
             <Route path="*" element={<Navigate to="customers" replace />} />

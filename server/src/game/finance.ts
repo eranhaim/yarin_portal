@@ -113,6 +113,9 @@ export async function syncReports(customerId: Types.ObjectId, totals: Map<string
     if (owned.size === 0) report.sheetOnly = false
     report.sheet = [...owned].sort()
     if (JSON.stringify([report.amount, report.expenses, report.sheet]) !== before) {
+      // Changed numbers are not checked anymore (PDF task 62).
+      report.verifiedAt = null
+      report.verifiedBy = ''
       await report.save()
       changed = true
     }
