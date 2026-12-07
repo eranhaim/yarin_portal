@@ -957,3 +957,43 @@ textarea {
 .modal[open] .modal__body > * {
   animation: rise-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
+
+/* Upload rows: the admin and the customer pages use them (FollowUploads, HomeworkPanel). */
+.media__uploads {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.media__uploads li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.media__uploads li.is-error {
+  background: var(--danger-bg);
+}
+
+.media__upload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.media__upload-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

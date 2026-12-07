@@ -1,5 +1,5 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { AdminApp } from './pages/admin/AdminApp'
 import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
 import { ContentPage } from './pages/customer/business/ContentPage'
@@ -23,6 +23,31 @@ import { TaskPage } from './pages/customer/TaskPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { PasswordPage } from './pages/PasswordPage'
+
+const RELOADED = 'admin-chunk-reload'
+
+// The admin panel is a separate file: customers never download it.
+const AdminApp = lazy(() =>
+  import('./pages/admin/AdminApp').then(
+    (m) => {
+      sessionStorage.removeItem(RELOADED)
+      return { default: m.AdminApp }
+    },
+    // After a deploy, a tab that was open asks for the old file name. One reload gets the new one.
+    (err: unknown) => {
+      if (sessionStorage.getItem(RELOADED)) throw err
+      sessionStorage.setItem(RELOADED, '1')
+      location.reload()
+      return new Promise<never>(() => {})
+    },
+  ),
+)
+
+const PageLoader = () => (
+  <div className="page-loader">
+    <span className="spinner" />
+  </div>
+)
 
 export default function App() {
   return (
@@ -59,7 +84,14 @@ export default function App() {
       </Route>
 
       {/* Admin panel */}
-      <Route path="/admin/*" element={<AdminApp />} />
+      <Route
+        path="/admin/*"
+        element={
+          <Suspense fallback={<PageLoader />}>
+            <AdminApp />
+          </Suspense>
+        }
+      />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
