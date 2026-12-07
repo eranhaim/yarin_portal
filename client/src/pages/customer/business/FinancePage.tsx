@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
 import {
+  CRM_SOURCES,
   downloadCsv,
   goalFor,
   looksTooBig,
@@ -13,18 +14,20 @@ import {
   newId,
   parseAmount,
   parseBlock,
+  salesLineName,
   signedShekels as shekels,
   sumOf,
   TOO_MUCH_TEXT,
   totalsOf,
 } from '../../../lib/business'
 import { monthLabel, monthShort, percent } from '../../../lib/game'
-import type { FinanceCrmMonth, FinanceDebt, FinanceKind, FinanceLine, FinanceResponse } from '../../../lib/types'
+import type { CrmSource, FinanceCrmMonth, FinanceDebt, FinanceKind, FinanceLine, FinanceResponse, FinanceSale } from '../../../lib/types'
 import { useCustomer } from '../customerContext'
 import { BusinessTabs } from './BusinessTabs'
 import { FinanceCompare } from './FinanceCompare'
 import { FinanceDebts } from './FinanceDebts'
 import { FinanceLink, Money } from './FinanceParts'
+import { FinanceSales } from './FinanceSales'
 import { FinanceSummary } from './FinanceSummary'
 import './finance.css'
 
@@ -81,6 +84,7 @@ export function FinancePage() {
   const [saveError, setSaveError] = useState('')
   const [notice, setNotice] = useState<{ text: string; undo?: boolean } | null>(null)
   const [history, setHistory] = useState({ undo: 0, redo: 0 })
+  const [sales, setSales] = useState<FinanceSale[]>([])
 
   const docRef = useRef<Doc | null>(null)
   const editRef = useRef<Edit | null>(null)
@@ -117,6 +121,7 @@ export function FinancePage() {
     syncHistory()
     setDoc({ from: res.sheet.from, lines: ordered(res.sheet.lines), goals: res.sheet.goals ?? {}, sheetUrl: res.sheet.sheetUrl ?? '', debts: res.sheet.debts ?? [] })
     setMeta({ current: res.current, earliest: res.earliest, saved: res.sheet.saved, crm: res.crm ?? {} })
+    if (res.sales) setSales(res.sales)
     setSave('saved')
   }
 
@@ -627,6 +632,47 @@ export function FinancePage() {
       })
   }
 
+  /**
+   * The payments of a month by source go into the table: one income line per source ("מכירות · אינסטגרם"), set to
+   * the month's total. A source with no payment this month is emptied in its line. It can be undone.
+   */
+  const fillFromSales = (month: string, bySource: Partial<Record<CrmSource, number>>) => {
+    const d = docRef.current
+    if (!d) return
+    const next = d.lines.map((l) => ({ ...l, values: { ...l.values } }))
+    let skipped = 0
+    for (const source of CRM_SOURCES) {
+      const amount = bySource[source]
+      const name = salesLineName(source)
+      let line = next.find((l) => l.kind === 'income' && l.name === name)
+      if (!line) {
+        if (!amount) continue
+        if (next.length >= MAX_LINES) {
+          skipped += 1
+          continue
+        }
+        line = { id: newId(), kind: 'income', name, values: {} }
+        next.push(line)
+      }
+      if (amount) line.values[month] = amount
+      else delete line.values[month]
+    }
+    apply({ ...d, lines: ordered(next) })
+    const others = next.filter((l) => l.kind === 'income' && !CRM_SOURCES.some((s) => l.name === salesLineName(s)) && typeof l.values[month] === 'number')
+    setNotice({
+      text:
+        skipped > 0
+          ? `אין מקום לעוד שורות בטבלה (עד ${MAX_LINES}), ולכן ${skipped === 1 ? 'מקור אחד לא נכנס' : `${skipped} מקורות לא נכנסו`}. מחקו שורה שלא צריך ונסו שוב.`
+          : others.length > 0
+            ? `התשלומים של ${monthLabel(month)} נכנסו לטבלה לפי מקור. יש ב${monthLabel(month)} עוד ${others.length === 1 ? 'שורת הכנסה' : `${others.length} שורות הכנסה`} (${others
+                .slice(0, 2)
+                .map((l) => `״${l.name || 'בלי שם'}״`)
+                .join(', ')}): אם אותו כסף רשום גם שם, מחקו אותו משם כדי שלא ייספר פעמיים.`
+            : `התשלומים של ${monthLabel(month)} נכנסו לטבלה, שורה לכל מקור.`,
+      undo: true,
+    })
+  }
+
   const setSheetUrl = (sheetUrl: string) => {
     const d = docRef.current
     if (!d || d.sheetUrl === sheetUrl) return
@@ -1075,6 +1121,17 @@ export function FinancePage() {
           <span>נוגעים בתא כדי לכתוב בו, ו־Enter עובר לשורה הבאה. גוררים את הטבלה הצידה כדי לראות עוד חודשים.</span>
         </p>
       </section>
+
+      <FinanceSales
+        sales={sales}
+        months={months}
+        current={current}
+        incomeLines={lines.filter((l) => l.kind === 'income')}
+        tableIncome={(m) => totals[m]?.income}
+        canFill={save !== 'conflict'}
+        onChange={setSales}
+        onFill={fillFromSales}
+      />
 
       <div className="fin-duo">
         <FinanceCompare months={months} current={current} totals={totals} crm={meta.crm} />

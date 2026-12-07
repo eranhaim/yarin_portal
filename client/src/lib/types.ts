@@ -1389,12 +1389,19 @@ export type FinanceSheet = {
 }
 /** The CRM's money in a month: the deals closed and their value (turnover), and the payments collected. */
 export type FinanceCrmMonth = { deals: number; value: number; collected: number }
+/**
+ * One payment that came in: from a lead in the CRM (`leadId`, the lead's name and what they wanted) or income from
+ * another source (`note`: what it was for).
+ */
+export type FinanceSale = { id: string; kind: 'crm' | 'other'; leadId: string | null; on: string; amount: number; name: string; note: string; source: CrmSource }
 export type FinanceResponse = {
   sheet: FinanceSheet
   months: string[]
   current: string
   earliest: string
   crm: Record<string, FinanceCrmMonth>
+  /** Only on load, not after a save. */
+  sales?: FinanceSale[]
   game?: GameSummary
 }
 

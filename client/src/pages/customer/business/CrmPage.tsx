@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
 import {
@@ -136,7 +136,11 @@ export function CrmPage() {
   const [allToday, setAllToday] = useState(false)
 
   /** The open card: the id of a lead, or null for a new lead. */
-  const [dialog, setDialog] = useState<{ id: string | null } | null>(null)
+  const [dialog, setDialog] = useState<{ id: string | null } | null>(() => {
+    const id = new URLSearchParams(window.location.search).get('lead')
+    return id ? { id } : null
+  })
+  const [params, setParams] = useSearchParams()
   const [toast, setToast] = useState<Toast | null>(null)
 
   const [add, setAdd] = useState({ name: '', phone: '', source: 'other' as CrmSource, heat: null as CrmHeat | null, want: '', value: '' })
@@ -155,6 +159,20 @@ export function CrmPage() {
       })
       .catch((err) => setLoadError(errorMessage(err)))
   }, [])
+
+  // A link from another page (the sales on the money page) opens the lead's card (see the dialog's first state).
+  // The address then loses the lead, so a refresh does not open it again.
+  const asked = params.get('lead')
+  useEffect(() => {
+    if (!asked) return
+    setParams(
+      (p) => {
+        p.delete('lead')
+        return p
+      },
+      { replace: true },
+    )
+  }, [asked, setParams])
 
   useEffect(() => {
     if (!toast) return

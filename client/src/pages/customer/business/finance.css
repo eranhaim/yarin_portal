@@ -803,6 +803,182 @@
   line-height: 1.6;
 }
 
+/* ---------- Where the money came from ---------- */
+
+/* The amount and the day side by side, then what and the source. */
+.fin-debts__form.fin-sales__form .field:first-child {
+  grid-column: auto;
+}
+
+.fin-sales__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.fin-sales__status--error {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.fin-sales__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.fin-sales__pick .select {
+  min-width: 190px;
+}
+
+.fin-sales__sum {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.fin-sales__sum b {
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.fin-sales__sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-sales__sources li {
+  display: grid;
+  grid-template-columns: minmax(70px, 110px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.fin-sales__source {
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* One hue for every source: the length is the share, the label says which source (never the color). */
+.fin-sales__track {
+  block-size: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.fin-sales__track i {
+  display: block;
+  block-size: 100%;
+  border-radius: 4px;
+  background: var(--biz);
+}
+
+.fin-sales__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 118px;
+  justify-content: flex-end;
+  color: #fff;
+  font-weight: 700;
+}
+
+.fin-sales__value small {
+  min-width: 34px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.fin-sales__wrap {
+  overflow-x: auto;
+}
+
+.fin-sales__table tbody th {
+  min-width: 140px;
+}
+
+.fin-sales__who {
+  display: block;
+  width: fit-content;
+}
+
+.fin-sales__table tbody th small {
+  display: block;
+  overflow: hidden;
+  max-width: 260px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+a.fin-sales__who {
+  color: var(--learn);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fin-sales__day {
+  color: var(--text-muted);
+}
+
+.fin-sales__actions {
+  inline-size: 40px;
+  padding-block: 2px !important;
+}
+
+.fin-sales__more {
+  margin-top: 10px;
+}
+
+.fin-sales__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.fin-sales__check p {
+  flex: 1 1 260px;
+}
+
+.fin-sales__check p svg {
+  color: var(--success);
+  vertical-align: -3px;
+}
+
+.fin-sales__check bdi {
+  color: #fff;
+  font-weight: 700;
+}
+
 /* ---------- Two months side by side, and the debts ---------- */
 
 .fin-duo {
@@ -1137,5 +1313,19 @@
 
   .fin-debts__form {
     grid-template-columns: 1fr;
+  }
+
+  .fin-sales__sources li {
+    grid-template-columns: 74px 1fr auto;
+    gap: 8px;
+  }
+
+  .fin-sales__value {
+    min-width: 0;
+  }
+
+  .fin-sales__pick,
+  .fin-sales__pick .select {
+    width: 100%;
   }
 }

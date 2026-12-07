@@ -190,7 +190,28 @@ export function toCrmLeadView(lead: CrmLeadDoc) {
   }
 }
 
+// ---------- Income from another source ----------
+
+/**
+ * Money that came in without a lead in the CRM: a workshop, a product sold in a shop, a client from before the CRM
+ * (Yarin, 7 Dec: "an option to enter income from another source"). With the CRM payments it makes the list of sales
+ * on the money page, each one with where it came from.
+ */
+const otherIncomeSchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
+    on: { type: String, required: true, match: DAY },
+    amount: { type: Number, required: true, min: 1, max: MAX_MONTH_MONEY },
+    /** What the money was for. */
+    note: { type: String, trim: true, maxlength: 120, default: '' },
+    source: { type: String, enum: CRM_SOURCES, default: 'other' },
+  },
+  { timestamps: true },
+)
+export const OtherIncome = model('OtherIncome', otherIncomeSchema)
+export const MAX_OTHER_INCOMES = 2000
+
 /** Removes a deleted customer's business tools: the finance table, the CRM and the content board. */
 export async function deleteBusinessTools(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), deleteContent(customerId)])
+  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), deleteContent(customerId)])
 }

@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { CrmHeat, CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine } from './types'
+import type { CrmHeat, CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine, FinanceSale } from './types'
 
 // Helpers of the customer's business tools: the finance table and the CRM.
 
@@ -213,6 +213,21 @@ export const CRM_SOURCE_LABEL: Record<CrmSource, string> = {
   website: 'אתר',
   paid: 'ממומן',
   other: 'אחר',
+}
+
+/** The name of the money table's income line for the payments from a source. */
+export const salesLineName = (source: CrmSource) => `מכירות · ${CRM_SOURCE_LABEL[source]}`
+
+/** The total and the count of payments of each source, biggest first. */
+export function bySourceOf(sales: FinanceSale[]) {
+  const sums = new Map<CrmSource, { total: number; count: number }>()
+  for (const sale of sales) {
+    const s = sums.get(sale.source) ?? { total: 0, count: 0 }
+    s.total += sale.amount
+    s.count += 1
+    sums.set(sale.source, s)
+  }
+  return [...sums.entries()].map(([source, s]) => ({ source, ...s })).sort((a, b) => b.total - a.total)
 }
 
 /** The heat of a lead, apart from its stage (the order of Yarin's method). */
