@@ -79,14 +79,35 @@ export type PlanTask = {
   /** Who the task is for; empty = everyone. */
   tracks?: TrackKey[]
   stages?: StageKey[]
+  /** The zone on the map Yarin chose; null = the zone of the level. */
+  zone?: ZoneKey | null
+  /** The zone the lesson is in. */
+  zoneKey?: ZoneKey
 }
-export type PlanChapter = { id: string; title: string; description: string; tasks: PlanTask[] }
+export type PlanChapter = {
+  id: string
+  title: string
+  description: string
+  tasks: PlanTask[]
+  /** The zone on the map Yarin chose; null = from the title. */
+  zone?: ZoneKey | null
+  /** The zone the level is in. */
+  zoneKey?: ZoneKey
+}
+
+/** The fields of the business on the map, in the order of the journey (see server/src/game/zones.ts). */
+export type ZoneKey = 'diagnosis' | 'research' | 'offer' | 'brand' | 'content' | 'content30' | 'leads' | 'sales' | 'service' | 'finance' | 'growth'
+export type Zone = { key: ZoneKey; title: string; goal: string; outcome: string }
 
 export type Plan = {
   id: string
   title: string
   description: string
   libraryOpen: boolean
+  /** Every zone of the journey, with the plan's own words. */
+  zones?: Zone[]
+  /** Only the words Yarin changed (empty fields keep the catalog). */
+  ownZones?: Zone[]
   chapters: PlanChapter[]
   createdAt: string
   updatedAt: string
