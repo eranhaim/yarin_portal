@@ -1,4 +1,4 @@
-import type { AdiBlockReason, AdiLevel, AdiOwner, AdiReport, AdiTicketKind } from '../../lib/types'
+import type { AdiBlockReason, AdiLevel, AdiOwner, AdiReport, AdiTicket, AdiTicketKind } from '../../lib/types'
 
 // Shared pieces of Adi's admin screens: labels, the status chip, and the weekly report card.
 
@@ -32,6 +32,27 @@ export const TICKET_KIND: Record<AdiTicketKind, string> = {
 }
 
 export const OWNER: Record<AdiOwner, string> = { yarin: 'לירין', oren: 'לאורן', both: 'לשניכם' }
+
+/** What Adi passes with a case (PDF task 53), so that Yarin or Oran do not have to read the whole conversation. */
+export function TicketHandoff({ ticket }: { ticket: Pick<AdiTicket, 'context' | 'recommendation'> }) {
+  if (!ticket.context && !ticket.recommendation) return null
+  return (
+    <dl className="adi-handoff">
+      {ticket.context && (
+        <div>
+          <dt>הרקע</dt>
+          <dd>{ticket.context}</dd>
+        </div>
+      )}
+      {ticket.recommendation && (
+        <div>
+          <dt>ההמלצה של עדי</dt>
+          <dd>{ticket.recommendation}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
 
 export const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 

@@ -32,6 +32,7 @@ const ADI_KIND: Record<string, string> = {
   followUp: 'בדיקת מענה',
   prep: 'הכנה לפגישה',
   overdue: 'בדיקת משימה מהפגישה',
+  followTask: 'בדיקת משימת המשך',
 }
 
 export function draftTitle(d: AutoDraftView): string {

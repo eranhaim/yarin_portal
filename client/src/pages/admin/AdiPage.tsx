@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import type { AdiLevel, AdiMessageMode, AdiNewMessage, AdiOverview, AdiOwner, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTicket } from '../../lib/types'
-import { ago, BLOCK_REASON, DAYS, LEVEL, OWNER, StatusChip, TICKET_KIND, WITH } from './adiParts'
+import { ago, BLOCK_REASON, DAYS, LEVEL, OWNER, StatusChip, TICKET_KIND, TicketHandoff, WITH } from './adiParts'
 
 // Adi: in five minutes every morning Yarin and Oren know what happens with every participant.
 
@@ -129,7 +129,7 @@ function Today({ data, onChange }: { data: AdiOverview; onChange: () => void }) 
         ) : (
           <ul className="adi-tickets">
             {data.tickets.map((t) => (
-              <li key={t.id} className={`adi-ticket adi-ticket--${t.kind}`}>
+              <li key={t.id} className={`adi-ticket adi-ticket--${t.kind}${t.context || t.recommendation ? ' adi-ticket--handoff' : ''}`}>
                 <div className="adi-ticket__meta">
                   <span className={`chip ${t.kind === 'urgent' || t.kind === 'leave' || t.kind === 'negative' ? 'chip--danger' : t.kind === 'win' ? 'chip--success' : 'chip--warn'}`}>{TICKET_KIND[t.kind]}</span>
                   <Link to={`/admin/customers/${t.customerId}#adi`}>{t.customerName}</Link>
@@ -137,6 +137,7 @@ function Today({ data, onChange }: { data: AdiOverview; onChange: () => void }) 
                   <time>{ago(t.createdAt)}</time>
                 </div>
                 <p>{t.text}</p>
+                <TicketHandoff ticket={t} />
                 <button type="button" className="btn btn--sm" onClick={() => void done(t)} disabled={busy === t.id}>
                   {busy === t.id ? <span className="spinner" /> : <Icon name="check" size={15} />} טופל
                 </button>
@@ -204,6 +205,7 @@ const PREVIEWS: { kind: 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noRep
   { kind: 'noReply', label: 'לא עונה' },
   { kind: 'prep', label: 'הכנה לפגישה' },
   { kind: 'overdue', label: 'משימה מהפגישה שלא בוצעה' },
+  { kind: 'followTask', label: 'משימת המשך באיחור או בתיקון' },
 ]
 
 function TestChat({ customers }: { customers: AdiRow[] }) {
@@ -383,6 +385,7 @@ const TEMPLATE_LABEL: Record<AdiTemplate, { label: string; hint: string }> = {
   followUp: { label: 'בדיקה שהלקוח קיבל מענה', hint: '{נושא} = מה שביקש.' },
   prep: { label: 'יום לפני פגישה: הכנה', hint: '{מי} = עם מי הפגישה, {מתי} = היום והשעה. עדי מוסיפה מה עשה ומה פתוח, לפי סיכום הפגישה הקודמת.' },
   overdue: { label: 'משימה מהפגישה שלא בוצעה', hint: '{משימה} = המשימות הפתוחות, {תאריך} = תאריך היעד.' },
+  followTask: { label: 'בדיקת משימת המשך', hint: '{משימה} = שם המשימה, {מצב} = תאריך היעד שעבר או ההחזרה לתיקון. עדי מוסיפה עזרה מעשית לפי תיאור המשימה.' },
   win: { label: 'דוגמה: לקוח שסגר עסקה', hint: 'דוגמה לטון. עדי מתאימה אותה לשיחה.' },
   stuck: { label: 'דוגמה: לקוח שמרגיש שלא מתקדם', hint: 'דוגמה לטון.' },
   push: { label: 'דוגמה: לקוח שצריך דחיפה מנטלית', hint: 'דוגמה לטון.' },
@@ -392,6 +395,7 @@ const MODE_LABEL: Record<AdiMessageMode, string> = { off: 'כבויה', team: '�
 const MODE_MESSAGE: Record<AdiNewMessage, { label: string; hint: string }> = {
   prep: { label: 'הכנה לפגישה', hint: 'יום לפני פגישה שנקבעה בכרטיס הלקוח' },
   overdue: { label: 'משימה מהפגישה שלא בוצעה', hint: 'יום אחרי תאריך היעד שבסיכום הפגישה' },
+  followTask: { label: 'משימת המשך באיחור או בתיקון', hint: 'חצי יום אחרי תאריך היעד, או 3 ימים אחרי החזרה לתיקון. פעם אחת לכל מצב.' },
 }
 
 function SettingsForm({ data, onSaved }: { data: AdiOverview; onSaved: (s: AdiSettings) => void }) {

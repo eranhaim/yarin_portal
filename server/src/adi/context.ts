@@ -161,7 +161,9 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
         `- "${t.title}"${t.required ? ' (REQUIRED: holds the next level until approved)' : ''}${t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
         t.priority === 'high' ? ', high priority' : '',
         t.dueAt ? `, due ${day(t.dueAt)}${late}` : '',
-        t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 200)}"` : '',
+        t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 300)}"` : '',
+        // What to do, so that Adi can help with the first step (PDF task 52).
+        t.status !== 'done' && t.description ? `. What to do: "${t.description.replace(/\s+/g, ' ').slice(0, 400)}"` : '',
       ].join('')
     })
     parts.push(`## Follow-up tasks from Yarin and Oren (personal next steps after their checks; the participant sees them on the home screen, hands in files there, and Yarin approves)\n${lines.join('\n')}`)

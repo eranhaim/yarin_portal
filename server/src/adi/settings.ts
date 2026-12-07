@@ -8,14 +8,14 @@ import { getSetting, putSetting } from '../models/Game.ts'
 export const ADI_SLOTS = ['weekStart', 'midWeek', 'weekEnd'] as const
 export type AdiSlot = (typeof ADI_SLOTS)[number]
 
-export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'win', 'stuck', 'push'] as const
+export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask', 'win', 'stuck', 'push'] as const
 export type AdiTemplate = (typeof ADI_TEMPLATES)[number]
 
 /** off = not sent; team = rehearsal, the message goes to Yarin and Oren and not to the participant; live = to the participant. */
 export const MESSAGE_MODES = ['off', 'team', 'live'] as const
 export type MessageMode = (typeof MESSAGE_MODES)[number]
 /** The automatic messages that are new (since 2026-12-06), each with its own mode. */
-export const NEW_MESSAGES = ['prep', 'overdue'] as const
+export const NEW_MESSAGES = ['prep', 'overdue', 'followTask'] as const
 export type NewMessage = (typeof NEW_MESSAGES)[number]
 
 export type AdiSettings = {
@@ -131,6 +131,12 @@ const TEMPLATES: Record<AdiTemplate, string> = {
 
 חשוב לי להבין כדי שנמצא ביחד דרך להתקדם ולא {תישאר תקוע|תישארי תקועה} עם זה עד הפגישה הבאה`,
 
+  followTask: `היי {שם} ❤️ רציתי לבדוק איך מתקדמת משימת ההמשך „{משימה}” ({מצב})
+
+אם משהו עוצר אותך, {ספר|ספרי} לי מה בדיוק: לא ברור מה צריך לעשות, אין זמן, או שהביצוע עצמו קשה?
+
+{בוא|בואי} נמצא ביחד את הצעד הראשון {שתוכל|שתוכלי} לעשות כבר היום`,
+
   win: `איזה כיף לשמוע!! {אלוף|אלופה} ❤️
 
 אני ממש שמחה לראות שהעבודה שלך מתחילה להביא תוצאות
@@ -167,7 +173,7 @@ export const DEFAULT_ADI: AdiSettings = {
   noReplyDays: 4,
   personalize: true,
   prepTime: '12:00',
-  modes: { prep: 'team', overdue: 'team' },
+  modes: { prep: 'team', overdue: 'team', followTask: 'team' },
   paymentsOwner: 'both',
   templates: TEMPLATES,
 }

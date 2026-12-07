@@ -1021,12 +1021,12 @@ export type VoicesStatus = {
 
 export type AdiLevel = 'green' | 'yellow' | 'orange' | 'red'
 export type AdiSlot = 'weekStart' | 'midWeek' | 'weekEnd'
-export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'prep' | 'overdue' | 'win' | 'stuck' | 'push'
+export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'prep' | 'overdue' | 'followTask' | 'win' | 'stuck' | 'push'
 export type AdiTicketKind = 'help' | 'question' | 'negative' | 'urgent' | 'win' | 'leave' | 'technical' | 'payment'
 export type AdiOwner = 'yarin' | 'oren' | 'both'
 /** off = not sent; team = rehearsal (to Yarin and Oren only); live = to the participant. */
 export type AdiMessageMode = 'off' | 'team' | 'live'
-export type AdiNewMessage = 'prep' | 'overdue'
+export type AdiNewMessage = 'prep' | 'overdue' | 'followTask'
 export type AdiBlockReason = 'understanding' | 'time' | 'ability' | 'motivation' | 'other'
 
 export type AdiSettings = {
@@ -1071,6 +1071,9 @@ export type AdiTicket = {
   kind: AdiTicketKind
   owner: AdiOwner
   text: string
+  /** What Adi passes with the case (PDF task 53): the background, and her recommendation for the next step. */
+  context: string
+  recommendation: string
   status: 'open' | 'done'
   createdAt: string
   doneAt: string | null

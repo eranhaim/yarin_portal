@@ -19,6 +19,7 @@ import {
 import { ActionLog, logAction } from '../models/ActionLog.ts'
 import { AutoDraft } from '../models/AutoDraft.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
+import { FollowTask, type FollowTaskDoc } from '../models/FollowTask.ts'
 import { WhatsAppMessage } from '../models/WhatsApp.ts'
 import { holdForApproval, levelFor } from '../privacy.ts'
 import { chatIdOf, deleteNotification, downloadFile, receiveNotification, whatsappConfigured, type GreenNotification } from '../whatsapp/greenApi.ts'
@@ -106,7 +107,7 @@ export async function noteWelcome(c: CustomerDoc, text: string, key: string, pas
 // ---------- No double or crowded messages (PDF task 55) ----------
 
 /** The messages that Adi sends on her own schedule (not her answers, not the welcome, not the team's messages). */
-const SCHEDULED: readonly AdiMessageKind[] = ['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue']
+const SCHEDULED: readonly AdiMessageKind[] = ['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask']
 const SCHEDULED_NAME: Partial<Record<AdiMessageKind, string>> = {
   weekStart: 'פתיחת שבוע',
   midWeek: 'בקרת אמצע שבוע',
@@ -116,6 +117,7 @@ const SCHEDULED_NAME: Partial<Record<AdiMessageKind, string>> = {
   followUp: 'בדיקה שהבקשה קיבלה מענה',
   prep: 'הכנה לפגישה',
   overdue: 'בדיקת משימה מהפגישה',
+  followTask: 'בדיקת משימת המשך',
 }
 const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
 
@@ -192,9 +194,20 @@ const KIND_LABEL: Record<AdiTicketKind, string> = {
 }
 const OWNER_LABEL = { yarin: 'לירין', oren: 'לאורן', both: 'לירין ולאורן' } as const
 
-async function raise(c: CustomerDoc, kind: AdiTicketKind, owner: 'yarin' | 'oren' | 'both', text: string): Promise<AdiTicketDoc> {
-  const ticket = await AdiTicket.create({ customerId: c._id, kind, owner, text: text.slice(0, 1000) })
-  const message = [`🔔 עדי | ${c.name}`, `${KIND_LABEL[kind]} · ${OWNER_LABEL[owner]}`, '', text, ...(site() ? [`\n${site()}/admin/adi`] : [])].join('\n')
+/** A handoff to Yarin or Oran (PDF task 53): the facts, what led to it, and Adi's recommended next action. */
+async function raise(c: CustomerDoc, kind: AdiTicketKind, owner: 'yarin' | 'oren' | 'both', text: string, more: { context?: string; recommendation?: string } = {}): Promise<AdiTicketDoc> {
+  const context = more.context?.trim().slice(0, 1000) ?? ''
+  const recommendation = more.recommendation?.trim().slice(0, 500) ?? ''
+  const ticket = await AdiTicket.create({ customerId: c._id, kind, owner, text: text.slice(0, 1000), context, recommendation })
+  const message = [
+    `🔔 עדי | ${c.name}`,
+    `${KIND_LABEL[kind]} · ${OWNER_LABEL[owner]}`,
+    '',
+    text,
+    ...(context ? ['', `הרקע: ${context}`] : []),
+    ...(recommendation ? ['', `ההמלצה של עדי: ${recommendation}`] : []),
+    ...(site() ? [`\n${site()}/admin/customers/${c.id}#adi`] : []),
+  ].join('\n')
   await notifyAdmins('adminAdi', `adi-ticket:${ticket.id}`, message, kind === 'urgent').catch((err) => console.error('Adi alert', err))
   return ticket
 }
@@ -403,7 +416,9 @@ async function apply(c: CustomerDoc, thread: AdiThreadDoc, ctx: Pick<Context, 't
     if (t) await AdiTicket.updateOne({ _id: t._id }, { $set: { confirmedAt: now } })
   }
   // Payments always go to the person defined as responsible for them.
-  for (const alert of out.alerts.slice(0, 3)) if (alert.text.trim()) await raise(c, alert.kind, alert.kind === 'payment' ? s.paymentsOwner : alert.owner, alert.text.trim())
+  for (const alert of out.alerts.slice(0, 3)) {
+    if (alert.text.trim()) await raise(c, alert.kind, alert.kind === 'payment' ? s.paymentsOwner : alert.owner, alert.text.trim(), { context: alert.context, recommendation: alert.recommendation })
+  }
   if (out.stop && c.whatsapp !== false) {
     c.whatsapp = false
     await c.save()
@@ -588,7 +603,7 @@ async function followUps(s: AdiSettings, now: ReturnType<typeof israelTime>): Pr
 
 const WEEKDAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const WITH_HE = { yarin: 'ירין', oren: 'אורן', both: 'ירין ואורן' } as const
-const KIND_HE: Record<NewMessage, string> = { prep: 'ההכנה לפגישה', overdue: 'הבדיקה של משימה מהפגישה' }
+const KIND_HE: Record<NewMessage, string> = { prep: 'ההכנה לפגישה', overdue: 'הבדיקה של משימה מהפגישה', followTask: 'הבדיקה של משימת המשך' }
 const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 
 /** The moment of `date` (YYYY-MM-DD) at `minutes` after midnight, Israel time. */
@@ -648,7 +663,7 @@ async function deliver(c: CustomerDoc, thread: AdiThreadDoc, kind: NewMessage, e
   }
   if (done) {
     // Keep the marks of the last 60 days.
-    for (const [key, at] of Object.entries(marks)) if ((key.startsWith('prep:') || key.startsWith('overdue:')) && Date.now() - new Date(at).getTime() > 60 * DAY) delete marks[key]
+    for (const [key, at] of Object.entries(marks)) if (/^(prep|overdue|follow):/.test(key) && Date.now() - new Date(at).getTime() > 60 * DAY) delete marks[key]
     thread.set('nudgedAt', { ...marks, [event]: new Date().toISOString() })
     await thread.save()
   }
@@ -693,6 +708,57 @@ async function overdueTasks(s: AdiSettings, now: ReturnType<typeof israelTime>, 
       for (const t of meeting.tasks) if (!t.doneAt) t.checkedAt = new Date()
       await meeting.save()
     }
+  }
+}
+
+// ---------- Personal follow-up tasks (PDF task 50) ----------
+
+const shortDay = (d: Date) => israelTime(d).date.split('-').reverse().slice(0, 2).join('.')
+
+/**
+ * The follow-up task that Adi should check now, and the event that marks it: a task that came back for a fix three
+ * days ago or more and was not handed in again, or a due date that passed (from 12 hours to two weeks late; not for
+ * tasks from a meeting summary, which the meeting check covers). Required
+ * tasks come first, then high priority, then the oldest. Each event is checked once.
+ */
+export function followTaskCheck(tasks: FollowTaskDoc[], marks: Record<string, string>, now = Date.now()): { task: FollowTaskDoc; event: string; values: Record<string, string> } | null {
+  const rank = (t: FollowTaskDoc) => (t.required ? 0 : 2) + (t.priority === 'high' ? 0 : 1)
+  const sorted = [...tasks].sort((a, b) => rank(a) - rank(b) || (a.dueAt ?? a.createdAt).getTime() - (b.dueAt ?? b.createdAt).getTime())
+  for (const t of sorted) {
+    if (t.status !== 'open' && t.status !== 'returned') continue
+    const last = t.handIns[t.handIns.length - 1]
+    if (t.status === 'returned' && last?.verdict === 'returned' && last.feedbackAt) {
+      const waited = now - last.feedbackAt.getTime()
+      const event = `follow:${t.id}:fix:${last.number}`
+      if (waited >= 3 * DAY && waited <= 21 * DAY && !marks[event]) {
+        const by = last.feedbackBy.trim().split(' ')[0] || 'ירין ואורן'
+        return { task: t, event, values: { משימה: t.title, מצב: `חזרה אליך מ${by} עם הערות לתיקון ב-${shortDay(last.feedbackAt)}` } }
+      }
+    }
+    // A task from a meeting summary: the meeting's own check ("overdue") asks about its due date.
+    if (t.dueAt && !t.meetingId) {
+      const late = now - t.dueAt.getTime()
+      const event = `follow:${t.id}:due`
+      if (late >= 12 * HOUR && late <= 14 * DAY && !marks[event]) return { task: t, event, values: { משימה: t.title, מצב: `תאריך היעד היה ${shortDay(t.dueAt)}` } }
+    }
+  }
+  return null
+}
+
+/** Adi checks one follow-up task a day at most for each participant: to help with the next step, not to push. */
+async function followTaskChecks(s: AdiSettings, now: ReturnType<typeof israelTime>, people: CustomerDoc[]): Promise<void> {
+  if (s.modes.followTask === 'off' || now.weekday > 4 || now.minutes < 11 * 60 || now.minutes > 19 * 60) return
+  for (const c of people) {
+    const tasks = await FollowTask.find({ customerId: c._id, status: { $in: ['open', 'returned'] } }).limit(30)
+    if (tasks.length === 0) continue
+    const thread = await threadOf(c._id)
+    const check = followTaskCheck(tasks, (thread.nudgedAt ?? {}) as Record<string, string>)
+    if (!check || !thread.introducedAt || !calm(thread)) continue
+    // A meeting in the next two days: the preparation covers what is open.
+    if (thread.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() && thread.nextMeetingAt.getTime() - Date.now() < 2 * DAY) continue
+    const lastAdi = await AdiMessage.findOne({ customerId: c._id, role: 'adi' }).sort({ at: -1 }).select('at')
+    if (lastAdi && Date.now() - lastAdi.at.getTime() < 4 * HOUR) continue
+    await deliver(c, thread, 'followTask', check.event, check.values, s).catch((err) => console.error(`Adi follow task ${c.id}`, err))
   }
 }
 
@@ -782,6 +848,7 @@ export async function adiTick(w: WhatsAppSettings): Promise<void> {
     await followUps(s, now)
     await meetingPreps(s, people)
     await overdueTasks(s, now, people)
+    await followTaskChecks(s, now, people)
     await nudges(s, now, people)
     await weeklyReports(s, now, people)
   } catch (err) {

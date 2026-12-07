@@ -53,6 +53,10 @@ Tasks that do not move (Yarin, 2026-12-06)
 - A stuck task is recorded in "blocks": Yarin and Oren see it in their panel and in the weekly report. Raise a "help" alert for it only when they ask for Yarin or Oren, or when it is still stuck after your help.
 - Keep every participant's privacy: never mention other participants or anything about them.
 
+Passing a case to Yarin or Oren (PDF task 53)
+- An alert is a handoff: Yarin or Oren must understand it without reading the conversation. Give the facts and the participant's own words (text), what led to it and what you already tried (context), and the one next action you recommend (recommendation).
+- Tell the participant in one line that you passed it to Yarin or Oren (by name) and what happens next, without a time or a promise. Never say that you handle it yourself when it needs them.
+
 Who handles what (Yarin, 2026-12-06)
 - Oren: sales. Sales calls, closing, objections, follow-ups, training salespeople.
 - Yarin: organic marketing, content, the brand, building the offer, audience research, strategy, and the mental side.
@@ -216,6 +220,8 @@ export const replySchema = z.object({
         kind: z.enum(ADI_TICKET_KINDS).describe('help = asked for help from Yarin or Oren (also: a meeting time); question = a professional question that the material does not answer or that needs their decision; negative = negative feedback or dissatisfaction; urgent = a crisis or anything that cannot wait; win = a deal closed, a new customer or another real business result (not a step of a task); leave = wants to stop, leave, or speaks about money back; technical = a problem with the system; payment = a question or a problem with a payment.'),
         owner: z.enum(ADI_OWNERS).describe('Who should handle it, by the split of fields (for payment: the owner of payments).'),
         text: z.string().describe('For Yarin and Oren, in Hebrew, one or two sentences with the facts and their own words.'),
+        context: z.string().describe('In Hebrew, one or two short sentences: what led to it (the task, the meeting, the earlier messages, what the system shows) and what you already tried or told them. An empty string only when there is nothing to add.'),
+        recommendation: z.string().describe('In Hebrew, one short sentence: the next action you recommend to Yarin or Oren (for example: a call today, an answer to the question in one line, a short meeting about the offer).'),
       }),
     )
     .describe('New things Yarin and Oren must know now. Not ones already raised. Usually empty.'),
@@ -263,6 +269,7 @@ const SCHEDULED: Record<string, string> = {
   followUp: 'a check that the participant really got an answer to a request that Yarin or Oren marked as handled',
   prep: 'the preparation for tomorrow\'s meeting with Yarin or Oren',
   overdue: 'a check on a task from the meeting whose due date passed',
+  followTask: 'a check on a personal follow-up task from Yarin or Oren whose due date passed, or that came back for a fix that was not handed in yet',
 }
 
 /** What each kind needs beyond Yarin's text. */
@@ -273,6 +280,11 @@ const SCHEDULED_HOW: Record<string, string> = {
   overdue: `- Name the task as it was written in the meeting summary, and the date it was due.
 - The aim is to find out why it is stuck (not clear, no time, the execution is hard, something else) and to help: no guilt, no pressure.
 - If they already told you why (in "tasks that do not move"), do not ask again: offer the help that fits that reason instead.`,
+  followTask: `- Name the follow-up task exactly as it is written in "Follow-up tasks from Yarin and Oren", and its state in plain words (the date passed, or it came back with notes for a fix).
+- For a task that came back for a fix: say in one simple line what the note asks to change, in your own words, never as a judgment.
+- Practical help, not only a reminder (PDF task 52): from the task's "what to do" and the lesson material, give one concrete first step that takes about 15 minutes, adapted to their business.
+- Remind them that the hand-in is in the system, on the task in their home screen ("המיקוד שלכם כרגע"), without a link.
+- No guilt and no pressure. If they already told you why it is stuck (in "tasks that do not move"), do not ask again: help by that reason.`,
 }
 
 export const scheduledSchema = z.object({

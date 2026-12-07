@@ -57,6 +57,7 @@ const KIND: Record<string, string> = {
   'adi.followUp': 'עדי · בדיקה שהבקשה קיבלה מענה',
   'adi.prep': 'עדי · הכנה לפגישה',
   'adi.overdue': 'עדי · בדיקת משימה מהפגישה',
+  'adi.followTask': 'עדי · בדיקת משימת המשך',
   'adi.reply': 'עדי · תשובה ללקוח',
   'adi.intro': 'עדי · היכרות',
   'adi.team': 'הודעה מהצוות (דרך עדי)',

@@ -7,7 +7,7 @@ import { AdiBlocks, AdiMeetings } from './AdiMeetings'
 import { DraftCard } from './DraftCard'
 import { LEVEL_LABEL, LEVELS } from './privacyLabels'
 import './privacy.css'
-import { ago, LEVEL, OWNER, ReportCard, StatusChip, TICKET_KIND } from './adiParts'
+import { ago, LEVEL, OWNER, ReportCard, StatusChip, TICKET_KIND, TicketHandoff } from './adiParts'
 
 // Adi in the customer's card: status, the latest weekly report, the WhatsApp conversation, what she remembers,
 // and a box to write to the customer.
@@ -24,6 +24,7 @@ const KIND_LABEL: Record<string, string> = {
   followUp: 'בדיקת מענה',
   prep: 'הכנה לפגישה',
   overdue: 'בדיקת משימה מהפגישה',
+  followTask: 'בדיקת משימת המשך',
 }
 
 export function AdiCustomerPanel({ customerId, name }: { customerId: string; name: string }) {
@@ -150,13 +151,14 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
       {tickets.length > 0 && (
         <ul className="adi-tickets adi-tickets--compact">
           {tickets.map((t) => (
-            <li key={t.id} className={`adi-ticket adi-ticket--${t.kind}`}>
+            <li key={t.id} className={`adi-ticket adi-ticket--${t.kind}${t.context || t.recommendation ? ' adi-ticket--handoff' : ''}`}>
               <div className="adi-ticket__meta">
                 <span className="chip chip--warn">{TICKET_KIND[t.kind]}</span>
                 <span>{OWNER[t.owner]}</span>
                 <time>{ago(t.createdAt)}</time>
               </div>
               <p>{t.text}</p>
+              <TicketHandoff ticket={t} />
               <button type="button" className="btn btn--sm" disabled={busy !== null} onClick={() => void act(t.id, () => api(`/admin/adi/tickets/${t.id}`, { method: 'PATCH', body: { status: 'done' } }))}>
                 <Icon name="check" size={15} /> טופל
               </button>

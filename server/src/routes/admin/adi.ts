@@ -3,7 +3,7 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { aiWorks, sendAiError } from '../../ai/claude.ts'
 import { lastActivity } from '../../adi/context.ts'
-import { buildReport, compose, inAudience, israelAt, meetingValues, overdueValues, sendFromTeam, testReply } from '../../adi/engine.ts'
+import { buildReport, compose, followTaskCheck, inAudience, israelAt, meetingValues, overdueValues, sendFromTeam, testReply } from '../../adi/engine.ts'
 import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, MESSAGE_MODES, PROFILE, saveAdiSettings, type AdiSettings } from '../../adi/settings.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
@@ -12,6 +12,7 @@ import { logAction } from '../../models/ActionLog.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
 import { AutoDraft } from '../../models/AutoDraft.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
+import { FollowTask } from '../../models/FollowTask.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { draftView, LEVEL_HE } from '../../privacy.ts'
 import { whatsappConfigured } from '../../whatsapp/greenApi.ts'
@@ -60,6 +61,8 @@ const ticketView = (t: InstanceType<typeof AdiTicket>, name?: string) => ({
   kind: t.kind,
   owner: t.owner,
   text: t.text,
+  context: t.context ?? '',
+  recommendation: t.recommendation ?? '',
   status: t.status,
   createdAt: t.createdAt,
   doneAt: t.doneAt,
@@ -156,7 +159,7 @@ const settingsBody = z.object({
   noReplyDays: z.number().int().min(2).max(30),
   personalize: z.boolean(),
   prepTime: time,
-  modes: z.object({ prep: z.enum(MESSAGE_MODES), overdue: z.enum(MESSAGE_MODES) }),
+  modes: z.object({ prep: z.enum(MESSAGE_MODES), overdue: z.enum(MESSAGE_MODES), followTask: z.enum(MESSAGE_MODES) }),
   paymentsOwner: z.enum(['yarin', 'oren', 'both']),
   templates: z.object(Object.fromEntries(ADI_TEMPLATES.map((k) => [k, z.string().trim().min(10, 'הטקסט קצר מדי').max(3000)])) as Record<(typeof ADI_TEMPLATES)[number], z.ZodString>),
 })
@@ -425,7 +428,7 @@ adiRouter.post('/adi/customers/:id/report', async (req, res) => {
 
 /** How a scheduled message would look for this participant now. Nothing is sent. */
 adiRouter.post('/adi/customers/:id/preview', async (req, res) => {
-  const body = parseBody(z.object({ kind: z.enum(['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'prep', 'overdue']) }), req, res)
+  const body = parseBody(z.object({ kind: z.enum(['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'prep', 'overdue', 'followTask']) }), req, res)
   if (!body) return
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
@@ -440,6 +443,15 @@ adiRouter.post('/adi/customers/:id/preview', async (req, res) => {
         return
       }
       extra = overdueValues(meeting)
+    }
+    if (body.kind === 'followTask') {
+      const tasks = await FollowTask.find({ customerId: customer._id, status: { $in: ['open', 'returned'] } }).limit(30)
+      const check = followTaskCheck(tasks, {})
+      if (!check) {
+        res.status(409).json({ error: 'אין משימת המשך באיחור או בתיקון.' })
+        return
+      }
+      extra = check.values
     }
     res.json({ text: await compose(customer, thread, body.kind, await adiSettings(), extra) })
   } catch (err) {

@@ -108,6 +108,7 @@ export const ADI_MESSAGE_KINDS = [
   'followUp',
   'prep',
   'overdue',
+  'followTask',
 ] as const
 export type AdiMessageKind = (typeof ADI_MESSAGE_KINDS)[number]
 
@@ -147,6 +148,9 @@ const adiTicketSchema = new Schema(
     kind: { type: String, enum: ADI_TICKET_KINDS, required: true },
     owner: { type: String, enum: ADI_OWNERS, default: 'both' },
     text: { type: String, required: true, maxlength: 1000 },
+    /** The handoff to a person (PDF task 53): what led to it and what Adi already tried, and her recommendation. */
+    context: { type: String, default: '', maxlength: 1000 },
+    recommendation: { type: String, default: '', maxlength: 500 },
     status: { type: String, enum: ['open', 'done'], default: 'open' },
     doneAt: { type: Date, default: null },
     doneBy: { type: String, default: '', maxlength: 120 },

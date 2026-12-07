@@ -3382,6 +3382,47 @@
   grid-row: 1 / span 2;
 }
 
+.adi-ticket--handoff .btn {
+  grid-row: 1 / span 3;
+}
+
+/* What Adi passes with a case (PDF task 53). */
+.adi-handoff {
+  display: grid;
+  grid-column: 1;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+
+.adi-handoff dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.adi-handoff dd {
+  margin: 0;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 560px) {
+  .adi-ticket--handoff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adi-ticket--handoff .btn {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
+
 .adi-tickets--compact {
   margin: 12px 0 4px;
 }
