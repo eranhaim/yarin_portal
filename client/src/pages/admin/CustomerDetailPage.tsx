@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
+import { BusinessDocs } from '../../components/docs/BusinessDocs'
+import { adminDocLink } from '../../components/docs/links'
 import { FileBadge } from '../../components/FileList'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
@@ -72,6 +74,16 @@ function CustomerDetail({ id }: { id: string }) {
       })
       .catch((err) => setError(errorMessage(err)))
   }, [id, loadProgress])
+
+  // A link with "#follow" or "#tasks" (from the control center) opens the page at that card, once it is drawn.
+  // (Adi's card scrolls to "#adi" by itself when its data arrives.)
+  const loaded = Boolean(customer)
+  useEffect(() => {
+    const hash = window.location.hash.slice(1)
+    if (!loaded || !['follow', 'tasks', 'team'].includes(hash)) return
+    const timer = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500)
+    return () => clearTimeout(timer)
+  }, [loaded])
 
   const assignPlan = async (planId: string) => {
     if (!customer) return
@@ -382,6 +394,11 @@ function CustomerDetail({ id }: { id: string }) {
           <section className="adm-card" id="follow">
             <h2>משימות המשך</h2>
             <FollowTasksPanel customerId={customer.id} />
+          </section>
+
+          <section className="adm-card" id="docs">
+            <h2>מסמכי העסק</h2>
+            <BusinessDocs listPath={`/admin/customers/${customer.id}/business-docs`} docPath="/admin/business-docs" viewer="team" sourceLink={adminDocLink} />
           </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />

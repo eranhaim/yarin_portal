@@ -16,12 +16,16 @@ import { assetsRouter } from './assets.ts'
 import { adminBusinessRouter } from './business.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
+import { controlRouter } from './control.ts'
 import { customerStatusRouter } from './customerStatus.ts'
+import { adminDocsRouter } from './docs.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
 import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
+import { meetingDraftRouter } from './meetingDraft.ts'
+import { meetingPrepRouter } from './meetingPrep.ts'
 import { plansRouter } from './plans.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
@@ -91,6 +95,8 @@ adminRouter.get('/status', async (_req, res) => {
 
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
+adminRouter.use(meetingPrepRouter)
+adminRouter.use(controlRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)
 adminRouter.use(assetsRouter)
@@ -98,12 +104,14 @@ adminRouter.use(submissionsRouter)
 adminRouter.use(adminGameRouter)
 adminRouter.use(worksRouter)
 adminRouter.use(followRouter)
+adminRouter.use(adminDocsRouter)
 adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)
 adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
+adminRouter.use(meetingDraftRouter)
 adminRouter.use(adiRouter)
 adminRouter.use(adminChatRouter)
 adminRouter.use(adminBusinessRouter)

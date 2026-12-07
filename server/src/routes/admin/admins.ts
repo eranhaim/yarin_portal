@@ -12,6 +12,13 @@ export const adminsRouter = Router()
 const password = z.string().min(6, 'הסיסמה צריכה לכלול לפחות 6 תווים').max(200)
 const name = z.string().trim().min(1, 'חובה למלא שם').max(120, 'השם ארוך מדי')
 const email = z.string().trim().toLowerCase().pipe(z.email('הזינו כתובת אימייל תקינה'))
+const team = z.enum(['', 'yarin', 'oren'])
+// A WhatsApp number for team alerts, or empty. Digits with an optional +, spaces and dashes.
+const phone = z
+  .string()
+  .trim()
+  .max(30)
+  .refine((v) => v === '' || /^\+?[\d\s-]{9,20}$/.test(v), 'הזינו מספר טלפון תקין, למשל 050-0000000')
 
 async function findAdmin(id: string, res: Response): Promise<AdminDoc | null> {
   const admin = isValidObjectId(id) ? await Admin.findById(id) : null
@@ -30,18 +37,18 @@ adminsRouter.get('/', async (_req, res) => {
 })
 
 adminsRouter.post('/', async (req, res) => {
-  const body = parseBody(z.object({ name, email, password }), req, res)
+  const body = parseBody(z.object({ name, email, password, team: team.optional(), phone: phone.optional() }), req, res)
   if (!body) return
   if (await emailTaken(body.email)) {
     res.status(409).json({ error: 'כבר קיים מנהל עם האימייל הזה', fields: { email: 'האימייל כבר בשימוש' } })
     return
   }
-  const admin = await Admin.create({ name: body.name, email: body.email, passwordHash: await hashPassword(body.password) })
+  const admin = await Admin.create({ name: body.name, email: body.email, passwordHash: await hashPassword(body.password), team: body.team ?? '', phone: body.phone ?? '' })
   res.status(201).json({ admin: toAdminAccountView(admin) })
 })
 
 adminsRouter.patch('/:id', async (req, res) => {
-  const body = parseBody(z.object({ name, email, password }).partial(), req, res)
+  const body = parseBody(z.object({ name, email, password, team, phone }).partial(), req, res)
   if (!body) return
   const admin = await findAdmin(req.params.id, res)
   if (!admin) return
@@ -51,6 +58,8 @@ adminsRouter.patch('/:id', async (req, res) => {
   }
   if (body.name) admin.name = body.name
   if (body.email) admin.email = body.email
+  if (body.team !== undefined) admin.team = body.team
+  if (body.phone !== undefined) admin.phone = body.phone
   // A new password also ends that admin's open sessions (see auth/admin.ts).
   if (body.password) admin.passwordHash = await hashPassword(body.password)
   await admin.save()

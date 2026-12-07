@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { israelAt } from '../../adi/engine.ts'
 import { businessFile } from '../../ai/businessFile.ts'
 import { sendAiError } from '../../ai/claude.ts'
-import { methodOfTask } from '../../ai/knowledge.ts'
+import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { checkAsText, draftReview } from '../../ai/reviewDraft.ts'
 import { answersAsText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { checkStateOf, finalScoreOf, versionOf } from '../../game/flow.ts'
@@ -162,14 +162,16 @@ worksRouter.post('/works/:id/draft', async (req, res) => {
   const newest = response.attempts[response.attempts.length - 1]?.submittedAt ?? response.submittedAt
   const before = response.attempts.length > 1 ? response.attempts[response.attempts.length - 2]! : null
   try {
-    const [method, business, open] = await Promise.all([
+    const [method, standard, business, open] = await Promise.all([
       methodOfTask(task._id.toString()),
+      standardOfTask(task._id.toString()),
       businessFile(customer, { plan, skipTaskId: task._id.toString() }),
       FollowTask.find({ customerId: customer._id, status: { $ne: 'done' } }).select('title').limit(30),
     ])
     const draft = await draftReview({
       task: { title: task.title, description: task.description, rubric: task.rubric },
       method,
+      standard,
       business,
       examiner,
       previousCheck: checked

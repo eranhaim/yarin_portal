@@ -5,6 +5,7 @@ import { Mascot } from '../../components/mascot/Mascot'
 import { formatDateTime } from '../../lib/format'
 import { DISTRICT_COLORS, missionLabel, SKILL_META } from '../../lib/game'
 import { useCustomer } from './customerContext'
+import { LearningTabs } from './learning/LearningTabs'
 import './metrics.css'
 import { NoPlan } from './NoPlan'
 
@@ -26,6 +27,7 @@ export function LearningPage() {
 
   return (
     <div className="metric metric--learn">
+      <LearningTabs />
       <header className="metric__hero">
         <div className="metric__hero-text">
           <span className="gta-eyebrow">מדד הלמידה</span>

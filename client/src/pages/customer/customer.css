@@ -1919,6 +1919,190 @@
   color: #fff;
 }
 
+.follow-page__coaching {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--gold);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.follow-page__coaching:hover {
+  text-decoration: underline;
+}
+
+/* "הליווי האישי שלי": the next meeting and the meeting summaries. */
+.coaching-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 18px;
+  border: 1px solid rgba(240, 184, 74, 0.45);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 120% at 100% 0%, rgba(240, 184, 74, 0.16), transparent 60%),
+    var(--panel);
+}
+
+.coaching-next__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(240, 184, 74, 0.16);
+  color: var(--gold);
+}
+
+.coaching-next > div {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coaching-next small {
+  color: var(--text-muted);
+}
+
+.coaching-next b {
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.coaching-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coaching-list > li {
+  animation: rise-in 0.35s ease backwards;
+}
+
+.coaching-meeting {
+  border: 1px solid var(--line-c);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.coaching-meeting > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.coaching-meeting > summary::-webkit-details-marker {
+  display: none;
+}
+
+.coaching-meeting > summary > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.coaching-meeting[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.coaching-meeting__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.coaching-meeting__title b {
+  color: #fff;
+  font-size: 1.05rem;
+}
+
+.coaching-meeting__title small,
+.coaching-meeting__count {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.coaching-meeting__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 16px 16px;
+}
+
+.coaching-meeting__body h3 {
+  margin: 0 0 4px;
+  color: var(--gold);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.coaching-meeting__text {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.coaching-meeting__due {
+  color: var(--text-muted);
+}
+
+.coaching-meeting__rec {
+  align-self: flex-start;
+}
+
+.coaching-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coaching-tasks__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.coaching-tasks__item:hover {
+  border-color: rgba(240, 184, 74, 0.55);
+}
+
+.coaching-tasks__item > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+.coaching-tasks__item > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.coaching-tasks .is-done .coaching-tasks__item > svg:first-child,
+.coaching-tasks .is-submitted .coaching-tasks__item > svg:first-child {
+  color: var(--success);
+}
+
 .follow-list {
   display: flex;
   flex-direction: column;

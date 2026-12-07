@@ -112,6 +112,17 @@ export async function readMedia(url: string, options: { long?: boolean; camera?:
   })
 }
 
+/** Only what is said in a long recording (a meeting): no frames, the voices told apart, with times. */
+export async function readSpeech(url: string, onProgress?: (share: number) => void): Promise<{ seconds: number; transcript: string | null; cut: boolean }> {
+  const info = await probe(url)
+  if (!info.audio) return { seconds: info.seconds, transcript: '', cut: false }
+  const seconds = Math.min(info.seconds || MAX_RECORDING_SECONDS, MAX_RECORDING_SECONDS)
+  return withTemp(async (dir) => {
+    const heard = await listen(url, { dir, seconds, safe: [...SAFE_INPUT, ...FORMATS], speakers: true, onProgress })
+    return { seconds: info.seconds, transcript: heard && withTimes(heard), cut: info.seconds > seconds + 1 }
+  })
+}
+
 // ---------- How it is said ----------
 
 /** Hebrew filler words that the transcript keeps (the model often drops a plain "אממ", so this is a minimum). */

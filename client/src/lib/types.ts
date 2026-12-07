@@ -79,14 +79,39 @@ export type PlanTask = {
   /** Who the task is for; empty = everyone. */
   tracks?: TrackKey[]
   stages?: StageKey[]
+  /** The place of the task's work in "מסמכי העסק". */
+  docSlot?: DocSlotKey
+  /** The zone on the map Yarin chose; null = the zone of the level. */
+  zone?: ZoneKey | null
+  /** The zone the lesson is in. */
+  zoneKey?: ZoneKey
 }
-export type PlanChapter = { id: string; title: string; description: string; tasks: PlanTask[] }
+export type PlanChapter = {
+  id: string
+  title: string
+  description: string
+  tasks: PlanTask[]
+  /** The zone on the map Yarin chose; null = from the title. */
+  zone?: ZoneKey | null
+  /** The zone the level is in. */
+  zoneKey?: ZoneKey
+}
+
+/** The fields of the business on the map, in the order of the journey (see server/src/game/zones.ts). */
+export type ZoneKey = 'diagnosis' | 'research' | 'offer' | 'brand' | 'content' | 'content30' | 'leads' | 'sales' | 'service' | 'finance' | 'growth'
+export type Zone = { key: ZoneKey; title: string; goal: string; outcome: string }
 
 export type Plan = {
   id: string
   title: string
   description: string
   libraryOpen: boolean
+  /** Every zone of the journey, with the plan's own words. */
+  zones?: Zone[]
+  /** Only the words Yarin changed (empty fields keep the catalog). */
+  ownZones?: Zone[]
+  /** The words of the catalog for every zone (admin only): what an empty field shows. */
+  zoneCatalog?: Zone[]
   chapters: PlanChapter[]
   createdAt: string
   updatedAt: string
@@ -262,7 +287,17 @@ export type DiagnosisView = { questions: DiagnosisQuestion[]; answers: Diagnosis
 
 export type AdminIdentity = { id: string; name: string; email: string | null; owner: boolean }
 
-export type AdminAccount = { id: string; name: string; email: string; createdAt: string; lastLoginAt: string | null }
+export type AdminAccount = {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+  lastLoginAt: string | null
+  /** Who this account is in the team (the control center moves alerts to "oren"). */
+  team: '' | 'yarin' | 'oren'
+  /** A WhatsApp number for team alerts, or empty. */
+  phone: string
+}
 
 export type AdminStatus = {
   db: string
@@ -495,10 +530,22 @@ export type TaskContent = {
   minutes: number | null
   tracks: TrackKey[]
   stages: StageKey[]
+  /** Where the work of the lesson goes in "מסמכי העסק". */
+  docSlot: DocSlotKey
 }
 
 /** What a recorded lesson teaches. */
-export type LessonNote = { summary: string; keyPoints: string[]; moments: { at: number; title: string }[]; method: string; captionLines: number }
+export type LessonNote = {
+  summary: string
+  keyPoints: string[]
+  moments: { at: number; title: string }[]
+  method: string
+  /** How Yarin checks the work of this lesson (the examiner and the draft of his check read it). */
+  review: string
+  /** An admin wrote the standard, so the caretaker does not write it again. */
+  reviewByHand: boolean
+  captionLines: number
+}
 
 /** Everything the admin sees about one customer's game. */
 export type AdminCustomerGame = {
@@ -607,6 +654,90 @@ export type FollowTask = {
 }
 /** In the admin queue: with the customer. */
 export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+/** The next meeting with Yarin and Oren ("with" is already in Hebrew: "ירין", "אורן" or "ירין ואורן"). */
+export type NextMeeting = { at: string; with: string }
+/** A past meeting, as the customer sees it ("הליווי האישי שלי"). */
+export type CoachingMeeting = {
+  id: string
+  at: string
+  with: string
+  workedOn: string
+  decisions: string
+  goal: string
+  recordingUrl: string
+  due: string | null
+  /** followTaskId is set while the follow-up task exists, so the customer can open it. */
+  tasks: { id: string; text: string; followTaskId: string | null; status: FollowStatus }[]
+}
+
+// ---------- "מסמכי העסק" (PDF task 13) ----------
+
+export type DocSlotKey =
+  | 'startMap'
+  | 'moneyMap'
+  | 'diagnosisMap'
+  | 'avatar'
+  | 'research'
+  | 'offer'
+  | 'brand'
+  | 'messages'
+  | 'scripts'
+  | 'ideas'
+  | 'hooks'
+  | 'modeling'
+  | 'salesScripts'
+  | 'objections'
+  | 'meetings'
+  | 'workPlans'
+  | 'other'
+export type DocFile = { name: string; url: string | null; downloadUrl: string | null; size: number | null }
+export type DocFeedback = {
+  from: 'team' | 'examiner'
+  by: string
+  verdict: 'approved' | 'returned' | 'passed' | 'fix' | null
+  text: string
+  points: string[]
+  score: number | null
+  at: string | null
+}
+/** One hand-in of a lesson's work or of a follow-up task, with what was said about it. */
+export type DocVersion = { number: number; at: string | null; note: string; answers: { label: string; text: string }[]; files: DocFile[]; feedback: DocFeedback | null }
+export type DocLessonItem = {
+  kind: 'lesson'
+  id: string
+  title: string
+  chapterId: string
+  chapterTitle: string
+  workId: string | null
+  check: CheckState
+  completed: boolean
+  at: string | null
+  latest: DocVersion
+  older: DocVersion[]
+}
+export type DocFollowItem = { kind: 'follow'; id: string; title: string; sourceTitle: string; status: FollowStatus; at: string | null; latest: DocVersion; older: DocVersion[] }
+export type DocMeetingItem = { kind: 'meeting'; id: string; title: string; at: string; workedOn: string; decisions: string; goal: string; recordingUrl: string; tasks: string[] }
+/** A file or a link that the customer or the team added by hand. */
+export type DocAddedItem = {
+  kind: 'added'
+  id: string
+  slot: DocSlotKey
+  type: 'file' | 'link'
+  title: string
+  note: string
+  url: string | null
+  downloadUrl: string | null
+  fileName: string
+  contentType: string
+  size: number | null
+  addedBy: 'customer' | 'team'
+  byName: string
+  at: string
+  canDelete: boolean
+}
+export type DocItem = DocLessonItem | DocFollowItem | DocMeetingItem | DocAddedItem
+export type DocSlot = { key: DocSlotKey; label: string; hint: string; items: DocItem[] }
+export type DocsCenter = { slots: DocSlot[] }
 
 // ---------- The coach lab ----------
 
@@ -757,6 +888,12 @@ export type AdiMeeting = {
   due: string | null
   goal: string
   personal: string
+  /** What was decided (the customer sees it). */
+  decisions: string
+  /** A link to the recording (the customer sees it). */
+  recordingUrl: string
+  /** False: the summary stays with the team and Adi (the customer does not see it at all). */
+  shared: boolean
   by: string
   createdAt: string
 }

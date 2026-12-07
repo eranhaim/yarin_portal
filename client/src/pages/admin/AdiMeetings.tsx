@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime, israelDay, israelInput } from '../../lib/format'
 import type { AdiCustomerView, AdiMeeting, AdiOwner } from '../../lib/types'
 import { BLOCK_REASON, WITH } from './adiParts'
+import { MeetingDraftBox, type DraftFields } from './MeetingDraftBox'
 
 // The meetings with Yarin and Oren in the customer's card: the next meeting, and a summary after each meeting
 // (Yarin's six fields). Adi works from them: she follows the tasks, does not ask what a summary already answers,
@@ -70,6 +71,12 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
                   פגישה עם {WITH[m.with]} · {formatDate(m.at)}
                 </b>
                 {m.by && <small>כתב/ה: {m.by}</small>}
+                {m.shared === false && <span className="chip">רק לצוות</span>}
+                {m.recordingUrl && /^https?:\/\//i.test(m.recordingUrl) && (
+                  <a href={m.recordingUrl} target="_blank" rel="noopener noreferrer" className="adm-link-btn">
+                    <Icon name="play" size={13} /> הקלטה
+                  </a>
+                )}
                 <span className="adi-meeting__actions">
                   <button type="button" className="icon-btn" title="עריכה" aria-label="עריכת הסיכום" onClick={() => setEditing(m)} disabled={busy !== null}>
                     <Icon name="edit" size={15} />
@@ -88,6 +95,7 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
               </header>
               <dl className="adi-meeting__fields">
                 {m.workedOn && <Field label="על מה עבדנו" text={m.workedOn} />}
+                {m.decisions && <Field label="מה החלטנו" text={m.decisions} />}
                 {m.problem && <Field label="הבעיה המרכזית" text={m.problem} />}
                 {m.goal && <Field label="המטרה עד הפגישה הבאה" text={m.goal} />}
                 {m.personal && <Field label="דגשים אישיים ומנטליים" text={m.personal} />}
@@ -198,9 +206,25 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
   const [due, setDue] = useState(meeting?.due ? israelDay(meeting.due) : '')
   const [goal, setGoal] = useState(meeting?.goal ?? '')
   const [personal, setPersonal] = useState(meeting?.personal ?? '')
+  const [decisions, setDecisions] = useState(meeting?.decisions ?? '')
+  const [recordingUrl, setRecordingUrl] = useState(meeting?.recordingUrl ?? '')
+  const [shared, setShared] = useState(meeting?.shared ?? true)
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // The AI draft (PDF task 48) fills the fields; the mentor reads, corrects and saves.
+  const applyDraft = (d: DraftFields) => {
+    const typed = [workedOn, problem, goal, personal, decisions, ...tasks.map((t) => t.text)].some((v) => v.trim())
+    if (typed && !window.confirm('הטיוטה מוכנה. להחליף בה את מה שכבר כתוב בטופס?')) return
+    setWorkedOn(d.workedOn)
+    setDecisions(d.decisions)
+    setProblem(d.problem)
+    setTasks(d.tasks.length ? d.tasks.map((text) => ({ text })) : [{ text: '' }])
+    if (d.due) setDue(d.due)
+    setGoal(d.goal)
+    setPersonal(d.personal)
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -215,6 +239,9 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
       due,
       goal,
       personal,
+      decisions,
+      recordingUrl: recordingUrl.trim(),
+      shared,
       ...(next ? { nextMeeting: { at: next, with: person } } : {}),
     }
     try {
@@ -246,8 +273,10 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
           </select>
         </label>
       </div>
+      {!meeting && <MeetingDraftBox customerId={customerId} day={at} person={person} onDraft={applyDraft} />}
       <Text label="על מה עבדנו" value={workedOn} onChange={setWorkedOn} max={3000} />
-      <Text label="הבעיה המרכזית" value={problem} onChange={setProblem} max={2000} />
+      <Text label="מה החלטנו" value={decisions} onChange={setDecisions} max={2000} />
+      <Text label="הבעיה המרכזית" hint="רק לכם ולעדי." value={problem} onChange={setProblem} max={2000} />
       <fieldset className="adi-meeting-form__tasks">
         <legend className="field__label">המשימות שקיבל</legend>
         {tasks.map((t, i) => (
@@ -285,6 +314,21 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
       </div>
       <Text label="המטרה עד הפגישה הבאה" value={goal} onChange={setGoal} max={2000} />
       <Text label="דגשים אישיים ומנטליים" hint="עדי משתמשת בזה לטון ולעידוד, ולא מצטטת את זה ללקוח." value={personal} onChange={setPersonal} max={2000} />
+      <label className="field">
+        <span className="field__label">
+          קישור להקלטה <small>(זום, דרייב או יוטיוב לא רשום)</small>
+        </span>
+        <input className="input ltr" type="url" value={recordingUrl} maxLength={500} placeholder="https://" onChange={(e) => setRecordingUrl(e.target.value)} />
+      </label>
+      <label className="toggle">
+        <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+        <span>להציג ללקוח באזור „הליווי האישי שלי”</span>
+      </label>
+      <p className="adi-hint">
+        {shared
+          ? 'הלקוח רואה: על מה עבדנו, מה החלטנו, המטרה, המשימות וההקלטה. הבעיה המרכזית והדגשים האישיים נשארים רק לכם ולעדי.'
+          : 'הסיכום נשאר רק לכם ולעדי. המשימות עדיין מופיעות ללקוח במשימות ההמשך.'}
+      </p>
       {error && <div className="alert alert--error">{error}</div>}
       <div className="adi-meeting-form__actions">
         <button type="submit" className="btn btn--primary" disabled={busy}>
@@ -305,7 +349,7 @@ function Text({ label, hint, value, onChange, max }: { label: string; hint?: str
       <span className="field__label">
         {label} {hint && <small>{hint}</small>}
       </span>
-      <textarea className="textarea" rows={2} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+      <textarea className="textarea" rows={Math.min(8, Math.max(2, value.split(String.fromCharCode(10)).length))} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }

@@ -9,6 +9,8 @@ import { AdminCommunityPage } from './AdminCommunityPage'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
+import { AlertsBell } from './AlertsBell'
+import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
 import { FollowPage } from './FollowPage'
@@ -17,6 +19,7 @@ import { InboxContext, useInboxPolling } from './inbox'
 import { InboxPage } from './InboxPage'
 import { LabPage } from './LabPage'
 import { LeadsPage } from './LeadsPage'
+import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
 import { ReviewStylePage } from './ReviewStylePage'
@@ -180,10 +183,13 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
     <div className="adm">
       <header className="adm-top">
         <div className="adm-top__inner">
-          <NavLink to="/admin/customers" className="adm-top__logo">
+          <NavLink to="/admin/control" className="adm-top__logo">
             <Logo subtitle="ניהול" />
           </NavLink>
           <nav className="adm-top__nav" aria-label="ניווט ניהול">
+            <NavLink to="/admin/control" className="adm-top__link">
+              <Icon name="gauge" size={18} /> מרכז שליטה
+            </NavLink>
             <NavLink to="/admin/customers" className="adm-top__link">
               <Icon name="users" size={18} /> לקוחות
             </NavLink>
@@ -198,7 +204,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               className={`adm-top__link adm-top__inbox${unread > 0 ? ' has-unread' : ''}`}
               aria-label={unread > 0 ? `עבודות, ${unread} חדשות` : 'עבודות'}
             >
-              <Icon name="bell" size={18} /> עבודות
+              <Icon name="inbox" size={18} /> עבודות
               {unread > 0 && (
                 <span key={unread} className="adm-top__badge">
                   {unread > 99 ? '99+' : unread}
@@ -229,6 +235,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="briefcase" size={18} /> מנהלים
             </NavLink>
           </nav>
+          <AlertsBell chat={chatTotal} leads={newLeads} />
           <span className="adm-top__me" title={me.email ?? undefined}>
             {me.name}
           </span>
@@ -263,9 +270,11 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       <main className="adm-main">
         <InboxContext.Provider value={inbox}>
           <Routes>
-            <Route index element={<Navigate to="customers" replace />} />
+            <Route index element={<Navigate to="control" replace />} />
+            <Route path="control" element={<ControlPage me={me} />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerDetailPage />} />
+            <Route path="customers/:id/prep" element={<MeetingPrepPage />} />
             <Route path="plans" element={<PlansPage />} />
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />
