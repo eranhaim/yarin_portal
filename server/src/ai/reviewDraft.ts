@@ -125,8 +125,8 @@ export type DraftInput = {
   examiner: string
   /** Yarin's check of an earlier version (or of this one, when he drafts again). */
   previousCheck: { about: 'earlier' | 'this'; verdict: string; note: string; comments: { label: string; problem: string; fix: string; level: string }[] } | null
-  /** The previous version of the work, as text. */
-  previousWork: string
+  /** What changed from the previous version, answer by answer ('' = the first version, or work done in files). */
+  changes: string
   openTasks: string[]
   points: string
   /** The work with [fieldId] marks. */
@@ -159,7 +159,7 @@ export async function draftReview(input: DraftInput): Promise<{ verdict: 'approv
           previous.comments.length ? `\nComments:\n${previous.comments.map((c) => `- [${c.level}] ${c.label || 'the work'}: ${c.problem} → ${c.fix}`).join('\n')}` : ''
         }`
       : '',
-    input.previousWork ? `# The previous version of the work\n<previous_work>\n${input.previousWork.slice(0, 6000)}\n</previous_work>` : '',
+    input.changes ? `# What changed from the previous version (computed, exact)\nDo not comment again on an unchanged answer that was fine or approved before. A must comment of the previous check on an unchanged answer is not fixed.\n<changes>\n${input.changes.slice(0, 6000)}\n</changes>` : '',
     input.openTasks.length ? `# Open follow-up tasks of this participant (do not repeat them)\n${input.openTasks.map((t) => `- ${t}`).join('\n')}` : '',
     input.points.trim() ? `# Yarin's points for this check (the core of the check)\n<points>\n${input.points.trim()}\n</points>` : '',
     `# The work to check\n<work>\n${input.work || '(no worksheet answers)'}\n</work>`,

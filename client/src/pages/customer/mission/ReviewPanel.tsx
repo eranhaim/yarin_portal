@@ -256,28 +256,52 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
   )
 }
 
+const CHECK_LABEL = { approved: 'אושר', returned: 'הוחזר לתיקון', note: 'הערה' } as const
+
 function HumanNote({ view }: { view: WorksheetView }) {
   const human = view.human
-  if (!human) return null
-  if (human.status === 'requested') {
-    return (
-      <div className="check__note check__note--wait">
-        <Icon name="clock" size={17} /> ביקשתם מירין ואורן להסתכל. התשובה תופיע כאן.
-      </div>
-    )
-  }
+  const current = human && human.status !== 'requested' ? human : null
+  // Every earlier check stays here: a new check never hides the feedback before it (PDF task 39).
+  const earlier = (view.checks ?? []).filter((c) => !current || c.at !== current.at)
   return (
-    <div className={`check__note check__note--${human.status}`}>
-      <Icon name={human.status === 'approved' ? 'shield' : 'edit'} size={18} />
-      <div>
-        <b>
-          {human.status === 'approved' ? 'אושר' : 'הערות'} של {human.by || 'ירין ואורן'}
-        </b>
-        {human.note && <p>{human.note}</p>}
-        <HumanComments comments={human.comments ?? []} />
-        {human.at && <small>{formatDateTime(human.at)}</small>}
-      </div>
-    </div>
+    <>
+      {human?.status === 'requested' && (
+        <div className="check__note check__note--wait">
+          <Icon name="clock" size={17} /> ביקשתם מירין ואורן להסתכל. התשובה תופיע כאן.
+        </div>
+      )}
+      {current && (
+        <div className={`check__note check__note--${current.status}`}>
+          <Icon name={current.status === 'approved' ? 'shield' : 'edit'} size={18} />
+          <div>
+            <b>
+              {current.status === 'approved' ? 'אושר' : 'הערות'} של {current.by || 'ירין ואורן'}
+            </b>
+            {current.note && <p>{current.note}</p>}
+            <HumanComments comments={current.comments ?? []} />
+            {current.at && <small>{formatDateTime(current.at)}</small>}
+          </div>
+        </div>
+      )}
+      {earlier.length > 0 && (
+        <details className="check__history">
+          <summary>
+            {current ? 'הבדיקות הקודמות' : 'הבדיקות של ירין ואורן'} ({earlier.length})
+          </summary>
+          <ol>
+            {earlier.map((c, i) => (
+              <li key={`${c.at}-${i}`}>
+                <p className="check__history-head">
+                  <b>{CHECK_LABEL[c.status]}</b> · גרסה {c.attempt} · {c.by || 'ירין ואורן'} · <small>{formatDateTime(c.at)}</small>
+                </p>
+                {c.note && <p className="check__history-note">{c.note}</p>}
+                <HumanComments comments={c.comments} />
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
   )
 }
 

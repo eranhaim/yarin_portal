@@ -1153,3 +1153,40 @@
 .side-card--notebook:hover b {
   text-decoration: underline;
 }
+
+/* Every earlier check of Yarin and Oran (PDF task 39): a new check never hides the feedback before it. */
+.check__history {
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+}
+
+.check__history summary {
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.check__history ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0 14px 14px;
+  list-style: none;
+}
+
+.check__history li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-c);
+}
+
+.check__history-head small {
+  color: var(--text-muted);
+}
+
+.check__history-note {
+  white-space: pre-line;
+}

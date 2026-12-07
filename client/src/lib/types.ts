@@ -390,6 +390,21 @@ export type WorksheetView = {
   attempts: Attempt[]
   accepted: boolean
   human: HumanCheck | null
+  /** Every check of Yarin and Oran, newest first. */
+  checks: CheckEntry[]
+}
+/** One check that Yarin or Oran sent on one version of a work. */
+export type CheckEntry = { attempt: number; status: 'approved' | 'returned' | 'note'; note: string; comments: HumanComment[]; by: string; at: string }
+/** One answer, the newest version against the one before it. */
+export type FieldChange = { fieldId: string; label: string; section: string; status: 'same' | 'changed' | 'added' | 'removed'; before: string; after: string }
+export type WorkCompare = {
+  from: number
+  to: number
+  fields: FieldChange[]
+  filesBefore: string[]
+  filesAfter: string[]
+  /** The check the customer had when they made the newest version. */
+  check: CheckEntry | null
 }
 /** The answer of every action on a task: the work, the plan, and whether the task was completed just now. */
 export type WorkResult = { view: WorksheetView; plan: MyPlan; completed: boolean }
@@ -724,6 +739,9 @@ export type WorkDetail = WorkItem & {
   chat: ChatTurn[]
   attempts: (Attempt & { text: string })[]
   files: Submission[]
+  compare: WorkCompare | null
+  /** Newest first. */
+  checks: CheckEntry[]
 }
 
 // ---------- Follow-up tasks (personal next steps from Yarin and Oren) ----------

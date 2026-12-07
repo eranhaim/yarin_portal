@@ -1,3 +1,4 @@
+import { checkBefore } from '../game/compare.ts'
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/content.ts'
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths } from '../game/crm.ts'
@@ -138,8 +139,16 @@ export async function businessFile(
             .join('\n')
         : (response.fileText ?? '')
       if (!text.trim()) continue
-      const toFix = response.review?.improvements?.length ? `\nThe examiner asked to improve: ${response.review.improvements.join(' | ')}` : ''
-      parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${toFix}`)
+      // Yarin and Oran's own check wins over the examiner (PDF task 45: one approval updates every place).
+      const check = checkBefore(response, null)
+      const must = check?.comments.filter((c) => c.level === 'must') ?? []
+      const human = check
+        ? `\nYarin and Oran's check (${check.at.toISOString().slice(0, 10)}, version ${check.attempt}): ${check.status === 'approved' ? 'APPROVED' : check.status === 'returned' ? 'RETURNED FOR A FIX' : 'a note'}.${check.note ? ` ${check.note.replace(/\s+/g, ' ').slice(0, 400)}` : ''}${
+            check.status !== 'approved' && must.length ? `\nTo fix: ${must.slice(0, 4).map((c) => `${c.label ? `${c.label.slice(0, 80)}: ` : ''}${c.problem.replace(/\s+/g, ' ').slice(0, 160)}${c.fix ? ` → ${c.fix.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`).join(' | ')}` : ''
+          }${(response.attempts.at(-1)?.number ?? 0) > check.attempt ? `\nThey handed in a newer version (${response.attempts.at(-1)!.number}) after this check; it waits for a check.` : ''}`
+        : ''
+      const toFix = !check && response.review?.improvements?.length ? `\nThe examiner asked to improve: ${response.review.improvements.join(' | ')}` : ''
+      parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${human}${toFix}`)
     }
   }
 

@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
+import { CHECK_STATUSES } from '../game/compare.ts'
 
 // Collections of the game layer: learning points, worksheets and reviews, quizzes, watch progress,
 // the diagnosis, business reports, AI coaches, referrals, prizes, AI usage and site settings.
@@ -181,6 +182,24 @@ const worksheetResponseSchema = new Schema(
         { _id: false },
       ),
       default: () => ({}),
+    },
+    /** Every check that Yarin and Oran sent, oldest first (PDF task 39): `human` holds only the newest one. */
+    checks: {
+      type: [
+        new Schema(
+          {
+            /** The version it checked. */
+            attempt: { type: Number, default: 1 },
+            status: { type: String, enum: CHECK_STATUSES, required: true },
+            note: { type: String, default: '', maxlength: 4000 },
+            comments: { type: [humanCommentSchema], default: [] },
+            by: { type: String, default: '', maxlength: 120 },
+            at: { type: Date, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
     },
     draft: { type: reviewDraftSchema, default: null },
     /** The text of the handed-in files, as the examiner read it (for the business file). */

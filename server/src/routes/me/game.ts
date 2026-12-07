@@ -7,6 +7,7 @@ import { readFiles, type WorkFile } from '../../ai/files.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { settleScore, verdictFor } from '../../ai/prompts.ts'
 import { defendWork, reviewWork } from '../../ai/sessions.ts'
+import { checkHistory } from '../../game/compare.ts'
 import { answersAsText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { handInOf, passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf, workModeOf } from '../../game/flow.ts'
 import { XP } from '../../game/rules.ts'
@@ -55,7 +56,7 @@ const REVIEW_LIMIT_MS = 12 * 60_000
 const isReviewing = (response: WorksheetResponseDoc | null) => Boolean(response?.reviewingSince && Date.now() - response.reviewingSince.getTime() < REVIEW_LIMIT_MS)
 
 export function responseView(response: WorksheetResponseDoc | null) {
-  if (!response) return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null }
+  if (!response) return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null, checks: [] }
   return {
     answers: response.answers ?? {},
     submittedAt: response.submittedAt,
@@ -76,6 +77,8 @@ export function responseView(response: WorksheetResponseDoc | null) {
             at: response.human.at,
           }
         : null,
+    // Every check of Yarin and Oran, newest first: a newer check never hides the older ones.
+    checks: checkHistory(response).reverse(),
   }
 }
 

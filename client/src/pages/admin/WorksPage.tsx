@@ -11,6 +11,7 @@ import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
 import { CheckComposer, composerOf, decisionExtras, emptyComposer, type Composer } from './ReviewDraft'
 import { ReviewView } from './ReviewView'
+import { CheckHistory, VersionCompare } from './WorkCompare'
 
 // The review queue. The AI checked the work already; Yarin and Oren approve it, send it back, or add a note.
 // Their decision always wins.
@@ -151,6 +152,8 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
   const [note, setNote] = useState('')
   const [check, setCheck] = useState<Composer>(emptyComposer)
   const [version, setVersion] = useState<number | null>(null)
+  // A new version opens on what changed; the first version opens on the whole work.
+  const [tab, setTab] = useState<'changes' | 'all'>('changes')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -180,6 +183,8 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
   }
 
   const shownText = work ? (work.attempts.find((a) => a.number === version)?.text ?? work.text) : ''
+  const compare = work?.compare ?? null
+  const showChanges = compare !== null && tab === 'changes'
 
   return (
     <Modal
@@ -222,7 +227,17 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="adm-work__answers">
             <p className="adm-work__meta">
               <Link to={`/admin/customers/${work.customer.id}`}>לעמוד הלקוח</Link>
-              {work.attempts.length > 1 && (
+              {compare && (
+                <span className="adm-filter adm-work__tabs" role="radiogroup" aria-label="תצוגה">
+                  <button type="button" role="radio" aria-checked={tab === 'changes'} onClick={() => setTab('changes')}>
+                    מה השתנה
+                  </button>
+                  <button type="button" role="radio" aria-checked={tab === 'all'} onClick={() => setTab('all')}>
+                    כל העבודה
+                  </button>
+                </span>
+              )}
+              {!showChanges && work.attempts.length > 1 && (
                 <select className="select" value={version ?? ''} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)} aria-label="גרסה">
                   <option value="">הגרסה האחרונה</option>
                   {work.attempts.map((a) => (
@@ -239,7 +254,7 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
                 <Icon name="users" size={17} /> הלקוח ביקש: {work.human.request}
               </div>
             )}
-            <pre className="adm-worksheets__answers">{shownText || 'אין מסך עבודה.'}</pre>
+            {showChanges ? <VersionCompare compare={compare} /> : <pre className="adm-worksheets__answers">{shownText || 'אין מסך עבודה.'}</pre>}
             {work.files.length > 0 && (
               <ul className="adm-subs">
                 {work.files.map((f) => (
@@ -261,6 +276,11 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
             )}
           </div>
           <div className="adm-work__review">{work.review ? <ReviewView review={work.review} chat={work.chat} /> : <p className="empty-note">הבוחן עוד לא בדק את העבודה.</p>}</div>
+          {work.checks.length > 0 && (
+            <div className="adm-work__history">
+              <CheckHistory checks={work.checks} />
+            </div>
+          )}
           <CheckComposer work={work} value={check} onChange={setCheck} onNote={setNote} />
           <section className="adm-work__follow">
             <h3>משימות המשך מהעבודה הזאת</h3>

@@ -130,20 +130,22 @@ export function answersAsText(ws: Worksheet, answers: WorksheetAnswers, options:
   for (const section of ws.sections) {
     lines.push(`## ${section.title}`)
     for (const field of section.fields) {
-      const value = answers[field.id]
-      let text = ''
-      if (Array.isArray(value)) {
-        text = value
-          .map((row, i) => (Array.isArray(row) ? `  ${i + 1}. ${field.columns.map((c, j) => `${c}: ${row[j] ?? ''}`).join(' | ')}` : `  ${i + 1}. ${row}`))
-          .filter((line) => line.replace(/[\d.:|\s]/g, '').length > 0)
-          .join('\n')
-      } else if (value !== undefined && value !== '') {
-        text = String(value)
-      }
+      const text = fieldAnswerText(field, answers[field.id])
       lines.push(`- ${options.ids ? `[${field.id}] ` : ''}${field.label}:\n${text ? text : '  (ריק)'}`)
     }
   }
   return lines.join('\n')
+}
+
+/** One answer as text ('' = not filled in). Rows of a list or a table that are empty are left out. */
+export function fieldAnswerText(field: WorksheetField, value: WorksheetAnswers[string] | undefined): string {
+  if (Array.isArray(value)) {
+    return value
+      .map((row, i) => (Array.isArray(row) ? `  ${i + 1}. ${field.columns.map((c, j) => `${c}: ${row[j] ?? ''}`).join(' | ')}` : `  ${i + 1}. ${row}`))
+      .filter((line) => line.replace(/[\d.:|\s]/g, '').length > 0)
+      .join('\n')
+  }
+  return value == null || value === '' ? '' : String(value)
 }
 
 // ---------- Character look ----------

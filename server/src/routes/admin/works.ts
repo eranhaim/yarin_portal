@@ -6,6 +6,7 @@ import { businessFile } from '../../ai/businessFile.ts'
 import { sendAiError } from '../../ai/claude.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { checkAsText, draftReview } from '../../ai/reviewDraft.ts'
+import { changesAsText, checkBefore, checkHistory, compareAnswers, MAX_CHECKS } from '../../game/compare.ts'
 import { answersAsText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { checkStateOf, finalScoreOf, versionOf } from '../../game/flow.ts'
 import { adminOf } from '../../auth/admin.ts'
@@ -87,6 +88,19 @@ worksRouter.get('/works/:id', async (req, res) => {
   response.seenAt = new Date()
   await response.save()
   const text = (answers: unknown) => (task?.worksheet ? answersAsText(task.worksheet as Worksheet, (answers ?? {}) as WorksheetAnswers) : '')
+  // The newest version against the one before it, answer by answer, with the check the customer had when they made it.
+  const [prev, last] = response.attempts.slice(-2)
+  const compare =
+    prev && last
+      ? {
+          from: prev.number ?? 1,
+          to: last.number ?? 2,
+          fields: task?.worksheet ? compareAnswers(task.worksheet as Worksheet, (prev.answers ?? {}) as WorksheetAnswers, (last.answers ?? {}) as WorksheetAnswers) : [],
+          filesBefore: prev.files,
+          filesAfter: last.files,
+          check: checkBefore(response, last.submittedAt),
+        }
+      : null
   res.json({
     work: {
       ...item,
@@ -100,6 +114,9 @@ worksRouter.get('/works/:id', async (req, res) => {
       chat: response.chat.map((t) => ({ role: t.role, text: t.text, at: t.at })),
       attempts: response.attempts.map((a) => ({ number: a.number ?? 1, files: a.files, submittedAt: a.submittedAt, score: a.score ?? null, summary: a.summary, text: text(a.answers) })),
       files: await Promise.all(files.map(toSubmissionView)),
+      compare,
+      // Newest first.
+      checks: checkHistory(response).reverse(),
     },
   })
 })
@@ -157,10 +174,11 @@ worksRouter.post('/works/:id/draft', async (req, res) => {
         .filter(Boolean)
         .join('\n')
     : ''
-  const human = response.human
-  const checked = human?.at && (human.status === 'approved' || human.status === 'returned' || human.note || human.comments?.length)
+  const last = checkBefore(response, null)
   const newest = response.attempts[response.attempts.length - 1]?.submittedAt ?? response.submittedAt
-  const before = response.attempts.length > 1 ? response.attempts[response.attempts.length - 2]! : null
+  const [before, latest] = response.attempts.length > 1 ? response.attempts.slice(-2) : [null, null]
+  const ws = task.worksheet as Worksheet | null | undefined
+  const changes = ws && before && latest && (hasAnswers(before.answers) || hasAnswers(latest.answers)) ? changesAsText(compareAnswers(ws, (before.answers ?? {}) as WorksheetAnswers, (latest.answers ?? {}) as WorksheetAnswers)) : ''
   try {
     const [method, standard, business, open] = await Promise.all([
       methodOfTask(task._id.toString()),
@@ -174,15 +192,15 @@ worksRouter.post('/works/:id/draft', async (req, res) => {
       standard,
       business,
       examiner,
-      previousCheck: checked
+      previousCheck: last
         ? {
-            about: newest && human.at!.getTime() >= newest.getTime() ? 'this' : 'earlier',
-            verdict: human.status === 'approved' ? 'approved' : human.status === 'returned' ? 'returned for a fix' : 'note only',
-            note: human.note ?? '',
-            comments: (human.comments ?? []).map((c) => ({ label: c.label ?? '', problem: c.problem ?? '', fix: c.fix ?? '', level: c.level ?? 'must' })),
+            about: newest && last.at.getTime() >= newest.getTime() ? 'this' : 'earlier',
+            verdict: last.status === 'approved' ? 'approved' : last.status === 'returned' ? 'returned for a fix' : 'note only',
+            note: last.note,
+            comments: last.comments.map((c) => ({ label: c.label, problem: c.problem, fix: c.fix, level: c.level })),
           }
         : null,
-      previousWork: before && task.worksheet && hasAnswers(before.answers) ? answersAsText(task.worksheet as Worksheet, before.answers as WorksheetAnswers) : '',
+      changes,
       openTasks: open.map((t) => t.title),
       points: body.points,
       work: draftWorkText(task, response.answers),
@@ -253,6 +271,9 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
     })
   const before = response.human?.status ?? 'none'
   const draft = response.draft && response.draft.attempt === workVersion(response) ? response.draft : null
+  const at = new Date()
+  // The history keeps every check. Work checked before the history was kept starts it with its last check.
+  const seed = response.checks?.length ? [] : checkHistory({ checks: [], human: response.human, attempts: response.attempts })
   response.set('human', {
     // A note alone does not change a decision that was already made.
     status: body.action === 'approve' ? 'approved' : body.action === 'return' ? 'returned' : before === 'requested' ? 'none' : before,
@@ -260,8 +281,9 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
     note: body.note,
     comments,
     by,
-    at: new Date(),
+    at,
   })
+  response.set('checks', [...(response.checks ?? []), ...seed, { attempt: workVersion(response), status: body.action === 'approve' ? 'approved' : body.action === 'return' ? 'returned' : 'note', note: body.note, comments, by, at }].slice(-MAX_CHECKS))
   if (body.action === 'return') response.acceptedAt = null
   response.seenAt = new Date()
   response.draft = null
