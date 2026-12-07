@@ -1,6 +1,7 @@
 import { BotTestRun, KnowledgeItem, LessonNote, type BotKey } from '../models/Game.ts'
 import { Plan } from '../models/Plan.ts'
 import { aiEnabled, aiWorks, probeAi } from './claude.ts'
+import { prepareMeetings } from '../meetingPrep.ts'
 import { isRunning, startRun } from './lab/run.ts'
 import { learn } from './learn.ts'
 import { writeLessonNote } from './lessonNotes.ts'
@@ -110,6 +111,7 @@ async function tick(): Promise<void> {
     asked = true
     await refreshLessons()
     if (aiWorks()) await refreshStandards()
+    if (aiWorks()) await prepareMeetings()
     if (aiWorks()) await learnWaiting()
     if (aiWorks() && (await knowledgeRests())) await testBots()
   } catch (err) {

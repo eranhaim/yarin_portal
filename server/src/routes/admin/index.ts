@@ -24,6 +24,7 @@ import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
 import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
+import { meetingPrepRouter } from './meetingPrep.ts'
 import { plansRouter } from './plans.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
@@ -93,6 +94,7 @@ adminRouter.get('/status', async (_req, res) => {
 
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
+adminRouter.use(meetingPrepRouter)
 adminRouter.use(controlRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)

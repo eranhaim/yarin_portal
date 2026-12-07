@@ -19,6 +19,7 @@ import { InboxContext, useInboxPolling } from './inbox'
 import { InboxPage } from './InboxPage'
 import { LabPage } from './LabPage'
 import { LeadsPage } from './LeadsPage'
+import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
 import { ReviewStylePage } from './ReviewStylePage'
@@ -273,6 +274,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="control" element={<ControlPage me={me} />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerDetailPage />} />
+            <Route path="customers/:id/prep" element={<MeetingPrepPage />} />
             <Route path="plans" element={<PlansPage />} />
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />

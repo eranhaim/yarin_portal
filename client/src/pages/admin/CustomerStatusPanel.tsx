@@ -135,6 +135,14 @@ export function CustomerStatusPanel({ customerId, name, gender, version, onOpenC
         </dl>
       </header>
 
+      <Link to={`/admin/customers/${customerId}/prep`} className="cst__prep">
+        <Icon name="flag" size={16} />
+        <span>
+          <b>הכנה לפגישת חתך</b> מה סוכם בפגישה הקודמת, מה בוצע, המספרים של המחזור ומה להחליט
+        </span>
+        <Icon name="arrowLeft" size={16} />
+      </Link>
+
       <div className="cst__body">
         <div className="cst__where">
           <h3>

@@ -239,11 +239,11 @@ async function buildSnapshot(): Promise<Snapshot> {
           why: s.where ? `${s.where.done} מתוך ${s.where.total} משימות במסלול.` : '',
           tone: day === today ? 'warn' : 'info',
           tag: day === today ? 'פגישה היום' : 'פגישה מחר',
-          advice: 'לפתוח את כרטיס הלקוח ולעבור על הסיכום הקודם והמשימות הפתוחות לפני הפגישה.',
+          advice: 'לפתוח את ההכנה לפגישה: מה סוכם, מה בוצע, המספרים של המחזור והחלטות לקבל.',
           owner: s.nextMeeting.owner,
           dueAt: s.nextMeeting.at,
           id: null,
-          link: page,
+          link: `${page}/prep`,
           at: s.nextMeeting.at,
         })
       }
