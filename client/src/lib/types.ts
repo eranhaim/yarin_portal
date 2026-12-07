@@ -1196,7 +1196,47 @@ export type AdminBusinessTools = {
     /** The CRM's last 6 months, oldest first. */
     months: ({ month: string } & CrmMonth)[]
   }
+  content: {
+    total: number
+    hooks: number
+    byStage: Record<ContentStage, number>
+    /** Planned to go out on a day that passed, and not out yet. */
+    late: number
+    next: { title: string; on: string } | null
+    /** The last 6 months, oldest first: posts that went out, their views and the leads they brought. */
+    months: { month: string; published: number; views: number; leads: number }[]
+    recent: { id: string; title: string; on: string; format: ContentFormat; views: number | null; leads: number | null; link: string }[]
+    lastActivityAt: string | null
+  }
 }
+
+// ---------- The content board (PDF task 15) ----------
+
+export type ContentStage = 'idea' | 'script' | 'shoot' | 'edit' | 'published'
+export type ContentFormat = 'reel' | 'story' | 'post' | 'carousel' | 'video' | 'live' | 'other'
+export type ContentPlatform = 'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'linkedin' | 'other'
+export type ContentStat = 'views' | 'likes' | 'comments' | 'saves' | 'shares' | 'leads'
+export type ContentItem = {
+  id: string
+  title: string
+  stage: ContentStage
+  format: ContentFormat
+  platform: ContentPlatform
+  hook: string
+  script: string
+  cta: string
+  shootOn: string | null
+  /** The planned day; once published, the day it went out. */
+  publishOn: string | null
+  link: string
+  stats: Record<ContentStat, number | null>
+  statsOn: string | null
+  notes: string
+  rank: number
+  createdAt: string
+  updatedAt: string
+}
+export type ContentHook = { id: string; text: string; createdAt: string }
 
 // ---------- "ההתקדמות שלי" (PDF task 10) ----------
 

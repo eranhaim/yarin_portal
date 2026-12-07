@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { businessRouter } from './business.ts'
 import { chatRouter } from './chat.ts'
 import { coachRouter } from './coach.ts'
+import { contentRouter } from './content.ts'
 import { crmRouter } from './crm.ts'
 import { docsRouter } from './docs.ts'
 import { financeRouter } from './finance.ts'
@@ -28,6 +29,7 @@ meRouter.use(gameRouter)
 meRouter.use(businessRouter)
 meRouter.use(financeRouter)
 meRouter.use(crmRouter)
+meRouter.use(contentRouter)
 meRouter.use(coachRouter)
 meRouter.use(profileRouter)
 meRouter.use(chatRouter)

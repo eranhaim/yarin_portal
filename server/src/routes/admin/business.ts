@@ -4,9 +4,11 @@ import { currentMonth, monthBefore } from '../../game/business.ts'
 import { crmMonths, israelDay } from '../../game/crm.ts'
 import { goalFor, monthsFrom, sheetOf, sheetTotals } from '../../game/finance.ts'
 import { CRM_LOST_REASONS, CRM_STATUSES, CrmLead } from '../../models/Business.ts'
+import { CONTENT_STAGES, ContentHook, ContentItem } from '../../models/Content.ts'
 import { Customer } from '../../models/Customer.ts'
 
-// The admins see the customer's business tools, read-only: the finance table and a summary of the CRM.
+// The admins see the customer's business tools, read-only: the finance table, a summary of the CRM and of the
+// content board.
 // The summary has counts and money only: the names and phone numbers of the customer's leads stay theirs.
 export const adminBusinessRouter = Router()
 
@@ -38,7 +40,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
   const customerId = customer._id as Types.ObjectId
   const today = israelDay()
   const month = currentMonth()
-  const [sheet, byStatus, won, followUpsDue, last, funnel, lost, months] = await Promise.all([
+  const [sheet, byStatus, won, followUpsDue, last, funnel, lost, months, content] = await Promise.all([
     sheetOf(customerId),
     CrmLead.aggregate<{ _id: string; n: number; value: number }>([
       { $match: { customerId } },
@@ -66,6 +68,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
     ]),
     CrmLead.aggregate<{ _id: string; n: number }>([{ $match: { customerId, status: 'lost', lostReason: { $type: 'string' } } }, { $group: { _id: '$lostReason', n: { $sum: 1 } } }]),
     crmMonths(customerId),
+    contentSummary(customerId, today),
   ])
 
   const counts = Object.fromEntries(CRM_STATUSES.map((s) => [s, byStatus.find((b) => b._id === s)?.n ?? 0]))
@@ -98,5 +101,46 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
       lostReasons: Object.fromEntries(CRM_LOST_REASONS.flatMap((r) => (lost.find((l) => l._id === r) ? [[r, lost.find((l) => l._id === r)!.n]] : []))),
       months: shown.map((m) => ({ month: m, ...(months.get(m) ?? { leads: 0, calls: 0, deals: 0, value: 0, collected: 0 }) })),
     },
+    content,
   })
 })
+
+/** The content board in short: where the items are, what went out each month and how it did, and what comes next. */
+async function contentSummary(customerId: Types.ObjectId, today: string) {
+  const [items, hooks] = await Promise.all([
+    ContentItem.find({ customerId }, { title: 1, stage: 1, format: 1, publishOn: 1, stats: 1, link: 1, updatedAt: 1 }).lean(),
+    ContentHook.countDocuments({ customerId }),
+  ])
+  const byStage = Object.fromEntries(CONTENT_STAGES.map((s) => [s, items.filter((i) => i.stage === s).length]))
+  const published = items.filter((i) => i.stage === 'published' && i.publishOn).sort((a, b) => b.publishOn!.localeCompare(a.publishOn!))
+  const shown: string[] = []
+  for (let m = today.slice(0, 7); shown.length < CRM_MONTHS; m = monthBefore(m)) shown.unshift(m)
+  const planned = items.filter((i) => i.stage !== 'published' && i.publishOn).sort((a, b) => a.publishOn!.localeCompare(b.publishOn!))
+  const next = planned.find((i) => i.publishOn! >= today)
+  return {
+    total: items.length,
+    hooks,
+    byStage,
+    late: planned.filter((i) => i.publishOn! < today).length,
+    next: next ? { title: next.title, on: next.publishOn! } : null,
+    months: shown.map((month) => {
+      const out = published.filter((i) => i.publishOn!.startsWith(month))
+      return {
+        month,
+        published: out.length,
+        views: out.reduce((sum, i) => sum + (i.stats?.views ?? 0), 0),
+        leads: out.reduce((sum, i) => sum + (i.stats?.leads ?? 0), 0),
+      }
+    }),
+    recent: published.slice(0, 5).map((i) => ({
+      id: String(i._id),
+      title: i.title,
+      on: i.publishOn!,
+      format: i.format,
+      views: i.stats?.views ?? null,
+      leads: i.stats?.leads ?? null,
+      link: i.link,
+    })),
+    lastActivityAt: items.reduce<Date | null>((newest, i) => (!newest || i.updatedAt > newest ? i.updatedAt : newest), null),
+  }
+}
