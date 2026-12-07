@@ -9,6 +9,7 @@ import { BRIEF_SYSTEM, briefSchema } from '../../ai/prompts.ts'
 import { dayKey, XP } from '../../game/rules.ts'
 import { bottleneckLabel, stageLabel, trackLabel } from '../../game/tracks.ts'
 import { award } from '../../game/xp.ts'
+import { isViewOnly } from '../../auth/viewOnly.ts'
 import { parseBody } from '../../http.ts'
 import { Asset } from '../../models/Asset.ts'
 import { setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
@@ -22,8 +23,9 @@ export const planRouter = Router()
 planRouter.get('/plan', async (_req, res) => {
   const customer = customerOf(res)
   const plan = await planOf(customer)
-  // Showing up counts: a few points for the first visit of the day (streaks are built from these).
-  await award(customer._id, { skill: 'mindset', points: XP.dailyVisit, refKey: `visit:${dayKey()}`, label: 'הגעתם היום' })
+  // Showing up counts: a few points for the first visit of the day (streaks are built from these). An admin's view
+  // as the customer is not a visit.
+  if (!isViewOnly()) await award(customer._id, { skill: 'mindset', points: XP.dailyVisit, refKey: `visit:${dayKey()}`, label: 'הגעתם היום' })
   res.json({ plan: plan ? await planView(customer, plan) : null })
 })
 
@@ -145,8 +147,13 @@ planRouter.get('/tasks/:taskId/brief', async (req, res) => {
   const method = await methodOfTask(task.id)
   const version = briefVersion(task, customer, method)
   const stored = await TaskBrief.findOne({ customerId: customer._id, taskId: task.id })
-  if (stored && stored.version === version) {
+  // An admin's view as the customer shows the briefing the customer got, and never writes a new one.
+  if (stored && (stored.version === version || isViewOnly())) {
     res.json({ brief: { why: stored.why, focus: stored.focus, example: stored.example } })
+    return
+  }
+  if (isViewOnly()) {
+    res.json({ brief: null })
     return
   }
   const key = `${customer.id as string}:${task.id}`

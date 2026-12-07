@@ -3,9 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { BrandMark } from '../../components/BrandMark'
 import { Icon, type IconName } from '../../components/Icon'
-import { api, ApiError, errorMessage } from '../../lib/api'
+import { api, ApiError, errorMessage, setViewOnly } from '../../lib/api'
 import { minutesLabel, missionLabel } from '../../lib/game'
-import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, XpItem } from '../../lib/types'
+import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs, XpItem } from '../../lib/types'
 import { focusPath, type CustomerContext } from './customerContext'
 import { GameFeed, type Celebration } from './GameFeed'
 import './customer.css'
@@ -24,6 +24,7 @@ export function CustomerLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [me, setMe] = useState<CustomerSelf | null>(null)
+  const [view, setView] = useState<ViewAs | null>(null)
   const [plan, setPlan] = useState<MyPlan | null>(null)
   const [game, setGame] = useState<GameSummary | null>(null)
   const [look, setLook] = useState<Look | null>(null)
@@ -66,13 +67,15 @@ export function CustomerLayout() {
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      api<{ customer: CustomerSelf }>('/auth/me'),
+      api<{ customer: CustomerSelf; view?: ViewAs }>('/auth/me'),
       api<{ plan: MyPlan | null }>('/me/plan'),
       api<{ look: Look }>('/me/profile'),
       api<{ hosts: Host[] }>('/public/hosts').catch(() => ({ hosts: [] })),
     ])
       .then(([meRes, planRes, profile, hostRes]) => {
         if (cancelled) return
+        setViewOnly(Boolean(meRes.view))
+        setView(meRes.view ?? null)
         setMe(meRes.customer)
         setPlan(planRes.plan)
         setLook(profile.look)
@@ -151,7 +154,7 @@ export function CustomerLayout() {
   const showFocus = Boolean(plan && focus && focus.kind !== 'finished' && !fullBleed && !inCommunity && location.pathname !== focusPath(plan))
 
   return (
-    <div className={`cx${fullBleed ? ' cx--full' : ''}${inCommunity ? ' cx--chat' : ''}`}>
+    <div className={`cx${fullBleed ? ' cx--full' : ''}${inCommunity ? ' cx--chat' : ''}${view ? ' cx--view' : ''}`}>
       <header className="cx-top">
         <div className="cx-top__inner">
           <NavLink to="/map" className="cx-top__logo" aria-label="לעמוד הבית">
@@ -199,9 +202,13 @@ export function CustomerLayout() {
               <NavLink to="/character" aria-label="הדמות שלי" title="הדמות שלי">
                 <Avatar name={me.name} url={me.avatarUrl} size={34} />
               </NavLink>
-              <button type="button" className="icon-btn" onClick={logout} aria-label="התנתקות" title="התנתקות">
-                <Icon name="logout" size={18} />
-              </button>
+              {view ? (
+                <ViewAsBadge view={view} customerId={me.id} />
+              ) : (
+                <button type="button" className="icon-btn" onClick={logout} aria-label="התנתקות" title="התנתקות">
+                  <Icon name="logout" size={18} />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -248,6 +255,44 @@ export function CustomerLayout() {
       </main>
 
       <GameFeed toasts={toasts} onToastDone={dropToast} celebration={celebration} onCelebrationDone={() => setCelebration(null)} look={look} plan={plan} />
+    </div>
+  )
+}
+
+/**
+ * "View as the customer" (PDF task 31): the admin sees these screens exactly as the customer does, read-only.
+ * The badge says so all the time, counts down the 30 minutes, and leads back to the customer card.
+ */
+function ViewAsBadge({ view, customerId }: { view: ViewAs; customerId: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 20_000)
+    return () => clearInterval(timer)
+  }, [])
+  const minutes = Math.ceil((new Date(view.until).getTime() - now) / 60_000)
+  const over = minutes <= 0
+
+  const exit = async () => {
+    setLeaving(true)
+    await api('/auth/view/exit', { method: 'POST' }).catch(() => undefined)
+    setViewOnly(false)
+    // A tab that the customer card opened closes; otherwise this tab goes back to the card.
+    window.close()
+    window.location.assign(`/admin/customers/${customerId}`)
+  }
+
+  return (
+    <div className={`cx-viewas${over ? ' is-over' : ''}`} role="status">
+      <Icon name="eye" size={17} />
+      <span className="cx-viewas__text">
+        <b>צפייה כלקוח</b>
+        <small>{over ? 'זמן הצפייה נגמר' : `קריאה בלבד · ${view.admin ? `${view.admin} · ` : ''}עוד ${minutes} דק׳`}</small>
+      </span>
+      <button type="button" className="cx-viewas__exit" onClick={() => void exit()} disabled={leaving} aria-label="יציאה מהצפייה כלקוח" title="יציאה מהצפייה כלקוח">
+        {leaving ? <span className="spinner" /> : <Icon name="x" size={15} />}
+        <span className="cx-viewas__exit-label">יציאה</span>
+      </button>
     </div>
   )
 }

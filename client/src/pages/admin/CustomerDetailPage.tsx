@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { BusinessDocs } from '../../components/docs/BusinessDocs'
 import { adminDocLink } from '../../components/docs/links'
+import { Notebook } from '../../components/notebook/Notebook'
+import { adminNotebookLink } from '../../components/notebook/links'
 import { FileBadge } from '../../components/FileList'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
@@ -23,6 +25,7 @@ import { BusinessToolsPanel } from './BusinessToolsPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
+import { TeamTasksPanel } from './TeamTasksPanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
 
@@ -120,6 +123,28 @@ function CustomerDetail({ id }: { id: string }) {
     }
   }
 
+  // The progress lock (PDF tasks 09, 46): Yarin or Oran can open a level early, or mark a lesson as not needed.
+  const updatePlan = async (path: string, body: Record<string, boolean>, busyId: string) => {
+    if (!customer) return
+    setBusyTask(busyId)
+    try {
+      const res = await api<{ plan: PlanProgress }>(`/admin/customers/${customer.id}/plan/${path}`, { method: 'PUT', body })
+      setProgress(res.plan)
+      setCustomer((c) => (c?.plan ? { ...c, plan: { ...c.plan, ...res.plan.summary, level: res.plan.level } } : c))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusyTask(null)
+    }
+  }
+
+  const setChapterOpen = (chapterId: string, open: boolean) => {
+    if (open && !window.confirm('לפתוח את השלב ללקוח עכשיו, לפני שסיים את השלב שלפניו?')) return
+    void updatePlan(`chapters/${chapterId}/open`, { open }, chapterId)
+  }
+
+  const setSkipped = (taskId: string, skip: boolean) => void updatePlan(`tasks/${taskId}/skip`, { skip }, taskId)
+
   const markSeen = async (ids: string[]) => {
     if (ids.length === 0) return
     try {
@@ -129,6 +154,25 @@ function CustomerDetail({ id }: { id: string }) {
       await inbox.refresh()
     } catch (err) {
       setError(errorMessage(err))
+    }
+  }
+
+  // "View as the customer" (PDF task 31): the customer's own screens, read-only, in a new tab, for 30 minutes.
+  // The tab opens on the click itself (so no popup blocker stops it) and gets its address when the server agrees.
+  const [viewing, setViewing] = useState(false)
+  const viewAsCustomer = async () => {
+    if (!customer) return
+    const tab = window.open('', '_blank')
+    setViewing(true)
+    try {
+      await api(`/admin/customers/${customer.id}/view-as`, { method: 'POST' })
+      if (tab) tab.location.replace('/map')
+      else window.location.assign('/map')
+    } catch (err) {
+      tab?.close()
+      setError(errorMessage(err))
+    } finally {
+      setViewing(false)
     }
   }
 
@@ -218,6 +262,15 @@ function CustomerDetail({ id }: { id: string }) {
           </dl>
           {customer.notes && <p className="adm-profile__notes">{customer.notes}</p>}
           <div className="adm-profile__actions">
+            <button
+              type="button"
+              className="btn btn--primary btn--block"
+              onClick={() => void viewAsCustomer()}
+              disabled={viewing}
+              title="הפורטל של הלקוח בדיוק כמו שהוא רואה אותו, לקריאה בלבד, ל-30 דקות"
+            >
+              {viewing ? <span className="spinner" /> : <Icon name="eye" size={16} />} צפייה כלקוח
+            </button>
             <button type="button" className="btn btn--outline btn--block" onClick={() => setEditOpen(true)}>
               <Icon name="edit" size={16} /> עריכת פרטים
             </button>
@@ -238,6 +291,8 @@ function CustomerDetail({ id }: { id: string }) {
               requestAnimationFrame(() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
             }}
           />
+
+          <TeamTasksPanel customerId={customer.id} name={customer.name} />
 
           <section className="adm-card">
             <div className="adm-card__head">
@@ -328,30 +383,79 @@ function CustomerDetail({ id }: { id: string }) {
                             <Icon name="clip" size={14} /> {chapterFiles}
                           </span>
                         )}
+                        {chapter.opened && chapter.state !== 'locked' && <span className="chip chip--brand">נפתח ידנית</span>}
+                        {(chapter.held?.length ?? 0) > 0 && (
+                          <span className="chip chip--warn" title={`ממתין למשימת חובה: ${chapter.held!.join(', ')}`}>
+                            <Icon name="lock" size={12} /> ממתין למשימת חובה
+                          </span>
+                        )}
                         <span className="adm-chapter__count">
-                          {chapter.completedCount}/{chapter.tasks.length}
+                          {chapter.completedCount}/{chapter.countedTotal ?? chapter.tasks.length}
                         </span>
                         <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
                       </button>
                       {open && (
                         <ul className="adm-chapter__tasks">
+                          {(chapter.state === 'locked' || chapter.opened) && (
+                            <li className="adm-chapter__lock">
+                              <Icon name="lock" size={15} />
+                              <span>
+                                {chapter.state === 'locked'
+                                  ? 'השלב נעול ללקוח עד שיסיים את השלב שלפניו.'
+                                  : 'פתחתם את השלב ידנית, לפני שהלקוח סיים את השלב שלפניו.'}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn--sm btn--outline"
+                                disabled={busyTask === chapter.id}
+                                onClick={() => setChapterOpen(chapter.id, chapter.state === 'locked')}
+                              >
+                                {chapter.state === 'locked' ? 'פתיחה ידנית' : 'ביטול הפתיחה'}
+                              </button>
+                            </li>
+                          )}
+                          {(chapter.held?.length ?? 0) > 0 && (
+                            <li className="adm-chapter__lock">
+                              <Icon name="lock" size={15} />
+                              <span>
+                                השלב הבא נפתח רק אחרי שתאשרו: <b>{chapter.held!.join(', ')}</b>
+                              </span>
+                            </li>
+                          )}
                           {chapter.tasks.length === 0 && <li className="adm-muted">אין משימות בשלב הזה.</li>}
                           {chapter.tasks.map((task) => {
                             const due = dueInfo(task.dueAt, task.completed)
                             const files = submissionsByTask.get(task.id) ?? []
                             return (
                               <li key={task.id}>
-                                <div className="adm-task-row">
+                                <div className={`adm-task-row${task.skipped ? ' is-skipped' : ''}`}>
                                   <div>
                                     <span className="adm-task-row__title">{task.title}</span>
-                                    {due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>}
+                                    {task.skipped ? (
+                                      <span className="chip">לא נדרש ללקוח</span>
+                                    ) : (
+                                      due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>
+                                    )}
                                   </div>
-                                  <TaskStatusControl
-                                    size="sm"
-                                    value={taskStatus(task)}
-                                    disabled={busyTask === task.id}
-                                    onChange={(s) => void setStatus(task.id, s)}
-                                  />
+                                  <div className="adm-task-row__actions">
+                                    {!task.skipped && (
+                                      <TaskStatusControl
+                                        size="sm"
+                                        value={taskStatus(task)}
+                                        disabled={busyTask === task.id}
+                                        onChange={(s) => void setStatus(task.id, s)}
+                                      />
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn btn--sm btn--ghost"
+                                      disabled={busyTask === task.id}
+                                      onClick={() => setSkipped(task.id, !task.skipped)}
+                                      title={task.skipped ? 'השיעור יחזור להיספר בהתקדמות' : 'השיעור לא ייספר בהתקדמות ולא יעכב את השלב הבא'}
+                                    >
+                                      {task.skipped ? 'להחזיר' : 'לא רלוונטי'}
+                                    </button>
+                                  </div>
                                 </div>
                                 {files.length > 0 && (
                                   <ul className="adm-subs">
@@ -399,6 +503,11 @@ function CustomerDetail({ id }: { id: string }) {
           <section className="adm-card" id="docs">
             <h2>מסמכי העסק</h2>
             <BusinessDocs listPath={`/admin/customers/${customer.id}/business-docs`} docPath="/admin/business-docs" viewer="team" sourceLink={adminDocLink} />
+          </section>
+
+          <section className="adm-card" id="notebook">
+            <h2>המחברת של הלקוח</h2>
+            <Notebook path={`/admin/customers/${customer.id}/notebook`} viewer="team" sourceLink={adminNotebookLink} />
           </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />

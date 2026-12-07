@@ -13,6 +13,35 @@ const taskProgressSchema = new Schema(
   { _id: false },
 )
 
+// The progress lock (PDF tasks 09, 46). A level opens when the level before it is done. Yarin and Oran can open a
+// level by hand (work in parallel), mark a lesson as not needed for this customer, and give a required follow-up
+// task that holds the next level until they approve it.
+const openedChapterSchema = new Schema(
+  {
+    chapterId: { type: Schema.Types.ObjectId, required: true },
+    by: { type: String, default: '' },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+)
+const skippedTaskSchema = new Schema(
+  {
+    taskId: { type: Schema.Types.ObjectId, required: true },
+    by: { type: String, default: '' },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+)
+/** A copy of the open required follow-up tasks (kept by models/FollowTask.ts), so the level rules stay synchronous. */
+const holdSchema = new Schema(
+  {
+    followTaskId: { type: Schema.Types.ObjectId, required: true },
+    chapterId: { type: Schema.Types.ObjectId, required: true },
+    title: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
 const customerSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
@@ -47,6 +76,9 @@ const customerSchema = new Schema(
     planId: { type: Schema.Types.ObjectId, ref: 'Plan', default: null, index: true },
     planAssignedAt: { type: Date, default: null },
     taskProgress: { type: [taskProgressSchema], default: [] },
+    openedChapters: { type: [openedChapterSchema], default: [] },
+    skippedTasks: { type: [skippedTaskSchema], default: [] },
+    holds: { type: [holdSchema], default: [] },
   },
   { timestamps: true },
 )

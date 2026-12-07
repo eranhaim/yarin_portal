@@ -7,6 +7,8 @@ const TABS: { to: string; label: string; short: string; icon: IconName; end?: bo
   { to: '/business/crm', label: 'CRM ומכירות', short: 'מכירות', icon: 'users' },
   { to: '/business/money', label: 'כספים', short: 'כספים', icon: 'wallet' },
   { to: '/business/content', label: 'ניהול תוכן', short: 'תוכן', icon: 'calendar' },
+  // The same page as /learning/docs (PDF task 13), so it is also in the "העסק שלי" tools.
+  { to: '/business/docs', label: 'מסמכי העסק', short: 'מסמכים', icon: 'file' },
 ]
 
 /** The screens of the business: the metric, then the tools in the order of the plan's "העסק שלי" hub. */

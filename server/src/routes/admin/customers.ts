@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import express, { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
+import { adminOf } from '../../auth/admin.ts'
 import { hashPassword, temporaryPassword } from '../../auth/password.ts'
 import { BOTTLENECK_KEYS, STAGE_KEYS, TRACK_KEYS } from '../../game/tracks.ts'
 import { parseBody } from '../../http.ts'
@@ -13,6 +14,7 @@ import { Plan, planTaskIds, toPlanProgressView, type PlanDoc } from '../../model
 import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { deleteFollowTasks, FollowTask } from '../../models/FollowTask.ts'
 import { BusinessDoc, deleteBusinessDocs } from '../../models/BusinessDoc.ts'
+import { NotebookNote } from '../../models/NotebookNote.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { deleteObject, deleteObjects, putObject, storageEnabled } from '../../storage.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
@@ -144,6 +146,7 @@ customersRouter.delete('/:id', async (req, res) => {
   await deleteSubmissions(await Submission.find({ customerId: customer._id }))
   await deleteFollowTasks(await FollowTask.find({ customerId: customer._id }))
   await deleteBusinessDocs(await BusinessDoc.find({ customerId: customer._id }))
+  await NotebookNote.deleteMany({ customerId: customer._id })
   const keys = await deleteGameData(customer._id)
   await deleteBusinessTools(customer._id)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
@@ -240,6 +243,8 @@ customersRouter.put('/:id/plan', async (req, res) => {
     customer.planId = plan?._id ?? null
     customer.planAssignedAt = plan ? new Date() : null
     customer.set('taskProgress', [])
+    customer.set('openedChapters', [])
+    customer.set('skippedTasks', [])
     await customer.save()
   }
 
@@ -265,5 +270,46 @@ customersRouter.patch('/:id/plan/tasks/:taskId', async (req, res) => {
   setTaskStatus(customer, req.params.taskId, body.status)
   await customer.save()
 
+  res.json({ plan: toPlanProgressView(plan, customer.planAssignedAt, customer) })
+})
+
+// ---------- The progress lock (PDF tasks 09, 46) ----------
+
+const who = (res: Response) => {
+  const admin = adminOf(res)
+  return admin.owner ? 'ירין ואורן' : admin.name
+}
+
+/** Opens a locked level by hand (to work in parallel), or closes it again. */
+customersRouter.put('/:id/plan/chapters/:chapterId/open', async (req, res) => {
+  const body = parseBody(z.object({ open: z.boolean() }), req, res)
+  if (!body) return
+  const customer = await findCustomer(req.params.id, res)
+  if (!customer) return
+  const plan = await planOf(customer)
+  if (!plan || !plan.chapters.some((c) => c._id.toString() === req.params.chapterId)) {
+    res.status(404).json({ error: 'השלב לא נמצא בתוכנית של הלקוח' })
+    return
+  }
+  const rest = customer.openedChapters.filter((o) => o.chapterId.toString() !== req.params.chapterId)
+  customer.set('openedChapters', body.open ? [...rest, { chapterId: req.params.chapterId, by: who(res), at: new Date() }] : rest)
+  await customer.save()
+  res.json({ plan: toPlanProgressView(plan, customer.planAssignedAt, customer) })
+})
+
+/** Marks a lesson as not needed for this customer (it no longer holds the level), or as needed again. */
+customersRouter.put('/:id/plan/tasks/:taskId/skip', async (req, res) => {
+  const body = parseBody(z.object({ skip: z.boolean() }), req, res)
+  if (!body) return
+  const customer = await findCustomer(req.params.id, res)
+  if (!customer) return
+  const plan = await planOf(customer)
+  if (!plan || !planTaskIds(plan).has(req.params.taskId)) {
+    res.status(404).json({ error: 'המשימה לא נמצאה בתוכנית של הלקוח' })
+    return
+  }
+  const rest = customer.skippedTasks.filter((t) => t.taskId.toString() !== req.params.taskId)
+  customer.set('skippedTasks', body.skip ? [...rest, { taskId: req.params.taskId, by: who(res), at: new Date() }] : rest)
+  await customer.save()
   res.json({ plan: toPlanProgressView(plan, customer.planAssignedAt, customer) })
 })

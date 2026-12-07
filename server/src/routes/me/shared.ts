@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from 'express'
 import type { Types } from 'mongoose'
 import { botReleased } from '../../ai/release.ts'
-import { endSession, readSession } from '../../auth/session.ts'
+import { adminOfSession } from '../../auth/admin.ts'
+import { endSession, endViewSession, readSession, readViewSession, type ViewSession } from '../../auth/session.ts'
+import { runViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import type { Quiz } from '../../game/content.ts'
 import { finalScoreOf, focusFor, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
 import { isSkill, XP, type SkillKey } from '../../game/rules.ts'
@@ -16,7 +18,37 @@ import { Submission, toSubmissionView, type SubmissionView } from '../../models/
 
 // Helpers shared by the customer routes ("/api/me/...").
 
+/**
+ * An admin's "view as the customer" session (PDF task 31), checked again on every request: the admin's own
+ * session must still hold. Returns the customer, or null (and ends the view) when it does not.
+ */
+export async function viewOf(req: Request, res: Response): Promise<{ view: ViewSession; customer: CustomerDoc } | null> {
+  const view = await readViewSession(req)
+  if (!view) return null
+  const [admin, customer] = await Promise.all([adminOfSession(view.adminId, view.adminFingerprint), Customer.findById(view.customerId)])
+  if (!admin || !customer) {
+    endViewSession(res)
+    return null
+  }
+  return { view, customer }
+}
+
+const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
 export async function requireCustomer(req: Request, res: Response, next: NextFunction): Promise<void> {
+  // An admin looks at the portal as this customer: reads only, and no write can happen while the request runs.
+  const viewing = req.cookies?.yp_view ? await viewOf(req, res) : null
+  if (viewing) {
+    if (!READS.has(req.method)) {
+      res.status(403).json({ error: VIEW_ONLY_MESSAGE, code: 'viewOnly' })
+      return
+    }
+    res.locals.customer = viewing.customer
+    res.locals.view = viewing.view
+    runViewOnly(next)
+    return
+  }
+
   const id = await readSession(req, 'customer')
   const customer = id ? await Customer.findById(id) : null
   if (!customer || !customer.active) {

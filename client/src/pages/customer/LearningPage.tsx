@@ -1,18 +1,33 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
-import { Mascot } from '../../components/mascot/Mascot'
+import { api } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import { DISTRICT_COLORS, missionLabel, SKILL_META } from '../../lib/game'
+import type { GameSummary, ProgressExtras } from '../../lib/types'
 import { useCustomer } from './customerContext'
 import { LearningTabs } from './learning/LearningTabs'
+import { ProgressPanel } from './learning/ProgressPanel'
+import './learning/progress.css'
 import './metrics.css'
 import { NoPlan } from './NoPlan'
 
-// The first metric: learning. Tasks, the quality of the work, and skills. Nothing here comes from income.
+// "ההתקדמות שלי" (PDF task 10): learning, doing and business results, each with what it means and the next step.
+// Then the route. XP, the level and the skills stay, smaller, at the end.
 
 export function LearningPage() {
-  const { me, plan, game, look } = useCustomer()
+  const { me, plan, game } = useCustomer()
+  const [extras, setExtras] = useState<ProgressExtras | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    api<ProgressExtras>('/me/progress')
+      .then((res) => live && setExtras(res))
+      .catch(() => live && setFailed(true))
+    return () => {
+      live = false
+    }
+  }, [])
   if (!plan) return <NoPlan name={me.name} />
   if (!game) {
     return (
@@ -21,58 +36,16 @@ export function LearningPage() {
       </div>
     )
   }
-  const { learning } = game
-  const percent = plan.summary.total ? Math.round((plan.summary.completed / plan.summary.total) * 100) : 0
-  const levelPercent = Math.round(((game.xp - game.floor) / Math.max(1, game.nextAt - game.floor)) * 100)
-
   return (
     <div className="metric metric--learn">
       <LearningTabs />
-      <header className="metric__hero">
-        <div className="metric__hero-text">
-          <span className="gta-eyebrow">מדד הלמידה</span>
-          <h1 className="gta-title">איך אתם מתקדמים</h1>
-          <p>משימות, תרגול ואיכות העבודה. המדד הזה לא תלוי בהכנסות: אפשר להתקדם כאן לפני שרואים שינוי בעסק.</p>
-          <div className="metric__big">
-            <b>{percent}%</b>
-            <div>
-              <span>
-                {plan.summary.completed} מתוך {plan.summary.total} משימות במסלול שלכם
-              </span>
-              <span className="progress">
-                <span className="progress__bar" style={{ width: `${percent}%`, display: 'block', height: '100%' }} />
-              </span>
-            </div>
-          </div>
-        </div>
-        <Mascot className="metric__mascot" look={look} pose="idle" base={false} />
+      <header className="learn-head">
+        <span className="gta-eyebrow">ההתקדמות שלי</span>
+        <h1 className="gta-title">איפה אתם עומדים, ומה הצעד הבא</h1>
+        <p>שלושה דברים נמדדים כאן, כל אחד בנפרד: מה למדתם, מה עשיתם עם זה בעסק, ומה השתנה בתוצאות מאז שהתחלתם.</p>
       </header>
 
-      <ul className="stat-row">
-        <li>
-          <small>ציון ממוצע של הבוחן</small>
-          <b>{learning.averageScore ?? '—'}</b>
-          <span>{learning.checked === 0 ? 'עוד לא נבדקה עבודה' : learning.checked === 1 ? 'עבודה אחת נבדקה' : `${learning.checked} עבודות נבדקו`}</span>
-        </li>
-        <li>
-          <small>שיפור בין גרסאות</small>
-          <b>{learning.averageImprovement === null ? '—' : `${learning.averageImprovement > 0 ? '+' : ''}${learning.averageImprovement}`}</b>
-          <span>נקודות בממוצע, מהגרסה הראשונה לאחרונה</span>
-        </li>
-        <li>
-          <small>רמה</small>
-          <b>{game.level}</b>
-          <span>
-            {game.xp} XP · עוד {game.nextAt - game.xp} לרמה הבאה
-          </span>
-          <i className="stat-row__bar" style={{ '--p': `${levelPercent}%` } as CSSProperties} />
-        </li>
-        <li>
-          <small>רצף</small>
-          <b>{game.streak}</b>
-          <span>{game.streak === 1 ? 'יום אחד' : 'ימים ברצף'}</span>
-        </li>
-      </ul>
+      <ProgressPanel plan={plan} game={game} extras={extras} failed={failed} />
 
       <section className="panel">
         <div className="panel__head">
@@ -126,8 +99,30 @@ export function LearningPage() {
         </ol>
       </section>
 
-      <section>
-        <h2 className="section-title">סקילים</h2>
+      <XpStrip game={game} />
+    </div>
+  )
+}
+
+/** XP, the level and the streak in one line. The skills and the recent points open on a tap. */
+function XpStrip({ game }: { game: GameSummary }) {
+  const levelPercent = Math.round(((game.xp - game.floor) / Math.max(1, game.nextAt - game.floor)) * 100)
+  return (
+    <section className="xp-strip" aria-label="נקודות ורמה">
+      <div className="xp-strip__level">
+        <span>
+          רמה <b>{game.level}</b>
+        </span>
+        <i style={{ '--p': `${levelPercent}%` } as CSSProperties} />
+        <span>
+          <b className="ltr">{game.xp}</b> XP · עוד {game.nextAt - game.xp} לרמה הבאה
+        </span>
+      </div>
+      <span>
+        <Icon name="flag" size={14} /> רצף: <b>{game.streak}</b> {game.streak === 1 ? 'יום' : 'ימים'}
+      </span>
+      <details>
+        <summary>הסקילים והנקודות האחרונות</summary>
         <ul className="skills-grid">
           {game.skills.map((skill) => {
             const meta = SKILL_META[skill.key]
@@ -150,17 +145,9 @@ export function LearningPage() {
             )
           })}
         </ul>
-      </section>
-
-      <section className="panel">
-        <h2 className="panel__title">
-          <Icon name="clock" size={18} /> מה עשיתם לאחרונה
-        </h2>
-        {game.recent.length === 0 ? (
-          <p className="empty-note">עוד אין פעילות. התחילו מהמשימה הנוכחית.</p>
-        ) : (
+        {game.recent.length > 0 && (
           <ul className="xp-feed">
-            {game.recent.map((e) => (
+            {game.recent.slice(0, 8).map((e) => (
               <li key={e.id} style={{ '--c': SKILL_META[e.skill]?.color } as CSSProperties}>
                 <b>+{e.points}</b>
                 <span>{e.label}</span>
@@ -169,7 +156,7 @@ export function LearningPage() {
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </details>
+    </section>
   )
 }

@@ -16,6 +16,7 @@ import {
   type AdiTicketDoc,
   type AdiTicketKind,
 } from '../models/Adi.ts'
+import { ActionLog, logAction } from '../models/ActionLog.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
 import { WhatsAppMessage } from '../models/WhatsApp.ts'
 import { chatIdOf, deleteNotification, downloadFile, receiveNotification, whatsappConfigured, type GreenNotification } from '../whatsapp/greenApi.ts'
@@ -100,9 +101,57 @@ export async function noteWelcome(c: CustomerDoc, text: string, key: string, pas
   await AdiThread.updateOne({ customerId: c._id }, { $set: { introducedAt: new Date() }, $setOnInsert: { customerId: c._id } }, { upsert: true })
 }
 
+// ---------- No double or crowded messages (PDF task 55) ----------
+
+/** The messages that Adi sends on her own schedule (not her answers, not the welcome, not the team's messages). */
+const SCHEDULED: readonly AdiMessageKind[] = ['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue']
+const SCHEDULED_NAME: Partial<Record<AdiMessageKind, string>> = {
+  weekStart: 'פתיחת שבוע',
+  midWeek: 'בקרת אמצע שבוע',
+  weekEnd: 'סיכום שבועי',
+  noTasks: 'תזכורת משימות',
+  noReply: 'תזכורת כשאין תשובה',
+  followUp: 'בדיקה שהבקשה קיבלה מענה',
+  prep: 'הכנה לפגישה',
+  overdue: 'בדיקת משימה מהפגישה',
+}
+const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+
+/**
+ * Why a scheduled message must wait, or null when it may go. A participant gets at most two scheduled messages a
+ * day, three hours apart, one of each kind, and never the same words twice in three days. Answers to the
+ * participant's own messages are not limited here (calm() and the daily cap of answers handle them).
+ */
+export async function holdReason(customerId: Types.ObjectId, kind: AdiMessageKind, text?: string): Promise<string | null> {
+  if (!SCHEDULED.includes(kind)) return null
+  const recent = await AdiMessage.find({ customerId, role: 'adi', kind: { $in: SCHEDULED }, at: { $gte: new Date(Date.now() - 3 * DAY) } })
+    .sort({ at: -1 })
+    .select('kind text at')
+  const day = israelTime(new Date()).date
+  const today = recent.filter((m) => israelTime(m.at).date === day)
+  if (recent[0] && Date.now() - recent[0].at.getTime() < 3 * HOUR) return 'הודעה מתוזמנת אחרת יצאה לפני פחות משלוש שעות.'
+  // The preparation for a meeting is not held for the daily cap: a day later the meeting may already be over.
+  if (today.length >= 2 && kind !== 'prep') return 'כבר יצאו היום שתי הודעות מתוזמנות.'
+  if (today.some((m) => m.kind === kind)) return 'הודעה מאותו סוג כבר יצאה היום.'
+  if (text && recent.some((m) => sameText(m.text, text))) return 'אותו נוסח בדיוק כבר יצא בשלושת הימים האחרונים.'
+  return null
+}
+
+/** true when the message waits. The reason goes into the action log once a day for each kind. */
+async function held(c: CustomerDoc, kind: AdiMessageKind, text?: string): Promise<boolean> {
+  const reason = await holdReason(c._id, kind, text)
+  if (!reason) return false
+  const name = SCHEDULED_NAME[kind] ?? kind
+  if (!(await ActionLog.exists({ kind: 'adiHeld', customerId: c._id, text: name, at: { $gte: new Date(Date.now() - 20 * HOUR) } }))) {
+    await logAction({ kind: 'adiHeld', actor: 'עדי', customerId: c._id, to: c.name, text: name, result: 'skipped', detail: reason })
+  }
+  return true
+}
+
 // ---------- Sending ----------
 
 async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text: string, options: { key?: string; reply?: boolean; by?: string } = {}): Promise<boolean> {
+  if (await held(c, kind, text)) return false
   const key = options.key ?? `adi:${kind}:${c.id}:${Date.now()}`
   const queued = await enqueue({ key, kind: 'adi', phone: c.phone, toName: c.name, customerId: c._id, text, reply: options.reply })
   if (!queued) return false
@@ -429,6 +478,8 @@ async function slots(s: AdiSettings, now: ReturnType<typeof israelTime>, people:
       const thread = await threadOf(c._id)
       // The weekly rhythm starts the day after Adi introduced herself.
       if (!thread.introducedAt || Date.now() - thread.introducedAt.getTime() < 20 * HOUR || !calm(thread)) continue
+      // A message that must wait is checked before Adi writes it (the writing costs an AI call).
+      if (await held(c, slot)) continue
       await sendToCustomer(c, slot, await compose(c, thread, slot, s), { key })
     }
   }
@@ -478,7 +529,7 @@ async function nudges(s: AdiSettings, now: ReturnType<typeof israelTime>, people
       const progress = (await lastProgress(c)) ?? c.planAssignedAt ?? c.createdAt
       if (progress && Date.now() - progress.getTime() >= s.noTasksDays * DAY && since('noTasks') >= 7 * DAY) kind = 'noTasks'
     }
-    if (!kind) {
+    if (!kind || (await held(c, kind))) {
       if (thread.isModified()) await thread.save()
       continue
     }
@@ -499,7 +550,7 @@ async function followUps(s: AdiSettings, now: ReturnType<typeof israelTime>): Pr
     const c = await Customer.findById(ticket.customerId)
     if (!c || !(await adiTalksTo(c, s))) continue
     const thread = await threadOf(c._id)
-    if (!calm(thread)) {
+    if (!calm(thread) || (await held(c, 'followUp'))) {
       ticket.followedUpAt = null
       ticket.followUpAt = new Date(Date.now() + 2 * HOUR)
       await ticket.save()
@@ -570,10 +621,11 @@ async function deliver(c: CustomerDoc, thread: AdiThreadDoc, kind: NewMessage, e
   const mode = s.modes[kind]
   if (mode === 'off') return false
   const marks = { ...((thread.nudgedAt ?? {}) as Record<string, string>) }
-  if (marks[event]) return false
+  if (marks[event] || (await held(c, kind))) return false
   const text = await compose(c, thread, kind, s, extra)
   let done = false
   if (mode === 'live') done = await sendToCustomer(c, kind, text, { key: `adi:${event}:${c.id}` })
+  else if (await held(c, kind, text)) return false
   else {
     const lines = [`🧪 עדי | חזרה: ${KIND_HE[kind]} של ${c.name}`, 'ההודעה לא נשלחה ללקוח. כך היא הייתה נראית:', '', text]
     if (site()) lines.push('', `כדי שההודעות האלה יישלחו ללקוחות: ${site()}/admin/adi → הגדרות`)

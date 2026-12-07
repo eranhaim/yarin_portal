@@ -1,0 +1,406 @@
+/* "ההתקדמות שלי" (PDF task 10): three parts side by side on a wide screen, one under the other on a phone.
+   Learning is blue, doing is gold, the business is green, as everywhere in the customer area. */
+
+.pp {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+
+.pp__part {
+  --pp-c: var(--learn);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--pp-c) 30%, var(--line-c));
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--pp-c) 14%, transparent), transparent 60%),
+    var(--panel);
+}
+
+.pp__part.is-do {
+  --pp-c: var(--gold);
+}
+
+.pp__part.is-biz {
+  --pp-c: var(--biz);
+}
+
+.pp__part > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pp__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--pp-c) 18%, transparent);
+  color: var(--pp-c);
+}
+
+.pp__part h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.12rem;
+  font-weight: 800;
+}
+
+.pp__part header p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+/* The learning percent. */
+.pp__big {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pp__big > b {
+  color: var(--pp-c);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp__big > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.pp__bar {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(to left, var(--learn-mark) var(--p), rgba(255, 255, 255, 0.08) var(--p));
+}
+
+/* Rows: what the number is, what it means, and the number. */
+.pp__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp__rows li + li {
+  border-top: 1px solid var(--line-c);
+}
+
+.pp__rows a,
+.pp__rows li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pp__rows a:hover b {
+  text-decoration: underline;
+}
+
+.pp__row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pp__row-text b {
+  color: var(--text-strong);
+  font-size: 0.95rem;
+}
+
+.pp__row-text small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.pp__rows strong {
+  flex-shrink: 0;
+  color: var(--text-strong);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp__rows strong.is-muted {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--warning, #f0b84a) 16%, transparent);
+  color: var(--warning, #f0b84a);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* The work handed in: handed in / approved / waits for a fix. */
+.pp__chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp__chips li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: var(--panel-2);
+  text-align: center;
+}
+
+.pp__chips b {
+  color: var(--text-strong);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pp__chips span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.pp__chips li.is-ok {
+  border-color: color-mix(in srgb, var(--biz) 40%, transparent);
+}
+
+.pp__chips li.is-ok b {
+  color: var(--biz);
+}
+
+.pp__chips li.is-warn {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  background: color-mix(in srgb, var(--gold) 10%, var(--panel-2));
+}
+
+.pp__chips li.is-warn b {
+  color: var(--gold);
+}
+
+.pp__note {
+  margin: -6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+/* Business tiles, 2 × 2. */
+.pp__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp__tiles li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.pp__tiles small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.pp__tiles b {
+  color: var(--text-strong);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp__tiles li.is-empty b {
+  color: var(--text-muted);
+}
+
+.pp__tiles span,
+.pp__tiles em {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-style: normal;
+}
+
+.pp__tiles em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+}
+
+.pp__tiles em.is-up {
+  color: var(--biz);
+}
+
+.pp__tiles em.is-down {
+  color: var(--neon-pink, #e0796b);
+}
+
+.pp__need {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pp__need:hover {
+  text-decoration: underline;
+}
+
+/* The one next step of each part. */
+.pp__next {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.pp__next-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--pp-c) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pp-c) 12%, transparent);
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.pp__next-link:hover {
+  background: color-mix(in srgb, var(--pp-c) 20%, transparent);
+}
+
+.pp__next-link > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pp__next-link small {
+  color: var(--pp-c);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.pp__next-link b {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp__next-link svg {
+  flex-shrink: 0;
+  color: var(--pp-c);
+}
+
+.pp__next p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* XP, level and streak: still here, but small. */
+.xp-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.xp-strip b {
+  color: var(--text-strong);
+}
+
+.xp-strip__level {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.xp-strip__level i {
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(to left, var(--learn-mark) var(--p), rgba(255, 255, 255, 0.08) var(--p));
+}
+
+.xp-strip details {
+  flex-basis: 100%;
+}
+
+.xp-strip summary {
+  width: fit-content;
+  color: var(--learn);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xp-strip details[open] summary {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 560px) {
+  .pp__part {
+    padding: 14px;
+  }
+
+  .pp__big > b {
+    font-size: 2.2rem;
+  }
+
+  .xp-strip__level {
+    min-width: 100%;
+  }
+}

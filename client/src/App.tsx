@@ -12,6 +12,7 @@ import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
 import { DiagnosisPage } from './pages/customer/DiagnosisPage'
 import { DocsPage } from './pages/customer/learning/DocsPage'
+import { NotebookPage } from './pages/customer/learning/NotebookPage'
 import { FollowTasksPage } from './pages/customer/FollowTasksPage'
 import { LearningPage } from './pages/customer/LearningPage'
 import { LevelPage } from './pages/customer/LevelPage'
@@ -42,11 +43,13 @@ export default function App() {
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />
         <Route path="/learning" element={<LearningPage />} />
+        <Route path="/learning/notebook" element={<NotebookPage />} />
         <Route path="/learning/docs" element={<DocsPage />} />
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/business/money" element={<FinancePage />} />
         <Route path="/business/crm" element={<CrmPage />} />
         <Route path="/business/content" element={<ContentPage />} />
+        <Route path="/business/docs" element={<DocsPage area="business" />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
         <Route path="/community" element={<CommunityPage />} />

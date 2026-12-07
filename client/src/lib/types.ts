@@ -21,7 +21,15 @@ export type Asset = {
 }
 
 /** position = the customer's square on the board (index over all tasks; the task count when finished). */
-export type LevelInfo = { index: number; position: number; total: number; finished: boolean; title: string | null }
+export type LevelInfo = {
+  index: number
+  position: number
+  total: number
+  finished: boolean
+  title: string | null
+  /** Required follow-up tasks that hold the current level (PDF task 46). Only in the full plan view. */
+  heldBy?: string[]
+}
 
 export type CustomerSelf = {
   id: string
@@ -35,6 +43,9 @@ export type CustomerSelf = {
   /** A temporary password: the customer must choose their own before anything else. */
   mustChangePassword?: boolean
 }
+
+/** An admin looks at the customer's screens, read-only (PDF task 31): who, and until when. */
+export type ViewAs = { admin: string; until: string }
 
 export type CustomerPlanSummary = {
   id: string
@@ -129,6 +140,8 @@ export type PlanListItem = {
 }
 
 export type ProgressTask = PlanTask & {
+  /** Yarin or Oran marked the lesson as not needed for this customer: it does not hold the level. */
+  skipped?: boolean
   started: boolean
   startedAt: string | null
   completed: boolean
@@ -138,6 +151,12 @@ export type ProgressTask = PlanTask & {
 export type ProgressChapter = Omit<PlanChapter, 'tasks'> & {
   state: ChapterState
   completedCount: number
+  /** The lessons that count for the level (without the ones marked as not needed). */
+  countedTotal?: number
+  /** Titles of the required follow-up tasks that hold this level open. */
+  held?: string[]
+  /** Yarin or Oran opened the level by hand. */
+  opened?: boolean
   tasks: ProgressTask[]
 }
 
@@ -641,6 +660,8 @@ export type FollowTask = {
   /** A task from a meeting summary: the summary. */
   meetingId: string | null
   sourceTitle: string
+  /** Required: holds the next level until it is approved (PDF task 46). */
+  required: boolean
   files: FollowFile[]
   draft: FollowFile[]
   handIns: FollowHandIn[]
@@ -738,6 +759,43 @@ export type DocAddedItem = {
 export type DocItem = DocLessonItem | DocFollowItem | DocMeetingItem | DocAddedItem
 export type DocSlot = { key: DocSlotKey; label: string; hint: string; items: DocItem[] }
 export type DocsCenter = { slots: DocSlot[] }
+
+// ---------- The learning notebook (PDF task 14) ----------
+
+/** Where a feedback or a note comes from (the link goes there). */
+export type NotebookSource =
+  | { kind: 'lesson'; id: string; chapterId: string; workId: string | null }
+  | { kind: 'follow'; id: string }
+  | { kind: 'coach'; id: string }
+export type NotebookLesson = { id: string; title: string; chapterId: string; chapterTitle: string; done: boolean }
+export type NotebookNote = {
+  kind: 'insight' | 'summary'
+  id: string
+  text: string
+  taskId: string | null
+  lesson: { id: string; title: string; chapterId: string } | null
+  at: string
+  updatedAt: string
+}
+export type NotebookFeedback = {
+  kind: 'feedback'
+  id: string
+  from: 'examiner' | 'team' | 'coach'
+  by: string
+  title: string
+  verdict: 'approved' | 'returned' | null
+  text: string
+  points: string[]
+  keep: string[]
+  next: string
+  score: number | null
+  at: string | null
+  source: NotebookSource
+}
+export type NotebookMeeting = { kind: 'meeting'; id: string; title: string; at: string; workedOn: string; decisions: string; goal: string; tasks: string[] }
+export type NotebookEntry = NotebookNote | NotebookFeedback | NotebookMeeting
+export type NotebookPractice = { text: string; from: NotebookFeedback['from']; by: string; title: string; at: string | null; source: NotebookSource }
+export type Notebook = { practice: NotebookPractice[]; lessons: NotebookLesson[]; entries: NotebookEntry[] }
 
 // ---------- The coach lab ----------
 
@@ -1179,3 +1237,19 @@ export type ContentItem = {
   updatedAt: string
 }
 export type ContentHook = { id: string; text: string; createdAt: string }
+
+// ---------- "ההתקדמות שלי" (PDF task 10) ----------
+
+/** What the progress page needs beyond the plan and the game: personal follow-up tasks and this week's sales practice. */
+export type ProgressExtras = {
+  follow: {
+    total: number
+    done: number
+    submitted: number
+    returned: number
+    open: number
+    next: { id: string; title: string; status: 'open' | 'returned' } | null
+  }
+  practice: { week: number; lastScore: number | null; lastAt: string | null }
+  notes: number
+}

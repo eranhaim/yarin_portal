@@ -10,6 +10,7 @@ import { Admin } from '../../models/Admin.ts'
 import { Customer } from '../../models/Customer.ts'
 import { Plan } from '../../models/Plan.ts'
 import { storageStatus } from '../../storage.ts'
+import { actionLogRouter } from './actionLog.ts'
 import { adiRouter } from './adi.ts'
 import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
@@ -19,6 +20,7 @@ import { customersRouter } from './customers.ts'
 import { controlRouter } from './control.ts'
 import { customerStatusRouter } from './customerStatus.ts'
 import { adminDocsRouter } from './docs.ts'
+import { adminNotebookRouter } from './notebook.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
@@ -29,6 +31,8 @@ import { meetingPrepRouter } from './meetingPrep.ts'
 import { plansRouter } from './plans.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
+import { teamTasksRouter } from './teamTasks.ts'
+import { viewAsRouter } from './viewAs.ts'
 import { voicesRouter } from './voices.ts'
 import { whatsappRouter } from './whatsapp.ts'
 import { worksRouter } from './works.ts'
@@ -93,6 +97,9 @@ adminRouter.get('/status', async (_req, res) => {
   res.json({ db: dbState(), storage, customers, plans, ai: aiHealth() })
 })
 
+adminRouter.use(actionLogRouter)
+adminRouter.use(viewAsRouter)
+adminRouter.use(teamTasksRouter)
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
 adminRouter.use(meetingPrepRouter)
@@ -105,6 +112,7 @@ adminRouter.use(adminGameRouter)
 adminRouter.use(worksRouter)
 adminRouter.use(followRouter)
 adminRouter.use(adminDocsRouter)
+adminRouter.use(adminNotebookRouter)
 adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)

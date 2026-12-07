@@ -29,6 +29,11 @@ export function TaskPage() {
     return (
       <div className="cx-empty">
         <h2>{chapter?.state === 'locked' ? 'השלב הזה עדיין נעול' : 'המשימה לא נמצאה'}</h2>
+        {chapter?.state === 'locked' && (plan.chapters[chapterIndex - 1]?.held?.length ?? 0) > 0 && (
+          <p>
+            השלב ייפתח אחרי שירין ואורן יאשרו את משימת החובה: <b>{plan.chapters[chapterIndex - 1]!.held!.join(', ')}</b>.
+          </p>
+        )}
         <Link to="/map" className="btn btn--game">
           חזרה
         </Link>
@@ -235,6 +240,13 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
             </details>
           )}
           {task.completed && <NextTask plan={plan!} />}
+          <Link to={`/learning/notebook?lesson=${task.id}`} className="side-card side-card--notebook">
+            <Icon name="edit" size={18} />
+            <span>
+              <b>לסכם במחברת</b>
+              <small>מה לקחתם מהשיעור, במילים שלכם</small>
+            </span>
+          </Link>
         </aside>
       </div>
     </div>
