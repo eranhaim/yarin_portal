@@ -104,7 +104,7 @@ export function personFor(look: Look): PersonInfo {
 }
 
 /** Bump this when the model files change, so browsers fetch the new ones. */
-export const MODELS_VERSION = '2026-11-29'
+export const MODELS_VERSION = '2026-12-07'
 
 export const personUrl = (id: PersonId) => `/people/${id}.glb?v=${MODELS_VERSION}`
 export const personThumb = (id: PersonId) => `/people/thumbs/${id}.jpg?v=${MODELS_VERSION}`

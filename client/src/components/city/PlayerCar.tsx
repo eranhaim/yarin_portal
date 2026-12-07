@@ -3,15 +3,12 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MODELS_VERSION } from '../person/people'
+import { CAR_URL } from './assets'
 
 // The player's car: a detailed concept car (public/car/car.glb, see public/car/LICENSE.md). The scene moves it along
 // the avenue; the wheels turn and steer, the body leans, and the brake lights glow when it stops.
 
 export type CarState = { distance: number; offset: number; speed: number; steer: number; braking: boolean }
-
-export const CAR_URL = `/car/car.glb?v=${MODELS_VERSION}`
-export const TRAFFIC_CAR_URL = `/car/car-lod.glb?v=${MODELS_VERSION}`
 
 export const withMeshopt = (loader: THREE.Loader) => {
   ;(loader as GLTFLoader).setMeshoptDecoder(MeshoptDecoder)

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
+import { warmStreet } from '../components/city/assets'
 import { Mascot } from '../components/mascot/Mascot'
 import { api, errorMessage } from '../lib/api'
 import type { CustomerSelf, Host } from '../lib/types'
@@ -21,6 +22,12 @@ export function LoginPage() {
     api<{ hosts: Host[] }>('/public/hosts')
       .then((res) => setHosts(res.hosts))
       .catch(() => undefined)
+  }, [])
+
+  // A customer goes to the 3D street next: its code and its big files load at low priority while they type.
+  useEffect(() => {
+    const id = window.setTimeout(() => warmStreet(), 1500)
+    return () => window.clearTimeout(id)
   }, [])
 
   // Already logged in? Go straight to the board.
