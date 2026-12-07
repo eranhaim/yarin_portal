@@ -29,7 +29,8 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
       { $match: { customerId, status: 'won', wonOn: { $regex: `^${month}` } } },
       { $group: { _id: null, n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
     ]),
-    CrmLead.countDocuments({ customerId, status: { $in: ['new', 'talking', 'meeting'] }, followUpOn: { $ne: null, $lte: today } }),
+    // The same rule as the customer's "to call today" list: every lead with a follow-up day that has come.
+    CrmLead.countDocuments({ customerId, followUpOn: { $ne: null, $lte: today } }),
     CrmLead.findOne({ customerId }, { updatedAt: 1 }).sort({ updatedAt: -1 }),
   ])
 

@@ -2,10 +2,9 @@ import { Router, type Response } from 'express'
 import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { israelDay, stepDays } from '../../game/crm.ts'
-import { gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { CRM_SOURCES, CRM_STATUSES, CrmLead, MAX_CRM_LEADS, toCrmLeadView, type CrmLeadDoc, type CrmStatus } from '../../models/Business.ts'
-import { customerOf, planOf } from './shared.ts'
+import { customerOf } from './shared.ts'
 
 // The customer's CRM: the people who asked about their business, from the first message to a closed deal.
 // Every lead belongs to the signed-in customer; a lead of someone else answers "not found".
@@ -50,12 +49,8 @@ const updateSchema = z
   })
   .partial()
 
-/** Returns `{ game }` when the move changed the numbers of the funnel. */
-async function withGame(res: Response, changed: boolean) {
-  if (!changed) return {}
-  const customer = customerOf(res)
-  return { game: await gameSummary(customer, await planOf(customer)) }
-}
+// A write answers at once and says only whether the numbers of the funnel changed (`funnel: true`).
+// The full game summary is slow to build, so the page asks for it once, after the last of a few quick moves.
 
 async function findLead(id: string, res: Response): Promise<CrmLeadDoc | null> {
   const lead = isValidObjectId(id) ? await CrmLead.findOne({ _id: id, customerId: customerOf(res)._id }) : null
@@ -85,7 +80,7 @@ crmRouter.post('/crm', async (req, res) => {
   // A lead added after the fact (already in a meeting, already closed) reached its steps on the day it came in.
   const steps = stepDays({ status: 'new', receivedOn, meetingOn: null, wonOn: null, lostOn: null }, body.status, receivedOn)
   const lead = await CrmLead.create({ ...body, ...steps, receivedOn, customerId: customer._id, rank: await topRank(customer._id, body.status) })
-  res.status(201).json({ lead: toCrmLeadView(lead), ...(await withGame(res, true)) })
+  res.status(201).json({ lead: toCrmLeadView(lead), funnel: true })
 })
 
 crmRouter.patch('/crm/:id', async (req, res) => {
@@ -109,12 +104,12 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   if (toTop) lead.rank = await topRank(lead.customerId, lead.status as CrmStatus)
   await lead.save()
   const changed = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value]) !== before
-  res.json({ lead: toCrmLeadView(lead), ...(await withGame(res, changed)) })
+  res.json({ lead: toCrmLeadView(lead), funnel: changed })
 })
 
 crmRouter.delete('/crm/:id', async (req, res) => {
   const lead = await findLead(String(req.params.id), res)
   if (!lead) return
   await lead.deleteOne()
-  res.json({ ok: true, ...(await withGame(res, true)) })
+  res.json({ ok: true, funnel: true })
 })
