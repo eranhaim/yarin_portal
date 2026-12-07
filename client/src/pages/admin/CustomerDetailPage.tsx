@@ -129,6 +129,25 @@ function CustomerDetail({ id }: { id: string }) {
     }
   }
 
+  // "View as the customer" (PDF task 31): the customer's own screens, read-only, in a new tab, for 30 minutes.
+  // The tab opens on the click itself (so no popup blocker stops it) and gets its address when the server agrees.
+  const [viewing, setViewing] = useState(false)
+  const viewAsCustomer = async () => {
+    if (!customer) return
+    const tab = window.open('', '_blank')
+    setViewing(true)
+    try {
+      await api(`/admin/customers/${customer.id}/view-as`, { method: 'POST' })
+      if (tab) tab.location.replace('/map')
+      else window.location.assign('/map')
+    } catch (err) {
+      tab?.close()
+      setError(errorMessage(err))
+    } finally {
+      setViewing(false)
+    }
+  }
+
   const remove = async () => {
     if (!customer) return
     if (!window.confirm(`למחוק את ${customer.name}? אי אפשר לבטל את הפעולה.`)) return
@@ -215,6 +234,15 @@ function CustomerDetail({ id }: { id: string }) {
           </dl>
           {customer.notes && <p className="adm-profile__notes">{customer.notes}</p>}
           <div className="adm-profile__actions">
+            <button
+              type="button"
+              className="btn btn--primary btn--block"
+              onClick={() => void viewAsCustomer()}
+              disabled={viewing}
+              title="הפורטל של הלקוח בדיוק כמו שהוא רואה אותו, לקריאה בלבד, ל-30 דקות"
+            >
+              {viewing ? <span className="spinner" /> : <Icon name="eye" size={16} />} צפייה כלקוח
+            </button>
             <button type="button" className="btn btn--outline btn--block" onClick={() => setEditOpen(true)}>
               <Icon name="edit" size={16} /> עריכת פרטים
             </button>

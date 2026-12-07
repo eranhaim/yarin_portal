@@ -26,6 +26,7 @@ import { lessonsRouter } from './lessons.ts'
 import { plansRouter } from './plans.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
+import { viewAsRouter } from './viewAs.ts'
 import { voicesRouter } from './voices.ts'
 import { whatsappRouter } from './whatsapp.ts'
 import { worksRouter } from './works.ts'
@@ -90,6 +91,7 @@ adminRouter.get('/status', async (_req, res) => {
   res.json({ db: dbState(), storage, customers, plans, ai: aiHealth() })
 })
 
+adminRouter.use(viewAsRouter)
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
 adminRouter.use(controlRouter)

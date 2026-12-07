@@ -36,6 +36,9 @@ export type CustomerSelf = {
   mustChangePassword?: boolean
 }
 
+/** An admin looks at the customer's screens, read-only (PDF task 31): who, and until when. */
+export type ViewAs = { admin: string; until: string }
+
 export type CustomerPlanSummary = {
   id: string
   title: string

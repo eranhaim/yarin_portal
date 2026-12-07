@@ -30,12 +30,16 @@ export function isOwnerPassword(candidate: string): boolean {
 
 export async function currentAdmin(req: Request): Promise<AdminIdentity | null> {
   const session = await readSessionToken(req, 'admin')
-  if (!session) return null
-  if (session.subject === OWNER) {
-    return session.fingerprint === ownerFingerprint ? { id: OWNER, name: 'מנהל ראשי', email: null, owner: true } : null
+  return session ? adminOfSession(session.subject, session.fingerprint) : null
+}
+
+/** The admin of a session (subject and fingerprint), or null when the session no longer holds. */
+export async function adminOfSession(subject: string, sessionFingerprint: string | null): Promise<AdminIdentity | null> {
+  if (subject === OWNER) {
+    return sessionFingerprint === ownerFingerprint ? { id: OWNER, name: 'מנהל ראשי', email: null, owner: true } : null
   }
-  const admin = isValidObjectId(session.subject) ? await Admin.findById(session.subject).select('+passwordHash') : null
-  if (!admin || session.fingerprint !== accountFingerprint(admin.passwordHash)) return null
+  const admin = isValidObjectId(subject) ? await Admin.findById(subject).select('+passwordHash') : null
+  if (!admin || sessionFingerprint !== accountFingerprint(admin.passwordHash)) return null
   return { id: admin.id as string, name: admin.name, email: admin.email, owner: false }
 }
 

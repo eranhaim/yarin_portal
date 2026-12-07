@@ -2107,3 +2107,92 @@
   background: rgba(240, 184, 74, 0.08);
   white-space: pre-line;
 }
+
+/* ---------- View as the customer (PDF task 31): an admin looks, read-only ---------- */
+
+/* A gold frame around the whole screen: these are the customer's screens, seen by an admin. */
+.cx--view::after {
+  content: '';
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  border: 3px solid var(--gold);
+  pointer-events: none;
+}
+
+.cx-viewas {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  padding-inline-start: 10px;
+  border: 1px solid rgba(240, 184, 74, 0.55);
+  border-radius: 999px;
+  background: rgba(240, 184, 74, 0.14);
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.cx-viewas__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.cx-viewas__text b {
+  color: #fff;
+  font-size: 0.84rem;
+}
+
+.cx-viewas__text small {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.72rem;
+}
+
+.cx-viewas__exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1407;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cx-viewas__exit:hover:not(:disabled) {
+  background: #f6c868;
+}
+
+.cx-viewas.is-over {
+  border-color: rgba(255, 107, 107, 0.6);
+  background: rgba(255, 107, 107, 0.14);
+  color: #ff8f8f;
+}
+
+.cx--view .cx-top__user .avatar {
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .cx-viewas {
+    gap: 6px;
+    padding-inline-start: 8px;
+  }
+
+  .cx-viewas__text small,
+  .cx-viewas__exit-label {
+    display: none;
+  }
+
+  .cx-viewas__exit {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+}

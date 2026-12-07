@@ -18,6 +18,7 @@ import { Lead, QuizAttempt, WorksheetResponse, type WorksheetResponseDoc } from 
 import type { TaskView } from '../../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
+import { isViewOnly } from '../../auth/viewOnly.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
 import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask } from './shared.ts'
 
@@ -28,6 +29,8 @@ export const gameRouter = Router()
 /** Every customer gets a short, unguessable referral code the first time it is needed. */
 async function ensureReferralCode(customer: CustomerDoc): Promise<string> {
   if (customer.referralCode) return customer.referralCode
+  // An admin's view as the customer makes no code (it shows none yet).
+  if (isViewOnly()) return ''
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomBytes(5).toString('base64url').replace(/[-_]/g, '').slice(0, 7).toUpperCase()
     if (code.length < 6 || (await Customer.exists({ referralCode: code }))) continue
