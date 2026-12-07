@@ -965,11 +965,30 @@
   opacity: 0.6;
 }
 
-.fullmap__list ul button {
+.fullmap__list ul li {
   display: flex;
   align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+}
+
+.fullmap__list ul li:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fullmap__list ul li.is-focus {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+/* The row opens the lesson in one press. */
+.fullmap__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 10px;
-  width: 100%;
+  min-width: 0;
+  min-height: 40px;
   padding: 6px 8px;
   border: 0;
   border-radius: 10px;
@@ -981,33 +1000,57 @@
   cursor: pointer;
 }
 
-.fullmap__list ul button:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.fullmap__list ul button b {
+.fullmap__row b {
   flex: 1;
   min-width: 0;
   font-weight: inherit;
 }
 
-.fullmap__list ul button.is-focus {
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-}
-
-.fullmap__list ul button em {
+.fullmap__row > svg {
   flex-shrink: 0;
-  padding: 2px 9px;
-  border-radius: 99px;
-  background: rgba(240, 184, 74, 0.16);
-  color: var(--gold);
-  font-size: 0.75rem;
-  font-style: normal;
-  font-weight: 700;
+  color: var(--text-muted);
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
-.fullmap__list ul span {
+.fullmap__list li:hover .fullmap__row > svg,
+.fullmap__row:focus-visible > svg,
+.fullmap__list ul > .is-current .fullmap__row > svg {
+  opacity: 1;
+}
+
+.fullmap__list ul > .is-current .fullmap__row > svg {
+  color: var(--gold);
+}
+
+.fullmap__list ul > .is-locked .fullmap__row {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* Beside the row: show the lesson on the map. */
+.fullmap__spot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.fullmap__spot:hover,
+.fullmap__list ul > .is-focus .fullmap__spot {
+  background: rgba(88, 199, 232, 0.14);
+  color: #58c7e8;
+}
+
+.fullmap__row > span {
   display: grid;
   flex-shrink: 0;
   place-items: center;
@@ -1019,19 +1062,25 @@
   font-weight: 800;
 }
 
-.fullmap__list ul .is-done span {
+.fullmap__list ul > .is-done .fullmap__row > span {
   background: var(--success-bg);
   color: var(--success);
 }
 
-.fullmap__list ul .is-current {
+.fullmap__list ul > .is-current .fullmap__row {
   color: #fff;
   font-weight: 700;
 }
 
-.fullmap__list ul .is-current span {
+.fullmap__list ul > .is-current .fullmap__row > span {
   background: var(--gold);
   color: #1b1405;
+}
+
+@media (hover: none) {
+  .fullmap__row > svg {
+    opacity: 0.7;
+  }
 }
 
 /* The buttons on the map: zoom, and back to me. */

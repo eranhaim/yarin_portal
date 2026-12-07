@@ -542,21 +542,28 @@ const RouteList = memo(function RouteList({ districts, missions, focus, focusTit
                 </small>
               </h3>
               <ul>
-                {own.map((m) => (
-                  <li key={m.id}>
-                    <button
-                      type="button"
-                      onClick={() => onChoose(m)}
-                      onDoubleClick={() => m.state !== 'locked' && onSelect(m)}
-                      className={`is-${m.state}${focus === m.id ? ' is-focus' : ''}`}
-                      aria-current={m.state === 'current' ? 'step' : undefined}
-                    >
-                      <span>{m.state === 'done' ? <Icon name="check" size={12} /> : m.state === 'locked' ? <Icon name="lock" size={11} /> : m.badge}</span>
-                      <b>{m.title}</b>
-                      {focus === m.id && m.state !== 'locked' && <em>פתיחה</em>}
-                    </button>
-                  </li>
-                ))}
+                {own.map((m) => {
+                  const locked = m.state === 'locked'
+                  return (
+                    <li key={m.id} className={`is-${m.state}${focus === m.id ? ' is-focus' : ''}`}>
+                      {/* One press opens the lesson. A locked one cannot open: the press shows where it is. */}
+                      <button
+                        type="button"
+                        className="fullmap__row"
+                        onClick={() => (locked ? onChoose(m) : onSelect(m))}
+                        aria-current={m.state === 'current' ? 'step' : undefined}
+                        title={locked ? 'נפתח בהמשך' : undefined}
+                      >
+                        <span>{m.state === 'done' ? <Icon name="check" size={12} /> : locked ? <Icon name="lock" size={11} /> : m.badge}</span>
+                        <b>{m.title}</b>
+                        {!locked && <Icon name="chevronRight" size={15} />}
+                      </button>
+                      <button type="button" className="fullmap__spot" onClick={() => onChoose(m)} aria-label={`הצגה במפה: ${m.title}`} title="הצגה במפה">
+                        <Icon name="map" size={15} />
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </li>
           )
@@ -910,18 +917,14 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
     if (g.moved || !flight.current) setView(live.current)
   }
 
-  /** From the list: the first press shows the mission on the map, a second press opens it. */
+  /** From the list: show a mission on the map, with its name first. */
   const choose = useCallback(
     (m: CityMission) => {
-      if (focus === m.id && m.state !== 'locked') {
-        onSelect(m)
-        return
-      }
       setFocus(m.id)
       const p = base.pins[m.index]!
       fly({ x: p.x, z: p.z, scale: Math.min(live.current.scale, 0.5) })
     },
-    [focus, onSelect, base, fly],
+    [base, fly],
   )
   const zoom = (factor: number) => fly(zoomAt(live.current, factor, 0, 0))
 
