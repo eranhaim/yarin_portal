@@ -36,6 +36,7 @@ export type RewardItem = z.infer<typeof rewardItemSchema>
 
 export const rewardCatalogSchema = z
   .array(rewardItemSchema)
+  .min(1, 'בקטלוג צריך פרס אחד לפחות')
   .max(40)
   .refine((list) => new Set(list.map((r) => r.key)).size === list.length, 'שני פרסים עם אותו מזהה')
 

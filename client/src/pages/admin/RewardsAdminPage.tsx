@@ -439,7 +439,7 @@ function CatalogEditor() {
       )}
       <ul className="ref-catalog">
         {draft.map((item, i) => (
-          <PrizeEditor key={item.key} item={item} used={data.used[item.key] ?? 0} onChange={(patch) => update(i, patch)} onRemove={() => remove(i)} />
+          <PrizeEditor key={item.key} item={item} used={data.used[item.key] ?? 0} onChange={(patch) => update(i, patch)} onRemove={draft.length > 1 ? () => remove(i) : undefined} />
         ))}
       </ul>
       <div className="ref-catalog__bar">
@@ -460,7 +460,8 @@ function CatalogEditor() {
   )
 }
 
-function PrizeEditor({ item, used, onChange, onRemove }: { item: PrizeItem; used: number; onChange: (patch: Partial<PrizeItem>) => void; onRemove: () => void }) {
+/** onRemove is missing for the last prize: the catalog always keeps one prize (the server refuses an empty one). */
+function PrizeEditor({ item, used, onChange, onRemove }: { item: PrizeItem; used: number; onChange: (patch: Partial<PrizeItem>) => void; onRemove?: () => void }) {
   const id = `prize-${item.key}`
   const setCondition = (i: number, next: PrizeCondition) => onChange({ conditions: item.conditions.map((c, j) => (j === i ? next : c)) })
   const ofType = (type: PrizeCondition['type']): PrizeCondition => (type === 'allTasks' ? { type } : { type, value: CONDITION[type].start })
@@ -471,9 +472,11 @@ function PrizeEditor({ item, used, onChange, onRemove }: { item: PrizeItem; used
         <strong>{item.title || 'פרס חדש'}</strong>
         {used > 0 && <span className="chip">{used} החלטות</span>}
         {!item.active && <span className="chip">מוסתר</span>}
-        <button type="button" className="adm-link-btn ref-prize__remove" onClick={onRemove}>
-          <Icon name="trash" size={14} /> הסרה
-        </button>
+        {onRemove && (
+          <button type="button" className="adm-link-btn ref-prize__remove" onClick={onRemove}>
+            <Icon name="trash" size={14} /> הסרה
+          </button>
+        )}
       </div>
       <div className="ref-prize__grid">
         <label className="ref-field ref-field--wide">
