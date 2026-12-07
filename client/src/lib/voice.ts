@@ -154,16 +154,24 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 
 // ---------- Dictation ----------
 
-/** A short recording as text, by the server. */
-export async function transcribeVoice(file: File): Promise<string> {
-  const res = await fetch('/api/me/voice', { method: 'POST', headers: { 'Content-Type': file.type || 'audio/webm' }, body: file })
+/** A short recording as text, by the server (the customer's address, or the team's: /api/admin/voice). */
+export async function transcribeVoice(file: File, path = '/api/me/voice'): Promise<string> {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': file.type || 'audio/webm' }, body: file })
   const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string }
   if (!res.ok) throw new Error(data.error ?? 'לא הצלחנו לפענח את ההקלטה')
   return data.text ?? ''
 }
 
+type DictationOptions = {
+  /** Where the recording is written down (default: the customer's address). */
+  path?: string
+  /** Always record and send to the server (its Hebrew model), also when the browser can recognize speech. */
+  serverOnly?: boolean
+}
+
 /** Talking into a text box: onText gets the whole text so far, while the customer speaks. */
-export function useDictation(onText: (text: string) => void, server: boolean) {
+export function useDictation(onText: (text: string) => void, server: boolean, options: DictationOptions = {}) {
+  const { path, serverOnly = false } = options
   const recorder = useRecorder()
   const [state, setState] = useState<'idle' | 'listening' | 'working'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -174,12 +182,12 @@ export function useDictation(onText: (text: string) => void, server: boolean) {
   })
   useEffect(() => () => recognition.current?.abort(), [])
 
-  const supported = canRecognize() || (server && canRecord())
+  const supported = serverOnly ? server && canRecord() : canRecognize() || (server && canRecord())
 
   const start = async (before: string) => {
     setError(null)
     const prefix = before.trim() ? `${before.trim()} ` : ''
-    const r = newRecognition(true)
+    const r = serverOnly ? null : newRecognition(true)
     if (!r) {
       await recorder.start()
       setState('listening')
@@ -225,7 +233,7 @@ export function useDictation(onText: (text: string) => void, server: boolean) {
     }
     setState('working')
     try {
-      const text = await transcribeVoice(recording.file)
+      const text = await transcribeVoice(recording.file, path)
       if (text) latest.current(`${before.trim() ? `${before.trim()} ` : ''}${text}`)
       else setError('לא שמענו דיבור. נסו שוב.')
     } catch (err) {
@@ -235,7 +243,14 @@ export function useDictation(onText: (text: string) => void, server: boolean) {
     }
   }
 
-  return { supported, state, error: error ?? recorder.error, start, stop }
+  /** Stops without writing anything down. */
+  const cancel = () => {
+    recognition.current?.abort()
+    recorder.cancel()
+    setState('idle')
+  }
+
+  return { supported, state, error: error ?? recorder.error, start, stop, cancel, seconds: recorder.seconds, level: recorder.level }
 }
 
 // ---------- Reading aloud ----------

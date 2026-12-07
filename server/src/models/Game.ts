@@ -129,7 +129,7 @@ const reviewDraftSchema = new Schema(
       default: [],
     },
     /** What Yarin asked the draft to focus on. */
-    points: { type: String, default: '', maxlength: 2000 },
+    points: { type: String, default: '', maxlength: 6000 },
     createdAt: { type: Date, default: () => new Date() },
   },
   { _id: false },

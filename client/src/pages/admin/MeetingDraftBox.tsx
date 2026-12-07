@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { contentTypeOf, putFile } from '../../lib/upload'
 import type { AdiOwner } from '../../lib/types'
+import { clock, useRecorder } from '../../lib/voice'
 import { WITH } from './adiParts'
 
 // The AI summary of a meeting (PDF task 48): the mentor pastes the transcript or uploads the recording, confirms the
 // participant's consent, and the AI fills the summary form. The mentor checks and saves; nothing is sent before that.
+// The mentor can also record their own feedback here, like a voice message (PDF task 44): the AI turns it into the
+// same fields and tasks. Only the mentor's voice is recorded, so there is no consent to confirm.
 
 export type DraftFields = {
   workedOn: string
@@ -25,6 +28,7 @@ type Draft = {
   day: string
   with: AdiOwner
   source: 'text' | 'recording'
+  kind: 'meeting' | 'feedback'
   fileName: string
   status: 'uploading' | 'listening' | 'writing' | 'ready' | 'failed'
   progress: number
@@ -51,10 +55,18 @@ function subtitlesToText(text: string): string {
 
 const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60))
 
+/** The longest spoken feedback. */
+const FEEDBACK_MAX = 15 * 60
+
+const draftLabel = (d: Draft) => (d.kind === 'feedback' ? 'פידבק בקול' : d.source === 'recording' ? d.fileName || 'הקלטה' : 'תמלול')
+
 export function MeetingDraftBox({ customerId, day, person, onDraft }: { customerId: string; day: string; person: AdiOwner; onDraft: (fields: DraftFields) => void }) {
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
-  const [mode, setMode] = useState<'text' | 'recording'>('text')
+  const [mode, setMode] = useState<'text' | 'recording' | 'voice'>('text')
+  const recorder = useRecorder()
+  /** The mentor is recording feedback now: the box cannot close or change tabs. */
+  const live = recorder.state !== 'idle'
   const [transcript, setTranscript] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [consent, setConsent] = useState(false)
@@ -94,7 +106,20 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
     }
   }, [job, onDraft])
 
-  const busy = upload !== null || working
+  const busy = upload !== null || working || live
+
+  /** Uploads a recording to the bucket, then the server writes it down and the AI writes the draft. */
+  const sendRecording = async (f: File, kind: Draft['kind']) => {
+    const contentType = contentTypeOf(f)
+    const place = await api<{ draft: Draft; upload: { url: string; headers: Record<string, string> } }>(`/admin/adi/customers/${customerId}/meeting-drafts`, {
+      body: { source: 'recording', kind, day, with: person, consent: kind === 'meeting', name: f.name, contentType, size: f.size },
+    })
+    setUpload(0)
+    await putFile(place.upload.url, f, place.upload.headers, setUpload)
+    setUpload(null)
+    const r = await api<{ draft: Draft }>(`/admin/adi/meeting-drafts/${place.draft.id}/start`, { method: 'POST' })
+    setJob(r.draft)
+  }
 
   const start = async () => {
     setError(null)
@@ -108,16 +133,17 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
         setJob(r.draft)
         return
       }
-      if (!file) return
-      const contentType = contentTypeOf(file)
-      const place = await api<{ draft: Draft; upload: { url: string; headers: Record<string, string> } }>(`/admin/adi/customers/${customerId}/meeting-drafts`, {
-        body: { source: 'recording', day, with: person, consent: true, name: file.name, contentType, size: file.size },
-      })
-      setUpload(0)
-      await putFile(place.upload.url, file, place.upload.headers, setUpload)
+      if (file) await sendRecording(file, 'meeting')
+    } catch (err) {
       setUpload(null)
-      const r = await api<{ draft: Draft }>(`/admin/adi/meeting-drafts/${place.draft.id}/start`, { method: 'POST' })
-      setJob(r.draft)
+      setError(errorMessage(err))
+    }
+  }
+
+  const sendFeedback = async (f: File) => {
+    setError(null)
+    try {
+      await sendRecording(f, 'feedback')
     } catch (err) {
       setUpload(null)
       setError(errorMessage(err))
@@ -134,8 +160,8 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
       <button type="button" className="mdr-open" onClick={() => setOpen(true)}>
         <Icon name="sparkles" size={16} />
         <span>
-          <b>לכתוב טיוטה מהפגישה עם AI</b>
-          <small>מדביקים תמלול או מעלים הקלטה, וה-AI ממלא את השדות. אתם בודקים ושומרים.</small>
+          <b>לכתוב טיוטה עם AI</b>
+          <small>מדביקים תמלול, מעלים הקלטה של הפגישה, או מקליטים פידבק בקול. ה-AI ממלא את השדות והמשימות. אתם בודקים ושומרים.</small>
         </span>
       </button>
     )
@@ -162,13 +188,13 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
               <span>טיוטות קודמות:</span>
               {recent.map((d) => (
                 <button key={d.id} type="button" className="adm-link-btn" onClick={() => setJob(d)}>
-                  {d.day.split('-').reverse().join('.')} · {d.source === 'recording' ? d.fileName || 'הקלטה' : 'תמלול'}
+                  {d.day.split('-').reverse().join('.')} · {draftLabel(d)}
                 </button>
               ))}
             </div>
           )}
           <div className="mdr__tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === 'text'} className={mode === 'text' ? 'is-on' : ''} onClick={() => setMode('text')}>
+            <button type="button" role="tab" aria-selected={mode === 'text'} className={mode === 'text' ? 'is-on' : ''} onClick={() => setMode('text')} disabled={live}>
               <Icon name="file" size={14} /> תמלול
             </button>
             <button
@@ -177,14 +203,27 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
               aria-selected={mode === 'recording'}
               className={mode === 'recording' ? 'is-on' : ''}
               onClick={() => setMode('recording')}
-              disabled={status !== null && !status.recordings}
+              disabled={live || (status !== null && !status.recordings)}
               title={status && !status.recordings ? 'אין כאן זיהוי דיבור. אפשר להדביק תמלול.' : undefined}
             >
-              <Icon name="mic" size={14} /> הקלטה
+              <Icon name="upload" size={14} /> הקלטת הפגישה
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'voice'}
+              className={mode === 'voice' ? 'is-on' : ''}
+              onClick={() => setMode('voice')}
+              disabled={live || (status !== null && !status.recordings)}
+              title={status && !status.recordings ? 'אין כאן זיהוי דיבור. אפשר להדביק תמלול.' : 'מקליטים את הפידבק שלכם, וה-AI מסדר אותו לסיכום ולמשימות'}
+            >
+              <Icon name="mic" size={14} /> פידבק בקול
             </button>
           </div>
 
-          {mode === 'text' ? (
+          {mode === 'voice' ? (
+            <FeedbackRecorder recorder={recorder} busy={upload !== null || working} onDone={(f) => void sendFeedback(f)} />
+          ) : mode === 'text' ? (
             <label className="field">
               <span className="field__label">
                 התמלול של הפגישה <small>(מזום, מגוגל מיט או מכל אפליקציה. אפשר גם לבחור קובץ txt, vtt או srt)</small>
@@ -202,10 +241,12 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
             </label>
           )}
 
-          <label className="toggle mdr__consent">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>המשתתף/ת הסכים/ה שהפגישה תוקלט ותסוכם בעזרת AI</span>
-          </label>
+          {mode !== 'voice' && (
+            <label className="toggle mdr__consent">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>המשתתף/ת הסכים/ה שהפגישה תוקלט ותסוכם בעזרת AI</span>
+            </label>
+          )}
 
           {upload !== null && (
             <div className="mdr__bar" role="progressbar" aria-valuenow={Math.round(upload * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="העלאת ההקלטה">
@@ -217,14 +258,16 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
           {error && <div className="alert alert--error">{error}</div>}
 
           <div className="mdr__actions">
-            <button
-              type="button"
-              className="btn btn--sm btn--primary"
-              onClick={() => void start()}
-              disabled={busy || !consent || (mode === 'text' ? transcript.trim().length < 200 : !file)}
-            >
-              <Icon name="sparkles" size={15} /> לכתוב טיוטה
-            </button>
+            {mode !== 'voice' && (
+              <button
+                type="button"
+                className="btn btn--sm btn--primary"
+                onClick={() => void start()}
+                disabled={busy || !consent || (mode === 'text' ? transcript.trim().length < 200 : !file)}
+              >
+                <Icon name="sparkles" size={15} /> לכתוב טיוטה
+              </button>
+            )}
             <small className="adi-hint">
               {WITH[person]} · {day.split('-').reverse().join('.')}. ההקלטה נמחקת אחרי התמלול. התמלול והטיוטה נשמרים 60 יום רק לצוות.
             </small>
@@ -243,7 +286,7 @@ function JobState({ job, etaPerHour, onAgain }: { job: Draft; etaPerHour: number
       <div className="mdr__work" aria-live="polite">
         <span className="spinner" />
         <div>
-          <b>{listening ? 'כותבים את מה שנאמר בהקלטה…' : 'ה-AI כותב את הטיוטה…'}</b>
+          <b>{listening ? (job.kind === 'feedback' ? 'כותבים את מה שאמרתם…' : 'כותבים את מה שנאמר בהקלטה…') : 'ה-AI כותב את הטיוטה…'}</b>
           <small>
             {listening
               ? `${share > 0 ? `${share}% · ` : ''}${job.seconds && etaPerHour ? `בערך ${minutes((job.seconds / 3600) * etaPerHour)} דקות. ` : ''}אפשר להמשיך לעבוד: הטיוטה תמלא את הטופס כשתהיה מוכנה.`
@@ -288,6 +331,71 @@ function JobState({ job, etaPerHour, onAgain }: { job: Draft; etaPerHour: number
       <button type="button" className="adm-link-btn" onClick={onAgain}>
         <Icon name="refresh" size={13} /> טיוטה חדשה
       </button>
+    </div>
+  )
+}
+
+/** The mentor's spoken feedback, like a voice message: record, pause, and finish to get the draft. */
+function FeedbackRecorder({ recorder, busy, onDone }: { recorder: ReturnType<typeof useRecorder>; busy: boolean; onDone: (file: File) => void }) {
+  const { state, seconds, level, error, start, pause, stop, cancel } = recorder
+  const [short, setShort] = useState(false)
+  const live = state !== 'idle'
+
+  const finishing = useRef(false)
+  const finish = () => {
+    if (finishing.current) return
+    finishing.current = true
+    void stop('feedback').then((recording) => {
+      finishing.current = false
+      if (recording) onDone(recording.file)
+      else setShort(true)
+    })
+  }
+  // At the longest time the recording finishes by itself.
+  useEffect(() => {
+    if (live && seconds >= FEEDBACK_MAX) finish()
+  })
+
+  return (
+    <div className="mdr__voice">
+      {!live ? (
+        <>
+          <p className="adi-hint">
+            דברו בחופשיות, כמו בהודעה קולית: על מה עבדתם, מה צריך לתקן, אילו משימות לתת ועד מתי, ומה חשוב לדעת על המשתתף/ת. עד {FEEDBACK_MAX / 60} דקות. ה-AI מסדר את הדברים
+            בשדות של הסיכום ובמשימות, בלי לכפול משימות פתוחות.
+          </p>
+          <button
+            type="button"
+            className="btn btn--primary mdr__rec"
+            disabled={busy}
+            onClick={() => {
+              setShort(false)
+              void start()
+            }}
+          >
+            <Icon name="mic" size={16} /> התחלת הקלטה
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="voice-note__live" aria-live="polite">
+            <i className="voice-note__dot" style={{ '--level': (state === 'paused' ? 0 : level).toFixed(2) } as CSSProperties} aria-hidden="true" />
+            {state === 'paused' ? 'בהשהיה' : 'מקליטים'} · {clock(seconds)} מתוך {clock(FEEDBACK_MAX)}
+          </span>
+          <div className="mdr__actions">
+            <button type="button" className="btn btn--sm btn--primary" onClick={finish}>
+              <Icon name="sparkles" size={15} /> סיום וכתיבת טיוטה
+            </button>
+            <button type="button" className="btn btn--sm btn--ghost" onClick={pause}>
+              <Icon name={state === 'paused' ? 'play' : 'pause'} size={14} /> {state === 'paused' ? 'המשך' : 'השהיה'}
+            </button>
+            <button type="button" className="btn btn--sm btn--ghost" onClick={cancel}>
+              ביטול
+            </button>
+          </div>
+        </>
+      )}
+      {(error || short) && <div className="alert alert--error">{error ?? 'ההקלטה קצרה מדי. נסו שוב.'}</div>}
     </div>
   )
 }

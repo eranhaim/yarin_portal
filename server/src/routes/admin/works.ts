@@ -127,7 +127,7 @@ async function findWork(id: string) {
   return response && customer && plan && task ? { response, customer, plan, task } : null
 }
 
-const draftBody = z.object({ points: z.string().trim().max(2000, 'הנקודות ארוכות מדי').default('') })
+const draftBody = z.object({ points: z.string().trim().max(6000, 'הנקודות ארוכות מדי').default('') })
 
 /** The AI writes a draft of the check in Yarin's style; Yarin edits it and sends it himself. */
 /** The version a draft belongs to. A work handed in before versions were kept counts as version 1. */

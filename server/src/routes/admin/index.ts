@@ -19,6 +19,7 @@ import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
 import { controlRouter } from './control.ts'
 import { customerStatusRouter } from './customerStatus.ts'
+import { dictationRouter } from './dictation.ts'
 import { adminDocsRouter } from './docs.ts'
 import { adminNotebookRouter } from './notebook.ts'
 import { followRouter } from './follow.ts'
@@ -121,6 +122,7 @@ adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)
 adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
+adminRouter.use(dictationRouter)
 adminRouter.use(meetingDraftRouter)
 adminRouter.use(adiRouter)
 adminRouter.use(adminChatRouter)

@@ -14,11 +14,13 @@ const meetingDraftSchema = new Schema(
     day: { type: String, default: '' },
     with: { type: String, enum: ['yarin', 'oren', 'both'], default: 'yarin' },
     source: { type: String, enum: ['text', 'recording'], required: true },
+    /** A meeting (a talk between the mentor and the participant), or the mentor's own spoken feedback (PDF task 44). */
+    kind: { type: String, enum: ['meeting', 'feedback'], default: 'meeting' },
     fileName: { type: String, default: '' },
     size: { type: Number, default: 0 },
     /** The recording in the bucket, while it waits to be written down ('' after that). */
     key: { type: String, default: '' },
-    /** Who confirmed that the participant agreed to the recording, and when. */
+    /** Who confirmed that the participant agreed to the recording, and when (for feedback: the mentor who recorded it). */
     consentBy: { type: String, required: true },
     consentAt: { type: Date, required: true },
     status: { type: String, enum: DRAFT_STATUSES, default: 'writing' },

@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { israelDay } from '../../lib/format'
 import type { HumanComment, ReviewDraft, WorkDetail } from '../../lib/types'
+import { VoiceNote } from './VoiceNote'
 
 // Yarin's own check, in the work modal: an AI draft in his style (from his past checks), comments next to the
 // answers (what is wrong, why it matters, how to fix it, what the fixed answer must contain), and personal next
@@ -38,6 +39,9 @@ function fromDraft(draft: ReviewDraft): Composer {
     points: draft.points,
   }
 }
+
+/** Yarin's points for the draft, typed or spoken (PDF task 44). */
+const POINTS_MAX = 6000
 
 const newComment = (): HumanComment => ({ fieldId: '', label: '', quote: '', problem: '', why: '', fix: '', output: '', level: 'must' })
 
@@ -89,15 +93,18 @@ export function CheckComposer({ work, value, onChange, onNote }: Props) {
       </header>
 
       <div className="adm-check__draft">
-        <textarea
-          className="textarea"
-          rows={2}
-          maxLength={2000}
-          value={value.points}
-          onChange={(e) => set({ points: e.target.value })}
-          placeholder="על מה לשים דגש (לא חובה). למשל: הקהל עדיין כללי מדי, וחסר מחיר להצעה."
-          aria-label="נקודות לטיוטה"
-        />
+        <div className="adm-check__points">
+          <textarea
+            className="textarea"
+            rows={2}
+            maxLength={POINTS_MAX}
+            value={value.points}
+            onChange={(e) => set({ points: e.target.value })}
+            placeholder="על מה לשים דגש (לא חובה, אפשר גם בקול). למשל: הקהל עדיין כללי מדי, וחסר מחיר להצעה."
+            aria-label="נקודות לטיוטה"
+          />
+          <VoiceNote value={value.points} onText={(points) => set({ points })} max={POINTS_MAX} label="להגיד את הדגשים בקול" />
+        </div>
         <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void draft()}>
           {busy ? <span className="spinner" /> : <Icon name="sparkles" size={16} />}
           {busy ? 'כותב טיוטה…' : value.verdict ? 'טיוטה חדשה' : 'טיוטה בסגנון ירין'}

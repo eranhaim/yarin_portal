@@ -4113,6 +4113,20 @@
   font-weight: 600;
 }
 
+.mdr__voice {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.mdr__voice .adi-hint {
+  margin: 0;
+}
+
+.mdr__voice .alert {
+  justify-self: stretch;
+}
+
 .mdr__recent {
   display: flex;
   flex-wrap: wrap;
@@ -4638,8 +4652,54 @@
   flex: 1;
 }
 
-.adm-check__draft .btn {
+.adm-check__draft > .btn {
   flex-shrink: 0;
+}
+
+.adm-check__points {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* ---------- Spoken feedback (PDF task 44) ---------- */
+
+.voice-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.voice-note__start {
+  align-self: flex-start;
+}
+
+.voice-note__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-note__dot {
+  --level: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 calc(2px + var(--level) * 8px) rgb(196 60 39 / 0.18);
+  transition: box-shadow 0.1s linear;
+}
+
+.voice-note__error {
+  flex-basis: 100%;
+  color: var(--danger);
 }
 
 .adm-check__wait {
