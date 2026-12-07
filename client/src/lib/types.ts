@@ -681,6 +681,43 @@ export type DocItem = DocLessonItem | DocFollowItem | DocMeetingItem | DocAddedI
 export type DocSlot = { key: DocSlotKey; label: string; hint: string; items: DocItem[] }
 export type DocsCenter = { slots: DocSlot[] }
 
+// ---------- The learning notebook (PDF task 14) ----------
+
+/** Where a feedback or a note comes from (the link goes there). */
+export type NotebookSource =
+  | { kind: 'lesson'; id: string; chapterId: string; workId: string | null }
+  | { kind: 'follow'; id: string }
+  | { kind: 'coach'; id: string }
+export type NotebookLesson = { id: string; title: string; chapterId: string; chapterTitle: string; done: boolean }
+export type NotebookNote = {
+  kind: 'insight' | 'summary'
+  id: string
+  text: string
+  taskId: string | null
+  lesson: { id: string; title: string; chapterId: string } | null
+  at: string
+  updatedAt: string
+}
+export type NotebookFeedback = {
+  kind: 'feedback'
+  id: string
+  from: 'examiner' | 'team' | 'coach'
+  by: string
+  title: string
+  verdict: 'approved' | 'returned' | null
+  text: string
+  points: string[]
+  keep: string[]
+  next: string
+  score: number | null
+  at: string | null
+  source: NotebookSource
+}
+export type NotebookMeeting = { kind: 'meeting'; id: string; title: string; at: string; workedOn: string; decisions: string; goal: string; tasks: string[] }
+export type NotebookEntry = NotebookNote | NotebookFeedback | NotebookMeeting
+export type NotebookPractice = { text: string; from: NotebookFeedback['from']; by: string; title: string; at: string | null; source: NotebookSource }
+export type Notebook = { practice: NotebookPractice[]; lessons: NotebookLesson[]; entries: NotebookEntry[] }
+
 // ---------- The coach lab ----------
 
 export type BotKey = 'reviewer' | CoachPersona
