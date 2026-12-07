@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link } from 'react-router'
 import { ChatView } from '../../components/community/ChatView'
 import { RoomList } from '../../components/community/RoomList'
+import { SuccessWall } from '../../components/community/SuccessWall'
 import { useCommunity } from '../../components/community/useCommunity'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import type { AdminIdentity, ChatRoom, PlanListItem } from '../../lib/types'
+import { CommunityTools, PostModal, ReportsModal, RoomsModal, type IdeaKind, type PostKind } from './CommunityTools'
 
 const PLAN_KEY = 'yp:admin-community-plan'
 
@@ -45,7 +47,7 @@ export function AdminCommunityPage({ me, unreadByPlan, onRead }: Props) {
       <header className="adm-page__head">
         <div>
           <h1>קהילה</h1>
-          <p>חדרי השיחה של הלקוחות בכל תוכנית. כל מי שמשויך לתוכנית רואה את החדרים שלה.</p>
+          <p>חדרי השיחה של הלקוחות בכל תוכנית: הודעות, הצלחות, אירועים ואתגרים. כל מי שמשויך לתוכנית רואה את החדרים שלה.</p>
         </div>
         {plans && plans.length > 1 && (
           <label className="adm-community__plan">
@@ -90,6 +92,8 @@ export function AdminCommunityPage({ me, unreadByPlan, onRead }: Props) {
   )
 }
 
+const REPORTS_POLL_MS = 60_000
+
 /** One plan's rooms. Keyed by the plan, so a change of plan starts clean (rooms, open room, stream). */
 function PlanCommunity({ planId, me, onRead }: { planId: string; me: AdminIdentity; onRead: () => void }) {
   const actor = useMemo(() => ({ kind: 'admin' as const, id: me.id }), [me.id])
@@ -101,6 +105,28 @@ function PlanCommunity({ planId, me, onRead }: { planId: string; me: AdminIdenti
   })
   // null: closed; 'new': a new room; a room: edit it.
   const [editing, setEditing] = useState<ChatRoom | 'new' | null>(null)
+  const [tab, setTab] = useState<'rooms' | 'wall'>('rooms')
+  const [post, setPost] = useState<{ kind: PostKind; idea?: IdeaKind } | null>(null)
+  const [dialog, setDialog] = useState<'rooms' | 'reports' | null>(null)
+  const [reportsCount, setReportsCount] = useState(0)
+
+  // Reports never go through the stream (customers share it), so the count loads now and then.
+  const loadReports = useCallback(async () => {
+    try {
+      const res = await api<{ items: unknown[] }>(`/admin/chat/plans/${planId}/reports`)
+      setReportsCount(res.items.length)
+    } catch {
+      // The next round tries again.
+    }
+  }, [planId])
+
+  useEffect(() => {
+    void loadReports()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadReports()
+    }, REPORTS_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [loadReports])
 
   const seen = useCallback(
     (roomId: string) => {
@@ -130,10 +156,60 @@ function PlanCommunity({ planId, me, onRead }: { planId: string; me: AdminIdenti
 
   return (
     <>
-      <div className="cm-shell">
-        <RoomList rooms={rooms} activeId={active?.id ?? null} onSelect={select} onCreate={() => setEditing('new')} onEdit={setEditing} />
-        {active && <ChatView key={active.id} base="/admin/chat" room={active} me={actor} canDeleteAny bus={bus} onSeen={seen} />}
+      <CommunityTools
+        planId={planId}
+        reportsCount={reportsCount}
+        onPost={(kind) => setPost({ kind })}
+        onRooms={() => setDialog('rooms')}
+        onReports={() => setDialog('reports')}
+        onIdea={(idea) => setPost({ kind: idea === 'challenge' ? 'challenge' : 'announcement', idea })}
+      />
+      <div className="adm-tabs" role="tablist" aria-label="תצוגת הקהילה">
+        <button type="button" role="tab" aria-selected={tab === 'rooms'} className="adm-tab" onClick={() => setTab('rooms')}>
+          <Icon name="hash" size={16} /> חדרים
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'wall'} className="adm-tab" onClick={() => setTab('wall')}>
+          <Icon name="trophy" size={16} /> קיר ההצלחות
+        </button>
       </div>
+      {tab === 'rooms' ? (
+        <div className="cm-shell">
+          <RoomList rooms={rooms} activeId={active?.id ?? null} onSelect={select} onCreate={() => setEditing('new')} onEdit={setEditing} />
+          {active && <ChatView key={active.id} base="/admin/chat" room={active} me={actor} canDeleteAny bus={bus} onSeen={seen} />}
+        </div>
+      ) : (
+        <div className="cm-wall-shell">
+          <SuccessWall
+            url={`/admin/chat/plans/${planId}/successes`}
+            base="/admin/chat"
+            rooms={rooms}
+            me={actor}
+            bus={bus}
+            onOpenRoom={(id) => {
+              select(id)
+              setTab('rooms')
+            }}
+          />
+        </div>
+      )}
+      {post && (
+        <PostModal
+          planId={planId}
+          rooms={rooms}
+          kind={post.kind}
+          idea={post.idea}
+          onClose={() => setPost(null)}
+          onPosted={(roomId) => {
+            setPost(null)
+            select(roomId)
+            setTab('rooms')
+          }}
+        />
+      )}
+      {dialog === 'rooms' && !editing && (
+        <RoomsModal planId={planId} rooms={rooms} onClose={() => setDialog(null)} onEdit={setEditing} onAdded={reload} />
+      )}
+      {dialog === 'reports' && <ReportsModal planId={planId} onClose={() => setDialog(null)} onChanged={() => void loadReports()} />}
       {editing && (
         <RoomFormModal
           planId={planId}
@@ -167,6 +243,7 @@ type FormProps = {
 function RoomFormModal({ planId, room, onClose, onSaved, onDeleted }: FormProps) {
   const [name, setName] = useState(room?.name ?? '')
   const [description, setDescription] = useState(room?.description ?? '')
+  const [adminOnly, setAdminOnly] = useState(room?.adminOnly ?? false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -178,7 +255,7 @@ function RoomFormModal({ planId, room, onClose, onSaved, onDeleted }: FormProps)
     setErrors({})
     setFormError(null)
     try {
-      const body = { name, description }
+      const body = { name, description, adminOnly }
       if (room) {
         await api(`/admin/chat/rooms/${room.id}`, { method: 'PATCH', body })
         await onSaved(room.id)
@@ -276,6 +353,10 @@ function RoomFormModal({ planId, room, onClose, onSaved, onDeleted }: FormProps)
             aria-invalid={Boolean(errors.description)}
           />
           {errors.description && <span className="field__error">{errors.description}</span>}
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={adminOnly} onChange={(e) => setAdminOnly(e.target.checked)} />
+          <span>רק הצוות כותב בחדר הזה (הודעות ועדכונים). המשתתפים קוראים, מפרגנים ומצטרפים לאתגרים.</span>
         </label>
         {room?.isDefault && <p className="field__hint">זה החדר הכללי של התוכנית. אפשר לשנות לו שם ותיאור, אבל לא למחוק אותו.</p>}
         {!room && <p className="field__hint">כל הלקוחות בתוכנית יראו את החדר מיד.</p>}

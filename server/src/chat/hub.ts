@@ -9,6 +9,8 @@ import type { MessageView } from '../models/Chat.ts'
 export type ChatEvent =
   | { type: 'message'; roomId: string; message: MessageView }
   | { type: 'delete'; roomId: string; id: string }
+  // A message changed: a cheer, a join, a pin.
+  | { type: 'update'; roomId: string; message: MessageView }
   // A room was added, renamed or deleted: load the list of rooms again.
   | { type: 'rooms' }
 

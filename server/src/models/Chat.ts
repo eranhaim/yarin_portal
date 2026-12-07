@@ -13,6 +13,8 @@ const roomSchema = new Schema(
     description: { type: String, trim: true, default: '', maxlength: 200 },
     // The general room of the plan: one per plan, and it cannot be deleted.
     isDefault: { type: Boolean, default: false },
+    // A room where only the team writes (announcements): customers read it, cheer and join challenges.
+    adminOnly: { type: Boolean, default: false },
     createdBy: { type: String, default: '', maxlength: 120 },
     lastMessageAt: { type: Date, default: null },
   },
@@ -33,6 +35,26 @@ const fileSchema = new Schema(
   { _id: false },
 )
 
+/**
+ * PDF tasks 23, 24 and 64. Customers write messages and successes; the team also writes announcements, events and
+ * challenges, and pins posts to the top of a room.
+ */
+export const MESSAGE_KINDS = ['message', 'announcement', 'success', 'event', 'challenge'] as const
+export type MessageKind = (typeof MESSAGE_KINDS)[number]
+/** The kinds that only the team writes. */
+export const TEAM_KINDS: readonly MessageKind[] = ['announcement', 'event', 'challenge']
+
+const reportSchema = new Schema(
+  {
+    // The reader key of the reporter ("c:<customerId>"), their name then, and why.
+    by: { type: String, required: true },
+    name: { type: String, default: '', maxlength: 120 },
+    reason: { type: String, default: '', maxlength: 300 },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+)
+
 const messageSchema = new Schema(
   {
     roomId: { type: Schema.Types.ObjectId, ref: 'ChatRoom', required: true },
@@ -43,10 +65,23 @@ const messageSchema = new Schema(
     authorName: { type: String, required: true, maxlength: 120 },
     text: { type: String, default: '', maxlength: 4000 },
     files: { type: [fileSchema], default: [] },
+    kind: { type: String, enum: MESSAGE_KINDS, default: 'message' },
+    pinnedAt: { type: Date, default: null },
+    eventAt: { type: Date, default: null },
+    eventPlace: { type: String, default: '', maxlength: 200 },
+    challengeEndsAt: { type: Date, default: null },
+    // Reader keys ("c:<id>" or "a:<id>") of the people who cheered ("פרגון"), and who joined a challenge.
+    cheers: { type: [String], default: [] },
+    joined: { type: [String], default: [] },
+    // Customers report a message; the team keeps it or deletes it. Reports never go to customers.
+    reports: { type: [reportSchema], default: [] },
   },
   { timestamps: true },
 )
 messageSchema.index({ roomId: 1, _id: -1 })
+messageSchema.index({ roomId: 1, pinnedAt: -1 }, { partialFilterExpression: { pinnedAt: { $type: 'date' } } })
+messageSchema.index({ planId: 1, kind: 1, _id: -1 })
+messageSchema.index({ planId: 1, 'reports.at': -1 }, { partialFilterExpression: { 'reports.0': { $exists: true } } })
 messageSchema.index({ authorKind: 1, authorId: 1 })
 messageSchema.index({ 'files.key': 1 }, { sparse: true })
 
@@ -83,6 +118,7 @@ export function toRoomView(room: ChatRoomDoc, unread: number) {
     name: room.name,
     description: room.description,
     isDefault: room.isDefault,
+    adminOnly: room.adminOnly ?? false,
     lastMessageAt: room.lastMessageAt,
     unread,
   }
@@ -121,6 +157,12 @@ export async function toMessageViews(messages: ChatMessageDoc[]) {
             downloadUrl: await signedUrl(f.key, { downloadName: f.fileName }).catch(() => null),
           })),
         ),
+        kind: (m.kind ?? 'message') as MessageKind,
+        pinnedAt: m.pinnedAt ?? null,
+        event: m.eventAt ? { at: m.eventAt, place: m.eventPlace ?? '' } : null,
+        challengeEndsAt: m.challengeEndsAt ?? null,
+        cheers: m.cheers ?? [],
+        joined: m.joined ?? [],
         createdAt: m.createdAt,
       }
     }),

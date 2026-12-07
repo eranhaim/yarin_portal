@@ -1,11 +1,13 @@
 import { Router, type Response } from 'express'
 import { isValidObjectId, Types } from 'mongoose'
 import { z } from 'zod'
+import { aiEnabled, sendAiError } from '../../ai/claude.ts'
+import { communityIdea, planPicture } from '../../ai/communityIdea.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { openStream, publish } from '../../chat/hub.ts'
-import { addRoomRoutes, roomsOf, type Actor } from '../../chat/routes.ts'
+import { addRoomRoutes, publishUpdate, roomsOf, successesOf, type Actor } from '../../chat/routes.ts'
 import { parseBody } from '../../http.ts'
-import { ChatMessage, ChatRead, ChatRoom, deleteRooms } from '../../models/Chat.ts'
+import { ChatMessage, ChatRead, ChatRoom, deleteRooms, toMessageViews } from '../../models/Chat.ts'
 import { Plan } from '../../models/Plan.ts'
 
 // The communities of all plans for the admins ("/api/admin/chat/..."): they open, rename and delete rooms,
@@ -32,7 +34,19 @@ const roomInput = z.object({
     .transform((v) => v.replace(/^#+\s*/, '').trim())
     .pipe(z.string().min(1, 'תנו לחדר שם').max(40, 'שם החדר ארוך מדי (עד 40 תווים)')),
   description: z.string().trim().max(200, 'התיאור ארוך מדי (עד 200 תווים)').default(''),
+  // Not sent: the room keeps what it had (a new room is open to all).
+  adminOnly: z.boolean().optional(),
 })
+
+/** The rooms of PDF task 64: one click opens the ones a plan does not have yet. */
+export const SUGGESTED_ROOMS = [
+  { name: 'עדכונים מירין ואורן', description: 'הודעות, אירועים ואתגרים מהצוות. כאן רק ירין ואורן כותבים.', adminOnly: true },
+  { name: 'הצלחות עסקיות', description: 'עסקה ראשונה, לקוח חדש, יעד שהושג: משתפים ומפרגנים.', adminOnly: false },
+  { name: 'שאלות על מכירות', description: 'שיחות מכירה, התנגדויות, מחירים וסגירות.', adminOnly: false },
+  { name: 'שיווק ויצירת תוכן', description: 'רעיונות לתוכן, סרטונים, פוסטים ומה עבד לכם.', adminOnly: false },
+  { name: 'שיתופי פעולה', description: 'מחפשים שותף, ספק או המלצה? כאן מכירים.', adminOnly: false },
+  { name: 'אתגרים שבועיים', description: 'האתגר של השבוע: עושים, מדווחים ומפרגנים.', adminOnly: false },
+] as const
 
 /** Room names are unique in a plan (without regard to case). */
 async function nameTaken(planId: Types.ObjectId, name: string, exceptId?: Types.ObjectId): Promise<boolean> {
@@ -76,9 +90,96 @@ adminChatRouter.post('/chat/plans/:planId/rooms', async (req, res) => {
     res.status(409).json(NAME_TAKEN)
     return
   }
-  const room = await ChatRoom.create({ planId: plan._id, ...body, createdBy: adminOf(res).name })
+  const room = await ChatRoom.create({ planId: plan._id, name: body.name, description: body.description, adminOnly: body.adminOnly ?? false, createdBy: adminOf(res).name })
   publish(plan.id as string, { type: 'rooms' })
   res.status(201).json({ room: { id: room.id as string } })
+})
+
+adminChatRouter.get('/chat/suggested-rooms', (_req, res) => {
+  res.json({ rooms: SUGGESTED_ROOMS })
+})
+
+/** Opens the suggested rooms that the plan does not have yet (by name). */
+adminChatRouter.post('/chat/plans/:planId/rooms/suggested', async (req, res) => {
+  const plan = await findPlan(req.params.planId, res)
+  if (!plan) return
+  const added: string[] = []
+  for (const room of SUGGESTED_ROOMS) {
+    if (await nameTaken(plan._id, room.name)) continue
+    await ChatRoom.create({ planId: plan._id, ...room, createdBy: adminOf(res).name })
+    added.push(room.name)
+  }
+  if (added.length) publish(plan.id as string, { type: 'rooms' })
+  res.json({ added })
+})
+
+adminChatRouter.get('/chat/plans/:planId/successes', async (req, res) => {
+  const plan = await findPlan(req.params.planId, res)
+  if (!plan) return
+  res.json(await successesOf(plan._id, typeof req.query.before === 'string' ? req.query.before : undefined))
+})
+
+/** The reports queue: messages that customers reported, newest report first. */
+adminChatRouter.get('/chat/plans/:planId/reports', async (req, res) => {
+  const plan = await findPlan(req.params.planId, res)
+  if (!plan) return
+  const messages = await ChatMessage.find({ planId: plan._id, 'reports.0': { $exists: true } }).sort({ 'reports.at': -1 }).limit(100)
+  const rooms = new Map((await ChatRoom.find({ _id: { $in: messages.map((m) => m.roomId) } }).select('name')).map((r) => [r.id as string, r.name]))
+  const views = await toMessageViews(messages)
+  res.json({
+    items: views.map((view, i) => ({
+      message: view,
+      roomName: rooms.get(view.roomId) ?? '',
+      reports: messages[i]!.reports.map((r) => ({ name: r.name, reason: r.reason, at: r.at })),
+    })),
+  })
+})
+
+/** The team read the reports and keeps the message. */
+adminChatRouter.post('/chat/messages/:id/reports/dismiss', async (req, res) => {
+  const done = isValidObjectId(req.params.id) ? await ChatMessage.updateOne({ _id: req.params.id }, { $set: { reports: [] } }) : null
+  if (!done?.matchedCount) {
+    res.status(404).json({ error: 'ההודעה לא נמצאה' })
+    return
+  }
+  res.json({ ok: true })
+})
+
+/** A post at the top of its room, or back in its place. */
+adminChatRouter.post('/chat/messages/:id/pin', async (req, res) => {
+  const body = parseBody(z.object({ on: z.boolean() }), req, res)
+  if (!body) return
+  const message = isValidObjectId(req.params.id) ? await ChatMessage.findByIdAndUpdate(req.params.id, { $set: { pinnedAt: body.on ? new Date() : null } }, { new: true }) : null
+  const room = message ? await ChatRoom.findById(message.roomId) : null
+  if (!message || !room) {
+    res.status(404).json({ error: 'ההודעה לא נמצאה' })
+    return
+  }
+  res.json({ message: await publishUpdate(room, message) })
+})
+
+/** What the plan's participants have in common, without names: the base of the AI idea. */
+adminChatRouter.get('/chat/plans/:planId/picture', async (req, res) => {
+  const plan = await findPlan(req.params.planId, res)
+  if (!plan) return
+  res.json({ picture: await planPicture(plan._id), ai: aiEnabled })
+})
+
+/** PDF task 64: the AI suggests a weekly discussion or challenge for the plan's main bottleneck. The team edits it. */
+adminChatRouter.post('/chat/plans/:planId/idea', async (req, res) => {
+  const body = parseBody(z.object({ kind: z.enum(['discussion', 'challenge']).default('discussion'), hint: z.string().trim().max(500).default('') }), req, res)
+  if (!body) return
+  const plan = await findPlan(req.params.planId, res)
+  if (!plan) return
+  if (!aiEnabled) {
+    res.status(503).json({ error: 'הבינה המלאכותית לא מחוברת. אפשר לכתוב את הפוסט בעצמכם.' })
+    return
+  }
+  try {
+    res.json({ idea: await communityIdea(body.kind, await planPicture(plan._id), body.hint) })
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
 })
 
 adminChatRouter.get('/chat/plans/:planId/stream', async (req, res) => {
@@ -102,7 +203,7 @@ adminChatRouter.patch('/chat/rooms/:roomId', async (req, res) => {
     res.status(409).json(NAME_TAKEN)
     return
   }
-  room.set(body)
+  room.set({ name: body.name, description: body.description, ...(body.adminOnly === undefined ? {} : { adminOnly: body.adminOnly }) })
   await room.save()
   publish(room.planId.toString(), { type: 'rooms' })
   res.json({ ok: true })

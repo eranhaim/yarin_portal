@@ -184,6 +184,9 @@ const dayKeyFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusale
 export const timeLabel = (iso: string) => time.format(new Date(iso))
 export const dayKey = (iso: string) => dayKeyFormat.format(new Date(iso))
 
+/** "יום שלישי, 9 בדצמבר, 19:00": the time of an event or the end of a challenge. */
+export const dateTimeLabel = (iso: string) => `${day.format(new Date(iso))}, ${time.format(new Date(iso))}`
+
 export function dayLabel(iso: string): string {
   const key = dayKey(iso)
   if (key === dayKey(new Date().toISOString())) return 'היום'

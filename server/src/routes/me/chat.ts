@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { openStream } from '../../chat/hub.ts'
-import { addRoomRoutes, roomsOf, type Actor } from '../../chat/routes.ts'
+import { addRoomRoutes, roomsOf, successesOf, type Actor } from '../../chat/routes.ts'
 import { ChatRoom } from '../../models/Chat.ts'
 import { customerOf } from './shared.ts'
 
@@ -34,6 +34,16 @@ chatRouter.get('/chat/unread', async (_req, res) => {
   }
   const rooms = await roomsOf(customer.planId, actorOf(res))
   res.json({ unread: rooms.reduce((sum, r) => sum + r.unread, 0) })
+})
+
+/** The success wall of the plan (PDF task 24). */
+chatRouter.get('/chat/successes', async (req, res) => {
+  const customer = customerOf(res)
+  if (!customer.planId) {
+    res.status(409).json(NO_PLAN)
+    return
+  }
+  res.json(await successesOf(customer.planId, typeof req.query.before === 'string' ? req.query.before : undefined))
 })
 
 chatRouter.get('/chat/stream', (req, res) => {

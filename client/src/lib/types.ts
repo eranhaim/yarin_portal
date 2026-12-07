@@ -1250,10 +1250,15 @@ export type ChatRoom = {
   description: string
   /** The general room of the plan: every plan has one, and it cannot be deleted. */
   isDefault: boolean
+  /** Only the team writes here (announcements); customers read, cheer and join challenges. */
+  adminOnly: boolean
   lastMessageAt: string | null
   /** Messages of others that this reader did not see yet (up to 100). */
   unread: number
 }
+
+/** PDF tasks 23, 24, 64. Customers write messages and successes; the team also writes the other kinds. */
+export type ChatMessageKind = 'message' | 'announcement' | 'success' | 'event' | 'challenge'
 
 export type ChatFile = {
   fileName: string
@@ -1271,12 +1276,25 @@ export type ChatMessage = {
   author: { kind: 'customer' | 'admin'; id: string; name: string; avatarUrl: string | null }
   text: string
   files: ChatFile[]
+  kind: ChatMessageKind
+  pinnedAt: string | null
+  event: { at: string; place: string } | null
+  challengeEndsAt: string | null
+  /** Reader keys ("c:<id>" or "a:<id>") of the people who cheered, and who joined a challenge. */
+  cheers: string[]
+  joined: string[]
   createdAt: string
 }
+
+/** A post on the success wall: a success message with the name of its room. */
+export type SuccessPost = ChatMessage & { roomName: string }
+
+export type ChatReport = { message: ChatMessage; roomName: string; reports: { name: string; reason: string; at: string }[] }
 
 export type ChatEvent =
   | { type: 'message'; roomId: string; message: ChatMessage }
   | { type: 'delete'; roomId: string; id: string }
+  | { type: 'update'; roomId: string; message: ChatMessage }
   | { type: 'rooms' }
 
 // ---------- The customer's business tools: the finance table and the CRM ----------

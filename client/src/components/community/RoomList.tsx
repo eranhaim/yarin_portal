@@ -26,7 +26,7 @@ export function RoomList({ rooms, activeId, onSelect, onCreate, onEdit }: Props)
         {rooms.map((room) => (
           <li key={room.id} className={`cm-room${room.id === activeId ? ' is-active' : ''}${room.unread ? ' has-unread' : ''}`}>
             <button type="button" className="cm-room__main" onClick={() => onSelect(room.id)} aria-current={room.id === activeId ? 'true' : undefined} title={room.description || undefined}>
-              <Icon name="hash" size={16} />
+              <Icon name={room.adminOnly ? 'megaphone' : 'hash'} size={16} />
               <span className="cm-room__name">{room.name}</span>
               {room.unread > 0 && (
                 <span className="cm-room__badge" aria-label={`${room.unread} הודעות שלא נקראו`}>
