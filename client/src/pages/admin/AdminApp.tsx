@@ -9,6 +9,7 @@ import { AdminCommunityPage } from './AdminCommunityPage'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
+import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
 import { FollowPage } from './FollowPage'
@@ -180,10 +181,13 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
     <div className="adm">
       <header className="adm-top">
         <div className="adm-top__inner">
-          <NavLink to="/admin/customers" className="adm-top__logo">
+          <NavLink to="/admin/control" className="adm-top__logo">
             <Logo subtitle="ניהול" />
           </NavLink>
           <nav className="adm-top__nav" aria-label="ניווט ניהול">
+            <NavLink to="/admin/control" className="adm-top__link">
+              <Icon name="gauge" size={18} /> מרכז שליטה
+            </NavLink>
             <NavLink to="/admin/customers" className="adm-top__link">
               <Icon name="users" size={18} /> לקוחות
             </NavLink>
@@ -263,7 +267,8 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       <main className="adm-main">
         <InboxContext.Provider value={inbox}>
           <Routes>
-            <Route index element={<Navigate to="customers" replace />} />
+            <Route index element={<Navigate to="control" replace />} />
+            <Route path="control" element={<ControlPage me={me} />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerDetailPage />} />
             <Route path="plans" element={<PlansPage />} />

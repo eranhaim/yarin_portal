@@ -46,6 +46,8 @@ export function AdminsPage({ me }: { me: AdminIdentity }) {
         </div>
       )}
 
+      <TeamAlertsSwitch />
+
       {admins === null && !error ? (
         <div className="page-loader">
           <span className="spinner" />
@@ -71,6 +73,11 @@ export function AdminsPage({ me }: { me: AdminIdentity }) {
                   {admin.name} {admin.id === me.id && <span className="chip chip--brand">את/ה</span>}
                 </strong>
                 <small className="ltr">{admin.email}</small>
+                {(admin.team || admin.phone) && (
+                  <small>
+                    {admin.team && <span className="chip">{TEAM[admin.team]}</span>} {admin.phone ? 'מקבל/ת התראות צוות בוואטסאפ' : 'אין מספר להתראות צוות'}
+                  </small>
+                )}
                 <small>
                   נוסף ב-{formatDate(admin.createdAt)} · {admin.lastLoginAt ? `כניסה אחרונה ${formatDateTime(admin.lastLoginAt)}` : 'עדיין לא נכנס/ה'}
                 </small>
@@ -110,6 +117,61 @@ export function AdminsPage({ me }: { me: AdminIdentity }) {
   )
 }
 
+const TEAM = { yarin: 'ירין', oren: 'אורן' } as const
+
+/**
+ * Team alerts (the control center's "העברה לאורן"): new automatic messages, so they start in rehearsal and are only
+ * written to the automation log until an admin turns them live.
+ */
+function TeamAlertsSwitch() {
+  const [mode, setMode] = useState<'rehearsal' | 'live' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api<{ mode: 'rehearsal' | 'live' }>('/admin/control/team-alerts')
+      .then((res) => setMode(res.mode))
+      .catch(() => undefined)
+  }, [])
+
+  const change = async (next: 'rehearsal' | 'live') => {
+    if (next === 'live' && !window.confirm('להפעיל שליחה אמיתית? מעכשיו, העברת התראה לאורן (או לירין) תשלח לו הודעת וואטסאפ.')) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<{ mode: 'rehearsal' | 'live' }>('/admin/control/team-alerts', { method: 'PUT', body: { mode: next } })
+      setMode(res.mode)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!mode) return null
+  return (
+    <section className={`adm-card adm-team-alerts${mode === 'live' ? ' is-live' : ''}`}>
+      <div>
+        <h2>
+          <Icon name="bell" size={18} /> התראות צוות בוואטסאפ
+        </h2>
+        <p>
+          כשמעבירים התראה במרכז השליטה לאורן או לירין, החשבון שלו מקבל הודעה (רק אם יש בו מספר).{' '}
+          {mode === 'live' ? 'השליחה פעילה.' : 'עכשיו במצב חזרה: ההודעה נרשמת ביומן הפעולות ולא נשלחת.'}
+        </p>
+        {error && <small className="field__error">{error}</small>}
+      </div>
+      <div className="adm-filter" role="radiogroup" aria-label="מצב התראות הצוות">
+        {(['rehearsal', 'live'] as const).map((m) => (
+          <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={busy} onClick={() => mode !== m && void change(m)}>
+            {m === 'rehearsal' ? 'חזרה (רק ביומן)' : 'שליחה אמיתית'}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 type FormProps = { admin?: AdminAccount; onClose: () => void; onSaved: (admin: AdminAccount) => void }
 
 /** Mount only while open, so each opening starts with a fresh form. */
@@ -118,6 +180,8 @@ function AdminFormModal({ admin, onClose, onSaved }: FormProps) {
   const [name, setName] = useState(admin?.name ?? '')
   const [email, setEmail] = useState(admin?.email ?? '')
   const [password, setPassword] = useState('')
+  const [team, setTeam] = useState<AdminAccount['team']>(admin?.team ?? '')
+  const [phone, setPhone] = useState(admin?.phone ?? '')
   const [show, setShow] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -129,7 +193,7 @@ function AdminFormModal({ admin, onClose, onSaved }: FormProps) {
     setErrors({})
     setFormError(null)
     try {
-      const body: Record<string, string> = { name, email }
+      const body: Record<string, string> = { name, email, team, phone: phone.trim() }
       if (password) body.password = password
       const res = isEdit
         ? await api<{ admin: AdminAccount }>(`/admin/admins/${admin!.id}`, { method: 'PATCH', body })
@@ -205,6 +269,30 @@ function AdminFormModal({ admin, onClose, onSaved }: FormProps) {
           </span>
           {errors.password && <span className="field__error">{errors.password}</span>}
           {isEdit && <span className="field__hint">סיסמה חדשה מנתקת את המנהל מכל המכשירים שבהם הוא מחובר.</span>}
+        </label>
+        <label className="field">
+          <span className="field__label">מי זה בצוות</span>
+          <select className="input" value={team} onChange={(e) => setTeam(e.target.value as AdminAccount['team'])}>
+            <option value="">אחר</option>
+            <option value="yarin">ירין</option>
+            <option value="oren">אורן</option>
+          </select>
+          <span className="field__hint">„העברה לאורן” במרכז השליטה מגיעה לחשבון שמסומן „אורן”.</span>
+        </label>
+        <label className="field">
+          <span className="field__label">וואטסאפ להתראות צוות</span>
+          <input
+            className="input ltr"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            aria-invalid={Boolean(errors.phone)}
+            autoComplete="off"
+            placeholder="050-0000000"
+          />
+          {errors.phone && <span className="field__error">{errors.phone}</span>}
+          <span className="field__hint">לא חובה. בלי מספר, ההתראות מחכות במרכז השליטה ובפעמון.</span>
         </label>
       </form>
     </Modal>
