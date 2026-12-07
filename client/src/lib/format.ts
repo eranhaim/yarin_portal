@@ -14,6 +14,13 @@ export function formatDateTime(iso: string | null): string {
   return iso ? dateTime.format(new Date(iso)) : ''
 }
 
+const shortDateTime = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** A short date and time for small places, for example "יום ד׳, 9.12, 18:30". */
+export function formatShortDateTime(iso: string | null): string {
+  return iso ? shortDateTime.format(new Date(iso)) : ''
+}
+
 export function formatDate(iso: string | null): string {
   return iso ? dateOnly.format(new Date(iso)) : ''
 }

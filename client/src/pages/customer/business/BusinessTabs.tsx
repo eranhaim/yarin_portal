@@ -4,11 +4,11 @@ import './business.css'
 
 const TABS: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
   { to: '/business', label: 'מדד העסק', short: 'המדד', icon: 'chart', end: true },
-  { to: '/business/money', label: 'טבלת הכספים', short: 'כספים', icon: 'wallet' },
-  // The CRM tab ({ to: '/business/crm', label: 'לקוחות ופניות', short: 'לקוחות', icon: 'users' }) comes back with the CRM page.
+  { to: '/business/crm', label: 'CRM ומכירות', short: 'מכירות', icon: 'users' },
+  { to: '/business/money', label: 'כספים', short: 'כספים', icon: 'wallet' },
 ]
 
-/** The screens of the business: the metric and the finance table (the CRM comes next). */
+/** The screens of the business: the metric, then the tools in the order of the plan's "העסק שלי" hub. */
 export function BusinessTabs() {
   return (
     <nav className="biz-tabs" aria-label="העסק">

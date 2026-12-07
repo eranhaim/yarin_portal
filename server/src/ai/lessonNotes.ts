@@ -41,6 +41,8 @@ export async function writeLessonNote(planId: Types.ObjectId, task: LessonTask):
         moments: note.moments.filter((m) => m.at >= 0 && m.at <= last).slice(0, 10),
         method: note.method,
         stale: false,
+        // The checking standard is built on the note, so it is written again too.
+        reviewStale: true,
       },
     },
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },

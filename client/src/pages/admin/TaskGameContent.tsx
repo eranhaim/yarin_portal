@@ -283,7 +283,7 @@ function NumberField({ value, min, max, disabled, onSave }: { value: number | nu
 function LessonNoteEditor({ url }: { url: string }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<LessonNote | null>(null)
-  const [busy, setBusy] = useState<'save' | 'generate' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'generate' | 'review' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   useEffect(() => {
@@ -300,7 +300,7 @@ function LessonNoteEditor({ url }: { url: string }) {
     try {
       const res = await api<{ lesson: LessonNote }>(`${url}/lesson`, {
         method: 'PATCH',
-        body: { summary: note.summary, keyPoints: note.keyPoints.filter((k) => k.trim()), method: note.method },
+        body: { summary: note.summary, keyPoints: note.keyPoints.filter((k) => k.trim()), method: note.method, review: note.review },
       })
       setNote(res.lesson)
       setMessage('נשמר. המאמנים לומדים מהטקסט הזה, ולכן צריך להריץ שוב את הבדיקות שלהם במעבדה.')
@@ -317,6 +317,20 @@ function LessonNoteEditor({ url }: { url: string }) {
     setMessage(null)
     try {
       const res = await api<{ lesson: LessonNote }>(`${url}/lesson/generate`, { body: {} })
+      setNote(res.lesson)
+    } catch (err) {
+      setMessage(errorMessage(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const writeStandard = async () => {
+    if (note?.reviewByHand && !window.confirm('הבוט יכתוב מחדש את אופן הבדיקה מתוך השיעור, במקום הטקסט שכתבתם. להמשיך?')) return
+    setBusy('review')
+    setMessage(null)
+    try {
+      const res = await api<{ lesson: LessonNote }>(`${url}/lesson/review/generate`, { body: {} })
       setNote(res.lesson)
     } catch (err) {
       setMessage(errorMessage(err))
@@ -346,6 +360,19 @@ function LessonNoteEditor({ url }: { url: string }) {
             <span className="field__label">השיטה, כמו שאתם מלמדים אותה (למאמנים)</span>
             <textarea className="textarea" rows={10} value={note.method} onChange={(e) => setNote({ ...note, method: e.target.value })} />
           </label>
+          <label className="field">
+            <span className="field__label">איך בודקים את המשימה (הבוחן וטיוטת הבדיקה של ירין)</span>
+            <textarea
+              className="textarea"
+              rows={12}
+              value={note.review}
+              placeholder={note.method ? 'הבוט כותב את זה לבד מתוך השיעור, תוך כמה דקות.' : 'קודם צריך את השיטה של השיעור.'}
+              onChange={(e) => setNote({ ...note, review: e.target.value })}
+            />
+            <span className="field__hint">
+              {note.reviewByHand ? 'כתבתם את זה בעצמכם, והבוט לא ישנה את זה.' : 'נכתב מתוך ההקלטה, המצגת ודף העבודה. אפשר לתקן. מה שתשמרו כאן נשאר שלכם.'} ריק = הבוט יכתוב שוב.
+            </span>
+          </label>
           <p className="adm-muted">
             {note.captionLines > 0 ? `${note.captionLines} שורות כתוביות` : 'אין תמלול לשיעור הזה'}
             {note.moments.length > 0 && ` · רגעים: ${note.moments.map((m) => `${formatDuration(m.at)} ${m.title}`).join(', ')}`}
@@ -357,6 +384,11 @@ function LessonNoteEditor({ url }: { url: string }) {
             {note.captionLines > 0 && (
               <button type="button" className="btn btn--sm btn--ghost" disabled={busy !== null} onClick={() => void generate()}>
                 {busy === 'generate' ? <span className="spinner" /> : <Icon name="sparkles" size={15} />} כתיבה מהתמלול
+              </button>
+            )}
+            {note.method && (
+              <button type="button" className="btn btn--sm btn--ghost" disabled={busy !== null} onClick={() => void writeStandard()}>
+                {busy === 'review' ? <span className="spinner" /> : <Icon name="sparkles" size={15} />} לכתוב מחדש את אופן הבדיקה
               </button>
             )}
           </div>

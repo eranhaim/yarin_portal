@@ -71,6 +71,12 @@ export async function methodOfTask(taskId: string): Promise<string> {
   return note?.method ?? ''
 }
 
+/** How Yarin checks the work of one lesson ('' = not written yet). See ai/reviewStandard.ts. */
+export async function standardOfTask(taskId: string): Promise<string> {
+  const note = await LessonNote.findOne({ taskId }, { review: 1 })
+  return note?.review ?? ''
+}
+
 /** How much the brain holds now (for the admin page). */
 export async function brainSize(): Promise<{ lessons: number; lessonWords: number; items: number; itemWords: number }> {
   const words = (text: string) => text.split(/\s+/).filter(Boolean).length

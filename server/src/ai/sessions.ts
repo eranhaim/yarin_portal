@@ -27,8 +27,10 @@ export type ReviewInput = {
   passScore?: number
   /** Names of older files that the files of this version replace (they are not given to the examiner). */
   replaced?: string[]
-  /** What the lesson teaches (Yarin and Oren's method). */
+  /** What the lesson teaches (Yarin and Oran's method). */
   method: string
+  /** How Yarin checks the work of this lesson ('' = not written yet). */
+  standard?: string
   business: string
   worksheet: string
   files: AiContent
@@ -53,6 +55,13 @@ export function reviewWork(input: ReviewInput) {
   const replaced = input.replaced ?? []
   const system: SystemPart[] = [{ text: REVIEW_SYSTEM }]
   if (input.method) system.push({ text: `What the lesson of this task teaches:\n${input.method}`, cache: true })
+  // The bar of this lesson, from its own material: what Yarin approves and what he sends back.
+  if (input.standard) {
+    system.push({
+      text: `The checking standard of this task. Judge the criteria by it: what it lists for approval is the bar, and a red line in it keeps the score under the pass score.\n${input.standard}`,
+      cache: true,
+    })
+  }
   const text = [
     `# The task\n${task.title}\n\nInstructions:\n${task.description || '(none)'}`,
     `# Review criteria\n${task.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n') || '1. Concrete, real, complete work that follows the instructions.'}`,

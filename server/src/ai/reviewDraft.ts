@@ -118,6 +118,8 @@ export type DraftComment = Omit<ReviewDraftOutput['comments'][number], 'fieldId'
 export type DraftInput = {
   task: { title: string; description: string; rubric: string[] }
   method: string
+  /** How Yarin checks the work of this lesson ('' = not written yet). */
+  standard: string
   business: string
   /** The examiner's check of this version, as text ('' = none). */
   examiner: string
@@ -138,7 +140,13 @@ export async function draftReview(input: DraftInput): Promise<{ verdict: 'approv
   const style = await styleText(input.task.title)
   const system: SystemPart[] = [{ text: DRAFT_SYSTEM }]
   if (style) system.push({ text: style, cache: true })
-  if (input.method) system.push({ text: `What the lesson of this task teaches (Yarin and Oren's method):\n${input.method}`, cache: true })
+  if (input.method) system.push({ text: `What the lesson of this task teaches (Yarin and Oran's method):\n${input.method}`, cache: true })
+  if (input.standard) {
+    system.push({
+      text: `# The checking standard of this task\nThe bar of this lesson, from its recording and its worksheet. Approve against it, return on its red lines, and steer the way it says. Use its lines in their words when they fit.\n${input.standard}`,
+      cache: true,
+    })
+  }
 
   const previous = input.previousCheck
   const text = [

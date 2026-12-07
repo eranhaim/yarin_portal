@@ -2,8 +2,10 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AdminApp } from './pages/admin/AdminApp'
 import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
+import { CrmPage } from './pages/customer/business/CrmPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
+import { CoachingPage } from './pages/customer/CoachingPage'
 import { CoachesPage } from './pages/customer/CoachesPage'
 import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
@@ -35,6 +37,7 @@ export default function App() {
         <Route path="/map" element={<MapPage />} />
         <Route path="/focus" element={<FollowTasksPage />} />
         <Route path="/focus/:taskId" element={<FollowTasksPage />} />
+        <Route path="/coaching" element={<CoachingPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />
@@ -43,6 +46,7 @@ export default function App() {
         <Route path="/learning/docs" element={<DocsPage />} />
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/business/money" element={<FinancePage />} />
+        <Route path="/business/crm" element={<CrmPage />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
         <Route path="/community" element={<CommunityPage />} />

@@ -73,6 +73,10 @@ export function FollowTasksPage() {
         <span className="gta-eyebrow">המיקוד שלכם</span>
         <h1 className="gta-title">משימות המשך</h1>
         <p>אחרי כל פגישה, ואחרי שירין ואורן בודקים את העבודה שלכם, הם נותנים לכם את הצעד הבא. מגישים כאן את הקבצים, והם מאשרים או מחזירים עם הערות.</p>
+        <Link to="/coaching" className="follow-page__coaching">
+          <Icon name="users" size={15} /> הליווי האישי שלי: הפגישה הבאה וסיכומי הפגישות
+          <Icon name="arrowLeft" size={14} />
+        </Link>
       </header>
       {tasks.length === 0 ? (
         <p className="empty-note">עוד אין משימות המשך. כשירין ואורן יבדקו עבודה שלכם, הצעד הבא יופיע כאן ובמסך הבית.</p>

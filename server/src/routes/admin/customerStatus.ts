@@ -12,13 +12,23 @@ import { planOf, planView } from '../me/shared.ts'
 // The customer's status at a glance, at the top of the admin customer page (Yarin, 2026-12-07): where they are in
 // the program, whether they are at risk of dropping out and why, what they must work on now, and what waits for
 // Yarin and Oren. Every line comes from a simple rule on real data, so Yarin can trust it and see why.
+// The same rules feed the control center and the alerts (PDF tasks 34 and 61): see customerStatus() below.
 
 export const customerStatusRouter = Router()
 
 const DAY = 86_400_000
-type Tone = 'ok' | 'info' | 'warn' | 'danger'
+export type Tone = 'ok' | 'info' | 'warn' | 'danger'
+export type RiskLevel = 'ok' | 'watch' | 'high'
 type Reason = { tone: Tone; text: string }
-type Item = { kind: string; title: string; detail: string; tone: Tone; link: string | null }
+export type TeamOwner = 'yarin' | 'oren' | 'both'
+/**
+ * One line in a list. `id` is the record behind it (a work, a follow-up task, a ticket); `at` is its date; `owner` is
+ * who should handle it, when the record says so; `sub` is the ticket's kind.
+ */
+export type StatusItem = { kind: string; title: string; detail: string; tone: Tone; link: string | null; id?: string; at?: Date | null; owner?: TeamOwner; sub?: string }
+type Item = StatusItem
+/** A task with a due date that passed: a follow-up task, a task from a meeting summary, or a task in the plan. */
+export type OverdueItem = { kind: 'follow' | 'meeting' | 'plan'; id: string | null; title: string; dueAt: Date }
 
 const TICKET: Record<string, string> = {
   help: 'בקשת עזרה',
@@ -57,6 +67,13 @@ const clock = (d: Date) => {
   const { minutes } = israelTime(d)
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
+/** Who gave a follow-up task ("ירין", "אורן", "ירין ואורן") as an owner. */
+const ownerOfName = (by: string | null | undefined): TeamOwner => {
+  const yarin = Boolean(by?.includes('ירין'))
+  const oren = Boolean(by?.includes('אורן'))
+  return yarin === oren ? 'both' : yarin ? 'yarin' : 'oren'
+}
+const asOwner = (v: string | null | undefined): TeamOwner => (v === 'yarin' || v === 'oren' ? v : 'both')
 const quote = (s: string, n = 80) => (s.length > n ? `${s.slice(0, n)}…` : s)
 const TONE_ORDER: Record<Tone, number> = { danger: 0, warn: 1, info: 2, ok: 3 }
 
@@ -69,9 +86,19 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
     res.status(404).json({ error: 'הלקוח לא נמצא' })
     return
   }
-  const c = customer
+  const s = await customerStatus(customer)
+  res.json({ status: { level: s.level, reasons: s.reasons, where: s.where, activity: s.activity, adi: s.adi, customerTodo: s.customerTodo.slice(0, 9), teamTodo: s.teamTodo.slice(0, 8) } })
+})
+
+export type CustomerStatus = Awaited<ReturnType<typeof customerStatus>>
+
+/**
+ * The customer's status from simple rules on real data: the drop-out risk and its reasons, where they are, what they
+ * must do and what waits for the team. The customer page shows it whole; the control center and the alerts use the
+ * same answer for every active customer, so the three never disagree.
+ */
+export async function customerStatus(c: CustomerDoc, now = Date.now()) {
   const v = verbFor(c)
-  const now = Date.now()
   const plan = await planOf(c)
   const [view, activity, progress, thread, meetings, tickets, follow, responses, unseenFiles] = await Promise.all([
     plan ? planView(c, plan).catch(() => null) : null,
@@ -84,9 +111,12 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
     WorksheetResponse.find({ customerId: c._id, 'human.status': { $in: ['requested', 'returned'] } }).select('taskId human submittedAt attempts updatedAt'),
     Submission.countDocuments({ customerId: c._id, status: 'ready', seenAt: null }),
   ])
-  const unanswered = thread?.introducedAt
-    ? await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: thread.lastHeardAt ?? thread.introducedAt } })
-    : 0
+  const [unanswered, adiSent14] = thread?.introducedAt
+    ? await Promise.all([
+        AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: thread.lastHeardAt ?? thread.introducedAt } }),
+        AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: new Date(now - 14 * DAY) } }),
+      ])
+    : [0, 0]
 
   const reasons: Reason[] = []
   const customerTodo: Item[] = []
@@ -153,7 +183,13 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
   if (recentDone) reasons.push({ tone: 'ok', text: recentDone === 1 ? `${v('השלים', 'השלימה')} משימה אחת בשבועיים האחרונים.` : `${v('השלים', 'השלימה')} ${recentDone} משימות בשבועיים האחרונים.` })
 
   reasons.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone])
-  const level = reasons.some((r) => r.tone === 'danger') ? 'high' : reasons.some((r) => r.tone === 'warn') ? 'watch' : 'ok'
+  const level: RiskLevel = reasons.some((r) => r.tone === 'danger') ? 'high' : reasons.some((r) => r.tone === 'warn') ? 'watch' : 'ok'
+
+  const overdue: OverdueItem[] = [
+    ...lateFollow.map((t) => ({ kind: 'follow' as const, id: t.id as string, title: t.title, dueAt: t.dueAt! })),
+    ...lateMeeting.map((t) => ({ kind: 'meeting' as const, id: t.meeting.id as string, title: t.text, dueAt: t.meeting.due! })),
+    ...lateTasks.map((t) => ({ kind: 'plan' as const, id: t.id, title: t.title, dueAt: new Date(t.dueAt!) })),
+  ]
 
   // ---------- What the customer must work on now ----------
 
@@ -166,6 +202,8 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
       detail: [must ? `${must} ${must === 1 ? 'הערת חובה' : 'הערות חובה'}` : '', at !== null ? `החזרתם ${ago(at)}` : ''].filter(Boolean).join(' · '),
       tone: 'warn',
       link: `/admin/works?work=${r.id as string}`,
+      id: r.id as string,
+      at: r.human?.at ?? null,
     })
   }
   for (const t of sortFollowTasks(openFollow).slice(0, 5)) {
@@ -183,6 +221,8 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
         .join(' · '),
       tone: late !== null ? 'danger' : t.status === 'returned' || t.priority === 'high' ? 'warn' : 'info',
       link: '#follow',
+      id: t.id as string,
+      at: t.dueAt ?? null,
     })
   }
   const focus = view?.focus
@@ -226,20 +266,22 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
       detail: [`${v('ביקש', 'ביקשה')} בדיקה אישית ${ago(at)}`, r.human?.request ? `„${quote(r.human.request, 100)}”` : ''].filter(Boolean).join(' · '),
       tone: at >= 3 ? 'danger' : 'warn',
       link: `/admin/works?work=${r.id as string}`,
+      id: r.id as string,
+      at: r.human?.at ?? r.updatedAt,
     })
   }
   for (const t of follow.filter((t) => t.status === 'submitted')) {
     const at = daysSince(t.submittedAt, now) ?? 0
-    teamTodo.push({ kind: 'handin', title: `לאשר או להחזיר: „${t.title}”`, detail: `${v('הגיש', 'הגישה')} ${ago(at)}`, tone: at >= 3 ? 'danger' : 'warn', link: '#follow' })
+    teamTodo.push({ kind: 'handin', title: `לאשר או להחזיר: „${t.title}”`, detail: `${v('הגיש', 'הגישה')} ${ago(at)}`, tone: at >= 3 ? 'danger' : 'warn', link: '#follow', id: t.id as string, at: t.submittedAt ?? null, owner: ownerOfName(t.by) })
   }
   for (const t of tickets) {
     const at = daysSince(t.createdAt, now) ?? 0
-    teamTodo.push({ kind: 'ticket', title: `${TICKET[t.kind] ?? 'פנייה'}: ${quote(t.text, 140)}`, detail: `עדי פתחה ${ago(at)}`, tone: RISKY_TICKETS.has(t.kind) ? 'danger' : 'warn', link: '/admin/adi' })
+    teamTodo.push({ kind: 'ticket', title: `${TICKET[t.kind] ?? 'פנייה'}: ${quote(t.text, 140)}`, detail: `עדי פתחה ${ago(at)}`, tone: RISKY_TICKETS.has(t.kind) ? 'danger' : 'warn', link: '/admin/adi', id: t.id as string, at: t.createdAt, owner: asOwner(t.owner), sub: t.kind })
   }
   if (unseenFiles) teamTodo.push({ kind: 'files', title: unseenFiles === 1 ? 'קובץ חדש שעוד לא נפתח' : `${unseenFiles} קבצים חדשים שעוד לא נפתחו`, detail: 'ברשימת המשימות וההגשות למטה', tone: 'info', link: '#tasks' })
   const next = thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > now - 2 * 3_600_000 ? thread.nextMeetingAt : null
   if (next) {
-    teamTodo.push({ kind: 'meeting', title: `פגישה עם ${WITH[thread?.nextMeetingWith ?? ''] ?? 'ירין ואורן'}`, detail: `${dayMonth(next)} בשעה ${clock(next)}`, tone: 'info', link: '#adi' })
+    teamTodo.push({ kind: 'meeting', title: `פגישה עם ${WITH[thread?.nextMeetingWith ?? ''] ?? 'ירין ואורן'}`, detail: `${dayMonth(next)} בשעה ${clock(next)}`, tone: 'info', link: '#adi', at: next, owner: asOwner(thread?.nextMeetingWith) })
   } else if (level === 'high') {
     teamTodo.push({ kind: 'call', title: `להרים טלפון ${c.gender === 'female' ? 'אליה' : c.gender === 'male' ? 'אליו' : 'ללקוח'}, או לקבוע פגישה`, detail: 'אין פגישה קבועה, והסימנים מראים סיכון נשירה.', tone: 'danger', link: '#adi' })
   }
@@ -261,20 +303,22 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
       }
     : null
 
-  res.json({
-    status: {
-      level,
-      reasons,
-      where,
-      activity: {
-        lastActivityAt: activity,
-        lastProgressAt: progress,
-        lastLoginAt: c.lastLoginAt ?? null,
-        lastHeardAt: thread?.lastHeardAt ?? null,
-      },
-      adi: thread?.status ? { status: thread.status, reason: thread.statusReason, at: thread.statusAt } : null,
-      customerTodo: customerTodo.slice(0, 9),
-      teamTodo: teamTodo.slice(0, 8),
+  return {
+    level,
+    reasons,
+    where,
+    activity: {
+      lastActivityAt: activity,
+      lastProgressAt: progress,
+      lastLoginAt: c.lastLoginAt ?? null,
+      lastHeardAt: thread?.lastHeardAt ?? null,
     },
-  })
-})
+    adi: thread?.status ? { status: thread.status, reason: thread.statusReason, at: thread.statusAt } : null,
+    customerTodo,
+    teamTodo,
+    overdue,
+    nextMeeting: next ? { at: next, with: WITH[thread?.nextMeetingWith ?? ''] ?? 'ירין ואורן', owner: asOwner(thread?.nextMeetingWith) } : null,
+    /** What Adi already tried: her messages in the last 14 days, and how many of hers wait for an answer. */
+    adiTried: { sent14: adiSent14, unanswered, paused: Boolean(thread?.paused), blocks: blocks.length },
+  }
+}

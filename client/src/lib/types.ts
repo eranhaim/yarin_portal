@@ -81,14 +81,37 @@ export type PlanTask = {
   stages?: StageKey[]
   /** The place of the task's work in "מסמכי העסק". */
   docSlot?: DocSlotKey
+  /** The zone on the map Yarin chose; null = the zone of the level. */
+  zone?: ZoneKey | null
+  /** The zone the lesson is in. */
+  zoneKey?: ZoneKey
 }
-export type PlanChapter = { id: string; title: string; description: string; tasks: PlanTask[] }
+export type PlanChapter = {
+  id: string
+  title: string
+  description: string
+  tasks: PlanTask[]
+  /** The zone on the map Yarin chose; null = from the title. */
+  zone?: ZoneKey | null
+  /** The zone the level is in. */
+  zoneKey?: ZoneKey
+}
+
+/** The fields of the business on the map, in the order of the journey (see server/src/game/zones.ts). */
+export type ZoneKey = 'diagnosis' | 'research' | 'offer' | 'brand' | 'content' | 'content30' | 'leads' | 'sales' | 'service' | 'finance' | 'growth'
+export type Zone = { key: ZoneKey; title: string; goal: string; outcome: string }
 
 export type Plan = {
   id: string
   title: string
   description: string
   libraryOpen: boolean
+  /** Every zone of the journey, with the plan's own words. */
+  zones?: Zone[]
+  /** Only the words Yarin changed (empty fields keep the catalog). */
+  ownZones?: Zone[]
+  /** The words of the catalog for every zone (admin only): what an empty field shows. */
+  zoneCatalog?: Zone[]
   chapters: PlanChapter[]
   createdAt: string
   updatedAt: string
@@ -264,7 +287,17 @@ export type DiagnosisView = { questions: DiagnosisQuestion[]; answers: Diagnosis
 
 export type AdminIdentity = { id: string; name: string; email: string | null; owner: boolean }
 
-export type AdminAccount = { id: string; name: string; email: string; createdAt: string; lastLoginAt: string | null }
+export type AdminAccount = {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+  lastLoginAt: string | null
+  /** Who this account is in the team (the control center moves alerts to "oren"). */
+  team: '' | 'yarin' | 'oren'
+  /** A WhatsApp number for team alerts, or empty. */
+  phone: string
+}
 
 export type AdminStatus = {
   db: string
@@ -371,8 +404,8 @@ export type BusinessNumbers = {
   crm: CrmMonth | null
 }
 
-/** The CRM's numbers of one month: new leads, meetings and offers, closed deals and their value. */
-export type CrmMonth = { leads: number; calls: number; deals: number; value: number }
+/** The CRM's numbers of one month: new leads, meetings and offers, closed deals and their value (turnover), and the money that came in. */
+export type CrmMonth = { leads: number; calls: number; deals: number; value: number; collected: number }
 
 export type BusinessSummary = {
   latest: BusinessNumbers | null
@@ -502,7 +535,17 @@ export type TaskContent = {
 }
 
 /** What a recorded lesson teaches. */
-export type LessonNote = { summary: string; keyPoints: string[]; moments: { at: number; title: string }[]; method: string; captionLines: number }
+export type LessonNote = {
+  summary: string
+  keyPoints: string[]
+  moments: { at: number; title: string }[]
+  method: string
+  /** How Yarin checks the work of this lesson (the examiner and the draft of his check read it). */
+  review: string
+  /** An admin wrote the standard, so the caretaker does not write it again. */
+  reviewByHand: boolean
+  captionLines: number
+}
 
 /** Everything the admin sees about one customer's game. */
 export type AdminCustomerGame = {
@@ -611,6 +654,21 @@ export type FollowTask = {
 }
 /** In the admin queue: with the customer. */
 export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+/** The next meeting with Yarin and Oren ("with" is already in Hebrew: "ירין", "אורן" or "ירין ואורן"). */
+export type NextMeeting = { at: string; with: string }
+/** A past meeting, as the customer sees it ("הליווי האישי שלי"). */
+export type CoachingMeeting = {
+  id: string
+  at: string
+  with: string
+  workedOn: string
+  decisions: string
+  goal: string
+  recordingUrl: string
+  due: string | null
+  /** followTaskId is set while the follow-up task exists, so the customer can open it. */
+  tasks: { id: string; text: string; followTaskId: string | null; status: FollowStatus }[]
+}
 
 // ---------- "מסמכי העסק" (PDF task 13) ----------
 
@@ -867,6 +925,12 @@ export type AdiMeeting = {
   due: string | null
   goal: string
   personal: string
+  /** What was decided (the customer sees it). */
+  decisions: string
+  /** A link to the recording (the customer sees it). */
+  recordingUrl: string
+  /** False: the summary stays with the team and Adi (the customer does not see it at all). */
+  shared: boolean
   by: string
   createdAt: string
 }
@@ -1041,12 +1105,25 @@ export type CrmLead = {
   meetingOn: string | null
   wonOn: string | null
   lostOn: string | null
+  /** Why a lost lead did not close. */
+  lostReason: CrmLostReason | null
+  /** Calls, meetings and messages, newest first. */
+  log: CrmLogEntry[]
+  lastContactOn: string | null
+  /** The money that came in for the deal, newest first. */
+  payments: CrmPayment[]
+  collected: number
   rank: number
   /** Came from an outside tool (ManyChat). */
   fromOutside: boolean
   createdAt: string
   updatedAt: string
 }
+
+export type CrmLostReason = 'price' | 'timing' | 'no-answer' | 'not-fit' | 'competitor' | 'other'
+export type CrmLogKind = 'call' | 'meeting' | 'message'
+export type CrmLogEntry = { id: string; kind: CrmLogKind; on: string; note: string }
+export type CrmPayment = { id: string; on: string; amount: number }
 
 /** What the admins see of a customer's business tools (no lead names or phones). */
 export type AdminBusinessTools = {
@@ -1059,6 +1136,12 @@ export type AdminBusinessTools = {
     wonThisMonth: { count: number; value: number }
     followUpsDue: number
     lastActivityAt: string | null
+    collected: number
+    /** All the time: leads → talked → meeting or offer → closed. */
+    funnel: { leads: number; talked: number; meeting: number; won: number }
+    lostReasons: Partial<Record<CrmLostReason, number>>
+    /** The CRM's last 6 months, oldest first. */
+    months: ({ month: string } & CrmMonth)[]
   }
 }
 

@@ -21,6 +21,7 @@ import {
 } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
+import { BusinessToolsPanel } from './BusinessToolsPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
@@ -75,6 +76,16 @@ function CustomerDetail({ id }: { id: string }) {
       })
       .catch((err) => setError(errorMessage(err)))
   }, [id, loadProgress])
+
+  // A link with "#follow" or "#tasks" (from the control center) opens the page at that card, once it is drawn.
+  // (Adi's card scrolls to "#adi" by itself when its data arrives.)
+  const loaded = Boolean(customer)
+  useEffect(() => {
+    const hash = window.location.hash.slice(1)
+    if (!loaded || !['follow', 'tasks', 'team'].includes(hash)) return
+    const timer = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500)
+    return () => clearTimeout(timer)
+  }, [loaded])
 
   const assignPlan = async (planId: string) => {
     if (!customer) return
@@ -398,6 +409,8 @@ function CustomerDetail({ id }: { id: string }) {
           </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />
+
+          <BusinessToolsPanel customerId={customer.id} />
 
           <CustomerGamePanel customerId={customer.id} taskTitles={taskTitles} onRouteChange={() => void loadProgress()} />
         </div>
