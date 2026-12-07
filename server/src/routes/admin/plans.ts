@@ -7,7 +7,7 @@ import { Asset, deleteAssets } from '../../models/Asset.ts'
 import { ChatRoom, deleteRooms } from '../../models/Chat.ts'
 import { Customer } from '../../models/Customer.ts'
 import { LessonNote } from '../../models/Game.ts'
-import { ZONE_KEYS } from '../../game/zones.ts'
+import { ZONE_KEYS, ZONES } from '../../game/zones.ts'
 import { Plan, planTaskIds, toPlanView, type PlanDoc } from '../../models/Plan.ts'
 
 export const plansRouter = Router()
@@ -126,14 +126,14 @@ plansRouter.get('/:id', async (req, res) => {
   const plan = await findPlan(req.params.id, res)
   if (!plan) return
   const customerCount = await Customer.countDocuments({ planId: plan._id })
-  res.json({ plan: { ...toPlanView(plan), customerCount } })
+  res.json({ plan: { ...toPlanView(plan), zoneCatalog: ZONES, customerCount } })
 })
 
 plansRouter.post('/', async (req, res) => {
   const body = parseBody(planInput, req, res)
   if (!body) return
   const plan = await Plan.create(toDocument(body))
-  res.status(201).json({ plan: { ...toPlanView(plan), customerCount: 0 } })
+  res.status(201).json({ plan: { ...toPlanView(plan), zoneCatalog: ZONES, customerCount: 0 } })
 })
 
 plansRouter.put('/:id', async (req, res) => {
@@ -150,7 +150,7 @@ plansRouter.put('/:id', async (req, res) => {
   await deleteAssets(await Asset.find({ planId: plan._id, taskId: { $ne: null, $nin: taskIds } }))
 
   const customerCount = await Customer.countDocuments({ planId: plan._id })
-  res.json({ plan: { ...toPlanView(plan), customerCount } })
+  res.json({ plan: { ...toPlanView(plan), zoneCatalog: ZONES, customerCount } })
 })
 
 plansRouter.delete('/:id', async (req, res) => {

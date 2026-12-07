@@ -5,35 +5,53 @@ import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { fromLocalInput, toLocalInput } from '../../lib/format'
-import type { AdminCustomer, Asset, Plan, Quiz, RouteOptions, TaskContent } from '../../lib/types'
+import type { AdminCustomer, Asset, Plan, Quiz, RouteOptions, TaskContent, Zone, ZoneKey } from '../../lib/types'
 import { MediaManager } from './MediaManager'
 import { TaskGameContent } from './TaskGameContent'
 
 // ---------- Draft model (what the form edits) ----------
 
-type DraftTask = { key: string; id?: string; title: string; description: string; due: string; open: boolean }
-type DraftChapter = { key: string; id?: string; title: string; description: string; tasks: DraftTask[]; collapsed: boolean }
-type Draft = { title: string; description: string; libraryOpen: boolean; chapters: DraftChapter[] }
+// `zone` is the zone on the customer's map that Yarin chose (null = automatic); `auto` the zone it was in at the last
+// save, to name the automatic choice.
+type DraftTask = { key: string; id?: string; title: string; description: string; due: string; open: boolean; zone: ZoneKey | null; auto?: ZoneKey }
+type DraftChapter = {
+  key: string
+  id?: string
+  title: string
+  description: string
+  tasks: DraftTask[]
+  collapsed: boolean
+  zone: ZoneKey | null
+  auto?: ZoneKey
+}
+/** `zones`: Yarin's own words for the zones of the map; an empty field keeps the words of the catalog. */
+type Draft = { title: string; description: string; libraryOpen: boolean; chapters: DraftChapter[]; zones: Zone[] }
 
 const newKey = () => crypto.randomUUID()
 const emptyDraft = (): Draft => ({
   title: '',
   description: '',
   libraryOpen: true,
-  chapters: [{ key: newKey(), title: '', description: '', tasks: [], collapsed: false }],
+  chapters: [{ key: newKey(), title: '', description: '', tasks: [], collapsed: false, zone: null }],
+  zones: [],
 })
+
+const hasWords = (z: Zone) => Boolean(z.title || z.goal || z.outcome)
 
 function toDraft(plan: Plan): Draft {
   return {
     title: plan.title,
     description: plan.description,
     libraryOpen: plan.libraryOpen,
+    zones: plan.ownZones ?? [],
     chapters: plan.chapters.map((c) => ({
       key: c.id,
       id: c.id,
       title: c.title,
       description: c.description,
       collapsed: false,
+      zone: c.zone ?? null,
+      auto: c.zoneKey,
       tasks: c.tasks.map((t) => ({
         key: t.id,
         id: t.id,
@@ -41,6 +59,8 @@ function toDraft(plan: Plan): Draft {
         description: t.description,
         due: toLocalInput(t.dueAt),
         open: false,
+        zone: t.zone ?? null,
+        auto: t.zoneKey,
       })),
     })),
   }
@@ -51,23 +71,27 @@ function toPayload(d: Draft) {
     title: d.title,
     description: d.description,
     libraryOpen: d.libraryOpen,
+    zones: d.zones.filter(hasWords),
     chapters: d.chapters.map((c) => ({
       id: c.id,
       title: c.title,
       description: c.description,
-      tasks: c.tasks.map((t) => ({ id: t.id, title: t.title, description: t.description, dueAt: fromLocalInput(t.due) })),
+      zone: c.zone,
+      tasks: c.tasks.map((t) => ({ id: t.id, title: t.title, description: t.description, dueAt: fromLocalInput(t.due), zone: t.zone })),
     })),
   }
 }
 
-/** After a save, copy the new ids from the server into the draft and keep the open/closed state. */
+/** After a save, copy the new ids (and the zones the map puts them in) from the server into the draft, and keep the
+ * open/closed state. */
 function mergeIds(draft: Draft, plan: Plan): Draft {
   return {
     ...draft,
     chapters: draft.chapters.map((c, i) => ({
       ...c,
       id: plan.chapters[i]?.id,
-      tasks: c.tasks.map((t, j) => ({ ...t, id: plan.chapters[i]?.tasks[j]?.id })),
+      auto: plan.chapters[i]?.zoneKey,
+      tasks: c.tasks.map((t, j) => ({ ...t, id: plan.chapters[i]?.tasks[j]?.id, auto: plan.chapters[i]?.tasks[j]?.zoneKey })),
     })),
   }
 }
@@ -105,6 +129,36 @@ function swap<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const copy = [...list]
   ;[copy[index], copy[target]] = [copy[target]!, copy[index]!]
   return copy
+}
+
+/** The zone on the customer's map of a level or a lesson. "Automatic" names the zone the map uses now. */
+function ZoneSelect({
+  zones,
+  value,
+  auto,
+  label,
+  onChange,
+}: {
+  zones: Zone[]
+  value: ZoneKey | null
+  auto?: ZoneKey
+  label: string
+  onChange: (zone: ZoneKey | null) => void
+}) {
+  const named = value === null && auto ? zones.find((z) => z.key === auto)?.title : undefined
+  return (
+    <label className="adm-zone">
+      <span className="adm-zone__label">
+        <Icon name="map" size={15} /> {label}
+      </span>
+      <select className="select" value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as ZoneKey | null)}>
+        <option value="">{named ? `אוטומטי (${named})` : 'אוטומטי'}</option>
+        {zones.map((z, i) => (
+          <option key={z.key} value={z.key}>{`${i + 1}. ${z.title}`}</option>
+        ))}
+      </select>
+    </label>
+  )
 }
 
 // ---------- Page ----------
@@ -193,9 +247,18 @@ function PlanEditor({ id }: { id: string }) {
       ),
     }))
 
+  /** Yarin's words for a zone. The draft keeps the order, so a change and its undo leave the plan as it was. */
+  const setZoneWords = (key: ZoneKey, patch: Partial<Omit<Zone, 'key'>>) =>
+    setDraft((d) => {
+      const before = d.zones.find((z) => z.key === key)
+      return before
+        ? { ...d, zones: d.zones.map((z) => (z.key === key ? { ...z, ...patch } : z)) }
+        : { ...d, zones: [...d.zones, { key, title: '', goal: '', outcome: '', ...patch }] }
+    })
+
   const addChapter = () => {
     const key = newKey()
-    setDraft((d) => ({ ...d, chapters: [...d.chapters, { key, title: '', description: '', tasks: [], collapsed: false }] }))
+    setDraft((d) => ({ ...d, chapters: [...d.chapters, { key, title: '', description: '', tasks: [], collapsed: false, zone: null }] }))
     setFocusKey(key)
   }
 
@@ -211,7 +274,7 @@ function PlanEditor({ id }: { id: string }) {
       ...d,
       chapters: d.chapters.map((c) =>
         c.key === chapterKey
-          ? { ...c, collapsed: false, tasks: [...c.tasks, { key, title: '', description: '', due: '', open: false }] }
+          ? { ...c, collapsed: false, tasks: [...c.tasks, { key, title: '', description: '', due: '', open: false, zone: null }] }
           : c,
       ),
     }))
@@ -265,6 +328,11 @@ function PlanEditor({ id }: { id: string }) {
       setError(errorMessage(err))
     }
   }
+
+  // The zones of the map with the plan's own words (as saved), and the number of lessons in each.
+  const zoneList = saved?.zones ?? []
+  const lessonsIn = new Map<string, number>()
+  for (const t of saved?.chapters.flatMap((c) => c.tasks) ?? []) if (t.zoneKey) lessonsIn.set(t.zoneKey, (lessonsIn.get(t.zoneKey) ?? 0) + 1)
 
   const mediaOf = (taskId: string | null, kind: Asset['kind']) =>
     assets.filter((a) => a.taskId === taskId && a.kind === kind).sort((a, b) => a.order - b.order)
@@ -412,6 +480,15 @@ function PlanEditor({ id }: { id: string }) {
                     placeholder="תיאור השלב (לא חובה)"
                     aria-label="תיאור השלב"
                   />
+                  {zoneList.length > 0 && (
+                    <ZoneSelect
+                      zones={zoneList}
+                      value={chapter.zone}
+                      auto={chapter.auto}
+                      label="האזור של השלב במפה"
+                      onChange={(zone) => setChapter(chapter.key, { zone })}
+                    />
+                  )}
 
                   <ol className="adm-tasks">
                     {chapter.tasks.map((task, ti) => {
@@ -504,6 +581,15 @@ function PlanEditor({ id }: { id: string }) {
                                 placeholder="הנחיות ללקוח (לא חובה)"
                                 aria-label="תיאור המשימה"
                               />
+                              {zoneList.length > 0 && (
+                                <ZoneSelect
+                                  zones={zoneList}
+                                  value={task.zone}
+                                  auto={task.auto}
+                                  label="האזור של המשימה במפה"
+                                  onChange={(zone) => setTask(chapter.key, task.key, { zone })}
+                                />
+                              )}
                               {mediaReady && saved && (
                                 <TaskGameContent
                                   planId={saved.id}
@@ -565,6 +651,67 @@ function PlanEditor({ id }: { id: string }) {
           <Icon name="plus" size={18} /> הוספת שלב
         </button>
       </section>
+
+      {saved?.zoneCatalog && (
+        <section className="adm-card">
+          <div className="adm-card__head">
+            <div>
+              <h2>אזורי המפה</h2>
+              <p>
+                המסלול העסקי במפה של הלקוח עובר ב־{saved.zoneCatalog.length} אזורים. בכל אזור הלקוח רואה את המטרה, את המשימות ואת
+                התוצאה העסקית. כאן אפשר לשנות את הנוסח; שדה ריק מציג את הנוסח הקבוע. את האזור של שלב או משימה בוחרים בשלב או במשימה.
+              </p>
+            </div>
+          </div>
+          <ol className="adm-zones">
+            {saved.zoneCatalog.map((c, i) => {
+              const own = draft.zones.find((z) => z.key === c.key) ?? { key: c.key, title: '', goal: '', outcome: '' }
+              const count = lessonsIn.get(c.key) ?? 0
+              return (
+                <li key={c.key}>
+                  <details className="adm-zones__item">
+                    <summary>
+                      <span className="adm-task__num">{i + 1}</span>
+                      <b>{own.title || c.title}</b>
+                      {hasWords(own) && <span className="chip chip--brand">נוסח שלכם</span>}
+                      <small>{count === 0 ? 'אין משימות עדיין' : count === 1 ? 'משימה אחת' : `${count} משימות`}</small>
+                      <Icon name="chevronDown" size={16} />
+                    </summary>
+                    <div className="adm-zones__fields">
+                      <label className="field">
+                        <span className="field__label">שם האזור</span>
+                        <input className="input" value={own.title} placeholder={c.title} maxLength={80} onChange={(e) => setZoneWords(c.key, { title: e.target.value })} />
+                      </label>
+                      <label className="field">
+                        <span className="field__label">המטרה של האזור</span>
+                        <textarea
+                          className="textarea"
+                          rows={2}
+                          value={own.goal}
+                          placeholder={c.goal}
+                          maxLength={400}
+                          onChange={(e) => setZoneWords(c.key, { goal: e.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span className="field__label">התוצאה העסקית</span>
+                        <textarea
+                          className="textarea"
+                          rows={2}
+                          value={own.outcome}
+                          placeholder={c.outcome}
+                          maxLength={400}
+                          onChange={(e) => setZoneWords(c.key, { outcome: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </details>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      )}
 
       {saved ? (
         <>
