@@ -1,16 +1,17 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
-import skyUrl from '../../assets/city/sky.hdr?url'
 import type { Host, Look } from '../../lib/types'
 
 import { Person } from '../person/Person'
+import { CAR_URL, SKY_URL, streetPeople, TRAFFIC_CAR_URL } from './assets'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
 import { Missions } from './Missions'
-import { PlayerCar, type CarState } from './PlayerCar'
+import { PlayerCar, withMeshopt, type CarState } from './PlayerCar'
 import { Birds } from './Birds'
 import { StreetLife, Traffic } from './Props'
 import { Buildings, Street } from './Street'
@@ -82,8 +83,12 @@ function alignSky(hdr: THREE.DataTexture) {
  * light has no shadows, so it washed them out. The sun's light comes from the Sun below, with shadows. */
 const SKY_LIGHT_CAP = 6
 
-/** A copy of the sky photo without its sun, for the light of the sky. */
+/** A copy of the sky photo without its sun, for the light of the sky. Kept for the next visit to the street. */
+const skyLight = new WeakMap<THREE.DataTexture, THREE.DataTexture>()
+
 function skyWithoutSun(hdr: THREE.DataTexture) {
+  const known = skyLight.get(hdr)
+  if (known) return known
   const { data, width, height } = hdr.image as { data: Uint16Array | Float32Array; width: number; height: number }
   const copy = data.slice()
   const half = copy instanceof Uint16Array
@@ -110,11 +115,12 @@ function skyWithoutSun(hdr: THREE.DataTexture) {
   texture.magFilter = THREE.LinearFilter
   texture.generateMipmaps = false
   texture.needsUpdate = true
+  skyLight.set(hdr, texture)
   return texture
 }
 
 function Sky() {
-  const hdr = useLoader(HDRLoader, skyUrl)
+  const hdr = useLoader(HDRLoader, SKY_URL)
   const { gl, scene } = useThree()
   const env = useMemo(() => {
     alignSky(hdr)
@@ -122,6 +128,7 @@ function Sky() {
     const pmrem = new THREE.PMREMGenerator(gl)
     const target = pmrem.fromEquirectangular(source)
     pmrem.dispose()
+    // Frees only the copy on the graphics card; the pixels stay for the next visit.
     source.dispose()
     return target.texture
   }, [gl, hdr])
@@ -425,16 +432,56 @@ function Governor({ quality, onQuality }: { quality: Quality; onQuality: (q: Qua
 }
 
 function Ready({ onReady }: { onReady: () => void }) {
-  const { gl, scene, camera } = useThree()
   const count = useRef(0)
   useFrame(() => {
     count.current += 1
-    // Hidden things (the player, who steps out when the car parks) are prepared behind the curtain too, so that
-    // they do not stop the drive when they first show.
-    if (count.current === 2) gl.compile(scene, camera)
     if (count.current === 3) onReady()
   })
   return null
+}
+
+/** Makes the shaders of the whole street (hidden things too, like the player who steps out when the car parks)
+ * before the first picture; nothing is drawn meanwhile. The browser makes them side by side where it can
+ * (KHR_parallel_shader_compile), and the page stays free; making them one by one on the first picture took seconds.
+ * A new quality needs new shaders: the last picture stays until they are ready. */
+function Prepare({ quality, onDone }: { quality: Quality; onDone: (quality: Quality) => void }) {
+  const { gl, scene, camera } = useThree()
+  useEffect(() => {
+    let live = true
+    // With effects, the street is first drawn into a picture of its own, in linear colors: its shaders differ.
+    const target = quality === 'low' ? null : new THREE.WebGLRenderTarget(1, 1)
+    gl.setRenderTarget(target)
+    const done = gl.compileAsync(scene, camera)
+    gl.setRenderTarget(null)
+    target?.dispose()
+    const finish = () => {
+      if (live) onDone(quality)
+      live = false
+    }
+    // If the browser never says the shaders are ready (a lost graphics context), the street still shows after a
+    // while; the first pictures then make what is missing.
+    const late = window.setTimeout(finish, 12000)
+    void done.catch(() => undefined).then(finish)
+    return () => {
+      live = false
+      window.clearTimeout(late)
+    }
+  }, [gl, scene, camera, quality, onDone])
+  return null
+}
+
+/** Waits for all the files of the street at once. Nothing below is built before they are all here: a part that
+ * waits for its file makes React build the parts before it again, and the files came one after the other. */
+function Assets({ people, children }: { people: [string, string]; children: ReactNode }) {
+  const models = [CAR_URL, TRAFFIC_CAR_URL, ...people]
+  useLoader.preload(HDRLoader, SKY_URL)
+  for (const url of models) useLoader.preload(GLTFLoader, url, withMeshopt)
+  useLoader(HDRLoader, SKY_URL)
+  useLoader(GLTFLoader, CAR_URL, withMeshopt)
+  useLoader(GLTFLoader, TRAFFIC_CAR_URL, withMeshopt)
+  useLoader(GLTFLoader, people[0], withMeshopt)
+  useLoader(GLTFLoader, people[1], withMeshopt)
+  return children
 }
 
 function Effects({ quality }: { quality: Quality }) {
@@ -462,7 +509,7 @@ function Effects({ quality }: { quality: Quality }) {
 
 const DPR: Record<Quality, [number, number]> = { high: [1, 1.5], medium: [1, 1.15], low: [0.75, 1] }
 
-function World(props: CitySceneProps) {
+function World(props: CitySceneProps & { onPrepared: (quality: Quality) => void }) {
   const { districts, missions, playerAt, driveFrom, playerLook, hosts, reducedMotion, quality } = props
   const layout = useMemo(() => layoutCity(districts, missions), [districts, missions])
   const car = useRef<THREE.Group>(null)
@@ -512,22 +559,30 @@ function World(props: CitySceneProps) {
       <Governor key={quality} quality={quality} onQuality={props.onQuality} />
       <Ready onReady={props.onReady} />
       <Effects quality={quality} />
+      {/* Last: its effect runs when everything above is in the scene. */}
+      <Prepare quality={quality} onDone={props.onPrepared} />
     </>
   )
 }
 
 export default function CityScene(props: CitySceneProps) {
   const low = props.quality === 'low'
+  const [prepared, setPrepared] = useState<Quality | null>(null)
+  const people = streetPeople(props.playerLook, props.hosts, props.playerAt)
   return (
     <Canvas
-      frameloop={props.paused ? 'never' : 'always'}
+      frameloop={props.paused || prepared !== props.quality ? 'never' : 'always'}
       dpr={DPR[props.quality]}
-      shadows={low ? 'basic' : 'soft'}
+      // 'percentage' (PCF), not 'soft': three replaces the soft type with PCF at the first shadow, and the shader
+      // programs that Prepare builds before the first picture would then not match.
+      shadows={low ? 'basic' : 'percentage'}
       camera={{ fov: 46, near: 0.3, far: 900, position: [0, 6, 20] }}
       gl={{ antialias: low, powerPreference: 'high-performance', toneMapping: low ? THREE.NeutralToneMapping : THREE.NoToneMapping, toneMappingExposure: 1 }}
     >
       <Suspense fallback={null}>
-        <World {...props} />
+        <Assets people={people}>
+          <World {...props} onPrepared={setPrepared} />
+        </Assets>
       </Suspense>
     </Canvas>
   )

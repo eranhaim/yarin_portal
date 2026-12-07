@@ -5,7 +5,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROAD, seeded, type CityLayout } from './layout'
 import { cityMaterials, wind } from './materials'
-import { TRAFFIC_CAR_URL, withMeshopt } from './PlayerCar'
+import { TRAFFIC_CAR_URL } from './assets'
+import { withMeshopt } from './PlayerCar'
 import { CROSS_HALF } from './Street'
 
 // Life on the street: palms, trees, lamps, traffic lights, benches, parked cars and traffic. All instanced.

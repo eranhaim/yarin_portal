@@ -40,9 +40,35 @@
   inset: 0;
   display: grid;
   place-items: center;
+  overflow: hidden;
   background: #0b0e13;
+  color: #fff;
   transition: opacity 0.9s ease;
   pointer-events: none;
+}
+
+/* A soft picture of the street (a tiny render of the street itself, about 1 kB), so the page shows the street at
+ * once and the 3D fades in over it. */
+.city__curtain::before {
+  content: '';
+  position: absolute;
+  inset: -48px;
+  background:
+    linear-gradient(rgba(11, 14, 19, 0.3), rgba(11, 14, 19, 0.3)),
+    url('../../assets/city/street-poster.webp') center / cover;
+  filter: blur(20px);
+}
+
+.city__curtain > * {
+  position: relative;
+}
+
+@media (max-width: 760px) {
+  .city__curtain::before {
+    background-image:
+      linear-gradient(rgba(11, 14, 19, 0.3), rgba(11, 14, 19, 0.3)),
+      url('../../assets/city/street-poster-phone.webp');
+  }
 }
 
 .city__curtain.is-open {

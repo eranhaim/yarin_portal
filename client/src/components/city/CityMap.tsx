@@ -4,6 +4,7 @@ import type { Host, Look, MyPlan } from '../../lib/types'
 import { Icon } from '../Icon'
 import { SceneBoundary } from '../mascot/Mascot'
 import { prefersReducedMotion, supportsWebGL } from '../mascot/webgl'
+import { streetPeople, warmStreet } from './assets'
 import { FullMap, MiniMap } from './GpsMap'
 import type { CityDistrict, CityMission, Quality } from './types'
 import './CityMap.css'
@@ -53,6 +54,12 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
   const [mapOpen, setMapOpen] = useState(false)
   const [narrow, setNarrow] = useState(() => window.innerWidth <= 760)
   const position = plan.level.position
+
+  // All the big files download side by side with the street's code, not one after the other when it asks.
+  const people = canRender ? streetPeople(look ?? DEFAULT_LOOK, hosts, position).join(' ') : ''
+  useEffect(() => {
+    if (people) warmStreet(people.split(' '))
+  }, [people])
 
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth <= 760)

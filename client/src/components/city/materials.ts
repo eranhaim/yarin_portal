@@ -1,35 +1,61 @@
 import * as THREE from 'three'
 import { seeded } from './layout'
-import asphalt from '../../assets/city/asphalt.webp'
-import asphaltN from '../../assets/city/asphalt-n.webp'
-import asphaltO from '../../assets/city/asphalt-orm.webp'
-import brick from '../../assets/city/brick.webp'
-import brickN from '../../assets/city/brick-n.webp'
-import brickO from '../../assets/city/brick-orm.webp'
-import concrete from '../../assets/city/concrete.webp'
-import concreteN from '../../assets/city/concrete-n.webp'
-import concreteO from '../../assets/city/concrete-orm.webp'
-import glassDark from '../../assets/city/glass-dark.webp'
-import glassDarkN from '../../assets/city/glass-dark-n.webp'
-import glassDarkO from '../../assets/city/glass-dark-orm.webp'
-import glassLight from '../../assets/city/glass-light.webp'
-import glassLightN from '../../assets/city/glass-light-n.webp'
-import glassLightO from '../../assets/city/glass-light-orm.webp'
-import grass from '../../assets/city/grass.webp'
-import stone from '../../assets/city/stone.webp'
-import stoneN from '../../assets/city/stone-n.webp'
-import stoneO from '../../assets/city/stone-orm.webp'
+import {
+  asphalt,
+  asphaltN,
+  asphaltO,
+  brick,
+  brickN,
+  brickO,
+  concrete,
+  concreteN,
+  concreteO,
+  glassDark,
+  glassDarkN,
+  glassDarkO,
+  glassLight,
+  glassLightN,
+  glassLightO,
+  grass,
+  stone,
+  stoneN,
+  stoneO,
+} from './textures'
 
 // Surfaces of the city. Photo textures are CC0 (ambientCG); see assets/city/LICENSE.md. The bright plaster facades,
 // the paving and the palm leaves are painted here.
 
-const loader = new THREE.TextureLoader()
 const loaded = new Map<string, THREE.Texture>()
+
+// The pictures are decoded away from the main thread where the browser can (the same test as three's GLTFLoader), so
+// the first picture of the street does not wait for them. Older Safari and Firefox decode them the usual way.
+const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent
+const safari = /^((?!chrome|android).)*safari/i.test(agent)
+const safariVersion = safari ? Number(agent.match(/version\/(\d+)/i)?.[1] ?? 0) : -1
+const firefoxVersion = /firefox/i.test(agent) ? Number(agent.match(/firefox\/(\d+)/i)?.[1] ?? 0) : -1
+const bitmaps =
+  typeof createImageBitmap !== 'undefined' && !(safari && safariVersion < 17) && !(firefoxVersion > -1 && firefoxVersion < 98)
+// Turned the right way up and left as they are in the file, like the usual way below does.
+const BITMAP: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
+const bitmapLoader = bitmaps ? new THREE.ImageBitmapLoader().setOptions(BITMAP) : null
+const imageLoader = new THREE.TextureLoader()
+
+function load(url: string): THREE.Texture {
+  if (!bitmapLoader) return imageLoader.load(url)
+  const t = new THREE.Texture()
+  // The bitmap is already turned the right way up when it is decoded.
+  t.flipY = false
+  bitmapLoader.load(url, (bitmap) => {
+    t.image = bitmap
+    t.needsUpdate = true
+  })
+  return t
+}
 
 function texture(url: string, color: boolean): THREE.Texture {
   let t = loaded.get(url)
   if (!t) {
-    t = loader.load(url)
+    t = load(url)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = 8
     if (color) t.colorSpace = THREE.SRGBColorSpace
