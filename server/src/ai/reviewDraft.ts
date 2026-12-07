@@ -9,6 +9,9 @@ import { HEBREW, PROGRAM, UNTRUSTED } from './prompts.ts'
 // not from training. Yarin edits the draft and sends it; nothing goes to the customer without him.
 
 export const draftSchema = z.object({
+  snapshot: z
+    .string()
+    .describe('For Yarin, not for the participant: a professional snapshot of this version in 1-2 short sentences in Hebrew. Where the work stands, what improved, and what still blocks approval. No greeting.'),
   fixes: z
     .array(
       z.object({
@@ -136,7 +139,7 @@ export type DraftInput = {
   fields: Map<string, string>
 }
 
-export async function draftReview(input: DraftInput): Promise<{ verdict: 'approve' | 'return'; note: string; comments: DraftComment[]; fixes: ReviewDraftOutput['fixes']; tasks: ReviewDraftOutput['tasks'] }> {
+export async function draftReview(input: DraftInput): Promise<{ snapshot: string; verdict: 'approve' | 'return'; note: string; comments: DraftComment[]; fixes: ReviewDraftOutput['fixes']; tasks: ReviewDraftOutput['tasks'] }> {
   const style = await styleText(input.task.title)
   const system: SystemPart[] = [{ text: DRAFT_SYSTEM }]
   if (style) system.push({ text: style, cache: true })
@@ -194,6 +197,7 @@ export async function draftReview(input: DraftInput): Promise<{ verdict: 'approv
   // The order on the screen: what blocks approval first.
   comments.sort((a, b) => Number(b.level === 'must') - Number(a.level === 'must'))
   return {
+    snapshot: clip(out.snapshot, 600),
     // A must comment always means "return", whatever the model said.
     verdict: comments.some((c) => c.level === 'must') ? 'return' : out.verdict,
     note: clip(out.note, 4000),

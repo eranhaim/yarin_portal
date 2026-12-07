@@ -1,22 +1,25 @@
 import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
-import { israelAt } from '../../adi/engine.ts'
+import { adiTalksTo, israelAt } from '../../adi/engine.ts'
 import { businessFile } from '../../ai/businessFile.ts'
 import { sendAiError } from '../../ai/claude.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { checkAsText, draftReview } from '../../ai/reviewDraft.ts'
-import { changesAsText, checkBefore, checkHistory, compareAnswers, MAX_CHECKS } from '../../game/compare.ts'
+import { changesAsText, checkBefore, checkHistory, compareAnswers, MAX_CHECKS, type CheckEntry, type FieldChange } from '../../game/compare.ts'
 import { answersAsText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
-import { checkStateOf, finalScoreOf, versionOf } from '../../game/flow.ts'
+import { checkStateOf, finalScoreOf, passScoreOf, versionOf } from '../../game/flow.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
-import { Customer, toCustomerView } from '../../models/Customer.ts'
+import { AdiThread } from '../../models/Adi.ts'
+import { Customer, toCustomerView, type CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, MAX_FOLLOW_TASKS } from '../../models/FollowTask.ts'
 import { COMMENT_LEVELS, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
 import { Plan, toPlanProgressView, toTaskView, type PlanDoc, type TaskDoc } from '../../models/Plan.ts'
 import { ReviewExample, trimExamples } from '../../models/ReviewStyle.ts'
 import { Submission, toSubmissionView } from '../../models/Submission.ts'
+import { TeamTask } from '../../models/TeamTask.ts'
+import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { tellDecision } from '../../whatsapp/notify.ts'
 import { syncTask } from '../me/shared.ts'
 
@@ -82,11 +85,13 @@ worksRouter.get('/works/:id', async (req, res) => {
     res.status(404).json({ error: 'העבודה לא נמצאה' })
     return
   }
-  const plan = await Plan.findById(response.planId)
-  const task = plan?.chapters.flatMap((c) => c.tasks).find((t) => t._id.equals(response.taskId))
+  const [plan, customer] = await Promise.all([Plan.findById(response.planId), Customer.findById(response.customerId)])
+  const chapter = plan?.chapters.find((c) => c.tasks.some((t) => t._id.equals(response.taskId)))
+  const task = chapter?.tasks.find((t) => t._id.equals(response.taskId))
   const files = await Submission.find({ customerId: response.customerId, taskId: response.taskId, status: 'ready' }).sort({ createdAt: 1 })
   response.seenAt = new Date()
   await response.save()
+  const draft = response.draft && response.draft.attempt === workVersion(response) ? response.draft : null
   const text = (answers: unknown) => (task?.worksheet ? answersAsText(task.worksheet as Worksheet, (answers ?? {}) as WorksheetAnswers) : '')
   // The newest version against the one before it, answer by answer, with the check the customer had when they made it.
   const [prev, last] = response.attempts.slice(-2)
@@ -107,8 +112,9 @@ worksRouter.get('/works/:id', async (req, res) => {
       description: task?.description ?? '',
       rubric: task?.rubric ?? [],
       fields: task ? [...fieldsOf(task)].map(([id, label]) => ({ id, label })) : [],
+      chapterId: chapter?._id.toString() ?? null,
       // A draft belongs to one version: a newer version needs a new draft.
-      draft: response.draft && response.draft.attempt === workVersion(response) ? response.draft : null,
+      draft,
       text: text(response.answers),
       review: response.review ?? null,
       chat: response.chat.map((t) => ({ role: t.role, text: t.text, at: t.at })),
@@ -117,9 +123,150 @@ worksRouter.get('/works/:id', async (req, res) => {
       compare,
       // Newest first.
       checks: checkHistory(response).reverse(),
+      summary: customer && task ? await workSummary(response, task, customer, draft, compare?.fields ?? null) : null,
     },
   })
 })
+
+// ---------- The summary at the top of a work (Yarin, 7 Dec) ----------
+// In 10 seconds: where the work stands, what the customer already fixed, what still blocks approval, which feedback
+// went out and on which channel, whether the customer opened it, whether Adi follows the fixes, and what to do now.
+
+type SummaryItem = { text: string; note: string }
+type Recommend = 'approve' | 'return' | 'note' | 'meeting'
+type Draft = NonNullable<WorksheetResponseDoc['draft']>
+
+const ADI_FOLLOWS_DAYS = 14
+const DAY_MS = 86_400_000
+const short = (s: string | null | undefined, max = 300) => {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim()
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+}
+const commentItem = (c: { label?: string | null; problem?: string | null; fix?: string | null }): SummaryItem => ({
+  text: short(c.label ? `${c.label}: ${c.problem ?? ''}` : c.problem),
+  note: short(c.fix),
+})
+
+async function workSummary(response: WorksheetResponseDoc, task: TaskDoc, customer: CustomerDoc, draft: Draft | null, changes: FieldChange[] | null) {
+  const version = workVersion(response)
+  const checks = checkHistory(response)
+  const last: CheckEntry | null = checks.at(-1) ?? null
+  // The examiner's check of this version (an older check is about an older version).
+  const review = response.review && (response.review.attempt ?? 1) >= version ? response.review : null
+  const score = finalScoreOf(response) ?? review?.score ?? null
+  const pass = passScoreOf(task)
+  const decided = Boolean(last && last.attempt >= version && last.status !== 'note')
+
+  // What the customer fixed, and what still blocks approval: from the draft when there is one, else from the check
+  // that was sent on this version, else from the examiner.
+  let fixed: SummaryItem[] = []
+  let open: SummaryItem[] = []
+  let source: 'draft' | 'check' | 'examiner' | 'none' = 'none'
+  if (draft) {
+    source = 'draft'
+    fixed = draft.fixes.filter((f) => f.status === 'fixed').map((f) => ({ text: short(f.item), note: short(f.note) }))
+    const must = draft.comments.filter((c) => c.level === 'must').map(commentItem)
+    open = must.length ? must : draft.fixes.filter((f) => f.status !== 'fixed').map((f) => ({ text: short(f.item), note: short(f.note) }))
+  } else if (last && last.attempt >= version && last.status !== 'approved') {
+    source = 'check'
+    open = last.comments.filter((c) => c.level === 'must').map(commentItem)
+  } else if (review && !(last && last.attempt >= version && last.status === 'approved')) {
+    source = 'examiner'
+    open = (review.criteria ?? []).filter((c) => c.status && c.status !== 'met').map((c) => ({ text: short(c.criterion), note: short(c.fix) }))
+  }
+
+  // The feedback that went out: the portal always, WhatsApp when the message was queued.
+  const [messages, thread, follow, talks] = await Promise.all([
+    WhatsAppMessage.find({ key: { $regex: `^decision:${response.id as string}:` } })
+      .select('key status sentAt createdAt')
+      .sort({ createdAt: 1 })
+      .limit(40),
+    AdiThread.findOne({ customerId: customer._id }).select('paused nextMeetingAt'),
+    FollowTask.find({ workId: response._id }).select('title status createdAt doneAt').sort({ createdAt: 1 }).limit(20),
+    adiTalksTo(customer).catch(() => false),
+  ])
+  const messageOf = (at: Date) => messages.find((m) => m.key === `decision:${response.id as string}:${at.getTime()}`) ?? null
+  const lastMessage = last ? messageOf(last.at) : null
+  const seenAt = last && response.customerSeenAt && response.customerSeenAt.getTime() >= last.at.getTime() ? response.customerSeenAt : null
+  const adiOn = talks && !thread?.paused
+  const adi: 'following' | 'on' | 'paused' | 'off' = !talks ? 'off' : thread?.paused ? 'paused' : last?.status === 'returned' && Date.now() - last.at.getTime() < ADI_FOLLOWS_DAYS * DAY_MS ? 'following' : 'on'
+
+  // What the system recommends.
+  const returnedTimes = checks.filter((c) => c.status === 'returned').length
+  const mustOpen = open.length
+  let recommend: Recommend
+  let why: string
+  if (draft?.verdict === 'approve' || (!draft && score !== null && score >= pass && mustOpen === 0)) {
+    recommend = 'approve'
+    why = score !== null ? `הציון ${score} עובר את רף המעבר (${pass}) ואין תיקוני חובה פתוחים.` : 'אין תיקוני חובה פתוחים.'
+  } else if (returnedTimes >= 2 && mustOpen > 0) {
+    recommend = 'meeting'
+    why = `העבודה כבר חזרה לתיקון ${returnedTimes} פעמים ועדיין יש ${mustOpen} תיקוני חובה. שיחה קצרה תקדם יותר מעוד סבב הערות.`
+  } else if (mustOpen > 0 || draft?.verdict === 'return') {
+    recommend = 'return'
+    why = mustOpen === 1 ? 'תיקון חובה אחד עדיין פתוח.' : `${mustOpen} תיקוני חובה עדיין פתוחים.`
+  } else {
+    recommend = 'note'
+    why = score !== null && score < pass ? `הציון ${score} מתחת לרף (${pass}), אבל אין תיקון חובה ברור. כדאי להוסיף הערה אישית.` : 'אין תיקוני חובה. אפשר לאשר או להוסיף הערה אישית.'
+  }
+
+  // The way of the work, from the first version to the final approval.
+  type Event = { at: Date; kind: string; text: string; by: string; tone: 'info' | 'success' | 'warn' | 'danger' | 'neutral' }
+  const events: Event[] = []
+  for (const a of response.attempts) {
+    if (!a.submittedAt) continue
+    events.push({ at: a.submittedAt, kind: 'submitted', text: `גרסה ${a.number ?? 1} הוגשה${typeof a.score === 'number' ? ` · ציון הבוחן ${a.score}` : ''}`, by: '', tone: 'info' })
+  }
+  if (!response.attempts.length && response.submittedAt) events.push({ at: response.submittedAt, kind: 'submitted', text: 'העבודה הוגשה', by: '', tone: 'info' })
+  const CHECK_TEXT = { approved: 'העבודה אושרה', returned: 'הוחזרה לתיקון', note: 'נשלחה הערה' } as const
+  const CHECK_TONE = { approved: 'success', returned: 'warn', note: 'neutral' } as const
+  for (const c of checks) {
+    const must = c.comments.filter((x) => x.level === 'must').length
+    events.push({ at: c.at, kind: 'check', text: `${CHECK_TEXT[c.status]} (גרסה ${c.attempt})${must ? ` · ${must} תיקוני חובה` : ''}`, by: c.by, tone: CHECK_TONE[c.status] })
+  }
+  for (const m of messages) {
+    events.push({ at: m.sentAt ?? m.createdAt, kind: 'whatsapp', text: m.status === 'sent' ? 'הפידבק נשלח בוואטסאפ' : m.status === 'failed' ? 'שליחת הוואטסאפ נכשלה' : 'הפידבק ממתין לשליחה בוואטסאפ', by: '', tone: m.status === 'failed' ? 'danger' : 'neutral' })
+  }
+  if (response.customerSeenAt) events.push({ at: response.customerSeenAt, kind: 'seen', text: 'הלקוח פתח את הפידבק בפורטל', by: '', tone: 'neutral' })
+  for (const t of follow) {
+    events.push({ at: t.createdAt, kind: 'task', text: `משימת המשך נפתחה: ${short(t.title, 120)}`, by: '', tone: 'neutral' })
+    if (t.doneAt) events.push({ at: t.doneAt, kind: 'task', text: `משימת המשך הושלמה: ${short(t.title, 120)}`, by: '', tone: 'success' })
+  }
+  if (response.acceptedAt) events.push({ at: response.acceptedAt, kind: 'accepted', text: 'הלקוח המשיך הלאה עם הגרסה הזו', by: '', tone: 'warn' })
+  if (response.human?.status === 'requested') events.push({ at: response.submittedAt ?? new Date(), kind: 'request', text: 'הלקוח ביקש בדיקה אישית', by: '', tone: 'danger' })
+  events.sort((a, b) => a.at.getTime() - b.at.getTime())
+
+  return {
+    version,
+    score,
+    pass,
+    changed: changes ? changes.filter((c) => c.status !== 'same').length : null,
+    mustFix: mustOpen,
+    snapshot: short(draft?.snapshot || review?.summary || '', 600),
+    snapshotFrom: draft?.snapshot ? 'draft' : review?.summary ? 'examiner' : 'none',
+    source,
+    fixed: fixed.slice(0, 10),
+    open: open.slice(0, 10),
+    feedback: last
+      ? {
+          status: last.status,
+          at: last.at,
+          by: last.by,
+          attempt: last.attempt,
+          whatsapp: lastMessage ? lastMessage.status : 'none',
+          whatsappAt: lastMessage?.sentAt ?? null,
+        }
+      : null,
+    seenAt,
+    adi,
+    adiOn,
+    nextMeetingAt: thread?.nextMeetingAt ?? null,
+    decided,
+    recommend,
+    why,
+    timeline: events.slice(-40),
+  }
+}
 
 /** The worksheet's answers by id → label (a comment points at one of them). */
 function fieldsOf(task: TaskDoc): Map<string, string> {
@@ -242,6 +389,8 @@ const decisionBody = z
     comments: z.array(commentBody).max(12, 'יותר מדי הערות').default([]),
     /** Personal next steps that open as follow-up tasks with the decision. */
     tasks: z.array(newTaskBody).max(5, 'יותר מדי משימות').default([]),
+    /** Talk about it in the next personal meeting: a team task for Yarin and Oran (the work stays as it is). */
+    meeting: z.boolean().default(false),
   })
   .refine((b) => b.action === 'approve' || b.note.length > 0, { message: 'כתבו ללקוח מה לשפר', path: ['note'] })
 
@@ -306,6 +455,21 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
         byId: admin.id,
       })),
     )
+  }
+
+  // "Move to a personal meeting": a team task, so it is on the list for the next meeting.
+  if (body.meeting) {
+    const thread = await AdiThread.findOne({ customerId: customer._id }).select('nextMeetingAt')
+    const next = thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() ? thread.nextMeetingAt : null
+    await TeamTask.create({
+      customerId: customer._id,
+      title: `לעבור בפגישה האישית על: ${planTask.title}`.slice(0, 200),
+      note: body.note.slice(0, 1000),
+      owner: 'both',
+      dueAt: next,
+      createdBy: by,
+      createdById: admin.id,
+    })
   }
 
   // Yarin's check teaches the next drafts: what he sent, and the draft he started from.

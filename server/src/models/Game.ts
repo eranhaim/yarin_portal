@@ -112,6 +112,8 @@ const humanCommentSchema = new Schema(
 const reviewDraftSchema = new Schema(
   {
     attempt: { type: Number, required: true },
+    /** For Yarin: where this version stands, in 1-2 sentences. */
+    snapshot: { type: String, default: '', maxlength: 600 },
     verdict: { type: String, enum: ['approve', 'return'], required: true },
     note: { type: String, default: '', maxlength: 4000 },
     comments: { type: [humanCommentSchema], default: [] },
@@ -215,6 +217,8 @@ const worksheetResponseSchema = new Schema(
     fileText: { type: String, default: '', maxlength: 10_000 },
     /** When an admin last opened this work (for the review queue). */
     seenAt: { type: Date, default: null },
+    /** When the customer last opened the work after a check of Yarin or Oran (did they see the feedback?). */
+    customerSeenAt: { type: Date, default: null },
   },
   { timestamps: true },
 )

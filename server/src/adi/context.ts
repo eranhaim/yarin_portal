@@ -144,7 +144,15 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
     if (open.length) lines.push(`Started and not finished:\n${open.join('\n')}`)
     const decided = works
       .filter((w) => w.human?.status === 'approved' || w.human?.status === 'returned')
-      .map((w) => `- ${tasks.get(w.taskId.toString()) ?? 'a task'}: ${w.human!.status === 'approved' ? 'approved' : 'returned with notes'} by ${w.human!.by || 'Yarin or Oren'} on ${day(w.human!.at)}${w.human!.note ? `: "${w.human!.note.slice(0, 300)}"` : ''}`)
+      .map((w) => {
+        const line = `- ${tasks.get(w.taskId.toString()) ?? 'a task'}: ${w.human!.status === 'approved' ? 'approved' : 'returned with notes'} by ${w.human!.by || 'Yarin or Oren'} on ${day(w.human!.at)}${w.human!.note ? `: "${w.human!.note.slice(0, 300)}"` : ''}`
+        if (w.human!.status !== 'returned') return line
+        // The fixes that block approval, so Adi can follow them one by one (Yarin, 7 Dec).
+        const must = (w.human!.comments ?? []).filter((c) => c.level !== 'nice' && (c.problem || c.fix)).slice(0, 6)
+        if (!must.length) return line
+        const fixes = must.map((c) => `  * ${c.label ? `${c.label.slice(0, 80)}: ` : ''}${(c.problem ?? '').slice(0, 200)}${c.fix ? ` (how: ${c.fix.slice(0, 200)})` : ''}`)
+        return `${line}\n  Fixes that must be done before approval:\n${fixes.join('\n')}`
+      })
     const waiting = works.filter((w) => w.human?.status === 'requested').map((w) => `- ${tasks.get(w.taskId.toString()) ?? 'a task'}${w.human?.request ? `: "${w.human.request.slice(0, 200)}"` : ''}`)
     if (decided.length) lines.push(`Yarin's and Oren's checks of their work (14 days):\n${decided.join('\n')}`)
     if (waiting.length) lines.push(`Work waiting for Yarin's or Oren's personal check:\n${waiting.join('\n')}`)

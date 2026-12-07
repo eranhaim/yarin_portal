@@ -6,12 +6,13 @@ import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { formatBytes, formatDateTime } from '../../lib/format'
-import type { CheckState, WorkDetail, WorkItem } from '../../lib/types'
+import type { CheckState, WorkDetail, WorkItem, WorkRecommend } from '../../lib/types'
 import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
 import { CheckComposer, composerOf, decisionExtras, emptyComposer, type Composer } from './ReviewDraft'
 import { ReviewView } from './ReviewView'
 import { CheckHistory, VersionCompare } from './WorkCompare'
+import { WorkSummary } from './WorkSummary'
 
 // The review queue. The AI checked the work already; Yarin and Oren approve it, send it back, or add a note.
 // Their decision always wins.
@@ -147,6 +148,9 @@ export function WorksPage() {
   )
 }
 
+/** What the customer gets when the work moves to a meeting and the note box is empty. */
+const MEETING_NOTE = 'נעבור על העבודה הזאת יחד בפגישה האישית הקרובה. עד אז אפשר להמשיך במשימות הבאות.'
+
 function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
   const [work, setWork] = useState<WorkDetail | null>(null)
   const [note, setNote] = useState('')
@@ -168,17 +172,46 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
       .catch((err) => setError(errorMessage(err)))
   }, [id])
 
-  const decide = async (action: 'approve' | 'return' | 'note') => {
+  /** "meeting" = a note to the customer and a team task for the next personal meeting. */
+  const decide = async (action: 'approve' | 'return' | 'note', meeting = false) => {
     const extras = decisionExtras(check)
     if (action === 'approve' && extras.comments.some((c) => c.level === 'must') && !window.confirm('יש הערות "חובה לתקן". לאשר בכל זאת? הלקוח יראה אותן כהערות.')) return
-    setBusy(action)
+    setBusy(meeting ? 'meeting' : action)
     setError(null)
     try {
-      await api(`/admin/works/${id}/decision`, { body: { action, note, ...extras } })
+      await api(`/admin/works/${id}/decision`, { body: { action, note: meeting && !note.trim() ? MEETING_NOTE : note, ...extras, meeting } })
       onClose()
     } catch (err) {
       setError(errorMessage(err))
       setBusy(null)
+    }
+  }
+  const send = (choice: WorkRecommend) => void (choice === 'meeting' ? decide('note', true) : decide(choice))
+
+  // A new draft changes the summary at the top (the snapshot, the fixes and the recommendation).
+  const refreshSummary = () => {
+    api<{ work: WorkDetail }>(`/admin/works/${id}`)
+      .then((res) => setWork((w) => (w ? { ...w, summary: res.work.summary, draft: res.work.draft } : res.work)))
+      .catch(() => undefined)
+  }
+
+  // "View as the customer" right from the work (Yarin, 7 Dec): the customer's own task screen, read-only, in a new
+  // tab. The tab opens on the click itself, so no popup blocker stops it.
+  const [viewing, setViewing] = useState(false)
+  const viewAsCustomer = async () => {
+    if (!work) return
+    const tab = window.open('', '_blank')
+    setViewing(true)
+    try {
+      await api(`/admin/customers/${work.customer.id}/view-as`, { method: 'POST' })
+      const url = work.chapterId ? `/level/${work.chapterId}/task/${work.taskId}` : '/map'
+      if (tab) tab.location.replace(url)
+      else window.location.assign(url)
+    } catch (err) {
+      tab?.close()
+      setError(errorMessage(err))
+    } finally {
+      setViewing(false)
     }
   }
 
@@ -223,10 +256,17 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
         )
       ) : (
+        <>
+        {work.summary && <WorkSummary work={work} summary={work.summary} note={note} busy={busy} onSend={send} />}
         <div className="adm-work">
           <div className="adm-work__answers">
             <p className="adm-work__meta">
-              <Link to={`/admin/customers/${work.customer.id}`}>לעמוד הלקוח</Link>
+              <span className="adm-work__links">
+                <Link to={`/admin/customers/${work.customer.id}`}>לעמוד הלקוח</Link>
+                <button type="button" className="btn btn--sm btn--outline" disabled={viewing} onClick={() => void viewAsCustomer()} title="המסך של הלקוח במשימה הזאת, לקריאה בלבד, בלשונית חדשה">
+                  {viewing ? <span className="spinner" /> : <Icon name="eye" size={15} />} תצוגה כלקוח
+                </button>
+              </span>
               {compare && (
                 <span className="adm-filter adm-work__tabs" role="radiogroup" aria-label="תצוגה">
                   <button type="button" role="radio" aria-checked={tab === 'changes'} onClick={() => setTab('changes')}>
@@ -281,12 +321,13 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
               <CheckHistory checks={work.checks} />
             </div>
           )}
-          <CheckComposer work={work} value={check} onChange={setCheck} onNote={setNote} />
+          <CheckComposer work={work} value={check} onChange={setCheck} onNote={setNote} onDraft={refreshSummary} />
           <section className="adm-work__follow">
             <h3>משימות המשך מהעבודה הזאת</h3>
             <FollowTasksPanel customerId={work.customer.id} workId={work.id} />
           </section>
         </div>
+        </>
       )}
     </Modal>
   )

@@ -57,9 +57,11 @@ type Props = {
   onChange: (value: Composer) => void
   /** The draft's general message goes to the note box of the decision. */
   onNote: (note: string) => void
+  /** A new draft was saved (the summary at the top reads it). */
+  onDraft?: () => void
 }
 
-export function CheckComposer({ work, value, onChange, onNote }: Props) {
+export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<Composer>) => onChange({ ...value, ...patch })
@@ -76,6 +78,7 @@ export function CheckComposer({ work, value, onChange, onNote }: Props) {
       const res = await api<{ draft: ReviewDraft }>(`/admin/works/${work.id}/draft`, { body: { points: value.points } })
       onChange(fromDraft(res.draft))
       onNote(res.draft.note)
+      onDraft?.()
     } catch (err) {
       setError(errorMessage(err))
     } finally {

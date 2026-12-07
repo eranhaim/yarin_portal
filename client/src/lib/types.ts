@@ -721,6 +721,8 @@ export type WorkItem = {
 /** The AI's draft of Yarin's check, for him to edit and send. */
 export type ReviewDraft = {
   attempt: number
+  /** For Yarin: where this version stands, in 1-2 sentences. */
+  snapshot: string
   verdict: 'approve' | 'return'
   note: string
   comments: HumanComment[]
@@ -744,6 +746,37 @@ export type WorkDetail = WorkItem & {
   compare: WorkCompare | null
   /** Newest first. */
   checks: CheckEntry[]
+  chapterId: string | null
+  summary: WorkSummary | null
+}
+
+/** The top of a work, read in 10 seconds (Yarin, 7 Dec). */
+export type WorkRecommend = 'approve' | 'return' | 'note' | 'meeting'
+export type WorkSummaryItem = { text: string; note: string }
+export type WorkTimelineEvent = { at: string; kind: 'submitted' | 'check' | 'whatsapp' | 'seen' | 'task' | 'accepted' | 'request'; text: string; by: string; tone: 'info' | 'success' | 'warn' | 'danger' | 'neutral' }
+export type WorkSummary = {
+  version: number
+  score: number | null
+  pass: number
+  /** Answers changed since the previous version (null = the first version). */
+  changed: number | null
+  mustFix: number
+  snapshot: string
+  snapshotFrom: 'draft' | 'examiner' | 'none'
+  /** Where the lists come from. */
+  source: 'draft' | 'check' | 'examiner' | 'none'
+  fixed: WorkSummaryItem[]
+  open: WorkSummaryItem[]
+  feedback: { status: 'approved' | 'returned' | 'note'; at: string; by: string; attempt: number; whatsapp: 'queued' | 'sent' | 'failed' | 'none'; whatsappAt: string | null } | null
+  seenAt: string | null
+  adi: 'following' | 'on' | 'paused' | 'off'
+  adiOn: boolean
+  nextMeetingAt: string | null
+  /** This version already has an approval or a return. */
+  decided: boolean
+  recommend: WorkRecommend
+  why: string
+  timeline: WorkTimelineEvent[]
 }
 
 // ---------- Follow-up tasks (personal next steps from Yarin and Oren) ----------

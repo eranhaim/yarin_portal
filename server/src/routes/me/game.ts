@@ -94,7 +94,12 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
   const customer = customerOf(res)
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
-  res.json({ view: responseView(await findResponse(customer, req.params.taskId)) })
+  const response = await findResponse(customer, req.params.taskId)
+  // The team sees that the customer opened the work after their check. "View as the customer" changes nothing.
+  if (response?.human?.at && !isViewOnly() && (!response.customerSeenAt || response.customerSeenAt < response.human.at)) {
+    await WorksheetResponse.updateOne({ _id: response._id }, { $set: { customerSeenAt: new Date() } })
+  }
+  res.json({ view: responseView(response) })
 })
 
 const answersBody = z.object({ answers: worksheetAnswersSchema })
