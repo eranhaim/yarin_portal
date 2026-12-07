@@ -6,6 +6,7 @@ import './learning.css'
 // of the business (task 13). They are tabs here, so the bottom navigation keeps its seven items.
 const TABS: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
   { to: '/learning', label: 'ההתקדמות שלי', short: 'התקדמות', icon: 'trendUp', end: true },
+  { to: '/learning/notebook', label: 'המחברת שלי', short: 'מחברת', icon: 'edit' },
   { to: '/learning/docs', label: 'מסמכי העסק', short: 'מסמכים', icon: 'file' },
 ]
 

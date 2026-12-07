@@ -1121,3 +1121,35 @@
 .check__note .hc-list {
   margin-bottom: 6px;
 }
+
+/* The link to the learning notebook (PDF task 14): the summary of this lesson. */
+.side-card--notebook {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.side-card--notebook > svg {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+.side-card--notebook span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side-card--notebook b {
+  color: var(--text-strong);
+}
+
+.side-card--notebook small {
+  color: var(--text-muted);
+}
+
+.side-card--notebook:hover b {
+  text-decoration: underline;
+}

@@ -235,6 +235,13 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
             </details>
           )}
           {task.completed && <NextTask plan={plan!} />}
+          <Link to={`/learning/notebook?lesson=${task.id}`} className="side-card side-card--notebook">
+            <Icon name="edit" size={18} />
+            <span>
+              <b>לסכם במחברת</b>
+              <small>מה לקחתם מהשיעור, במילים שלכם</small>
+            </span>
+          </Link>
         </aside>
       </div>
     </div>

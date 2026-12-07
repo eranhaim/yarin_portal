@@ -704,6 +704,11 @@ a.road__task:hover {
   color: rgba(255, 255, 255, 0.85);
 }
 
+/* A link (/business?update=1) scrolls here: keep the title clear of the sticky top bar and the focus bar. */
+.report {
+  scroll-margin-top: 130px;
+}
+
 .report__form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

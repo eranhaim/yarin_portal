@@ -8,8 +8,10 @@ import { financeRouter } from './finance.ts'
 import { followRouter } from './follow.ts'
 import { gameRouter } from './game.ts'
 import { homeworkRouter } from './homework.ts'
+import { notebookRouter } from './notebook.ts'
 import { planRouter } from './plan.ts'
 import { profileRouter } from './profile.ts'
+import { progressRouter } from './progress.ts'
 import { requireCustomer } from './shared.ts'
 
 // The customer's own area ("/api/me"): plan, homework, game, coaches, character and the community.
@@ -20,6 +22,8 @@ meRouter.use(planRouter)
 meRouter.use(homeworkRouter)
 meRouter.use(followRouter)
 meRouter.use(docsRouter)
+meRouter.use(notebookRouter)
+meRouter.use(progressRouter)
 meRouter.use(gameRouter)
 meRouter.use(businessRouter)
 meRouter.use(financeRouter)
