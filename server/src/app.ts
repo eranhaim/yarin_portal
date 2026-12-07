@@ -5,6 +5,7 @@ import { ViewOnlyError } from './auth/viewOnly.ts'
 import { isProduction } from './env.ts'
 import { adminRouter } from './routes/admin/index.ts'
 import { authRouter } from './routes/auth.ts'
+import { calendarFeedRouter } from './routes/calendarFeed.ts'
 import { healthRouter } from './routes/health.ts'
 import { meRouter } from './routes/me/index.ts'
 import { publicRouter } from './routes/public.ts'
@@ -27,6 +28,8 @@ app.use('/api/auth', authRouter)
 app.use('/api/admin', adminRouter)
 app.use('/api/me', meRouter)
 app.use('/api/public', publicRouter)
+// Calendar links: Google, Apple and Outlook read them without a login (PDF task 49).
+app.use('/api/calendar', calendarFeedRouter)
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'לא נמצא' })

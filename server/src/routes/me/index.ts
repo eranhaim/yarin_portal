@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { businessRouter } from './business.ts'
+import { calendarRouter } from './calendar.ts'
 import { chatRouter } from './chat.ts'
 import { coachRouter } from './coach.ts'
 import { contentRouter } from './content.ts'
@@ -22,6 +23,7 @@ meRouter.use(requireCustomer)
 meRouter.use(planRouter)
 meRouter.use(homeworkRouter)
 meRouter.use(followRouter)
+meRouter.use(calendarRouter)
 meRouter.use(docsRouter)
 meRouter.use(notebookRouter)
 meRouter.use(progressRouter)

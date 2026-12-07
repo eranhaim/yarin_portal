@@ -11,6 +11,7 @@ import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
 import { AlertsBell } from './AlertsBell'
+import { CalendarPage } from './CalendarPage'
 import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
@@ -194,6 +195,9 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <NavLink to="/admin/customers" className="adm-top__link">
               <Icon name="users" size={18} /> לקוחות
             </NavLink>
+            <NavLink to="/admin/calendar" className="adm-top__link">
+              <Icon name="calendar" size={18} /> יומן
+            </NavLink>
             <NavLink to="/admin/adi" className="adm-top__link">
               <Icon name="sparkles" size={18} /> עדי
             </NavLink>
@@ -279,6 +283,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerDetailPage />} />
             <Route path="customers/:id/prep" element={<MeetingPrepPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
             <Route path="plans" element={<PlansPage />} />
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />

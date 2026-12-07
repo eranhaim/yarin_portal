@@ -2,10 +2,11 @@ import { model, Schema, type HydratedDocument, type InferSchemaType, type Types 
 
 // A log of actions that the other records do not keep (PDF task 68): team alerts (sent, or only written here in
 // rehearsal), the "view as the customer" sessions of the admins (task 31), and the automatic messages that Adi held
-// back so that a participant does not get two messages too close or the same message twice (task 55). Adi's
+// back so that a participant does not get two messages too close or the same message twice (task 55), and the
+// calendar links that were made or cancelled (task 49: a link shows meetings without a login). Adi's
 // messages and the WhatsApp queue keep their own records; the automation log reads them too.
 
-export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld'] as const
+export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed'] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 export const ACTION_RESULTS = ['done', 'queued', 'rehearsal', 'skipped', 'failed'] as const
 export type ActionResult = (typeof ACTION_RESULTS)[number]

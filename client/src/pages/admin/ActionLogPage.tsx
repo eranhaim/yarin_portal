@@ -75,6 +75,7 @@ const KIND: Record<string, string> = {
   'log.teamAlert': 'העברה לחבר צוות',
   'log.viewAsCustomer': 'צפייה בפורטל כלקוח',
   'log.adiHeld': 'עדי עיכבה הודעה (מניעת כפילות)',
+  'log.calendarFeed': 'קישור ליומן (נוצר או בוטל)',
 }
 
 const GROUP_ICON: Record<Group, IconName> = { adi: 'sparkles', customers: 'send', team: 'bell', access: 'eye' }

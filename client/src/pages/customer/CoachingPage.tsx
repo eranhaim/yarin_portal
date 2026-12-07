@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
+import { googleEventLink, googleSubscribeLink, webcalOf } from '../../lib/calendar'
 import { formatDate, formatDateTime } from '../../lib/format'
 import type { CoachingMeeting, FollowStatus, NextMeeting } from '../../lib/types'
 
@@ -75,6 +76,21 @@ export function CoachingPage() {
         <Link to="/focus" className="btn btn--sm btn--ghost">
           <Icon name="flag" size={14} /> משימות ההמשך
         </Link>
+        {nextMeeting && (
+          <div className="coaching-next__cal">
+            <a
+              className="btn btn--sm btn--ghost"
+              href={googleEventLink(`פגישת ליווי עם ${nextMeeting.with} (סקיל אורגני)`, nextMeeting.at, `${window.location.origin}/coaching`)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icon name="calendar" size={14} /> הוספה ל-Google Calendar
+            </a>
+            <a className="btn btn--sm btn--ghost" href="/api/me/calendar/next.ics" download="skillogani-meeting.ics">
+              <Icon name="download" size={14} /> קובץ ליומן (אפל או אאוטלוק)
+            </a>
+          </div>
+        )}
       </div>
 
       {meetings.length === 0 ? (
@@ -91,7 +107,121 @@ export function CoachingPage() {
           </ol>
         </>
       )}
+
+      <CalendarSync />
     </div>
+  )
+}
+
+/** A personal calendar link: the meetings and the due dates of the follow-up tasks, updated by the calendar itself. */
+function CalendarSync() {
+  const [feed, setFeed] = useState<{ createdAt: string; lastUsedAt: string | null } | null | undefined>(undefined)
+  const [url, setUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(() => {
+    api<{ feed: { createdAt: string; lastUsedAt: string | null } | null }>('/me/calendar/feed')
+      .then((res) => setFeed(res.feed))
+      .catch(() => setFeed(null))
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const create = async () => {
+    if (feed && !window.confirm('ליצור קישור חדש? הקישור הקודם יפסיק לעבוד, וצריך לחבר את היומן מחדש.')) return
+    setBusy(true)
+    setError(null)
+    setCopied(false)
+    try {
+      const res = await api<{ feed: { createdAt: string; lastUsedAt: string | null }; url: string }>('/me/calendar/feed', { body: {} })
+      setFeed(res.feed)
+      setUrl(res.url)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm('לבטל את החיבור ליומן? היומן יפסיק להתעדכן.')) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/me/calendar/feed', { method: 'DELETE' })
+      setFeed(null)
+      setUrl(null)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const copy = async () => {
+    if (!url) return
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setError('ההעתקה לא הצליחה. סמנו את הקישור והעתיקו אותו.')
+    }
+  }
+
+  if (feed === undefined) return null
+  return (
+    <section className="coaching-sync" aria-labelledby="coaching-sync-title">
+      <h2 className="section-title" id="coaching-sync-title">
+        <Icon name="calendar" size={18} /> חיבור קבוע ליומן
+      </h2>
+      <p>
+        קישור אישי שהיומן שלכם (Google, אייפון או אאוטלוק) קורא לבד: כל פגישה עם ירין ואורן, ותאריך ההגשה של כל משימת המשך. כשהפגישה זזה, היומן מתעדכן.
+      </p>
+      {feed && !url && (
+        <p className="coaching-sync__state">
+          <Icon name="check" size={14} /> היומן מחובר{feed.lastUsedAt ? ` (עודכן לאחרונה ב-${formatDateTime(feed.lastUsedAt)})` : ''}. הקישור מוצג רק פעם אחת. אם הוא אבד, צרו קישור חדש.
+        </p>
+      )}
+      {url && (
+        <div className="coaching-sync__made" role="status">
+          <b>הקישור מוכן. הוא מוצג רק עכשיו, ואל תשתפו אותו.</b>
+          <div className="coaching-sync__url">
+            <input className="input" readOnly value={url} dir="ltr" onFocus={(e) => e.currentTarget.select()} aria-label="הקישור ליומן" />
+            <button type="button" className="btn btn--sm btn--ghost" onClick={() => void copy()}>
+              <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'הועתק' : 'העתקה'}
+            </button>
+          </div>
+          <div className="coaching-sync__apps">
+            <a className="btn btn--sm btn--ghost" href={googleSubscribeLink(url)} target="_blank" rel="noreferrer">
+              <Icon name="external" size={14} /> הוספה ל-Google Calendar
+            </a>
+            <a className="btn btn--sm btn--ghost" href={webcalOf(url)}>
+              <Icon name="calendar" size={14} /> פתיחה באייפון או באאוטלוק
+            </a>
+          </div>
+          <small>ב-Google Calendar במחשב: ״יומנים אחרים״ ← ״+״ ← ״מכתובת URL״, והדביקו את הקישור.</small>
+        </div>
+      )}
+      {error && (
+        <div className="alert alert--error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="coaching-sync__actions">
+        <button type="button" className="btn btn--sm btn--primary" onClick={() => void create()} disabled={busy}>
+          <Icon name={feed ? 'refresh' : 'plus'} size={14} /> {feed ? 'קישור חדש' : 'חיבור היומן שלי'}
+        </button>
+        {feed && (
+          <button type="button" className="btn btn--sm btn--ghost" onClick={() => void remove()} disabled={busy}>
+            <Icon name="x" size={14} /> ביטול החיבור
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 

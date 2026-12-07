@@ -24,6 +24,7 @@ import { adminNotebookRouter } from './notebook.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
+import { calendarRouter } from './calendar.ts'
 import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
 import { meetingDraftRouter } from './meetingDraft.ts'
@@ -103,6 +104,7 @@ adminRouter.use(teamTasksRouter)
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
 adminRouter.use(meetingPrepRouter)
+adminRouter.use(calendarRouter)
 adminRouter.use(controlRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)

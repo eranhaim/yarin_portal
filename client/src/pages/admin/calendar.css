@@ -1,0 +1,410 @@
+/* The team calendar (PDF task 49). Colors: Yarin = gold, Oran = blue, both = green, a team task = gray outline. */
+
+.acal-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.acal-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.acal-stat b {
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+
+.acal-stat--warn {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.acal-stat--warn b {
+  color: var(--warning);
+}
+
+.acal-missing {
+  border-color: var(--warning);
+}
+
+.acal-missing h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acal-missing__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acal-missing__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+}
+
+/* ---------- The month grid ---------- */
+
+.acal-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.acal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: -6px 0 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.acal-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.acal-key::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--acal-c, var(--border-strong));
+}
+
+.acal-key--yarin,
+.acal-ev--yarin,
+.acal-row__time--yarin {
+  --acal-c: var(--gold);
+  --acal-bg: #fdf1d8;
+}
+
+.acal-key--oren,
+.acal-ev--oren,
+.acal-row__time--oren {
+  --acal-c: var(--info);
+  --acal-bg: var(--info-bg);
+}
+
+.acal-key--both,
+.acal-ev--both,
+.acal-row__time--both {
+  --acal-c: var(--success);
+  --acal-bg: var(--success-bg);
+}
+
+.acal-key--task::before {
+  border: 1.5px dashed var(--text-muted);
+  background: #fff;
+}
+
+.acal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.acal-grid__head {
+  padding: 6px 4px;
+  background: var(--paper-2, #f7f8fa);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.acal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 5px;
+  background: #fff;
+}
+
+.acal-day.is-other {
+  background: #fafbfc;
+}
+
+.acal-day.is-past {
+  opacity: 0.62;
+}
+
+.acal-day__num {
+  align-self: flex-start;
+  min-width: 24px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.acal-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.acal-day.is-today .acal-day__num {
+  background: var(--ink);
+  color: #fff;
+}
+
+.acal-ev {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-inline-start: 4px solid var(--acal-c, var(--border-strong));
+  border-radius: 4px;
+  background: var(--acal-bg, #f1f3f6);
+  color: var(--ink);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acal-ev b {
+  font-variant-numeric: tabular-nums;
+}
+
+.acal-ev:hover {
+  filter: brightness(0.96);
+}
+
+.acal-ev--task {
+  border: 1.5px dashed var(--text-muted);
+  background: #fff;
+  color: var(--text);
+}
+
+.acal-ev--task svg {
+  flex: none;
+}
+
+.acal-more {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* ---------- The list ---------- */
+
+.acal-agenda__day + .acal-agenda__day {
+  margin-top: 16px;
+}
+
+.acal-agenda__day h3 {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1rem;
+}
+
+.acal-agenda__day ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.acal-row__time {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  padding: 6px 0;
+  border-inline-start: 4px solid var(--acal-c, var(--border-strong));
+  border-radius: var(--radius-sm);
+  background: var(--acal-bg, #f1f3f6);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.acal-row__time--task {
+  border: 1.5px dashed var(--text-muted);
+  background: #fff;
+  color: var(--text-muted);
+}
+
+.acal-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.acal-row__main a {
+  color: var(--ink);
+}
+
+.acal-row__main small {
+  color: var(--text-muted);
+}
+
+.acal-row .chip {
+  flex: none;
+  text-decoration: none;
+}
+
+/* ---------- The calendar links ---------- */
+
+.acal-sync h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acal-sync__new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.acal-sync__new .field {
+  flex: 0 1 320px;
+}
+
+.acal-sync__made {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--success);
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+}
+
+.acal-sync__url {
+  display: flex;
+  gap: 8px;
+}
+
+.acal-sync__url .input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+
+.acal-sync__apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acal-sync__steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.acal-feeds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acal-feeds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.acal-feeds li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.acal-feeds small {
+  color: var(--text-muted);
+}
+
+.acal-sync > .alert {
+  margin-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .acal-day {
+    min-height: 58px;
+    padding: 3px;
+  }
+
+  /* On a phone the grid shows dots; the list under it has the details. */
+  .acal-ev {
+    height: 8px;
+    padding: 0;
+    border-inline-start-width: 0;
+    background: var(--acal-c, var(--border-strong));
+    font-size: 0;
+  }
+
+  .acal-ev--task {
+    border-width: 1px;
+    background: #fff;
+  }
+
+  .acal-ev svg {
+    display: none;
+  }
+
+  .acal-more {
+    font-size: 0.65rem;
+  }
+
+  .acal-row {
+    flex-wrap: wrap;
+  }
+
+  .acal-row .chip {
+    margin-inline-start: 76px;
+  }
+}

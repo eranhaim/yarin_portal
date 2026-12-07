@@ -75,7 +75,7 @@ function actionRow(a: ActionLogDoc): Row {
   return {
     id: `log:${a.id as string}`,
     at: a.at,
-    group: a.kind === 'viewAsCustomer' ? 'access' : a.kind === 'adiHeld' ? 'adi' : 'team',
+    group: a.kind === 'viewAsCustomer' || a.kind === 'calendarFeed' ? 'access' : a.kind === 'adiHeld' ? 'adi' : 'team',
     kind: `log.${a.kind}`,
     to: a.to,
     customerId: a.customerId?.toString() ?? null,
@@ -109,7 +109,7 @@ function whatsappFilter(group: Group | undefined, result: Result | undefined, cu
 function actionFilter(group: Group | undefined, result: Result | undefined, customer: string | undefined): Filter | null {
   const filter: Filter = {}
   if (group === 'customers') return null
-  if (group === 'access') filter.kind = 'viewAsCustomer'
+  if (group === 'access') filter.kind = { $in: ['viewAsCustomer', 'calendarFeed'] }
   if (group === 'adi') filter.kind = 'adiHeld'
   if (group === 'team') filter.kind = 'teamAlert'
   if (result) filter.result = result

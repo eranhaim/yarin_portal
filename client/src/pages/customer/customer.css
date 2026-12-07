@@ -1998,6 +1998,77 @@
   font-size: 1.1rem;
 }
 
+.coaching-next__cal {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The personal calendar link (PDF task 49). */
+.coaching-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.coaching-sync .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.coaching-sync > p {
+  color: var(--text-muted);
+}
+
+.coaching-sync > .coaching-sync__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-size: 0.9rem;
+}
+
+.coaching-sync__made {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(86, 212, 138, 0.45);
+  border-radius: 12px;
+  background: rgba(86, 212, 138, 0.08);
+}
+
+.coaching-sync__made small {
+  color: var(--text-muted);
+}
+
+.coaching-sync__url {
+  display: flex;
+  gap: 8px;
+}
+
+.coaching-sync__url .input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.82rem;
+}
+
+.coaching-sync__apps,
+.coaching-sync__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .coaching-list {
   display: flex;
   flex-direction: column;
