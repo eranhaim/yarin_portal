@@ -18,6 +18,7 @@ import {
 } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
+import { BusinessToolsPanel } from './BusinessToolsPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
@@ -390,6 +391,8 @@ function CustomerDetail({ id }: { id: string }) {
           </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />
+
+          <BusinessToolsPanel customerId={customer.id} />
 
           <CustomerGamePanel customerId={customer.id} taskTitles={taskTitles} onRouteChange={() => void loadProgress()} />
         </div>
