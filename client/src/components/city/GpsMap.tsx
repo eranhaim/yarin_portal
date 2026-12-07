@@ -10,16 +10,19 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react'
+import type { Zone } from '../../lib/types'
+import { BrandMark } from '../BrandMark'
 import { Icon } from '../Icon'
 import { prefersReducedMotion } from '../mascot/webgl'
 import { planBuildings } from './buildings'
-import { layoutCity, parkingFor, ROAD, seeded, type CityLayout } from './layout'
+import { layoutCity, MISSION_GAP, parkingFor, ROAD, seeded, type CityLayout } from './layout'
 import { placeLabels, samePlaces, type LabelItem, type Place, type Rect } from './mapLabels'
 import type { CityDistrict, CityMission } from './types'
 
 // The navigation map: the same city from above. A small map in the corner shows where the customer is and the way to
-// the current mission; the large one shows the whole route, all districts and every mission with its name. Up is
-// forward.
+// the current mission; the large one shows the whole business route (PDF task 06, mockup V4): the zones of the
+// business as numbered stations beside the road, every mission with its name, and the road on to the growth star.
+// Up is forward.
 // The map stays light: the ground is a few long paths (not an element each) that never render again, the markers
 // and names are a thin layer of HTML above it, and a drag moves both straight on the screen, once per frame,
 // without React. The names choose their places only when the view stops.
@@ -32,8 +35,94 @@ type Size = { w: number; h: number }
 type Props = {
   districts: CityDistrict[]
   missions: CityMission[]
+  /** The zones of the business route. Without them every level is a zone. */
+  zones?: Zone[]
   playerAt: number
 }
+
+/** Where a zone is on the way: all done, the customer's zone now, started, still closed, or with no lessons yet. */
+type ZoneState = 'done' | 'current' | 'open' | 'locked' | 'soon'
+
+/** A zone of the business route: a station beside the road, before its first mission. */
+type ZoneStop = {
+  key: string
+  number: number
+  title: string
+  goal: string
+  outcome: string
+  missions: CityMission[]
+  done: number
+  state: ZoneState
+  /** The distance along the road. */
+  at: number
+  x: number
+  z: number
+}
+
+/** The words of each state, with a color: green good, gold now, amber started, gray later. */
+const ZONE_STATE: Record<ZoneState, string> = {
+  done: 'הושלם',
+  current: 'אתם כאן',
+  open: 'בתהליך',
+  locked: 'נפתח בהמשך',
+  soon: 'בקרוב',
+}
+
+/** The zones with no lessons yet stand on the road after the last mission, at most this far apart (meters)... */
+const AHEAD_GAP = 56
+/** ...in this much road (the street is drawn up to 260 m after its end). */
+const AHEAD_ROOM = 276
+
+/** The zones on the road, and where the road ends at the growth star. */
+function zoneStops(layout: CityLayout, districts: CityDistrict[], missions: CityMission[], zones: Zone[] | undefined) {
+  let groups: Pick<ZoneStop, 'key' | 'title' | 'goal' | 'outcome' | 'missions'>[]
+  if (zones?.length) {
+    // A mission without a known zone stays in the zone of the mission before it.
+    const keys = new Set<string>(zones.map((z) => z.key))
+    const own = new Map<string, CityMission[]>()
+    let last: string = zones[0]!.key
+    for (const m of missions) {
+      if (m.zone && keys.has(m.zone)) last = m.zone
+      own.set(last, [...(own.get(last) ?? []), m])
+    }
+    groups = zones.map((z) => ({ key: z.key, title: z.title, goal: z.goal, outcome: z.outcome, missions: own.get(z.key) ?? [] }))
+  } else {
+    groups = districts
+      .map((d) => ({ key: `d${d.index}`, title: d.title, goal: '', outcome: '', missions: missions.filter((m) => m.chapterIndex === d.index) }))
+      .filter((g) => g.missions.length > 0)
+  }
+  const ahead = groups.filter((g) => g.missions.length === 0).length
+  const gap = Math.min(AHEAD_GAP, AHEAD_ROOM / (ahead + 1))
+  let next = layout.finishAt
+  const stops = groups.map((g, i): ZoneStop => {
+    const done = g.missions.filter((m) => m.state === 'done').length
+    const has = (state: CityMission['state']) => g.missions.some((m) => m.state === state)
+    const state: ZoneState =
+      g.missions.length === 0
+        ? 'soon'
+        : done === g.missions.length
+          ? 'done'
+          : has('current')
+            ? 'current'
+            : done > 0 || has('open')
+              ? 'open'
+              : 'locked'
+    // A zone starts halfway between the mission before it and its first one: where a district starts.
+    const at = g.missions.length ? layout.missionAt[g.missions[0]!.index]! - MISSION_GAP / 2 : (next += gap)
+    const p = layout.point(at, 0)
+    return { ...g, number: i + 1, done, state, at, x: p.x, z: p.z }
+  })
+  return { stops, starAt: layout.finishAt + gap * (ahead + 1) }
+}
+
+/** The zone the customer is in now: the zone of the current mission, else the first one not done. */
+const zoneNow = (stops: readonly ZoneStop[]) => stops.find((s) => s.state === 'current') ?? stops.find((s) => s.state !== 'done' && s.state !== 'soon')
+
+/**
+ * The stations stand beside the road, on the side of the sea: this far from the middle of the road (px), clear of the
+ * road at every zoom. The CSS of .gpsx__zone does the same.
+ */
+const stationOffset = (scale: number) => Math.max(28, 10 / scale + 18)
 
 /** How far the beach is from the avenue, to its left (meters). */
 const SHORE = -236
@@ -117,10 +206,12 @@ function cityBlocks(layout: CityLayout, end: number) {
 }
 
 /** Everything that does not depend on where the customer is. */
-function useBase(districts: CityDistrict[], missions: CityMission[]) {
+function useBase(districts: CityDistrict[], missions: CityMission[], zones: Zone[] | undefined) {
   return useMemo(() => {
     const layout = layoutCity(districts, missions)
-    const end = layout.length + 120
+    const { stops, starAt } = zoneStops(layout, districts, missions, zones)
+    // The road goes on after the missions of today, through the zones still to come, up to the growth star.
+    const end = Math.min(layout.length + 260, Math.max(layout.length + 120, starAt + 40))
     const avenue = path(layout, -70, end)
     // Streets that run along the avenue, and the side streets.
     const along = ALONG.map((o) => path(layout, -70, end, o)).join('')
@@ -148,16 +239,12 @@ function useBase(districts: CityDistrict[], missions: CityMission[]) {
         edge: ends(layout, span.from, SHORE + 16, 320),
       }
     })
-    // The gate of each district: where its part of the avenue starts.
-    const gates = lit.map((d) => {
-      const span = layout.spans[d.index]!
-      const own = missions.filter((m) => m.chapterIndex === d.index)
-      const p = layout.point(span.from, 0)
-      return { key: `g${d.index}`, district: d, x: p.x, z: p.z, done: own.filter((m) => m.state === 'done').length, total: own.length }
-    })
     const finish = layout.point(layout.finishAt, 0)
-    return { layout, avenue, along, shore, sea, shallow, surf, beach, promenade, sides, blocks, ground, pins, tints, gates, finish, end }
-  }, [districts, missions])
+    const star = layout.point(starAt, 0)
+    // The road of the zones still to come.
+    const ahead = path(layout, layout.finishAt, starAt)
+    return { layout, avenue, along, shore, sea, shallow, surf, beach, promenade, sides, blocks, ground, pins, tints, stops, finish, star, ahead, end }
+  }, [districts, missions, zones])
 }
 
 type Base = ReturnType<typeof useBase>
@@ -252,6 +339,7 @@ const Routes = memo(function Routes({ base, missions, playerAt }: { base: Base; 
   }, [layout, missions, playerAt])
   return (
     <g className="gps__routes">
+      <path d={base.ahead} className="gps__future" />
       <path d={ways.rest} className="gps__rest" />
       <path d={ways.past} className="gps__past-case" />
       <path d={ways.past} className="gps__past" />
@@ -275,7 +363,7 @@ const SmallPins = memo(function SmallPins({ base, missions, playerAt }: { base: 
           <circle key={m.id} cx={base.pins[m.index]!.x.toFixed(1)} cy={base.pins[m.index]!.z.toFixed(1)} r={5} className={`gps__pin is-${m.state}`} />
         ),
       )}
-      <g transform={`translate(${base.finish.x.toFixed(1)} ${base.finish.z.toFixed(1)})`} className="gps__finish">
+      <g transform={`translate(${base.star.x.toFixed(1)} ${base.star.z.toFixed(1)})`} className="gps__finish">
         <path d="M0-13 3.6-4.6 12.600-3.800 5.800 2.200 7.800 11 0 6.300-7.800 11-5.800 2.200-12.600-3.800-3.600-4.600z" />
       </g>
       <g transform={`translate(${goal.x.toFixed(1)} ${goal.z.toFixed(1)})`} className="gps__target">
@@ -291,8 +379,8 @@ const SmallPins = memo(function SmallPins({ base, missions, playerAt }: { base: 
 })
 
 /** The small map in the corner. */
-export function MiniMap({ districts, missions, playerAt, onOpen }: Props & { onOpen: () => void }) {
-  const base = useBase(districts, missions)
+export function MiniMap({ districts, missions, zones, playerAt, onOpen }: Props & { onOpen: () => void }) {
+  const base = useBase(districts, missions, zones)
   const { layout } = base
   const here = layout.point(parkingFor(layout, playerAt), 0)
   const size = 240
@@ -357,7 +445,7 @@ const placeOf = (place: Place | undefined) =>
     ? { className: ` is-${place.side}`, style: { '--gap': `${place.gap}px`, '--dy': `${place.dy}px` } as CSSProperties }
     : { className: ' is-hidden', style: undefined }
 
-/** A district name away from its gate (far away): a straight line leads to it. The names keep the order of the route,
+/** A zone name away from its station (far away): a straight line leads to it. The names keep the order of the route,
  * so two lines never cross. */
 function Lead({ place }: { place: Place | undefined }) {
   if (!place?.line) return null
@@ -383,8 +471,10 @@ type LayerProps = {
   player: ReturnType<typeof playerOf>
   nextId: string | undefined
   focus: string | null
+  zoneOpen: string | null
   placement: Map<string, Place>
   onPick: (m: CityMission) => void
+  onZone: (s: ZoneStop) => void
 }
 
 /** After a drag most names keep their places: then the layer with all the markers does not render again. */
@@ -394,35 +484,59 @@ const sameLayer = (a: LayerProps, b: LayerProps) =>
   a.player === b.player &&
   a.nextId === b.nextId &&
   a.focus === b.focus &&
+  a.zoneOpen === b.zoneOpen &&
   a.onPick === b.onPick &&
+  a.onZone === b.onZone &&
   samePlaces(a.placement, b.placement)
 
+/** The end of a zone's name: done, closed, no lessons yet, or how many missions are done. */
+function ZoneMark({ stop }: { stop: ZoneStop }) {
+  if (stop.state === 'done')
+    return (
+      <svg viewBox="0 0 24 24" className="gpsx__icon gpsx__icon--done" aria-hidden="true">
+        {CHECK}
+      </svg>
+    )
+  if (stop.state === 'locked')
+    return (
+      <svg viewBox="0 0 24 24" className="gpsx__icon" aria-hidden="true">
+        {LOCK}
+      </svg>
+    )
+  if (stop.state === 'soon') return <small>{ZONE_STATE.soon}</small>
+  return (
+    <small>
+      {stop.done}/{stop.missions.length}
+    </small>
+  )
+}
+
 /** The markers and the names above the ground. Each one keeps its place in meters; the layer moves them. */
-const Layer = memo(function Layer({ base, missions, player, nextId, focus, placement, onPick }: LayerProps) {
+const Layer = memo(function Layer({ base, missions, player, nextId, focus, zoneOpen, placement, onPick, onZone }: LayerProps) {
+  const star = placeOf(placement.get('star'))
   return (
     <>
-      {base.gates.map(({ key, district, x, z, done, total }) => (
-        <div key={key} className={`gpsx__at gpsx__gate is-${district.state}`} style={at(x, z, { '--c': district.color })}>
-          <Lead place={placement.get(key)} />
-          <span className={`gpsx__label gpsx__label--gate${placeOf(placement.get(key)).className}`} style={placeOf(placement.get(key)).style} data-label={key}>
-            <b>שלב {district.index + 1}</b>
-            <span className="gpsx__text">{district.title}</span>
-            {district.state === 'completed' || (total > 0 && done === total) ? (
-              <svg viewBox="0 0 24 24" className="gpsx__icon gpsx__icon--done" aria-hidden="true">
-                {CHECK}
-              </svg>
-            ) : district.state === 'locked' ? (
-              <svg viewBox="0 0 24 24" className="gpsx__icon" aria-hidden="true">
-                {LOCK}
-              </svg>
-            ) : (
-              <small>
-                {done}/{total}
-              </small>
-            )}
-          </span>
-        </div>
-      ))}
+      {/* The zones: a numbered station beside the road, and its name. One press opens the zone. */}
+      {base.stops.map((s) => {
+        const place = placeOf(placement.get(`z:${s.key}`))
+        return (
+          <div key={s.key} className={`gpsx__at gpsx__zone is-${s.state}${s.key === zoneOpen ? ' is-selected' : ''}`} style={at(s.x, s.z)}>
+            <Lead place={placement.get(`z:${s.key}`)} />
+            <button type="button" tabIndex={-1} className="gpsx__ring" onClick={() => onZone(s)} title={`${s.title} · ${ZONE_STATE[s.state]}`}>
+              {s.number}
+              {s.state === 'done' && (
+                <svg viewBox="0 0 24 24" className="gpsx__tick" aria-hidden="true">
+                  {CHECK}
+                </svg>
+              )}
+            </button>
+            <button type="button" tabIndex={-1} className={`gpsx__label gpsx__label--zone${place.className}`} style={place.style} data-label={`z:${s.key}`} onClick={() => onZone(s)}>
+              <span className="gpsx__text">{s.title}</span>
+              <ZoneMark stop={s} />
+            </button>
+          </div>
+        )
+      })}
       {missions.map((m) => {
         const current = m.state === 'current'
         const next = m.id === nextId
@@ -467,12 +581,13 @@ const Layer = memo(function Layer({ base, missions, player, nextId, focus, place
           </button>
         )
       })}
-      <div className="gpsx__at gpsx__finish" style={at(base.finish.x, base.finish.z)}>
-        <span className="gpsx__flag">
-          <Icon name="flag" size={14} />
+      {/* The end of the road: the growth the whole program leads to. */}
+      <div className="gpsx__at gpsx__star" style={at(base.star.x, base.star.z)}>
+        <span className="gpsx__star-disc">
+          <Icon name="star" size={20} />
         </span>
-        <span className={`gpsx__label gpsx__label--finish${placeOf(placement.get('finish')).className}`} style={placeOf(placement.get('finish')).style} data-label="finish">
-          <span className="gpsx__text">סוף המסלול</span>
+        <span className={`gpsx__label gpsx__label--star${star.className}`} style={star.style} data-label="star">
+          <span className="gpsx__text">צמיחה והתרחבות</span>
         </span>
       </div>
       <div className="gpsx__at gpsx__me" style={at(player.x, player.z, { '--a': `${player.heading.toFixed(1)}deg` })}>
@@ -487,7 +602,7 @@ const Layer = memo(function Layer({ base, missions, player, nextId, focus, place
   )
 }, sameLayer)
 
-/** The moves up and down that a district name may take far away (px): close ones first. */
+/** The moves up and down that a zone name may take far away (px): close ones first. */
 const SHIFTS = Array.from({ length: 8 }, (_, i) => [-(i + 1) * 14, (i + 1) * 14]).flat()
 
 type FullMapProps = {
@@ -499,85 +614,268 @@ type FullMapProps = {
   onClose?: () => void
 }
 
-type RouteListProps = Pick<Props, 'districts' | 'missions'> &
-  Pick<FullMapProps, 'focusTitle' | 'onGo' | 'onSelect' | 'onClose'> & {
-    focus: string | null
-    onChoose: (m: CityMission) => void
-  }
+type RouteListProps = Pick<FullMapProps, 'focusTitle' | 'onGo' | 'onSelect' | 'onClose'> & {
+  missions: CityMission[]
+  stops: ZoneStop[]
+  focus: string | null
+  zoneOpen: string | null
+  onChoose: (m: CityMission) => void
+  onZone: (s: ZoneStop | null) => void
+}
 
-/** The list beside the map: every district and its missions. It renders again only when the route or the focus changes. */
-const RouteList = memo(function RouteList({ districts, missions, focus, focusTitle, onGo, onSelect, onClose, onChoose }: RouteListProps) {
-  const doneCount = missions.filter((m) => m.state === 'done').length
+type RowProps = Pick<RouteListProps, 'focus' | 'onSelect' | 'onChoose'> & { m: CityMission }
+
+/** A mission in a list. One press opens it; a locked one cannot open, so the press shows where it is on the map. */
+function MissionRow({ m, focus, onSelect, onChoose }: RowProps) {
+  const locked = m.state === 'locked'
   return (
-    <aside className="fullmap__list">
-      <header>
-        <div>
-          <h2>המסלול שלי</h2>
-          <p>
-            {doneCount} מתוך {missions.length} משימות
-          </p>
-        </div>
+    <li className={`is-${m.state}${focus === m.id ? ' is-focus' : ''}`}>
+      <button
+        type="button"
+        className="fullmap__row"
+        onClick={() => (locked ? onChoose(m) : onSelect(m))}
+        aria-current={m.state === 'current' ? 'step' : undefined}
+        title={locked ? 'נפתח בהמשך' : undefined}
+      >
+        <span>{m.state === 'done' ? <Icon name="check" size={12} /> : locked ? <Icon name="lock" size={11} /> : m.badge}</span>
+        <b>{m.title}</b>
+        {!locked && <Icon name="chevronRight" size={15} />}
+      </button>
+      <button type="button" className="fullmap__spot" onClick={() => onChoose(m)} aria-label={`הצגה במפה: ${m.title}`} title="הצגה במפה">
+        <Icon name="map" size={15} />
+      </button>
+    </li>
+  )
+}
+
+/** The number of a zone in a ring, as on the map. */
+const ZoneNumber = ({ stop }: { stop: ZoneStop }) => (
+  <i className={`fullmap__num is-${stop.state}`} aria-hidden="true">
+    {stop.state === 'done' ? <Icon name="check" size={14} /> : stop.number}
+  </i>
+)
+
+/** A zone: its goal, what is left, what is done and the business result, with one main action. */
+function ZoneCard({ stop, stops, focus, onSelect, onChoose, onZone, onClose }: Omit<RouteListProps, 'missions' | 'zoneOpen' | 'focusTitle' | 'onGo'> & { stop: ZoneStop }) {
+  const todo = stop.missions.filter((m) => m.state !== 'done')
+  const done = stop.missions.filter((m) => m.state === 'done')
+  const next = todo.find((m) => m.state === 'current') ?? todo.find((m) => m.state === 'open')
+  const now = zoneNow(stops)
+  const i = stops.indexOf(stop)
+  const before = stops[i - 1]
+  const after = stops[i + 1]
+  const total = stop.missions.length
+  const row = (m: CityMission) => <MissionRow key={m.id} m={m} focus={focus} onSelect={onSelect} onChoose={onChoose} />
+  return (
+    <>
+      <header className="fullmap__bar">
+        <button type="button" className="fullmap__back" onClick={() => onZone(null)}>
+          <Icon name="chevronLeft" size={16} /> כל האזורים
+        </button>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="סגירת המפה">
           <Icon name="x" size={20} />
         </button>
       </header>
-      <button type="button" className="fullmap__now" onClick={onGo}>
-        <Icon name="target" size={20} />
-        <span>
-          <small>היעד עכשיו</small>
-          <strong>{focusTitle}</strong>
-        </span>
-        <Icon name="chevronRight" size={17} />
-      </button>
-      <ol>
-        {districts.map((d) => {
-          const own = missions.filter((m) => m.chapterIndex === d.index)
-          if (own.length === 0) return null
-          return (
-            <li key={d.id} style={{ '--c': d.color } as CSSProperties} className={`is-${d.state}`}>
-              <h3>
-                <i /> {d.title}
-                <small>
-                  {own.filter((m) => m.state === 'done').length}/{own.length}
-                </small>
-              </h3>
-              <ul>
-                {own.map((m) => {
-                  const locked = m.state === 'locked'
-                  return (
-                    <li key={m.id} className={`is-${m.state}${focus === m.id ? ' is-focus' : ''}`}>
-                      {/* One press opens the lesson. A locked one cannot open: the press shows where it is. */}
-                      <button
-                        type="button"
-                        className="fullmap__row"
-                        onClick={() => (locked ? onChoose(m) : onSelect(m))}
-                        aria-current={m.state === 'current' ? 'step' : undefined}
-                        title={locked ? 'נפתח בהמשך' : undefined}
-                      >
-                        <span>{m.state === 'done' ? <Icon name="check" size={12} /> : locked ? <Icon name="lock" size={11} /> : m.badge}</span>
-                        <b>{m.title}</b>
-                        {!locked && <Icon name="chevronRight" size={15} />}
-                      </button>
-                      <button type="button" className="fullmap__spot" onClick={() => onChoose(m)} aria-label={`הצגה במפה: ${m.title}`} title="הצגה במפה">
-                        <Icon name="map" size={15} />
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+      <div className="zonecard__title">
+        <ZoneNumber stop={stop} />
+        <div>
+          <small>
+            אזור {stop.number} מתוך {stops.length}
+          </small>
+          <h2>{stop.title}</h2>
+        </div>
+      </div>
+      <div className="zonecard__status">
+        <span className={`fullmap__chip is-${stop.state}`}>{ZONE_STATE[stop.state]}</span>
+        {total > 0 && (
+          <span>
+            {stop.done} מתוך {total} משימות
+          </span>
+        )}
+      </div>
+      {total > 0 && (
+        <div className="fullmap__progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={stop.done} aria-label="ההתקדמות באזור">
+          <i style={{ width: `${Math.round((stop.done / total) * 100)}%` }} />
+        </div>
+      )}
+      {stop.goal && (
+        <section className="zonecard__part">
+          <h3>
+            <Icon name="target" size={15} /> המטרה של האזור
+          </h3>
+          <p>{stop.goal}</p>
+        </section>
+      )}
+      {/* One main action: the next mission of the zone, else the way back to the zone of now. */}
+      {next ? (
+        <button type="button" className="fullmap__now" onClick={() => onSelect(next)}>
+          <Icon name="play" size={18} />
+          <span>
+            <small>{next.state === 'current' ? 'המשימה שלכם עכשיו' : 'להמשיך מכאן'}</small>
+            <strong>{next.title}</strong>
+          </span>
+          <Icon name="chevronRight" size={17} />
+        </button>
+      ) : (
+        <>
+          <p className={`zonecard__note${stop.state === 'done' ? ' is-done' : ''}`}>
+            {stop.state === 'done'
+              ? 'סיימתם את האזור הזה. כל הכבוד!'
+              : stop.state === 'soon'
+                ? 'המשימות של האזור הזה יעלו בהמשך התוכנית.'
+                : 'האזור ייפתח כשתסיימו את האזורים שלפניו.'}
+          </p>
+          {now && now !== stop && (
+            <button type="button" className="fullmap__now" onClick={() => onZone(now)}>
+              <Icon name="target" size={18} />
+              <span>
+                <small>האזור שלכם עכשיו</small>
+                <strong>{now.title}</strong>
+              </span>
+              <Icon name="chevronRight" size={17} />
+            </button>
+          )}
+        </>
+      )}
+      {total > 0 && (
+        <section className="zonecard__part">
+          <h3>מה צריך להשלים</h3>
+          {todo.length ? <ul>{todo.map(row)}</ul> : <p className="zonecard__empty">אין מה להשלים: הכל בוצע.</p>}
+        </section>
+      )}
+      {total > 0 && (
+        <section className="zonecard__part">
+          <h3>מה כבר עשיתם</h3>
+          {done.length ? <ul>{done.map(row)}</ul> : <p className="zonecard__empty">עוד לא סיימתם משימה באזור הזה.</p>}
+        </section>
+      )}
+      {stop.outcome && (
+        <section className="zonecard__outcome">
+          <h3>
+            <Icon name="trophy" size={15} /> התוצאה העסקית
+          </h3>
+          <p>{stop.outcome}</p>
+        </section>
+      )}
+      <nav className="zonecard__nav" aria-label="אזורים">
+        {before ? (
+          <button type="button" onClick={() => onZone(before)}>
+            <Icon name="chevronLeft" size={15} />
+            <span>
+              <small>האזור הקודם</small>
+              {before.title}
+            </span>
+          </button>
+        ) : (
+          <span />
+        )}
+        {after && (
+          <button type="button" onClick={() => onZone(after)}>
+            <span>
+              <small>האזור הבא</small>
+              {after.title}
+            </span>
+            <Icon name="chevronRight" size={15} />
+          </button>
+        )}
+      </nav>
+    </>
+  )
+}
+
+/**
+ * The list beside the map: the zones of the business route in order, and the missions of the zone of now. A press on a
+ * zone opens its card. It renders again only when the route, the focus or the open zone changes.
+ */
+const RouteList = memo(function RouteList({ missions, stops, focus, zoneOpen, focusTitle, onGo, onSelect, onClose, onChoose, onZone }: RouteListProps) {
+  const doneCount = missions.filter((m) => m.state === 'done').length
+  const doneZones = stops.filter((s) => s.state === 'done').length
+  const open = stops.find((s) => s.key === zoneOpen)
+  const aside = useRef<HTMLElement>(null)
+  const last = useRef<string | null>(null)
+  // A card starts at its top; back in the list, the zone that was open is in view.
+  useLayoutEffect(() => {
+    const el = aside.current
+    if (!el) return
+    if (zoneOpen) {
+      el.scrollTop = 0
+      last.current = zoneOpen
+    } else if (last.current) {
+      el.querySelector(`[data-zone="${last.current}"]`)?.scrollIntoView({ block: 'nearest' })
+      last.current = null
+    }
+  }, [zoneOpen])
+  return (
+    <aside ref={aside} className={`fullmap__list${open ? ' is-zone' : ''}`}>
+      {open ? (
+        <ZoneCard stop={open} stops={stops} focus={focus} onSelect={onSelect} onChoose={onChoose} onZone={onZone} onClose={onClose} />
+      ) : (
+        <>
+          <header className="fullmap__bar">
+            <BrandMark className="fullmap__mark" size={36} />
+            <div>
+              <h2>המסלול העסקי שלי</h2>
+              <p>
+                {doneCount} מתוך {missions.length} משימות · {doneZones} מתוך {stops.length} אזורים
+              </p>
+            </div>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="סגירת המפה">
+              <Icon name="x" size={20} />
+            </button>
+          </header>
+          <div className="fullmap__progress" aria-hidden="true">
+            <i style={{ width: `${missions.length ? Math.round((doneCount / missions.length) * 100) : 0}%` }} />
+          </div>
+          <button type="button" className="fullmap__now" onClick={onGo}>
+            <Icon name="target" size={20} />
+            <span>
+              <small>היעד עכשיו</small>
+              <strong>{focusTitle}</strong>
+            </span>
+            <Icon name="chevronRight" size={17} />
+          </button>
+          <ol className="fullmap__zones">
+            {stops.map((s) => (
+              <li key={s.key} className={`fullmap__zone is-${s.state}`} data-zone={s.key}>
+                <button type="button" className="fullmap__zone-head" onClick={() => onZone(s)}>
+                  <ZoneNumber stop={s} />
+                  <span>
+                    <b>{s.title}</b>
+                    <small className={`fullmap__chip is-${s.state}`}>
+                      {ZONE_STATE[s.state]}
+                      {s.missions.length > 0 && s.state !== 'done' && ` · ${s.done}/${s.missions.length}`}
+                    </small>
+                  </span>
+                  <Icon name="chevronRight" size={16} />
+                </button>
+                {/* The missions of the zones in progress, one press each. The others are in the card of their zone. */}
+                {(s.state === 'current' || s.state === 'open') && (
+                  <ul>
+                    {s.missions.map((m) => (
+                      <MissionRow key={m.id} m={m} focus={focus} onSelect={onSelect} onChoose={onChoose} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+            <li className="fullmap__zone fullmap__zone--star" aria-hidden="true">
+              <i className="fullmap__num">
+                <Icon name="star" size={14} />
+              </i>
+              <b>צמיחה והתרחבות</b>
             </li>
-          )
-        })}
-      </ol>
+          </ol>
+        </>
+      )}
     </aside>
   )
 })
 
 type Gesture = { moved: boolean; points: Map<number, { x: number; y: number }> }
 
-/** The full map: the whole route, the districts, and a list that leads to every mission. */
-export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSelect, onClose }: Props & FullMapProps) {
-  const base = useBase(districts, missions)
+/** The full map: the whole business route, its zones, and a list that leads to every zone and mission. */
+export function FullMap({ districts, missions, zones, playerAt, focusTitle, onGo, onSelect, onClose }: Props & FullMapProps) {
+  const base = useBase(districts, missions, zones)
   const { layout } = base
   const frame = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -603,11 +901,15 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
   const gesture = useRef<Gesture>({ moved: false, points: new Map() })
   /** A mission chosen in the list: the map flies to it and shows its name first. */
   const [focus, setFocus] = useState<string | null>(null)
+  /** The zone whose card is open in the list. */
+  const [zoneOpen, setZoneOpen] = useState<string | null>(null)
   const [sizes, setSizes] = useState<Map<string, Size>>(() => new Map())
 
+  // The map reaches up to the growth star.
+  const north = base.star.z - 120
   const limit = useCallback(
-    (v: Camera): Camera => ({ scale: clamp(v.scale, MIN_SCALE, MAX_SCALE), x: clamp(v.x, -260, 300), z: clamp(v.z, -layout.length - 120, 60) }),
-    [layout.length],
+    (v: Camera): Camera => ({ scale: clamp(v.scale, MIN_SCALE, MAX_SCALE), x: clamp(v.x, -260, 300), z: clamp(v.z, north, 60) }),
+    [north],
   )
   /**
    * Put a view on the screen: the ground and the layer together. In a move (not `sharp`) the ground is the picture of
@@ -734,12 +1036,18 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
     }
   }, [draw])
 
-  // The keyboard: Escape closes; + and - zoom; the arrows move the map.
+  const zoneRef = useRef(zoneOpen)
+  useEffect(() => {
+    zoneRef.current = zoneOpen
+  }, [zoneOpen])
+
+  // The keyboard: Escape closes (an open zone first); + and - zoom; the arrows move the map.
   useEffect(() => {
     if (!onClose) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose()
+        if (zoneRef.current) setZoneOpen(null)
+        else onClose()
         return
       }
       const target = e.target as HTMLElement | null
@@ -782,7 +1090,7 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
     return () => {
       alive = false
     }
-  }, [missions, districts, box.w])
+  }, [missions, districts, base.stops, box.w])
 
   const nextId = useMemo(() => missions.find((m) => m.index > playerAt && m.state !== 'done')?.id, [missions, playerAt])
   const compact = box.w < 600
@@ -819,30 +1127,41 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
     }
     const me = screen(player.x, player.z)
     blocked.push({ x0: me.x - 17, y0: me.y - 17, x1: me.x + 17, y1: me.y + 17 })
-    const end = screen(base.finish.x, base.finish.z)
-    blocked.push({ x0: end.x - 15, y0: end.y - 15, x1: end.x + 15, y1: end.y + 15 })
-    const finish = sizes.get('finish')
-    if (finish) items.push({ key: 'finish', x: end.x, y: end.y, ...finish, gap: 21, sides: ['r', 'l'], priority: 40 })
-    // Far away the districts are short: their names stand in a column beside the route, in the order of the route,
-    // and move up or down with a line to their gate. The column is straight, and clear of the route where it bends.
-    const seen = far ? base.pins.map((q) => screen(q.x, q.z)).filter((q) => Math.abs(q.y) < box.h / 2) : []
+    // The growth star at the end of the road.
+    const star = screen(base.star.x, base.star.z)
+    blocked.push({ x0: star.x - 22, y0: star.y - 22, x1: star.x + 22, y1: star.y + 22 })
+    const starSize = sizes.get('star')
+    if (starSize) items.push({ key: 'star', x: star.x, y: star.y, ...starSize, gap: 28, sides: ['r', 'l'], priority: 4 })
+    // The zones are stations beside the road, a set distance to the west on the screen. Far away their names stand
+    // in a column beside the route, in the order of the route, and move up or down with a line to their station.
+    // The column is straight, and clear of the route where it bends.
+    const off = stationOffset(s)
+    const rings = base.stops.map((z) => {
+      const p = screen(z.x, z.z)
+      return { x: p.x - off, y: p.y }
+    })
+    const seen = far
+      ? [...base.pins.map((q) => screen(q.x, q.z)), ...rings]
+          .filter((q) => Math.abs(q.y) < box.h / 2)
+      : []
     const west = Math.min(...seen.map((q) => q.x))
     const east = Math.max(...seen.map((q) => q.x))
-    base.gates.forEach((g, i) => {
-      const p = screen(g.x, g.z)
-      blocked.push({ x0: p.x - 7, y0: p.y - 7, x1: p.x + 7, y1: p.y + 7 })
-      const size = sizes.get(g.key)
+    const ring = far ? 12 : 17
+    base.stops.forEach((z, i) => {
+      const p = rings[i]!
+      blocked.push({ x0: p.x - ring, y0: p.y - ring, x1: p.x + ring, y1: p.y + ring })
+      const size = sizes.get(`z:${z.key}`)
       if (!size) return
       items.push({
-        key: g.key,
+        key: `z:${z.key}`,
         x: p.x,
         y: p.y,
         ...size,
-        gap: seen.length ? { l: 22 + Math.round(Math.max(0, p.x - west)), r: 22 + Math.round(Math.max(0, east - p.x)) } : 22,
+        gap: seen.length ? { l: ring + 10 + Math.round(Math.max(0, p.x - west)), r: ring + 10 + Math.round(Math.max(0, east - p.x)) } : ring + 8,
         sides: ['l', 'r'],
-        priority: 2 + g.district.index * 0.01,
+        priority: 2 + z.number * 0.01,
         shifts: far ? SHIFTS : undefined,
-        after: far ? base.gates.slice(0, i).map((o) => o.key) : undefined,
+        after: far ? base.stops.slice(0, i).map((o) => `z:${o.key}`) : undefined,
         lead: 22,
       })
     })
@@ -917,6 +1236,24 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
     if (g.moved || !flight.current) setView(live.current)
   }
 
+  /** Open the card of a zone (or close it), and show its station on the map. */
+  const openZone = useCallback(
+    (z: ZoneStop | null) => {
+      setZoneOpen(z?.key ?? null)
+      if (!z) return
+      setFocus(null)
+      fly({ x: z.x, z: z.z, scale: Math.min(live.current.scale, 0.62) })
+    },
+    [fly],
+  )
+  /** A station on the map: the same, unless the finger dragged the map. */
+  const pickZone = useCallback(
+    (z: ZoneStop) => {
+      if (!gesture.current.moved) openZone(z)
+    },
+    [openZone],
+  )
+
   /** From the list: show a mission on the map, with its name first. */
   const choose = useCallback(
     (m: CityMission) => {
@@ -936,7 +1273,17 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
           <Routes base={base} missions={missions} playerAt={playerAt} />
         </svg>
         <div ref={layer} className="gpsx" aria-hidden="true">
-          <Layer base={base} missions={missions} player={player} nextId={nextId} focus={focus} placement={placement} onPick={pick} />
+          <Layer
+            base={base}
+            missions={missions}
+            player={player}
+            nextId={nextId}
+            focus={focus}
+            zoneOpen={zoneOpen}
+            placement={placement}
+            onPick={pick}
+            onZone={pickZone}
+          />
         </div>
         <div className="fullmap__tools" onPointerDown={(e) => e.stopPropagation()}>
           <div className="fullmap__zoom">
@@ -959,14 +1306,16 @@ export function FullMap({ districts, missions, playerAt, focusTitle, onGo, onSel
       </div>
 
       <RouteList
-        districts={districts}
         missions={missions}
+        stops={base.stops}
         focus={focus}
+        zoneOpen={zoneOpen}
         focusTitle={focusTitle}
         onGo={onGo}
         onClose={onClose}
         onChoose={choose}
         onSelect={onSelect}
+        onZone={openZone}
       />
     </div>
   )

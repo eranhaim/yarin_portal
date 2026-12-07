@@ -276,6 +276,13 @@
   stroke-width: 3.5;
 }
 
+/* The road on after the last mission: the zones still to come, up to the growth star (PDF task 06). */
+.gps__future {
+  stroke: rgba(240, 184, 74, 0.6);
+  stroke-dasharray: 0.1 10;
+  stroke-width: 4;
+}
+
 .gps__past-case {
   stroke: #07170f;
   stroke-width: 8.5;
@@ -663,25 +670,109 @@
   height: 10px;
 }
 
-/* The gate of a district: a small diamond on the route and the district's name. */
-.gpsx__gate {
-  --gap: 22px;
+/* A zone of the business route (PDF task 06, mockup V4): a numbered station beside the road, a short line to the
+   road, and the zone's name. The station keeps a set distance west of the road on the screen at every zoom (the same
+   sum as stationOffset in GpsMap.tsx), so the car and the mission markers on the road never cover it. */
+.gpsx__zone {
+  --off: max(28px, calc(10px / var(--s) + 18px));
+  --c: var(--gold);
+  --gap: 27px;
+  z-index: 2;
+  margin-left: calc(-1 * var(--off));
 }
 
-.gpsx__gate::before {
+.gpsx__zone.is-done {
+  --c: #3fb67a;
+}
+
+.gpsx__zone.is-locked,
+.gpsx__zone.is-soon {
+  --c: #6b7888;
+}
+
+.gpsx__zone::before {
   content: '';
   position: absolute;
-  top: -5px;
-  left: -5px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #0b0f14;
+  top: -1.5px;
+  left: 0;
+  width: calc(var(--off) - 7.5px / var(--s));
+  height: 3px;
   border-radius: 2px;
   background: var(--c);
-  transform: rotate(45deg);
+  opacity: 0.75;
 }
 
-/* A district name moved up or down from its gate (far away), and the line that leads to it. */
+.gpsx__ring {
+  position: absolute;
+  top: -16px;
+  left: -16px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2.5px solid var(--c);
+  border-radius: 50%;
+  background: #121820;
+  box-shadow:
+    0 0 0 3px rgba(11, 15, 20, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.6);
+  color: var(--c);
+  font: 800 14px/1 var(--font-ui);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.15s ease;
+}
+
+.gpsx__ring:hover {
+  transform: scale(1.1);
+}
+
+.gpsx__zone.is-current .gpsx__ring {
+  background: var(--gold);
+  box-shadow:
+    0 0 0 3px rgba(11, 15, 20, 0.85),
+    0 0 0 9px rgba(240, 184, 74, 0.24),
+    0 4px 14px rgba(0, 0, 0, 0.6);
+  color: #1b1405;
+}
+
+.gpsx__zone.is-locked .gpsx__ring {
+  color: #95a2b2;
+}
+
+.gpsx__zone.is-soon .gpsx__ring {
+  border-style: dashed;
+  border-color: rgba(240, 184, 74, 0.6);
+  color: rgba(240, 184, 74, 0.85);
+}
+
+/* The zone whose card is open. */
+.gpsx__zone.is-selected .gpsx__ring {
+  box-shadow:
+    0 0 0 3px rgba(11, 15, 20, 0.9),
+    0 0 0 5.5px #fff,
+    0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+.gpsx__tick {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  padding: 2.5px;
+  border-radius: 50%;
+  background: #3fb67a;
+  box-shadow: 0 0 0 2px #0b0f14;
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.6;
+}
+
+/* A zone name moved up or down from its station (far away), and the line that leads to it. */
 .gpsx__lead {
   position: absolute;
   top: 0;
@@ -700,33 +791,58 @@
   stroke-linejoin: round;
 }
 
-.gpsx__label--gate {
+.gpsx__label--zone {
   gap: 7px;
-  max-width: min(250px, var(--room, 250px));
-  height: 28px;
-  padding-inline: 8px 10px;
-  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  max-width: min(240px, var(--room, 240px));
+  height: 30px;
+  padding-inline: 10px;
+  border-color: color-mix(in srgb, var(--c) 50%, transparent);
   border-inline-start: 3px solid var(--c);
-  background: rgba(10, 13, 18, 0.94);
+  background: rgba(10, 13, 18, 0.95);
+  font-size: 13px;
   font-weight: 700;
-  cursor: default;
-  pointer-events: none;
 }
 
-.gpsx__label--gate b {
+.gpsx__label--zone small {
+  flex-shrink: 0;
   color: var(--c);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
-.gpsx__label--gate small {
-  color: #93a0b0;
-  font-size: 11px;
+.gpsx__zone.is-locked .gpsx__label--zone,
+.gpsx__zone.is-soon .gpsx__label--zone {
+  border-style: dashed;
+  color: #9aa6b5;
   font-weight: 600;
 }
 
-.gpsx__gate.is-locked .gpsx__label {
-  color: #8a96a6;
+.gpsx__zone.is-selected .gpsx__label--zone {
+  border-color: #fff;
+}
+
+.fullmap__canvas:not(.is-dragging) .gpsx__zone:hover {
+  z-index: 5;
+}
+
+.fullmap__canvas:not(.is-dragging) .gpsx__zone:hover .gpsx__label.is-hidden {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Far away: smaller stations. */
+.gpsx.is-far .gpsx__ring {
+  top: -12px;
+  left: -12px;
+  width: 24px;
+  height: 24px;
+  border-width: 2px;
+  font-size: 11.5px;
+}
+
+.gpsx.is-far .gpsx__label--zone {
+  height: 26px;
+  font-size: 12px;
 }
 
 .gpsx__icon {
@@ -744,31 +860,45 @@
   color: #3fb67a;
 }
 
-/* The finish. */
-.gpsx__finish {
-  --gap: 21px;
+/* The end of the road: the growth star. */
+.gpsx__star {
+  --gap: 28px;
+  z-index: 2;
 }
 
-.gpsx__flag {
+.gpsx__star-disc {
   position: absolute;
-  top: -14px;
-  left: -14px;
+  top: -22px;
+  left: -22px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--gold);
+  width: 44px;
+  height: 44px;
+  border: 3px solid #0b0f14;
   border-radius: 50%;
-  background: #11151b;
-  box-shadow: 0 0 0 4px rgba(240, 184, 74, 0.16);
-  color: var(--gold);
+  background: radial-gradient(circle at 35% 30%, #ffe0a0, var(--gold) 68%);
+  box-shadow:
+    0 0 0 6px rgba(240, 184, 74, 0.22),
+    0 0 28px rgba(240, 184, 74, 0.5);
+  color: #1b1405;
 }
 
-.gpsx__label--finish {
+.gpsx__label--star {
+  height: 30px;
+  border-color: rgba(240, 184, 74, 0.55);
   color: var(--gold);
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   cursor: default;
   pointer-events: none;
+}
+
+.gpsx.is-far .gpsx__star-disc {
+  top: -17px;
+  left: -17px;
+  width: 34px;
+  height: 34px;
+  border-width: 2px;
 }
 
 /* The customer: a heading arrow with a soft pulse. */
@@ -883,18 +1013,67 @@
   background: #12171e;
 }
 
-.fullmap__list header {
+/* The head of the list and of a zone card: the brand or the way back, and the close button. */
+.fullmap__bar {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.fullmap__bar > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.fullmap__bar .icon-btn {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.fullmap__mark {
+  flex-shrink: 0;
 }
 
 .fullmap__list h2 {
   font-size: 1.3rem;
 }
 
-.fullmap__list header p {
+.fullmap__bar p {
   color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.fullmap__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: 600 0.88rem var(--font-ui);
+  cursor: pointer;
+}
+
+.fullmap__back:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.fullmap__progress {
+  flex-shrink: 0;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.fullmap__progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold);
 }
 
 .fullmap__now {
@@ -948,21 +1127,273 @@
   font-size: 0.95rem;
 }
 
-.fullmap__list h3 i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--c);
+.fullmap__list ol > .is-locked {
+  opacity: 0.6;
 }
 
-.fullmap__list h3 small {
-  margin-inline-start: auto;
+.fullmap__list ol > .is-soon {
+  opacity: 0.8;
+}
+
+/* The zones of the route, in order. A press on a zone opens its card. */
+.fullmap__list .fullmap__zones {
+  gap: 8px;
+}
+
+.fullmap__zone {
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.fullmap__zone.is-current {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  background: rgba(240, 184, 74, 0.06);
+}
+
+.fullmap__zone > ul {
+  padding: 0 6px 6px;
+}
+
+.fullmap__zone-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fullmap__zone-head:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.fullmap__zone-head > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fullmap__zone-head b {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.fullmap__zone-head > svg {
+  flex-shrink: 0;
   color: var(--text-muted);
+}
+
+.fullmap__zone--star {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-style: dashed;
+  border-color: rgba(240, 184, 74, 0.45);
+  color: var(--gold);
+}
+
+/* The number of a zone, as on the map. */
+.fullmap__num {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: #121820;
+  color: var(--gold);
+  font: 800 0.9rem/1 var(--font-ui);
+  font-style: normal;
+}
+
+.fullmap__num.is-current,
+.fullmap__zone--star .fullmap__num {
+  background: var(--gold);
+  color: #1b1405;
+}
+
+.fullmap__num.is-done {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.fullmap__num.is-locked {
+  border-color: #5d6a7a;
+  color: #95a2b2;
+}
+
+.fullmap__num.is-soon {
+  border-style: dashed;
+  border-color: rgba(240, 184, 74, 0.55);
+  color: rgba(240, 184, 74, 0.85);
+}
+
+/* The state of a zone: a color and a word. */
+.fullmap__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font: 700 0.72rem/1 var(--font-ui);
+  white-space: nowrap;
+}
+
+.fullmap__chip.is-done {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.fullmap__chip.is-current {
+  background: var(--gold);
+  color: #1b1405;
+}
+
+.fullmap__chip.is-open {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.fullmap__chip.is-locked,
+.fullmap__chip.is-soon {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+/* The card of a zone: its goal, what is left, what is done and the business result. */
+.zonecard__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.zonecard__title .fullmap__num {
+  width: 46px;
+  height: 46px;
+  font-size: 1.15rem;
+}
+
+.zonecard__title small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.zonecard__title h2 {
+  line-height: 1.25;
+}
+
+.zonecard__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.zonecard__part h3 svg {
+  color: var(--gold);
+}
+
+.zonecard__part p,
+.zonecard__outcome p {
+  margin: 0;
+  color: #d5dce5;
+  line-height: 1.55;
+}
+
+.zonecard__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.zonecard__note.is-done {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.fullmap__list .zonecard__empty {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.zonecard__outcome {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  border-radius: 14px;
+  background: rgba(240, 184, 74, 0.08);
+}
+
+.fullmap__list .zonecard__outcome h3 {
+  color: var(--gold);
+}
+
+.zonecard__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.zonecard__nav button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 49%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: 600 0.85rem var(--font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.zonecard__nav button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.zonecard__nav button > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.zonecard__nav button:last-child:not(:first-child) {
+  text-align: end;
+}
+
+.zonecard__nav small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
   font-weight: 500;
 }
 
-.fullmap__list ol > .is-locked {
-  opacity: 0.6;
+.zonecard__nav svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .fullmap__list ul li {
@@ -1218,10 +1649,16 @@
     font-size: 12.5px;
   }
 
-  /* Narrower than --room: far away the district names stand in a column beside the route. */
-  .gpsx__label--gate {
+  /* Narrower than --room: far away the zone names stand in a column beside the route. */
+  .gpsx__label--zone {
     max-width: min(190px, calc(var(--room, 214px) - 24px));
+    height: 28px;
+    font-size: 12.5px;
+  }
+
+  .gpsx.is-far .gpsx__label--zone {
     height: 26px;
+    font-size: 12px;
   }
 
   .fullmap.fullmap--base {
@@ -1247,6 +1684,11 @@
   .fullmap__list {
     grid-row: 2;
     border-top: 1px solid var(--line-c);
+  }
+
+  /* A zone card takes more of the screen; its station stays in view above it. */
+  .fullmap:has(.fullmap__list.is-zone) {
+    grid-template-rows: minmax(0, 1fr) 62%;
   }
 
   .fullmap__tools {
