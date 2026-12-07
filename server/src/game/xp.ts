@@ -5,12 +5,10 @@ import { levelState, progressSummary, type PlanDoc } from '../models/Plan.ts'
 import { businessSummary } from './business.ts'
 import { crmMonths } from './crm.ts'
 import { finalScoreOf } from './flow.ts'
+import { prizeFactsOf, prizeStatuses, prizeView, rewardCatalog } from './rewards.ts'
 import {
-  conditionLabel,
-  conditionProgress,
   dayKey,
   playerLevel,
-  REWARDS,
   SKILLS,
   skillLevel,
   type SkillKey,
@@ -73,7 +71,7 @@ function streakFrom(days: string[]): number {
  * learning (points, skills, tasks, quality of the work) and business (leads, calls, income, profit).
  */
 export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
-  const [events, recent, reports, joined, totalLeads, deliveries, responses] = await Promise.all([
+  const [events, recent, reports, joined, totalLeads, deliveries, responses, catalog] = await Promise.all([
     XpEvent.aggregate<{ _id: string; points: number }>([
       { $match: { customerId: customer._id } },
       { $group: { _id: '$skill', points: { $sum: '$points' } } },
@@ -84,6 +82,7 @@ export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
     Lead.countDocuments({ referrerId: customer._id }),
     RewardDelivery.find({ customerId: customer._id }),
     WorksheetResponse.find({ customerId: customer._id, ...(plan ? { planId: plan._id } : {}) }, { answers: 0, 'attempts.answers': 0 }),
+    rewardCatalog(),
   ])
   const [activeDays, crm] = await Promise.all([XpEvent.distinct('day', { customerId: customer._id }), crmMonths(customer._id)])
 
@@ -109,8 +108,8 @@ export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
 
   const levels = plan ? levelState(plan, customer) : null
   const levelsDone = levels ? levels.chapters.filter((c) => c.state === 'completed').length : 0
-  const facts = { referrals: joined, bestRevenue: business.best, levelsDone, allTasksDone: Boolean(levels?.finished) }
-  const delivered = new Set(deliveries.map((d) => d.rewardKey))
+  // Prizes count only checked facts: friends the team marked as joined, and verified revenue (PDF task 65).
+  const facts = prizeFactsOf(customer, plan, joined, reports)
 
   return {
     xp,
@@ -127,18 +126,10 @@ export async function gameSummary(customer: CustomerDoc, plan: PlanDoc | null) {
     },
     business,
     referrals: { joined, total: totalLeads, code: customer.referralCode },
-    rewards: REWARDS.map((reward) => {
-      const progress = Math.max(...reward.conditions.map((c) => conditionProgress(c, facts)))
-      return {
-        key: reward.key,
-        title: reward.title,
-        tier: reward.tier,
-        conditions: reward.conditions.map(conditionLabel),
-        progress,
-        unlocked: progress >= 1,
-        delivered: delivered.has(reward.key),
-      }
-    }),
+    rewards: prizeStatuses(catalog, facts, deliveries).map(prizeView),
+    prizeRevenue: { verified: facts.bestRevenue, reported: facts.reportedRevenue },
+    // Decisions of the team that the customer did not see yet. Records from before the decisions have no decider.
+    prizeNews: deliveries.filter((d) => !d.customerSeenAt && (d.approvedBy || d.rejectedBy || d.deliveredBy)).length,
     recent: recent.map((e) => ({
       id: e.id as string,
       skill: e.skill,

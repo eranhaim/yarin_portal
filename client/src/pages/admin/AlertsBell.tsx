@@ -16,7 +16,7 @@ type Bell = { unread: number; total: number; items: BellItem[] }
 const POLL_MS = 120_000
 const OWNER_HE: Record<string, string> = { yarin: 'ירין', oren: 'אורן', adi: 'עדי' }
 
-export function AlertsBell({ chat, leads }: { chat: number; leads: number }) {
+export function AlertsBell({ chat, leads, prizes }: { chat: number; leads: number; prizes: number }) {
   const [bell, setBell] = useState<Bell | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -132,7 +132,7 @@ export function AlertsBell({ chat, leads }: { chat: number; leads: number }) {
             </ul>
           )}
 
-          {(chat > 0 || leads > 0) && (
+          {(chat > 0 || leads > 0 || prizes > 0) && (
             <div className="adm-bell__news">
               <small>עוד חדש</small>
               {chat > 0 && (
@@ -143,6 +143,11 @@ export function AlertsBell({ chat, leads }: { chat: number; leads: number }) {
               {leads > 0 && (
                 <Link to="/admin/leads" onClick={() => setOpen(false)}>
                   <Icon name="star" size={16} /> {leads === 1 ? 'חבר חדש מחכה לשיחה' : `${leads} חברים חדשים מחכים לשיחה`}
+                </Link>
+              )}
+              {prizes > 0 && (
+                <Link to="/admin/rewards" onClick={() => setOpen(false)}>
+                  <Icon name="trophy" size={16} /> {prizes === 1 ? 'פרס אחד מחכה לאישור' : `${prizes} פרסים מחכים לאישור`}
                 </Link>
               )}
             </div>

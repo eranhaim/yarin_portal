@@ -1,6 +1,7 @@
 import express, { Router } from 'express'
 import { isValidObjectId, Types } from 'mongoose'
 import { z } from 'zod'
+import { adminOf } from '../../auth/admin.ts'
 import { aiJson, sendAiError } from '../../ai/claude.ts'
 import { forgetKnowledge } from '../../ai/knowledge.ts'
 import { CONTENT_SYSTEM } from '../../ai/prompts.ts'
@@ -15,7 +16,7 @@ import {
   type Worksheet,
   type WorksheetAnswers,
 } from '../../game/content.ts'
-import { REWARDS, SKILL_KEYS } from '../../game/rules.ts'
+import { SKILL_KEYS } from '../../game/rules.ts'
 import { STAGE_KEYS, STAGES, TRACK_KEYS, TRACKS, BOTTLENECKS, bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../../game/tracks.ts'
 import { gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
@@ -25,15 +26,19 @@ import {
   CoachSession,
   Diagnosis,
   Lead,
+  LEAD_OWNERS,
   LEAD_STATUSES,
   putSetting,
   QuizAttempt,
-  RewardDelivery,
   WorksheetResponse,
+  type LeadDoc,
+  type LeadStatus,
 } from '../../models/Game.ts'
+import { Admin } from '../../models/Admin.ts'
 import { DOC_SLOT_KEYS } from '../../models/BusinessDoc.ts'
 import { FILE_RULES, HAND_INS, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } from '../../models/Plan.ts'
 import { hostLooks } from '../public.ts'
+import { pendingPrizes } from './rewards.ts'
 import { lookFromPhoto } from '../me/profile.ts'
 
 // The admin's view of the game: a customer's game data, referrals, prizes, settings, and AI task content.
@@ -116,57 +121,124 @@ adminGameRouter.get('/coach/:id', async (req, res) => {
   })
 })
 
-// ---------- Prizes ----------
-
-adminGameRouter.put('/customers/:id/rewards/:key', async (req, res) => {
-  const body = parseBody(z.object({ delivered: z.boolean() }), req, res)
-  if (!body) return
-  if (!isValidObjectId(req.params.id) || !REWARDS.some((r) => r.key === req.params.key)) {
-    res.status(404).json({ error: 'הפרס לא נמצא' })
-    return
-  }
-  const filter = { customerId: new Types.ObjectId(req.params.id), rewardKey: req.params.key }
-  if (body.delivered) await RewardDelivery.updateOne(filter, { $setOnInsert: { deliveredAt: new Date() } }, { upsert: true })
-  else await RewardDelivery.deleteOne(filter)
-  res.json({ ok: true })
-})
-
 // ---------- Referral leads ----------
+// The funnel (PDF task 65): new → contacted → meeting → joined and paid. The team marks each step; a friend counts for
+// the referrer's prizes only when the team marks them as joined.
+
+const STEP_FIELDS = { contacted: 'contactedAt', meeting: 'meetingAt', joined: 'joinedAt' } as const
+type Step = keyof typeof STEP_FIELDS
+const STEPS = Object.keys(STEP_FIELDS) as Step[]
+const RANK: Record<LeadStatus, number> = { new: 0, contacted: 1, meeting: 2, joined: 3, lost: -1 }
+
+/** Sets the status and the step dates: a later step fills the earlier ones, a step back clears the later ones. "lost" keeps the steps reached. */
+function applyLeadStatus(lead: LeadDoc, status: LeadStatus, now = new Date()): void {
+  if (status === 'lost') lead.lostAt ??= now
+  else {
+    lead.lostAt = null
+    STEPS.forEach((step, i) => {
+      const field = STEP_FIELDS[step]
+      if (i + 1 <= RANK[status]) lead[field] ??= now
+      else lead[field] = null
+    })
+  }
+  lead.status = status
+}
+
+/** Did the friend reach this step? Older leads have no dates, so their status counts too. */
+const reached = (lead: LeadDoc, step: Step) => RANK[lead.status] >= RANK[step] || Boolean(lead[STEP_FIELDS[step]])
+
+function leadView(l: LeadDoc, names: Map<string, string>) {
+  return {
+    id: l.id as string,
+    name: l.name,
+    phone: l.phone,
+    email: l.email,
+    note: l.note,
+    status: l.status,
+    owner: l.owner ?? '',
+    adminNote: l.adminNote ?? '',
+    steps: { contacted: l.contactedAt ?? null, meeting: l.meetingAt ?? null, joined: l.joinedAt ?? null, lost: l.lostAt ?? null },
+    createdAt: l.createdAt,
+    referrer: { id: l.referrerId.toString(), name: names.get(l.referrerId.toString()) ?? 'לקוח שנמחק' },
+  }
+}
+
+function funnelOf(leads: LeadDoc[]) {
+  return {
+    total: leads.length,
+    contacted: leads.filter((l) => reached(l, 'contacted')).length,
+    meeting: leads.filter((l) => reached(l, 'meeting')).length,
+    joined: leads.filter((l) => reached(l, 'joined')).length,
+    lost: leads.filter((l) => l.status === 'lost').length,
+  }
+}
 
 adminGameRouter.get('/leads/summary', async (_req, res) => {
-  res.json({ new: await Lead.countDocuments({ status: 'new' }) })
+  const [fresh, prizes] = await Promise.all([Lead.countDocuments({ status: 'new' }), pendingPrizes()])
+  res.json({ new: fresh, prizes })
 })
 
-adminGameRouter.get('/leads', async (_req, res) => {
-  const leads = await Lead.find().sort({ createdAt: -1 }).limit(500)
-  const referrers = await Customer.find({ _id: { $in: [...new Set(leads.map((l) => l.referrerId.toString()))] } })
+adminGameRouter.get('/leads', async (req, res) => {
+  const days = [30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 0
+  const since = days ? new Date(Date.now() - days * 86_400_000) : null
+  const [leads, inPeriod] = await Promise.all([
+    Lead.find().sort({ createdAt: -1 }).limit(500),
+    Lead.find(since ? { createdAt: { $gte: since } } : {}),
+  ])
+  const ids = [...new Set([...leads, ...inPeriod].map((l) => l.referrerId.toString()))]
+  const referrers = await Customer.find({ _id: { $in: ids } }, { name: 1 })
   const names = new Map(referrers.map((c) => [c.id as string, c.name]))
+
+  // The referrers who brought the most friends in the period.
+  const byReferrer = new Map<string, LeadDoc[]>()
+  for (const l of inPeriod) byReferrer.set(l.referrerId.toString(), [...(byReferrer.get(l.referrerId.toString()) ?? []), l])
+  const top = [...byReferrer.entries()]
+    .map(([id, list]) => ({ id, name: names.get(id) ?? 'לקוח שנמחק', total: list.length, joined: list.filter((l) => reached(l, 'joined')).length }))
+    .sort((a, b) => b.joined - a.joined || b.total - a.total)
+    .slice(0, 8)
+
   res.json({
-    leads: leads.map((l) => ({
-      id: l.id as string,
-      name: l.name,
-      phone: l.phone,
-      email: l.email,
-      note: l.note,
-      status: l.status,
-      createdAt: l.createdAt,
-      referrer: { id: l.referrerId.toString(), name: names.get(l.referrerId.toString()) ?? 'לקוח שנמחק' },
-    })),
+    leads: leads.map((l) => leadView(l, names)),
+    funnel: {
+      days,
+      ...funnelOf(inPeriod),
+      owners: LEAD_OWNERS.map((owner) => ({ owner, ...funnelOf(inPeriod.filter((l) => (l.owner ?? '') === owner)) })),
+      referrers: top,
+    },
   })
 })
 
+const leadPatchSchema = z
+  .object({
+    status: z.enum(LEAD_STATUSES).optional(),
+    owner: z.enum(LEAD_OWNERS).optional(),
+    adminNote: z.string().trim().max(2000).optional(),
+  })
+  .refine((b) => b.status !== undefined || b.owner !== undefined || b.adminNote !== undefined, 'אין מה לשמור')
+
 adminGameRouter.patch('/leads/:id', async (req, res) => {
-  const body = parseBody(z.object({ status: z.enum(LEAD_STATUSES) }), req, res)
+  const body = parseBody(leadPatchSchema, req, res)
   if (!body) return
   const lead = isValidObjectId(req.params.id) ? await Lead.findById(req.params.id) : null
   if (!lead) {
     res.status(404).json({ error: 'הליד לא נמצא' })
     return
   }
-  lead.status = body.status
+  if (body.owner !== undefined) lead.owner = body.owner
+  if (body.adminNote !== undefined) lead.adminNote = body.adminNote
+  if (body.status && body.status !== lead.status) {
+    // The first team member who moves a new friend forward handles them, unless an owner is already set.
+    if (lead.status === 'new' && !lead.owner && body.owner === undefined) {
+      const admin = adminOf(res)
+      const account = isValidObjectId(admin.id) ? await Admin.findById(admin.id, { team: 1 }) : null
+      if (account?.team) lead.owner = account.team
+    }
+    applyLeadStatus(lead, body.status)
+  }
   await lead.save()
-  // Friends who joined count for the referrer's prizes (see gameSummary). They pay no learning points.
-  res.json({ ok: true })
+  const referrer = await Customer.findById(lead.referrerId, { name: 1 })
+  // Friends who joined count for the referrer's prizes (see the prize catalog). They pay no learning points.
+  res.json({ lead: leadView(lead, new Map(referrer ? [[referrer.id as string, referrer.name]] : [])) })
 })
 
 /** The labels of the personal routes, for the editors. */

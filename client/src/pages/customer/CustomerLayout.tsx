@@ -174,6 +174,11 @@ export function CustomerLayout() {
                     {communityBadge > 99 ? '99+' : communityBadge}
                   </b>
                 )}
+                {item.to === '/rewards' && (game?.prizeNews ?? 0) > 0 && (
+                  <b className="cx-top__badge" aria-label="עדכון חדש על הפרסים">
+                    {game!.prizeNews}
+                  </b>
+                )}
               </NavLink>
             ))}
           </nav>

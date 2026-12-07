@@ -1,15 +1,17 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Icon } from '../../components/Icon'
 import { api } from '../../lib/api'
-import { LEAD_STATUS_LABEL } from '../../lib/game'
+import { formatShekels, LEAD_STATUS_LABEL, PRIZE_CATEGORY_LABEL } from '../../lib/game'
 import type { MyLead, RewardState } from '../../lib/types'
 import { useCustomer } from './customerContext'
 import './rewards.css'
 
 // Prizes: "bring a friend" (a personal link and the friends' status) and the prize pyramid.
+// A prize opens from checked facts: friends that joined and paid, and revenue that the team verified (PDF task 65).
+// The team approves a prize before it is given; the customer sees each decision here.
 
 export function RewardsPage() {
-  const { game } = useCustomer()
+  const { game, refreshGame } = useCustomer()
   const [leads, setLeads] = useState<MyLead[] | null>(null)
   const [code, setCode] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -22,6 +24,15 @@ export function RewardsPage() {
       })
       .catch(() => setLeads([]))
   }, [])
+
+  // The customer opened the page: the team's new decisions are seen now, and the badge in the menu goes away.
+  const news = game?.prizeNews ?? 0
+  useEffect(() => {
+    if (news === 0) return
+    api('/me/rewards/seen', { method: 'POST' })
+      .then(() => refreshGame())
+      .catch(() => undefined)
+  }, [news, refreshGame])
 
   if (!game) {
     return (
@@ -57,7 +68,7 @@ export function RewardsPage() {
           <h2 className="panel__title">
             <Icon name="users" size={20} /> הקישור האישי שלכם
           </h2>
-          <p>כל חבר שמצטרף לליווי דרך הקישור מקדם אתכם בפירמידת הפרסים.</p>
+          <p>כל חבר שמצטרף לליווי ומשלם דרך הקישור מקדם אתכם בפירמידת הפרסים.</p>
           <div className="invite__link">
             <code className="ltr">{link || '…'}</code>
             <button type="button" className="btn btn--sm" onClick={() => void copy()} disabled={!link}>
@@ -90,6 +101,12 @@ export function RewardsPage() {
 
       <section>
         <h2 className="section-title">פירמידת הפרסים</h2>
+        {game.prizeRevenue.reported > game.prizeRevenue.verified && game.rewards.some((r) => r.usesRevenue && r.state === 'locked') && (
+          <p className="rewards-note" role="note">
+            <Icon name="clock" size={16} /> דיווחתם על חודש של {formatShekels(game.prizeRevenue.reported)}. פרסי הכנסה נפתחים אחרי שהצוות מאמת את הדוח
+            {game.prizeRevenue.verified > 0 ? ` (מאומת עד עכשיו: ${formatShekels(game.prizeRevenue.verified)})` : ''}.
+          </p>
+        )}
         <Pyramid rewards={game.rewards} />
       </section>
     </div>
@@ -107,22 +124,55 @@ function Pyramid({ rewards }: { rewards: RewardState[] }) {
             .map((r, i) => (
               <article
                 key={r.key}
-                className={`prize${r.unlocked ? ' is-unlocked' : ''}${r.delivered ? ' is-delivered' : ''}`}
+                className={`prize is-${r.state}${r.state === 'locked' || r.state === 'rejected' ? '' : ' is-unlocked'}`}
                 style={{ '--p': `${Math.round(r.progress * 100)}%`, animationDelay: `${(4 - tier) * 90 + i * 60}ms` } as CSSProperties}
               >
                 <span className="prize__icon">
-                  <Icon name={r.unlocked ? 'trophy' : 'lock'} size={21} />
+                  <Icon name={r.state === 'locked' ? 'lock' : r.state === 'pending' ? 'clock' : r.state === 'rejected' ? 'x' : 'trophy'} size={21} />
                 </span>
+                <span className="prize__cat">{PRIZE_CATEGORY_LABEL[r.category]}</span>
                 <h3>{r.title}</h3>
-                <p>{r.conditions.join(' או ')}</p>
+                {r.description && <p className="prize__desc">{r.description}</p>}
+                <p>{r.conditions.join(r.match === 'all' ? ' וגם ' : ' או ')}</p>
                 <span className="prize__bar">
                   <i />
                 </span>
-                <small>{r.delivered ? 'נמסר לכם' : r.unlocked ? 'נפתח! ירין ייצור קשר' : `${Math.round(r.progress * 100)}%`}</small>
+                <PrizeState prize={r} />
               </article>
             ))}
         </div>
       ))}
     </div>
   )
+}
+
+/** Where the prize is, in the customer's words. A rejected prize shows the team's reason. */
+function PrizeState({ prize }: { prize: RewardState }) {
+  switch (prize.state) {
+    case 'locked':
+      return <small>{Math.round(prize.progress * 100)}%</small>
+    case 'pending':
+      return <small className="prize__state prize__state--wait">הגעתם! ממתין לאישור הצוות</small>
+    case 'approved':
+      return prize.link ? (
+        <a className="btn btn--sm prize__link" href={prize.link} target="_blank" rel="noreferrer">
+          <Icon name="external" size={15} /> לפרס שלכם
+        </a>
+      ) : (
+        <small className="prize__state prize__state--ok">אושר! נתאם איתכם את המסירה</small>
+      )
+    case 'delivered':
+      return (
+        <>
+          <small className="prize__state prize__state--ok">נמסר לכם</small>
+          {prize.link && (
+            <a className="prize__again" href={prize.link} target="_blank" rel="noreferrer">
+              לפתוח שוב
+            </a>
+          )}
+        </>
+      )
+    case 'rejected':
+      return <small className="prize__state prize__state--no">לא אושר{prize.reason ? `: ${prize.reason}` : ''}</small>
+  }
 }

@@ -175,6 +175,72 @@
   background: var(--success);
 }
 
+.prize__cat {
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.prize p.prize__desc {
+  min-height: 0;
+  color: var(--text);
+}
+
+.prize__state {
+  line-height: 1.45;
+}
+
+.prize small.prize__state--wait {
+  color: var(--warning);
+}
+
+.prize small.prize__state--ok {
+  color: var(--success);
+}
+
+.prize small.prize__state--no {
+  color: var(--danger);
+}
+
+.prize.is-pending .prize__icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.prize.is-rejected {
+  opacity: 0.8;
+}
+
+.prize__link {
+  margin-top: 2px;
+}
+
+.prize__again {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.rewards-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.rewards-note svg {
+  flex: none;
+  margin-top: 3px;
+}
+
 @media (max-width: 720px) {
   .invite {
     grid-template-columns: 1fr;

@@ -14,7 +14,7 @@ import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
-import { Lead, QuizAttempt, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
+import { Lead, QuizAttempt, RewardDelivery, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
 import type { TaskView } from '../../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
@@ -487,4 +487,11 @@ gameRouter.get('/referrals', async (_req, res) => {
     code,
     leads: leads.map((l) => ({ id: l.id as string, name: l.name, status: l.status, createdAt: l.createdAt })),
   })
+})
+
+/** The customer opened the prizes page: the team's new decisions are no longer news. */
+gameRouter.post('/rewards/seen', async (_req, res) => {
+  const customer = customerOf(res)
+  if (!isViewOnly()) await RewardDelivery.updateMany({ customerId: customer._id, customerSeenAt: null }, { $set: { customerSeenAt: new Date() } })
+  res.json({ ok: true })
 })

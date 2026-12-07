@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Logo } from '../../components/Logo'
 import { ADMIN_UNAUTHORIZED, api, errorMessage } from '../../lib/api'
@@ -25,6 +25,7 @@ import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
 import { QualityPage } from './QualityPage'
+import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
 import { WorksPage } from './WorksPage'
 import './admin.css'
@@ -138,7 +139,9 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const [status, setStatus] = useState<AdminStatus | null>(null)
   const inbox = useInboxPolling()
   const unread = inbox.summary.unread + inbox.works.open + inbox.works.follow
-  const [newLeads, setNewLeads] = useState(0)
+  const location = useLocation()
+  const [refs, setRefs] = useState({ leads: 0, prizes: 0 })
+  const refTotal = refs.leads + refs.prizes
   const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
   const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
 
@@ -161,8 +164,8 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   }, [loadChat])
 
   const loadLeads = useCallback(() => {
-    api<{ new: number }>('/admin/leads/summary')
-      .then((res) => setNewLeads(res.new))
+    api<{ new: number; prizes: number }>('/admin/leads/summary')
+      .then((res) => setRefs({ leads: res.new, prizes: res.prizes }))
       .catch(() => undefined)
   }, [])
 
@@ -221,9 +224,13 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="chat" size={18} /> קהילה
               {chatTotal > 0 && <span className="adm-top__badge">{chatTotal > 99 ? '99+' : chatTotal}</span>}
             </NavLink>
-            <NavLink to="/admin/leads" className="adm-top__link adm-top__inbox" aria-label={newLeads > 0 ? `חבר מביא חבר, ${newLeads} חדשים` : 'חבר מביא חבר'}>
+            <NavLink
+              to={refs.leads === 0 && refs.prizes > 0 ? '/admin/rewards' : '/admin/leads'}
+              className={({ isActive }) => `adm-top__link adm-top__inbox${isActive || location.pathname.startsWith('/admin/rewards') ? ' active' : ''}`}
+              aria-label={refTotal > 0 ? `חבר מביא חבר ופרסים, ${refTotal} מחכים` : 'חבר מביא חבר ופרסים'}
+            >
               <Icon name="star" size={18} /> חבר מביא חבר
-              {newLeads > 0 && <span className="adm-top__badge">{newLeads > 99 ? '99+' : newLeads}</span>}
+              {refTotal > 0 && <span className="adm-top__badge">{refTotal > 99 ? '99+' : refTotal}</span>}
             </NavLink>
             <NavLink to="/admin/brain" className="adm-top__link">
               <Icon name="brain" size={18} /> המוח
@@ -247,7 +254,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="briefcase" size={18} /> מנהלים
             </NavLink>
           </nav>
-          <AlertsBell chat={chatTotal} leads={newLeads} />
+          <AlertsBell chat={chatTotal} leads={refs.leads} prizes={refs.prizes} />
           <span className="adm-top__me" title={me.email ?? undefined}>
             {me.name}
           </span>
@@ -296,7 +303,8 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="inbox" element={<InboxPage />} />
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />
-            <Route path="leads" element={<LeadsPage onChange={loadLeads} />} />
+            <Route path="leads" element={<LeadsPage onChange={loadLeads} prizes={refs.prizes} />} />
+            <Route path="rewards" element={<RewardsAdminPage onChange={loadLeads} prizes={refs.prizes} />} />
             <Route path="community" element={<AdminCommunityPage me={me} unreadByPlan={chatUnread} onRead={loadChat} />} />
             <Route path="hosts" element={<HostsPage />} />
             <Route path="admins" element={<AdminsPage me={me} />} />

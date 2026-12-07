@@ -32,6 +32,7 @@ import { meetingDraftRouter } from './meetingDraft.ts'
 import { meetingPrepRouter } from './meetingPrep.ts'
 import { plansRouter } from './plans.ts'
 import { qualityRouter } from './quality.ts'
+import { adminRewardsRouter } from './rewards.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
 import { teamTasksRouter } from './teamTasks.ts'
@@ -129,3 +130,4 @@ adminRouter.use(adiRouter)
 adminRouter.use(adminChatRouter)
 adminRouter.use(adminBusinessRouter)
 adminRouter.use(qualityRouter)
+adminRouter.use(adminRewardsRouter)

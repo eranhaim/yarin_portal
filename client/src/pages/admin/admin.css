@@ -1922,6 +1922,14 @@
   font-weight: 800;
 }
 
+.adm-rewards__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
 .adm-worksheets {
   display: flex;
   flex-direction: column;

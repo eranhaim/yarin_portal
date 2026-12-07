@@ -6,7 +6,7 @@ import { model, Schema, type HydratedDocument, type InferSchemaType, type Types 
 // calendar links that were made or cancelled (task 49: a link shows meetings without a login). Adi's
 // messages and the WhatsApp queue keep their own records; the automation log reads them too.
 
-export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed'] as const
+export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed', 'rewardDecision'] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 export const ACTION_RESULTS = ['done', 'queued', 'rehearsal', 'skipped', 'failed'] as const
 export type ActionResult = (typeof ACTION_RESULTS)[number]

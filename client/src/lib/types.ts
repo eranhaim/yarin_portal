@@ -397,7 +397,72 @@ export type TaskBrief = { why: string; focus: string[]; example: string }
 
 export type SkillState = { key: SkillKey; label: string; points: number; level: number; floor: number; nextAt: number | null; max: number }
 export type Rank = { key: string; label: string; min: number }
-export type RewardState = { key: string; title: string; tier: 1 | 2 | 3 | 4; conditions: string[]; progress: number; unlocked: boolean; delivered: boolean }
+export type PrizeCategory = 'program' | 'business' | 'digital' | 'referral'
+/** "pending": open, waiting for the team's approval. "approved": ready to give (or a digital prize with its link). */
+export type PrizeState = 'locked' | 'pending' | 'approved' | 'rejected' | 'delivered'
+export type RewardState = {
+  key: string
+  title: string
+  description: string
+  category: PrizeCategory
+  tier: 1 | 2 | 3 | 4
+  conditions: string[]
+  match: 'any' | 'all'
+  progress: number
+  unlocked: boolean
+  state: PrizeState
+  delivered: boolean
+  link: string
+  reason: string
+  usesRevenue: boolean
+}
+export type PrizeCondition = { type: 'referrals' | 'revenue' | 'levels'; value: number } | { type: 'allTasks' }
+/** One prize in the catalog that Yarin edits (PDF task 65). */
+export type PrizeItem = {
+  key: string
+  title: string
+  description: string
+  category: PrizeCategory
+  tier: 1 | 2 | 3 | 4
+  conditions: PrizeCondition[]
+  match: 'any' | 'all'
+  approval: boolean
+  link: string
+  active: boolean
+}
+export type PrizeRecord = {
+  status: 'approved' | 'rejected' | 'delivered'
+  approvedAt: string | null
+  approvedBy: string
+  deliveredAt: string | null
+  deliveredBy: string
+  rejectedAt: string | null
+  rejectedBy: string
+  reason: string
+  at: string
+}
+export type PrizeClaim = {
+  customer: { id: string; name: string }
+  key: string
+  title: string
+  category: PrizeCategory
+  tier: 1 | 2 | 3 | 4
+  conditions: string[]
+  match: 'any' | 'all'
+  state: PrizeState
+  progress: number
+  unlocked: boolean
+  needsDelivery: boolean
+  facts: { referrals: number; verifiedRevenue: number; reportedRevenue: number; levelsDone: number }
+  record: PrizeRecord | null
+}
+export type PrizeBoard = {
+  pending: PrizeClaim[]
+  approved: PrizeClaim[]
+  done: PrizeClaim[]
+  orphans: { customer: { id: string; name: string }; key: string; title: string; record: PrizeRecord | null }[]
+  toVerify: { customer: { id: string; name: string }; key: string; title: string; reported: number; verified: number }[]
+}
 export type XpItem = { id: string; skill: SkillKey; points: number; label: string; at: string }
 
 /** One month of the business metric. Derived numbers are null when there is not enough data. */
@@ -459,6 +524,10 @@ export type GameSummary = {
   business: BusinessSummary
   referrals: { joined: number; total: number; code: string | null }
   rewards: RewardState[]
+  /** Prizes count only verified revenue. "reported" is the best month as the customer typed it. */
+  prizeRevenue: { verified: number; reported: number }
+  /** The team's decisions on prizes that the customer did not see yet. */
+  prizeNews: number
   recent: XpItem[]
 }
 
@@ -531,9 +600,25 @@ export type Look = {
 }
 export type Host = { key: 'yarin' | 'oren'; name: string; look: Look }
 
-export type LeadStatus = 'new' | 'contacted' | 'joined' | 'lost'
+export type LeadStatus = 'new' | 'contacted' | 'meeting' | 'joined' | 'lost'
+export type LeadOwner = '' | 'yarin' | 'oren'
 export type MyLead = { id: string; name: string; status: LeadStatus; createdAt: string }
-export type AdminLead = MyLead & { phone: string; email: string; note: string; referrer: { id: string; name: string } }
+export type AdminLead = MyLead & {
+  phone: string
+  email: string
+  note: string
+  owner: LeadOwner
+  adminNote: string
+  /** When the friend reached each step (null: not reached, or an older lead without dates). */
+  steps: { contacted: string | null; meeting: string | null; joined: string | null; lost: string | null }
+  referrer: { id: string; name: string }
+}
+export type FunnelCounts = { total: number; contacted: number; meeting: number; joined: number; lost: number }
+export type LeadFunnel = FunnelCounts & {
+  days: 0 | 30 | 90
+  owners: (FunnelCounts & { owner: LeadOwner })[]
+  referrers: { id: string; name: string; total: number; joined: number }[]
+}
 
 /** A task's game content and rules, as the admin edits them. */
 export type TaskContent = {

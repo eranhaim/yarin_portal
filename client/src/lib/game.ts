@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { CoachPersona, LeadStatus, Look, SkillKey, StepKey } from './types'
+import type { CoachPersona, LeadStatus, Look, PrizeCategory, SkillKey, StepKey } from './types'
 
 export const COACH_TITLES: Record<CoachPersona, string> = {
   sales: 'סימולטור מכירות',
@@ -31,7 +31,15 @@ export const RANKS = [
 ]
 
 /** How a referred friend's status reads, to the customer who referred them. */
-export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = { new: 'נרשם/ה', contacted: 'בשיחה', joined: 'הצטרף/ה!', lost: 'לא הפעם' }
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = { new: 'נרשם/ה', contacted: 'בשיחה', meeting: 'נקבעה פגישה', joined: 'הצטרף/ה!', lost: 'לא הפעם' }
+
+/** The four kinds of prizes (PDF section 21). */
+export const PRIZE_CATEGORY_LABEL: Record<PrizeCategory, string> = {
+  program: 'ביצועים בתוכנית',
+  business: 'הישגים עסקיים',
+  digital: 'פרסים דיגיטליים',
+  referral: 'חבר מביא חבר',
+}
 
 // Client-side game metadata: how skills and character options look. Names and rules come from the server.
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { COACH_TITLES, formatShekels, LEAD_STATUS_LABEL, monthLabel, percent, SKILL_META } from '../../lib/game'
-import type { AdminCustomerGame, BottleneckKey, CoachPersona, CoachSession, GameSummary, RouteOptions, StageKey, TrackKey } from '../../lib/types'
+import type { AdminCustomerGame, BottleneckKey, CoachPersona, CoachSession, GameSummary, PrizeState, RouteOptions, StageKey, TrackKey } from '../../lib/types'
 import { ReviewView } from './ReviewView'
 
 // One customer, for Yarin and Oren: the personal route, the two metrics side by side (learning and business),
@@ -15,6 +16,26 @@ const sessionName = (persona: CoachPersona, title: string) =>
   title && title !== COACH_TITLES[persona] ? `${COACH_TITLES[persona]} · ${title}` : COACH_TITLES[persona]
 
 type Props = { customerId: string; taskTitles: Map<string, string>; onRouteChange: () => void }
+
+type Decision = 'approve' | 'reject' | 'deliver' | 'reset'
+const REWARD_CHIP: Record<Exclude<PrizeState, 'locked'>, { label: string; tone: string }> = {
+  pending: { label: 'מחכה לאישור', tone: 'warn' },
+  approved: { label: 'אושר', tone: 'brand' },
+  delivered: { label: 'נמסר', tone: 'success' },
+  rejected: { label: 'נדחה', tone: 'danger' },
+}
+const REWARD_ACTIONS: Record<Exclude<PrizeState, 'locked'>, { action: Decision; label: string; primary?: boolean }[]> = {
+  pending: [
+    { action: 'approve', label: 'אישור', primary: true },
+    { action: 'reject', label: 'דחייה' },
+  ],
+  approved: [
+    { action: 'deliver', label: 'סימון כנמסר', primary: true },
+    { action: 'reset', label: 'ביטול' },
+  ],
+  delivered: [{ action: 'reset', label: 'ביטול המסירה' }],
+  rejected: [{ action: 'reset', label: 'ביטול הדחייה' }],
+}
 
 export function CustomerGamePanel({ customerId, taskTitles, onRouteChange }: Props) {
   const [data, setData] = useState<AdminCustomerGame | null>(null)
@@ -35,10 +56,16 @@ export function CustomerGamePanel({ customerId, taskTitles, onRouteChange }: Pro
     void load()
   }, [load])
 
-  const setDelivered = async (key: string, delivered: boolean) => {
+  const decide = async (key: string, action: 'approve' | 'reject' | 'deliver' | 'reset') => {
+    let reason: string | undefined
+    if (action === 'reject') {
+      reason = window.prompt('הסיבה לדחייה (הלקוח יראה אותה):')?.trim()
+      if (!reason) return
+    }
+    if (action === 'reset' && !window.confirm('לבטל את ההחלטה? הפרס יחזור למצב לפי הנתונים.')) return
     setBusyReward(key)
     try {
-      await api(`/admin/customers/${customerId}/rewards/${key}`, { method: 'PUT', body: { delivered } })
+      await api(`/admin/rewards/claims/${customerId}/${key}`, { method: 'POST', body: { action, ...(reason ? { reason } : {}) } })
       await load()
     } catch (err) {
       setError(errorMessage(err))
@@ -65,7 +92,8 @@ export function CustomerGamePanel({ customerId, taskTitles, onRouteChange }: Pro
   }
 
   const { game, worksheets, quizzes, coach, leads } = data
-  const waiting = game.rewards.filter((r) => r.unlocked && !r.delivered).length
+  // Waiting for the team: an approval, or a delivery of a prize that is not given by a link.
+  const waiting = game.rewards.filter((r) => r.state === 'pending' || (r.state === 'approved' && !r.link)).length
 
   return (
     <>
@@ -91,7 +119,7 @@ export function CustomerGamePanel({ customerId, taskTitles, onRouteChange }: Pro
           </div>
           {waiting > 0 && (
             <span className="chip chip--warn">
-              <Icon name="trophy" size={14} /> {waiting === 1 ? 'פרס אחד מחכה למסירה' : `${waiting} פרסים מחכים למסירה`}
+              <Icon name="trophy" size={14} /> {waiting === 1 ? 'פרס אחד מחכה לצוות' : `${waiting} פרסים מחכים לצוות`}
             </span>
           )}
         </div>
@@ -143,32 +171,41 @@ export function CustomerGamePanel({ customerId, taskTitles, onRouteChange }: Pro
         <h3 className="adm-game__title">
           <Icon name="trophy" size={18} /> פרסים
         </h3>
+        <p className="adm-muted">
+          פרס נפתח מחברים שסומנו „הצטרף ושילם” ומהכנסה מאומתת. <Link to="/admin/rewards">לכל הפרסים והקטלוג</Link>
+        </p>
         <ul className="adm-rewards">
           {game.rewards.map((r) => (
-            <li key={r.key} className={r.delivered ? 'is-delivered' : r.unlocked ? 'is-unlocked' : ''}>
+            <li key={r.key} className={r.state === 'delivered' ? 'is-delivered' : r.state === 'locked' || r.state === 'rejected' ? '' : 'is-unlocked'}>
               <div>
                 <strong>{r.title}</strong>
-                <small>{r.conditions.join(' או ')}</small>
+                <small>
+                  {r.conditions.join(r.match === 'all' ? ' וגם ' : ' או ')}
+                  {r.state === 'rejected' && r.reason ? ` · נדחה: ${r.reason}` : ''}
+                </small>
               </div>
-              {r.delivered ? (
-                <span className="chip chip--success">
-                  <Icon name="check" size={13} /> נמסר
-                </span>
-              ) : r.unlocked ? (
-                <span className="chip chip--warn">נפתח!</span>
-              ) : (
+              {r.state === 'locked' ? (
                 <span className="adm-rewards__progress">{Math.round(r.progress * 100)}%</span>
+              ) : (
+                <span className={`chip chip--${REWARD_CHIP[r.state].tone}`}>{REWARD_CHIP[r.state].label}</span>
               )}
-              {(r.unlocked || r.delivered) && (
-                <button
-                  type="button"
-                  className={`btn btn--sm ${r.delivered ? 'btn--ghost' : 'btn--primary'}`}
-                  disabled={busyReward === r.key}
-                  onClick={() => void setDelivered(r.key, !r.delivered)}
-                >
+              {r.state !== 'locked' && (
+                <span className="adm-rewards__actions">
                   {busyReward === r.key && <span className="spinner" />}
-                  {r.delivered ? 'ביטול המסירה' : 'סימון כנמסר'}
-                </button>
+                  {REWARD_ACTIONS[r.state]
+                    .filter((a) => !(a.action === 'deliver' && r.state === 'approved' && r.link))
+                    .map((a) => (
+                      <button
+                        key={a.action}
+                        type="button"
+                        className={`btn btn--sm ${a.primary ? 'btn--primary' : 'btn--ghost'}`}
+                        disabled={busyReward === r.key}
+                        onClick={() => void decide(r.key, a.action)}
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                </span>
               )}
             </li>
           ))}

@@ -447,8 +447,12 @@ export const BotTestRun = model('BotTestRun', botTestRunSchema)
 
 // ---------- Referrals ("חבר מביא חבר") ----------
 
-export const LEAD_STATUSES = ['new', 'contacted', 'joined', 'lost'] as const
+// The funnel (PDF task 65): new → contacted → meeting → joined (and paid). "lost" ends it at any step.
+export const LEAD_STATUSES = ['new', 'contacted', 'meeting', 'joined', 'lost'] as const
 export type LeadStatus = (typeof LEAD_STATUSES)[number]
+/** Who in the team handles the friend. "" is not assigned yet. */
+export const LEAD_OWNERS = ['', 'yarin', 'oren'] as const
+export type LeadOwner = (typeof LEAD_OWNERS)[number]
 
 const leadSchema = new Schema(
   {
@@ -459,6 +463,14 @@ const leadSchema = new Schema(
     note: { type: String, trim: true, maxlength: 1000, default: '' },
     status: { type: String, enum: LEAD_STATUSES, default: 'new' },
     seenAt: { type: Date, default: null },
+    owner: { type: String, enum: LEAD_OWNERS, default: '' },
+    /** The team's own note (the friend's note stays in "note"). */
+    adminNote: { type: String, trim: true, maxlength: 2000, default: '' },
+    // When the friend reached each step. Older leads have no dates: their status tells the step.
+    contactedAt: { type: Date, default: null },
+    meetingAt: { type: Date, default: null },
+    joinedAt: { type: Date, default: null },
+    lostAt: { type: Date, default: null },
   },
   { timestamps: true },
 )
@@ -504,16 +516,34 @@ export const BusinessReport = model('BusinessReport', businessReportSchema)
 
 // ---------- Prizes the admin handed over ----------
 
+// The team's decision on one customer's prize (PDF task 65). No record: the prize is locked, or it waits for approval.
+// Records from before the decisions have no status: they were deliveries.
+export const CLAIM_STATUSES = ['approved', 'rejected', 'delivered'] as const
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number]
+
 const rewardDeliverySchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
     rewardKey: { type: String, required: true },
-    deliveredAt: { type: Date, default: () => new Date() },
+    status: { type: String, enum: CLAIM_STATUSES, default: 'delivered' },
+    /** The prize's name when the decision was made, in case the catalog changes later. */
+    title: { type: String, trim: true, maxlength: 120, default: '' },
+    approvedAt: { type: Date, default: null },
+    approvedBy: { type: String, default: '' },
+    deliveredAt: { type: Date, default: null },
+    deliveredBy: { type: String, default: '' },
+    rejectedAt: { type: Date, default: null },
+    rejectedBy: { type: String, default: '' },
+    /** Why the prize was refused. The customer sees it. */
+    reason: { type: String, trim: true, maxlength: 400, default: '' },
+    /** When the customer saw the last decision (null: a new decision to show them in the app). */
+    customerSeenAt: { type: Date, default: null },
   },
   { timestamps: true },
 )
 rewardDeliverySchema.index({ customerId: 1, rewardKey: 1 }, { unique: true })
 
+export type RewardDeliveryDoc = HydratedDocument<InferSchemaType<typeof rewardDeliverySchema>>
 export const RewardDelivery = model('RewardDelivery', rewardDeliverySchema)
 
 // ---------- AI usage per customer per day (cost cap) ----------
