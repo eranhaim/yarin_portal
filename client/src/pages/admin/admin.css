@@ -3995,6 +3995,201 @@
   gap: 8px;
 }
 
+/* The AI draft of a meeting summary (PDF task 48). */
+.mdr-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--accent, #f0b84a);
+  border-radius: var(--radius-md, 10px);
+  background: color-mix(in srgb, var(--accent, #f0b84a) 8%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mdr-open span {
+  display: grid;
+  gap: 2px;
+}
+
+.mdr-open small {
+  color: var(--text-muted);
+}
+
+.mdr-open:hover {
+  background: color-mix(in srgb, var(--accent, #f0b84a) 14%, transparent);
+}
+
+.mdr {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #f0b84a) 45%, var(--border-strong));
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+}
+
+.mdr__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mdr__head .icon-btn {
+  margin-inline-start: auto;
+}
+
+.mdr__tabs {
+  display: inline-flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.mdr__tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.mdr__tabs button.is-on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+
+.mdr__tabs button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mdr__file {
+  margin-top: 6px;
+  font-size: 0.82rem;
+}
+
+.mdr__consent {
+  font-weight: 600;
+}
+
+.mdr__recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.mdr__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.mdr__bar {
+  position: relative;
+  height: 8px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.mdr__bar i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 999px;
+  background: var(--accent, #f0b84a);
+  transition: width 0.4s ease;
+}
+
+.mdr__bar span {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 10px;
+  font-size: 0.8rem;
+}
+
+.mdr__bar:has(span) {
+  height: 8px;
+  margin-bottom: 18px;
+}
+
+.mdr__work {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.mdr__work > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.mdr__work small {
+  color: var(--text-muted);
+}
+
+.mdr__ready {
+  display: grid;
+  gap: 8px;
+}
+
+.mdr__done {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--success, #56d48a);
+}
+
+.mdr__check {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--warning, #f0b84a);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warning, #f0b84a) 10%, transparent);
+}
+
+.mdr__check ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.mdr__transcript pre {
+  max-height: 260px;
+  margin: 6px 0 0;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.mdr__transcript summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
 .adi-modes {
   display: grid;
   gap: 8px;

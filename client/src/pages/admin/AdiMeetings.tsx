@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime, israelDay, israelInput } from '../../lib/format'
 import type { AdiCustomerView, AdiMeeting, AdiOwner } from '../../lib/types'
 import { BLOCK_REASON, WITH } from './adiParts'
+import { MeetingDraftBox, type DraftFields } from './MeetingDraftBox'
 
 // The meetings with Yarin and Oren in the customer's card: the next meeting, and a summary after each meeting
 // (Yarin's six fields). Adi works from them: she follows the tasks, does not ask what a summary already answers,
@@ -212,6 +213,19 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // The AI draft (PDF task 48) fills the fields; the mentor reads, corrects and saves.
+  const applyDraft = (d: DraftFields) => {
+    const typed = [workedOn, problem, goal, personal, decisions, ...tasks.map((t) => t.text)].some((v) => v.trim())
+    if (typed && !window.confirm('הטיוטה מוכנה. להחליף בה את מה שכבר כתוב בטופס?')) return
+    setWorkedOn(d.workedOn)
+    setDecisions(d.decisions)
+    setProblem(d.problem)
+    setTasks(d.tasks.length ? d.tasks.map((text) => ({ text })) : [{ text: '' }])
+    if (d.due) setDue(d.due)
+    setGoal(d.goal)
+    setPersonal(d.personal)
+  }
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
@@ -259,6 +273,7 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
           </select>
         </label>
       </div>
+      {!meeting && <MeetingDraftBox customerId={customerId} day={at} person={person} onDraft={applyDraft} />}
       <Text label="על מה עבדנו" value={workedOn} onChange={setWorkedOn} max={3000} />
       <Text label="מה החלטנו" value={decisions} onChange={setDecisions} max={2000} />
       <Text label="הבעיה המרכזית" hint="רק לכם ולעדי." value={problem} onChange={setProblem} max={2000} />
@@ -334,7 +349,7 @@ function Text({ label, hint, value, onChange, max }: { label: string; hint?: str
       <span className="field__label">
         {label} {hint && <small>{hint}</small>}
       </span>
-      <textarea className="textarea" rows={2} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+      <textarea className="textarea" rows={Math.min(8, Math.max(2, value.split(String.fromCharCode(10)).length))} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }
