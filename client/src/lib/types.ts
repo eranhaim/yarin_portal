@@ -1061,3 +1061,19 @@ export type AdminBusinessTools = {
     lastActivityAt: string | null
   }
 }
+
+// ---------- "ההתקדמות שלי" (PDF task 10) ----------
+
+/** What the progress page needs beyond the plan and the game: personal follow-up tasks and this week's sales practice. */
+export type ProgressExtras = {
+  follow: {
+    total: number
+    done: number
+    submitted: number
+    returned: number
+    open: number
+    next: { id: string; title: string; status: 'open' | 'returned' } | null
+  }
+  practice: { week: number; lastScore: number | null; lastAt: string | null }
+  notes: number
+}
