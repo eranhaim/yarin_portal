@@ -1,6 +1,7 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROAD, type CityLayout } from './layout'
 import { cityMaterials } from './materials'
 import type { CityDistrict, CityMission } from './types'
@@ -9,6 +10,18 @@ import type { CityDistrict, CityMission } from './types'
 // that leads to it, and a gate at the first district that is still closed.
 
 const FONT = '"Rubik Variable", Rubik, Arial'
+
+/** A box moved to its place, to be merged with other parts of the same material. */
+function box(w: number, h: number, d: number, x: number, y: number, z: number) {
+  return new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+}
+
+/** One geometry from many parts of the same material: one draw (and one shadow draw) instead of one for each part. */
+function merge(parts: THREE.BufferGeometry[]) {
+  const merged = mergeGeometries(parts)!
+  for (const part of parts) part.dispose()
+  return merged
+}
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
@@ -69,14 +82,48 @@ const BACK = new THREE.BoxGeometry(3.76, 1.66, 0.12)
 /** The edge around the sign of the current mission: gold that glows. */
 const FRAME = new THREE.MeshStandardMaterial({ color: '#f0b84a', emissive: '#f0a83a', emissiveIntensity: 2.2, roughness: 0.4, metalness: 0.3 })
 const POLE = new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8)
+const POLE_AT = [new THREE.Vector3(1.4, 2.1, -0.22), new THREE.Vector3(-1.4, 2.1, -0.22)]
+
+/** Where a mission's sign stands, how it is turned and how big it is (the current one is bigger). */
+function signPlace(mission: CityMission, layout: CityLayout) {
+  const at = layout.missionAt[mission.index]!
+  return {
+    position: layout.point(at, ROAD.half + 1.5, 0.16),
+    angle: layout.frame(at).angle - 0.28,
+    scale: mission.state === 'current' ? 1.2 : 1,
+  }
+}
+
+/** The two poles of every sign, drawn all together. */
+function SignPoles({ missions, layout }: { missions: CityMission[]; layout: CityLayout }) {
+  const m = cityMaterials()
+  const ref = useRef<THREE.InstancedMesh>(null)
+  const count = missions.length * 2
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    const sign = new THREE.Matrix4()
+    const pole = new THREE.Matrix4()
+    const turn = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    missions.forEach((mission, i) => {
+      const { position, angle, scale } = signPlace(mission, layout)
+      sign.compose(position, turn.setFromAxisAngle(up, angle), new THREE.Vector3(scale, scale, scale))
+      POLE_AT.forEach((at, k) => mesh.setMatrixAt(i * 2 + k, pole.copy(sign).multiply(new THREE.Matrix4().makeTranslation(at))))
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    // The default bounds are those of one pole at the origin: the street would hide them all.
+    mesh.computeBoundingSphere()
+  }, [missions, layout])
+  if (!count) return null
+  return <instancedMesh key={count} ref={ref} args={[POLE, m.metal, count]} castShadow />
+}
 
 function MissionSign({ mission, color, layout, onSelect }: { mission: CityMission; color: string; layout: CityLayout; onSelect: () => void }) {
   const m = cityMaterials()
   const map = useMemo(() => signTexture(mission, color), [mission, color])
   useEffect(() => () => map.dispose(), [map])
-  const at = layout.missionAt[mission.index]!
-  const f = layout.frame(at)
-  const position = layout.point(at, ROAD.half + 1.5, 0.16)
+  const { position, angle, scale } = signPlace(mission, layout)
   const [over, setOver] = useState(false)
   const open = mission.state !== 'locked'
   const enter = (e: ThreeEvent<PointerEvent>) => {
@@ -90,9 +137,8 @@ function MissionSign({ mission, color, layout, onSelect }: { mission: CityMissio
   }
   useEffect(() => () => void (document.body.style.cursor = ''), [])
   return (
-    <group position={position} rotation={[0, f.angle - 0.28, 0]} scale={mission.state === 'current' ? 1.2 : 1}>
-      <mesh geometry={POLE} material={m.metal} position={[1.4, 2.1, -0.22]} castShadow />
-      <mesh geometry={POLE} material={m.metal} position={[-1.4, 2.1, -0.22]} castShadow />
+    <group position={position} rotation={[0, angle, 0]} scale={scale}>
+      {/* The poles are drawn for all the signs together (SignPoles). */}
       <group
         position={[0, 4.2, 0]}
         scale={over ? 1.05 : 1}
@@ -264,52 +310,48 @@ function gateTexture(district: CityDistrict, previous: string) {
   return t
 }
 
+const GATE_WIDE = ROAD.half * 2 + 4
+const BARRIERS = [-6.4, -2.9, 2.9, 6.4]
+
+/** The parts of the gate, merged by material: 32 draws became 4. */
+const GATE = (() => {
+  const metal = [box(0.5, 7.6, 0.5, -GATE_WIDE / 2, 3.8, 0), box(0.5, 7.6, 0.5, GATE_WIDE / 2, 3.8, 0), box(GATE_WIDE, 0.5, 0.6, 0, 7.4, 0)]
+  const bars: THREE.BufferGeometry[] = []
+  const stripes: THREE.BufferGeometry[] = []
+  for (const x of BARRIERS) {
+    // Barriers across the lanes: a white bar with red stripes on two legs.
+    bars.push(box(2.6, 0.28, 0.1, x, 0.85, 0))
+    for (const k of [-0.9, -0.3, 0.3, 0.9]) stripes.push(new THREE.PlaneGeometry(0.2, 0.34).rotateZ(0.5).translate(x + k, 0.85, 0.056))
+    for (const k of [-1.1, 1.1]) metal.push(box(0.09, 0.84, 0.4, x + k, 0.42, 0))
+  }
+  return { metal: merge(metal), bars: merge(bars), stripes: merge(stripes) }
+})()
+const BAR = new THREE.MeshStandardMaterial({ color: '#e8e4da', roughness: 0.6 })
+const STRIPE = new THREE.MeshStandardMaterial({ color: '#d2492f', roughness: 0.6 })
+
 function Gate({ layout, at, district }: { layout: CityLayout; at: number; district: CityDistrict }) {
   const m = cityMaterials()
   const map = useMemo(() => gateTexture(district, `שלב ${district.index}`), [district])
   useEffect(() => () => map.dispose(), [map])
   const f = layout.frame(at)
   const position = layout.point(at, 0)
-  const wide = ROAD.half * 2 + 4
   return (
     <group position={position} rotation={[0, f.angle, 0]}>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[(s * wide) / 2, 3.8, 0]} castShadow material={m.metal}>
-          <boxGeometry args={[0.5, 7.6, 0.5]} />
-        </mesh>
-      ))}
-      <mesh position={[0, 7.4, 0]} castShadow material={m.metal}>
-        <boxGeometry args={[wide, 0.5, 0.6]} />
-      </mesh>
+      <mesh geometry={GATE.metal} material={m.metal} castShadow />
+      <mesh geometry={GATE.bars} material={BAR} castShadow />
+      <mesh geometry={GATE.stripes} material={STRIPE} />
       <mesh position={[0, 5.9, 0.32]}>
         <planeGeometry args={[11, 2.75]} />
         <meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={0.4} />
       </mesh>
-      {/* Barriers across the lanes. */}
-      {[-6.4, -2.9, 2.9, 6.4].map((x) => (
-        <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, 0.85, 0]} castShadow>
-            <boxGeometry args={[2.6, 0.28, 0.1]} />
-            <meshStandardMaterial color="#e8e4da" roughness={0.6} />
-          </mesh>
-          {[-0.9, -0.3, 0.3, 0.9].map((k) => (
-            <mesh key={k} position={[k, 0.85, 0.056]} rotation={[0, 0, 0.5]}>
-              <planeGeometry args={[0.2, 0.34]} />
-              <meshStandardMaterial color="#d2492f" roughness={0.6} />
-            </mesh>
-          ))}
-          {[-1.1, 1.1].map((k) => (
-            <mesh key={k} position={[k, 0.42, 0]} castShadow material={m.metal}>
-              <boxGeometry args={[0.09, 0.84, 0.4]} />
-            </mesh>
-          ))}
-        </group>
-      ))}
     </group>
   )
 }
 
 // ---------- Big signs ----------
+
+/** The back of a big sign and its two posts, in one piece. */
+const LANDMARK_FRAME = merge([box(7.2, 1.8, 0.2, 0, 3.1, -0.12), box(0.25, 2.4, 0.25, -2.8, 1.2, -0.1), box(0.25, 2.4, 0.25, 2.8, 1.2, -0.1)])
 
 function Landmark({ layout, at, text, gold }: { layout: CityLayout; at: number; text: string; gold?: boolean }) {
   const m = cityMaterials()
@@ -335,18 +377,11 @@ function Landmark({ layout, at, text, gold }: { layout: CityLayout; at: number; 
   const f = layout.frame(at)
   return (
     <group position={layout.point(at, ROAD.half + 3.6, 0.16)} rotation={[0, f.angle - 0.35, 0]}>
-      <mesh position={[0, 3.1, -0.12]} castShadow material={m.metal}>
-        <boxGeometry args={[7.2, 1.8, 0.2]} />
-      </mesh>
+      <mesh geometry={LANDMARK_FRAME} castShadow material={m.metal} />
       <mesh position={[0, 3.1, 0]}>
         <planeGeometry args={[7, 1.5]} />
         <meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={0.35} />
       </mesh>
-      {[-2.8, 2.8].map((x) => (
-        <mesh key={x} position={[x, 1.2, -0.1]} castShadow material={m.metal}>
-          <boxGeometry args={[0.25, 2.4, 0.25]} />
-        </mesh>
-      ))}
     </group>
   )
 }
@@ -367,16 +402,21 @@ type Props = {
 export function Missions({ layout, districts, missions, playerAt, parkedAt, range, onSelect, reducedMotion = false }: Props) {
   const target = layout.missionAt[playerAt] ?? layout.finishAt
   const closed = districts.find((d) => d.state === 'locked' && layout.spans[d.index]!.to > layout.spans[d.index]!.from)
+  const [from, to] = range
+  const signs = useMemo(
+    () =>
+      missions.filter((mission) => {
+        const at = layout.missionAt[mission.index] ?? 0
+        return at > from && at < to
+      }),
+    [missions, layout, from, to],
+  )
   return (
     <>
-      {missions
-        .filter((mission) => {
-          const at = layout.missionAt[mission.index] ?? 0
-          return at > range[0] && at < range[1]
-        })
-        .map((mission) => (
+      {signs.map((mission) => (
         <MissionSign key={mission.id} mission={mission} color={districts[mission.chapterIndex]?.color ?? '#888888'} layout={layout} onSelect={() => onSelect(mission)} />
       ))}
+      <SignPoles missions={signs} layout={layout} />
       <CurrentMarker layout={layout} at={target} reducedMotion={reducedMotion} />
       <RouteLine layout={layout} from={parkedAt + 3.4} to={target - 2.4} />
       {closed && <Gate layout={layout} at={layout.spans[closed.index]!.from + 4} district={closed} />}
