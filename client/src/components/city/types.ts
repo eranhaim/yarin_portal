@@ -13,6 +13,8 @@ export type CityMission = {
   badge: string
   title: string
   state: 'done' | 'current' | 'open' | 'locked'
+  /** The zone of the business route the mission is in (PDF task 06). */
+  zone?: string
 }
 
 /** How much the device can draw. It starts from a guess and goes down when the picture is slow. */

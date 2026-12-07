@@ -3,6 +3,7 @@ import type { Quiz, Worksheet } from '../game/content.ts'
 import type { SkillKey } from '../game/rules.ts'
 import { guessDocSlot } from '../docs/slots.ts'
 import { isDocSlot, type DocSlotKey } from './BusinessDoc.ts'
+import { isZoneKey, placeInZones, zonesOf, type ZoneKey } from '../game/zones.ts'
 
 // A plan is a template: chapters that hold tasks.
 // Each customer who gets the plan has their own task progress (see Customer.taskProgress), and sees
@@ -43,13 +44,28 @@ const taskSchema = new Schema({
   stages: { type: [String], default: [] },
   // The slot of "מסמכי העסק" where the work of this lesson goes (see docs/slots.ts). null = by the title.
   docSlot: { type: String, default: null },
+  // The zone on the map (see game/zones.ts). null = the zone of the level.
+  zone: { type: String, default: null },
 })
 
 const chapterSchema = new Schema({
   title: { type: String, required: true, trim: true, maxlength: 200 },
   description: { type: String, trim: true, maxlength: 2000, default: '' },
   tasks: { type: [taskSchema], default: [] },
+  // The zone on the map (see game/zones.ts). null = from the title.
+  zone: { type: String, default: null },
 })
+
+/** Yarin's own words for a zone of the plan; an empty field keeps the words of the catalog. */
+const zoneSchema = new Schema(
+  {
+    key: { type: String, required: true },
+    title: { type: String, trim: true, maxlength: 80, default: '' },
+    goal: { type: String, trim: true, maxlength: 400, default: '' },
+    outcome: { type: String, trim: true, maxlength: 400, default: '' },
+  },
+  { _id: false },
+)
 
 const planSchema = new Schema(
   {
@@ -58,6 +74,7 @@ const planSchema = new Schema(
     chapters: { type: [chapterSchema], default: [] },
     // true: the library shows every recorded lesson. false: only the lessons of open levels.
     libraryOpen: { type: Boolean, default: true },
+    zones: { type: [zoneSchema], default: [] },
   },
   { timestamps: true },
 )
@@ -163,6 +180,7 @@ export function toTaskView(task: TaskDoc) {
     tracks: task.tracks ?? [],
     stages: task.stages ?? [],
     docSlot: docSlotOf(task),
+    zone: isZoneKey(task.zone) ? task.zone : null,
   }
 }
 
@@ -171,17 +189,26 @@ export type TaskView = ReturnType<typeof toTaskView>
 /** The slot of "מסמכי העסק" for the lesson's work: the stored one, or a guess from the title. */
 export const docSlotOf = (task: { title: string; docSlot?: string | null }): DocSlotKey => (isDocSlot(task.docSlot) ? task.docSlot : guessDocSlot(task.title))
 
+/**
+ * The zones of the plan and the place of every level and lesson in them. `zone` is Yarin's choice (null = automatic),
+ * `zoneKey` the zone it is in.
+ */
 export function toPlanView(plan: PlanDoc) {
+  const placed = placeInZones(plan.chapters)
   return {
     id: plan.id as string,
     title: plan.title,
     description: plan.description,
     libraryOpen: plan.libraryOpen,
-    chapters: plan.chapters.map((chapter) => ({
+    zones: zonesOf(plan.zones),
+    ownZones: (plan.zones ?? []).filter((z) => isZoneKey(z.key)).map((z) => ({ key: z.key as ZoneKey, title: z.title, goal: z.goal, outcome: z.outcome })),
+    chapters: plan.chapters.map((chapter, i) => ({
       id: chapter._id.toString(),
       title: chapter.title,
       description: chapter.description,
-      tasks: chapter.tasks.map(toTaskView),
+      zone: isZoneKey(chapter.zone) ? chapter.zone : null,
+      zoneKey: placed.chapters[i]!,
+      tasks: chapter.tasks.map((task) => ({ ...toTaskView(task), zoneKey: placed.tasks.get(task._id.toString())! })),
     })),
     createdAt: plan.createdAt,
     updatedAt: plan.updatedAt,
@@ -192,6 +219,7 @@ export function toPlanView(plan: PlanDoc) {
 export function toPlanProgressView(plan: PlanDoc, assignedAt: Date | null | undefined, learner: Learner) {
   const byTask = new Map(learner.taskProgress.map((entry) => [entry.taskId.toString(), entry]))
   const level = levelState(plan, learner)
+  const placed = placeInZones(plan.chapters)
   return {
     ...toPlanView(plan),
     assignedAt: assignedAt ?? null,
@@ -201,12 +229,15 @@ export function toPlanProgressView(plan: PlanDoc, assignedAt: Date | null | unde
       id: chapter._id.toString(),
       title: chapter.title,
       description: chapter.description,
+      zone: isZoneKey(chapter.zone) ? chapter.zone : null,
+      zoneKey: placed.chapters[i]!,
       state: level.chapters[i]!.state,
       completedCount: level.chapters[i]!.completed,
       tasks: visibleTasks(chapter.tasks, learner).map((task) => {
         const entry = byTask.get(task._id.toString())
         return {
           ...toTaskView(task),
+          zoneKey: placed.tasks.get(task._id.toString())!,
           started: Boolean(entry?.startedAt),
           startedAt: entry?.startedAt ?? null,
           completed: Boolean(entry?.completedAt),

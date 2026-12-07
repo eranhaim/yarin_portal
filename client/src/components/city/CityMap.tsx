@@ -81,12 +81,14 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
           badge,
           title: label,
           state: t.completed ? 'done' : index === position ? 'current' : c.state === 'locked' ? 'locked' : 'open',
+          zone: t.zoneKey ?? c.zoneKey,
         })
       }),
     )
     return { districts, missions }
   }, [plan, position])
 
+  const zones = plan.zones
   const closeMap = useCallback(() => setMapOpen(false), [])
   const focusTitle = missionLabel(plan.focus.title, 1).label
 
@@ -143,12 +145,12 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
           </div>
         </SceneBoundary>
       ) : (
-        <FullMap districts={districts} missions={missions} playerAt={position} focusTitle={focusTitle} onGo={onGo} onSelect={select} />
+        <FullMap districts={districts} missions={missions} zones={zones} playerAt={position} focusTitle={focusTitle} onGo={onGo} onSelect={select} />
       )}
 
       {street && (
         <>
-          <MiniMap districts={districts} missions={missions} playerAt={position} onOpen={() => setMapOpen(true)} />
+          <MiniMap districts={districts} missions={missions} zones={zones} playerAt={position} onOpen={() => setMapOpen(true)} />
           <p className="city__hint">
             <Icon name="compass" size={14} /> גררו כדי להסתכל מסביב
           </p>
@@ -158,6 +160,7 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
         <FullMap
           districts={districts}
           missions={missions}
+          zones={zones}
           playerAt={position}
           focusTitle={focusTitle}
           onGo={() => {
