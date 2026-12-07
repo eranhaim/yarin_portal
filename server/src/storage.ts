@@ -91,7 +91,7 @@ export async function headObject(key: string): Promise<{ size: number; contentTy
 const HOUR = 60 * 60
 
 /** "attachment" header value that works for any file name, including Hebrew. */
-function attachmentHeader(fileName: string): string {
+export function attachmentHeader(fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_')
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
 }

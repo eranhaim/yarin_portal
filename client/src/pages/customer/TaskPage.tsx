@@ -104,6 +104,19 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
     [onPlan],
   )
 
+  /** Portal or Word file, for a task that has both (PDF tasks 29 and 37). The open step follows the choice. */
+  const switchWay = async (way: 'portal' | 'file') => {
+    setError(null)
+    try {
+      const result = await api<WorkResult>(`/me/tasks/${task.id}/way`, { method: 'PUT', body: { way } })
+      onWork(result)
+      setStep(way === 'file' ? 'files' : 'practice')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
   const goNext = () => {
     const index = flow.steps.findIndex((s) => s.key === step)
     const next = flow.current ?? flow.steps[index + 1]?.key ?? null
@@ -211,10 +224,10 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
                 </Link>
               </section>
             ) : (
-              task.worksheet && (view ? <PracticeStep task={task} worksheet={task.worksheet} view={view} onView={setView} onWork={onWork} onPlan={onPlan} /> : <Loading />)
+              task.worksheet && (view ? <PracticeStep task={task} worksheet={task.worksheet} view={view} onView={setView} onWork={onWork} onPlan={onPlan} onWay={switchWay} /> : <Loading />)
             ))}
 
-          {step === 'files' && (onScreen ? <HomeworkPanel task={task} onPlan={onPlan} /> : <HandInStep task={task} view={view} onPlan={onPlan} />)}
+          {step === 'files' && (onScreen ? <HomeworkPanel task={task} onPlan={onPlan} /> : <HandInStep task={task} view={view} onPlan={onPlan} onWay={switchWay} />)}
 
           {step === 'check' && (view ? <ReviewPanel task={task} view={view} onWork={(r) => (setView(r.view), onResult(r.plan, r.completed))} onFix={() => setStep(onScreen ? 'practice' : 'files')} /> : <Loading />)}
 

@@ -5,14 +5,14 @@ import { adminOfSession } from '../../auth/admin.ts'
 import { endSession, endViewSession, readSession, readViewSession, type ViewSession } from '../../auth/session.ts'
 import { runViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import type { Quiz } from '../../game/content.ts'
-import { finalScoreOf, focusFor, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
+import { finalScoreOf, focusFor, handInOf, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
 import { isSkill, XP, type SkillKey } from '../../game/rules.ts'
 import { isMediaFile } from '../../game/work.ts'
 import { bottleneckLabel, stageLabel, TRACKS } from '../../game/tracks.ts'
 import { award, revoke } from '../../game/xp.ts'
 import { Asset, toAssetView, type AssetView } from '../../models/Asset.ts'
 import { Customer, setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
-import { Diagnosis, LessonNote, QuizAttempt, WatchProgress, WorksheetResponse } from '../../models/Game.ts'
+import { Diagnosis, getSetting, LessonNote, QuizAttempt, WatchProgress, WorksheetResponse, type WorkWay } from '../../models/Game.ts'
 import { Plan, toPlanProgressView, type PlanDoc, type TaskView } from '../../models/Plan.ts'
 import { Submission, toSubmissionView, type SubmissionView } from '../../models/Submission.ts'
 
@@ -82,12 +82,28 @@ function publicQuiz(quiz: Quiz | null) {
   return quiz ? { questions: quiz.questions.map((q) => ({ question: q.question, options: q.options })) } : null
 }
 
-const isWordFile = (name: string) => /\.docx?$/i.test(name)
+export const isWordFile = (name: string) => /\.docx?$/i.test(name)
 
-/** The task has its own Word file to fill in: its work is handed in as that file (not on the in-app screen). */
+/** The task has its own Word file. */
 export async function hasOwnSheet(taskId: string): Promise<boolean> {
   const files = await Asset.find({ taskId, kind: 'file', status: 'ready' }).select('fileName')
   return files.some((f) => isWordFile(f.fileName))
+}
+
+/**
+ * How a task with its own Word file is done when the customer did not choose (PDF tasks 29 and 37): Yarin's plan
+ * asks for the document right in the portal; the admin can set it back to the Word file.
+ */
+export const defaultWorkWay = async (): Promise<WorkWay> => ((await getSetting<string>('work-way', 'portal')) === 'file' ? 'file' : 'portal')
+
+export const wayOf = (response: { way?: string | null } | null | undefined, fallback: WorkWay): WorkWay =>
+  response?.way === 'file' || response?.way === 'portal' ? response.way : fallback
+
+/** The customer does this task in its Word file (download, fill in, upload), not on the in-portal document. */
+export async function worksInFile(customerId: Types.ObjectId, taskId: string): Promise<boolean> {
+  if (!(await hasOwnSheet(taskId))) return false
+  const [response, fallback] = await Promise.all([WorksheetResponse.findOne({ customerId, taskId }).select('way'), defaultWorkWay()])
+  return wayOf(response, fallback) === 'file'
 }
 
 /** The files handed in for one task: how many, how many are videos, and when the newest came. */
@@ -102,7 +118,7 @@ function uploadsOf(files: { fileName: string; contentType: string; createdAt: Da
 /** What is known about the customer's work on every task (the input of the task flow). */
 async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
   const taskFilter = only ? { taskId: only } : {}
-  const [assets, submissions, responses, quizBest, watches, diagnosisDone, examinerOn] = await Promise.all([
+  const [assets, submissions, responses, quizBest, watches, diagnosisDone, examinerOn, fallbackWay] = await Promise.all([
     Asset.find({ planId: plan._id, status: 'ready', ...taskFilter }).sort({ order: 1, createdAt: 1 }),
     Submission.find({ customerId: customer._id, planId: plan._id, status: 'ready', ...taskFilter }).sort({ createdAt: 1 }),
     WorksheetResponse.find({ customerId: customer._id, planId: plan._id, ...taskFilter }),
@@ -113,11 +129,15 @@ async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
     WatchProgress.find({ customerId: customer._id }),
     Diagnosis.exists({ customerId: customer._id, submittedAt: { $ne: null } }),
     botReleased('reviewer'),
+    defaultWorkWay(),
   ])
   const responseByTask = new Map(responses.map((r) => [r.taskId.toString(), r]))
   const quizByTask = new Map(quizBest.map((q) => [q._id.toString(), q]))
   const watchByAsset = new Map(watches.map((w) => [w.assetId.toString(), w]))
   const watched = new Set(watches.filter((w) => w.doneAt).map((w) => w.assetId.toString()))
+  const wordTasks = new Set(assets.filter((a) => a.kind === 'file' && a.taskId && isWordFile(a.fileName)).map((a) => a.taskId!.toString()))
+  /** How the customer does a task that has its own Word file; null = the task has none. */
+  const wayFor = (taskId: string): WorkWay | null => (wordTasks.has(taskId) ? wayOf(responseByTask.get(taskId), fallbackWay) : null)
   const factsOf = (taskId: string): TaskFacts => ({
     videos: assets.filter((a) => a.kind === 'video' && a.taskId?.toString() === taskId).map((a) => ({ id: a.id as string, seconds: a.durationSeconds ?? 0 })),
     watched,
@@ -125,10 +145,11 @@ async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
     response: responseByTask.get(taskId) ?? null,
     ...uploadsOf(submissions.filter((s) => s.taskId.toString() === taskId)),
     diagnosisDone: Boolean(diagnosisDone),
-    sheet: assets.some((a) => a.kind === 'file' && a.taskId?.toString() === taskId && isWordFile(a.fileName)),
+    // The work is handed in as the filled Word file only when the customer works in the file.
+    sheet: wayFor(taskId) === 'file',
     examinerOn,
   })
-  return { assets, submissions, responseByTask, quizByTask, watchByAsset, examinerOn, diagnosisDone: Boolean(diagnosisDone), factsOf }
+  return { assets, submissions, responseByTask, quizByTask, watchByAsset, examinerOn, diagnosisDone: Boolean(diagnosisDone), factsOf, wayFor }
 }
 
 /** The customer's plan: progress, media, homework and game state for every task, and the one thing to do now. */
@@ -178,6 +199,8 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
         hasWorksheet: Boolean(task.worksheet),
         hasQuiz: Boolean(task.quiz),
         worksheet: locked ? null : task.worksheet,
+        /** A task with its own Word file and a worksheet: done in the portal or in the file. null = no choice. */
+        workWay: task.worksheet && handInOf(task) !== 'video' ? facts.wayFor(task.id) : null,
         quiz: locked ? null : publicQuiz(task.quiz),
         rubric: locked ? [] : task.rubric,
         lesson: !locked && note ? { summary: note.summary, keyPoints: note.keyPoints, moments: note.moments.map((m) => ({ at: m.at ?? 0, title: m.title ?? '' })), captions: note.transcript.length > 0 } : null,

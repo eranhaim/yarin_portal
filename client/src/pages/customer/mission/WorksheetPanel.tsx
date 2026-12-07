@@ -52,6 +52,16 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
     [],
   )
 
+  /** The document as a Word file, with the latest answers saved first. */
+  const exportWord = async () => {
+    if (timer.current) {
+      window.clearTimeout(timer.current)
+      timer.current = null
+      await persist(latest.current)
+    }
+    window.location.assign(`/api/me/tasks/${taskId}/worksheet/docx`)
+  }
+
   const change = (id: string, value: WorksheetValue) => {
     const next = { ...latest.current, [id]: value }
     latest.current = next
@@ -122,6 +132,9 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
       )}
 
       <footer className="worksheet__footer">
+        <button type="button" className="btn btn--sm btn--ghost-light worksheet__export" onClick={() => void exportWord()}>
+          <Icon name="download" size={15} /> הורדה כקובץ Word
+        </button>
         {view.attempts.length > 0 && <span className="worksheet__submitted">הגשתם גרסה {view.attempts.length}. אפשר לשפר ולהגיש שוב.</span>}
         <button type="button" className="btn btn--game" onClick={() => void submit()} disabled={busy}>
           {busy ? <span className="spinner" /> : <Icon name="check" size={18} />}

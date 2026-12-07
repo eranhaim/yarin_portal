@@ -7336,3 +7336,23 @@
 .adm-checks__note {
   white-space: pre-wrap;
 }
+
+/* Portal or Word file, for every plan (PDF tasks 29 and 37). */
+.adm-way {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.adm-way__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.adm-way__note {
+  color: var(--success);
+}

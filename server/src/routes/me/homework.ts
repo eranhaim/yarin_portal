@@ -14,7 +14,7 @@ import {
 } from '../../models/Submission.ts'
 import { headObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
 import { MAX_UPLOAD_BYTES, safeFileName } from '../../uploads.ts'
-import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask } from './shared.ts'
+import { customerOf, findTask, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
 
 // Homework uploads:
 //   1. POST /tasks/:taskId/submissions   -> "pending" submission and a signed upload URL
@@ -96,7 +96,7 @@ homeworkRouter.post('/submissions/:id/complete', async (req, res) => {
     const found = await findTask(customer, taskId)
     if (found) {
       // The filled Word file is the work itself, so it pays what the in-app work screen pays.
-      const sheet = Boolean(found.task.worksheet) && (await hasOwnSheet(taskId))
+      const sheet = Boolean(found.task.worksheet) && (await worksInFile(customer._id, taskId))
       await award(customer._id, { skill: skillOf(found.task), points: sheet ? XP.worksheet : XP.homework, refKey: `homework:${taskId}`, label: `הגשתם קובץ: ${found.task.title}` })
       await syncTask(customer, found.plan, found.task)
     }

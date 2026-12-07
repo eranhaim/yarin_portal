@@ -30,6 +30,7 @@ import {
   LEAD_STATUSES,
   putSetting,
   QuizAttempt,
+  WORK_WAYS,
   WorksheetResponse,
   type LeadDoc,
   type LeadStatus,
@@ -40,6 +41,7 @@ import { FILE_RULES, HAND_INS, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } 
 import { hostLooks } from '../public.ts'
 import { pendingPrizes } from './rewards.ts'
 import { lookFromPhoto } from '../me/profile.ts'
+import { defaultWorkWay } from '../me/shared.ts'
 
 // The admin's view of the game: a customer's game data, referrals, prizes, settings, and AI task content.
 export const adminGameRouter = Router()
@@ -249,7 +251,18 @@ adminGameRouter.get('/tracks', (_req, res) => {
 // ---------- Settings: the hosts' characters ----------
 
 adminGameRouter.get('/settings', async (_req, res) => {
-  res.json({ hosts: await hostLooks() })
+  res.json({ hosts: await hostLooks(), workWay: await defaultWorkWay() })
+})
+
+/**
+ * How customers do a task that has both a Word file and an in-portal document, when they did not choose (PDF tasks
+ * 29 and 37): 'portal' (the default) or 'file'. A customer's own choice stays.
+ */
+adminGameRouter.put('/settings/work-way', async (req, res) => {
+  const body = parseBody(z.object({ way: z.enum(WORK_WAYS) }), req, res)
+  if (!body) return
+  await putSetting('work-way', body.way)
+  res.json({ workWay: await defaultWorkWay() })
 })
 
 adminGameRouter.put('/settings/hosts', async (req, res) => {

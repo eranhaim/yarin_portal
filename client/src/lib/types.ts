@@ -239,6 +239,8 @@ export type MyTask = Omit<ProgressTask, 'quiz' | 'worksheet'> & {
   hasWorksheet: boolean
   hasQuiz: boolean
   worksheet: Worksheet | null
+  /** A task with both a Word file and an in-portal document: how the customer does it. null = one way only. */
+  workWay: 'portal' | 'file' | null
   quiz: PublicQuiz | null
   lesson: LessonInfo | null
   flow: TaskFlow

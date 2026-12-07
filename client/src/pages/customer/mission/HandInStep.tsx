@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FileList } from '../../../components/FileList'
 import { Icon } from '../../../components/Icon'
 import { isMediaUpload } from '../../../lib/game'
@@ -14,6 +15,8 @@ type Props = {
   /** The state of the check (notes to fix); null while it loads or when the task has no check. */
   view: WorksheetView | null
   onPlan: (plan: MyPlan | null) => void
+  /** Switches a task that also has an in-portal document back to the portal (PDF tasks 29 and 37). */
+  onWay: (way: 'portal' | 'file') => Promise<void>
 }
 
 const isWord = (name: string) => /\.docx?$/i.test(name)
@@ -24,7 +27,8 @@ const FIX_HOW = {
   both: 'מתקנים את מה שצריך: בדף העבודה, בסרטון או בשניהם, ומעלים רק את מה שהשתנה. הבוחן בודק שוב את שני החלקים.',
 } as const
 
-export function HandInStep({ task, view, onPlan }: Props) {
+export function HandInStep({ task, view, onPlan, onWay }: Props) {
+  const [switching, setSwitching] = useState(false)
   const { check, handIn } = task.flow
   const toFix = check === 'fix' && view?.review ? view.review.improvements : []
   const sheets = task.files.filter((f) => isWord(f.fileName))
@@ -54,6 +58,25 @@ export function HandInStep({ task, view, onPlan }: Props) {
           </ol>
           <p>{FIX_HOW[handIn]}</p>
         </section>
+      )}
+
+      {task.workWay === 'file' && (
+        <div className="way-bar way-bar--offer">
+          <span>
+            <Icon name="sparkles" size={16} /> אפשר למלא את המסמך כאן בפורטל, בלי להוריד ולהעלות קבצים. נשמר אוטומטית.
+          </span>
+          <button
+            type="button"
+            className="btn btn--sm btn--game"
+            disabled={switching}
+            onClick={() => {
+              setSwitching(true)
+              void onWay('portal').finally(() => setSwitching(false))
+            }}
+          >
+            {switching ? <span className="spinner" /> : <Icon name="edit" size={15} />} למילוי בפורטל
+          </button>
+        </div>
       )}
 
       {handIn === 'file' && sheets.length > 0 && (

@@ -8,6 +8,7 @@ import { fromLocalInput, toLocalInput } from '../../lib/format'
 import type { AdminCustomer, Asset, Plan, Quiz, RouteOptions, TaskContent, Zone, ZoneKey } from '../../lib/types'
 import { MediaManager } from './MediaManager'
 import { TaskGameContent } from './TaskGameContent'
+import { WorkWaySetting } from './WorkWaySetting'
 
 // ---------- Draft model (what the form edits) ----------
 
@@ -412,6 +413,7 @@ function PlanEditor({ id }: { id: string }) {
             <input type="checkbox" checked={draft.libraryOpen} onChange={(e) => setDraft((d) => ({ ...d, libraryOpen: e.target.checked }))} />
             כל השיעורים המוקלטים פתוחים בספרייה (כבוי: רק השיעורים של השלבים הפתוחים)
           </label>
+          {!isNew && <WorkWaySetting />}
         </div>
       </section>
 

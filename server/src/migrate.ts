@@ -1,6 +1,10 @@
+import { Asset } from './models/Asset.ts'
 import { Customer } from './models/Customer.ts'
-import { getSetting, putSetting, XpEvent } from './models/Game.ts'
+import { getSetting, putSetting, WorksheetResponse, XpEvent } from './models/Game.ts'
 import { Plan } from './models/Plan.ts'
+import { Submission } from './models/Submission.ts'
+import { isMediaFile } from './game/work.ts'
+import { isWordFile } from './routes/me/shared.ts'
 import { guessDocSlot } from './docs/slots.ts'
 import { linkRecentMeetings } from './meetingTasks.ts'
 import { HOST_DEFAULTS } from './routes/public.ts'
@@ -37,5 +41,30 @@ export async function migrate(): Promise<void> {
     }
     await putSetting('migration:doc-slots', true)
     if (set) console.log(`Set the document slot of ${set} lessons`)
+  }
+  // The in-portal document became the default way (2026-12-07, PDF tasks 29 and 37). Customers who already
+  // handed in a filled Word file keep working in the file, once. Nothing is sent.
+  if (!(await getSetting('migration:work-way', false))) {
+    const words = await Asset.find({ kind: 'file', status: 'ready', taskId: { $ne: null } }).select('taskId fileName')
+    const wordTasks = [...new Set(words.filter((a) => isWordFile(a.fileName)).map((a) => a.taskId!.toString()))]
+    const uploads = wordTasks.length ? await Submission.find({ status: 'ready', taskId: { $in: wordTasks } }).select('customerId planId taskId fileName contentType') : []
+    const done = new Set<string>()
+    let kept = 0
+    for (const upload of uploads.filter((u) => !isMediaFile(u))) {
+      const key = `${upload.customerId.toString()}:${upload.taskId.toString()}`
+      if (done.has(key)) continue
+      done.add(key)
+      const response = await WorksheetResponse.findOne({ customerId: upload.customerId, taskId: upload.taskId }).select('way')
+      if (response) {
+        if (response.way) continue
+        response.way = 'file'
+        await response.save({ timestamps: false })
+      } else {
+        await WorksheetResponse.create({ customerId: upload.customerId, planId: upload.planId, taskId: upload.taskId, answers: {}, way: 'file' })
+      }
+      kept++
+    }
+    await putSetting('migration:work-way', true)
+    if (kept) console.log(`Kept ${kept} tasks on the Word file`)
   }
 }

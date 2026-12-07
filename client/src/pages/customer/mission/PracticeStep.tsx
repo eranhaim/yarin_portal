@@ -14,9 +14,12 @@ type Props = {
   onView: (view: WorksheetView) => void
   onWork: (result: WorkResult) => void
   onPlan: (plan: MyPlan | null) => void
+  /** Switches a task that also has a Word file to working in the file (PDF tasks 29 and 37). */
+  onWay: (way: 'portal' | 'file') => Promise<void>
 }
 
-export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan }: Props) {
+export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan, onWay }: Props) {
+  const [switching, setSwitching] = useState(false)
   const [files, setFiles] = useState(task.submissions.length > 0)
   const { check } = task.flow
   const toFix = check === 'fix' && view.review ? view.review.improvements : []
@@ -27,6 +30,24 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan }: 
   const beside = comments.length - general.length
   return (
     <div className="practice">
+      {task.workWay === 'portal' && (
+        <div className="way-bar">
+          <span>
+            <Icon name="edit" size={16} /> ממלאים את המסמך כאן בפורטל. הכול נשמר אוטומטית.
+          </span>
+          <button
+            type="button"
+            className="btn btn--sm btn--ghost-light"
+            disabled={switching}
+            onClick={() => {
+              setSwitching(true)
+              void onWay('file').finally(() => setSwitching(false))
+            }}
+          >
+            {switching ? <span className="spinner" /> : <Icon name="file" size={15} />} מעדיפים לעבוד בקובץ וורד?
+          </button>
+        </div>
+      )}
       {check === 'returned' && view.human && (
         <section className="practice__notes practice__notes--human">
           <h2>

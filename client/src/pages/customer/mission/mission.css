@@ -417,6 +417,31 @@
   gap: 14px;
 }
 
+/* Portal or Word file (PDF tasks 29 and 37). */
+.way-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(88, 199, 232, 0.35);
+  border-radius: 14px;
+  background: rgba(88, 199, 232, 0.1);
+  font-size: 0.92rem;
+}
+
+.way-bar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.way-bar--offer {
+  border-color: rgba(240, 184, 74, 0.45);
+  background: rgba(240, 184, 74, 0.12);
+}
+
 .practice__notes {
   padding: 16px 18px;
   border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);

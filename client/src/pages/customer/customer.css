@@ -1345,6 +1345,10 @@
   gap: 12px;
 }
 
+.worksheet__export {
+  margin-inline-end: auto;
+}
+
 .worksheet__submitted {
   color: var(--money);
   font-weight: 700;

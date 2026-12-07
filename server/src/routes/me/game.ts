@@ -15,13 +15,14 @@ import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
-import { Lead, QuizAttempt, RewardDelivery, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
+import { Lead, QuizAttempt, RewardDelivery, WORK_WAYS, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
+import { sendDocx, worksheetDocx } from '../../game/worksheetDocx.ts'
 import type { TaskView } from '../../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
-import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask } from './shared.ts'
+import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
 
 // The learning loop for customers: the work (a filled Word file, or the in-app work screen of tasks without one)
 // with versions, the AI examiner, quizzes, the summary of both metrics, and "bring a friend".
@@ -99,8 +100,52 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
 const answersBody = z.object({ answers: worksheetAnswersSchema })
 
 async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, taskId: string, answers: WorksheetAnswers) {
-  return WorksheetResponse.findOneAndUpdate({ customerId, taskId }, { $set: { answers, planId } }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true })
+  const response = await WorksheetResponse.findOneAndUpdate({ customerId, taskId }, { $set: { answers, planId } }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true })
+  // Writing in the portal is a choice: a later change of the default does not move this work to the Word file.
+  if (!response.way) {
+    await WorksheetResponse.updateOne({ _id: response._id, way: null }, { $set: { way: 'portal' } })
+    response.way = 'portal'
+  }
+  return response
 }
+
+// How the customer does a task that has its own Word file (PDF tasks 29 and 37): the document right here in the
+// portal, or the Word file (download, fill in, upload). Work handed in either way stays; the next version comes
+// from the new way.
+gameRouter.put('/tasks/:taskId/way', async (req, res) => {
+  const body = parseBody(z.object({ way: z.enum(WORK_WAYS) }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  if (!task.worksheet || handInOf(task) === 'video' || !(await hasOwnSheet(task.id))) {
+    res.status(409).json({ error: 'במשימה הזו יש רק דרך אחת להגיש.' })
+    return
+  }
+  const response = await WorksheetResponse.findOneAndUpdate(
+    { customerId: customer._id, taskId: task.id },
+    { $set: { way: body.way }, $setOnInsert: { planId: plan._id, answers: {} } },
+    { upsert: true, returnDocument: 'after' },
+  )
+  res.json(await withPlan(customer, plan, response))
+})
+
+// The in-portal document as a Word file (right to left), with the customer's answers: to keep, print or send.
+gameRouter.get('/tasks/:taskId/worksheet/docx', async (req, res) => {
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const worksheet = found.task.worksheet as Worksheet | null
+  if (!worksheet) {
+    res.status(404).json({ error: 'אין מסך עבודה למשימה הזו' })
+    return
+  }
+  const response = await findResponse(customer, found.task.id)
+  const answers = (response?.answers ?? {}) as WorksheetAnswers
+  const file = worksheetDocx(found.task.title, worksheet, { answers, byline: `${customer.name} · ${new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })}` })
+  sendDocx(res, found.task.title, file)
+})
 
 // A draft. It saves by itself while the customer writes.
 gameRouter.put('/tasks/:taskId/worksheet', async (req, res) => {
@@ -301,7 +346,7 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     res.status(409).json({ error: 'הגישו קודם את העבודה (הקובץ שמילאתם, או מסך העבודה), ואז הבוחן יבדוק.' })
     return
   }
-  const mode = workModeOf(task, await hasOwnSheet(task.id))
+  const mode = workModeOf(task, await worksInFile(customer._id, task.id))
   const handIn = handInOf(task)
   const videos = files.filter(isMediaFile).length
   if (handIn !== 'file' && videos === 0) {

@@ -136,12 +136,21 @@ const reviewDraftSchema = new Schema(
   { _id: false },
 )
 
+/**
+ * How the customer does a task that has its own Word file (PDF tasks 29 and 37): "portal" = fills in the document
+ * right here (it saves by itself), "file" = downloads the Word file, fills it in and uploads it. null = not chosen:
+ * the default of the setting "work-way" holds.
+ */
+export const WORK_WAYS = ['portal', 'file'] as const
+export type WorkWay = (typeof WORK_WAYS)[number]
+
 const worksheetResponseSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
     planId: { type: Schema.Types.ObjectId, ref: 'Plan', required: true },
     taskId: { type: Schema.Types.ObjectId, required: true },
     answers: { type: Schema.Types.Mixed, default: {} },
+    way: { type: String, enum: WORK_WAYS, default: null },
     submittedAt: { type: Date, default: null },
     // The AI reviewer ("הבוחן"): the review of the latest version, then a short defense and a final score.
     review: { type: reviewSchema, default: null },
