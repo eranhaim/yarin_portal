@@ -10,6 +10,7 @@ import { Admin } from '../../models/Admin.ts'
 import { Customer } from '../../models/Customer.ts'
 import { Plan } from '../../models/Plan.ts'
 import { storageStatus } from '../../storage.ts'
+import { actionLogRouter } from './actionLog.ts'
 import { adiRouter } from './adi.ts'
 import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
@@ -96,6 +97,7 @@ adminRouter.get('/status', async (_req, res) => {
   res.json({ db: dbState(), storage, customers, plans, ai: aiHealth() })
 })
 
+adminRouter.use(actionLogRouter)
 adminRouter.use(viewAsRouter)
 adminRouter.use(teamTasksRouter)
 adminRouter.use('/customers', customersRouter)
