@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { Icon, type IconName } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { israelDay } from '../../lib/format'
 import type { AdminIdentity } from '../../lib/types'
+import { alertsChanged, markAlertsRead } from './alerts'
 
 // The control center (PDF tasks 34 and 36; mockups V16 and V52): the first admin screen of the day. A greeting, four
 // numbers, and "מה דורש אותך היום?": only what needs Yarin or Oran now, each alert with its reason, a recommended
@@ -109,10 +110,31 @@ export function ControlPage({ me }: { me: AdminIdentity }) {
   const [open, setOpen] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
 
+  // A link from the bell (?alert=<key>) opens that alert, in the full list.
+  const [params] = useSearchParams()
+  const wanted = params.get('alert')
+  const [linked, setLinked] = useState<string | null>(null)
+  if (wanted !== linked) {
+    setLinked(wanted)
+    if (wanted) {
+      setOpen(wanted)
+      setFilter('all')
+    }
+  }
+  useEffect(() => {
+    if (!wanted || !data) return
+    document.querySelector(`[data-alert="${CSS.escape(wanted)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [wanted, data])
+
   const load = useCallback(
     (fresh = false) =>
       api<Control>(`/admin/control${fresh ? '?fresh=1' : ''}`)
-        .then((res) => (setData(res), setError(null)))
+        .then((res) => {
+          setData(res)
+          setError(null)
+          // A fresh list may have fewer alerts (a ticket handled): the bell follows.
+          if (fresh) alertsChanged()
+        })
         .catch((err) => setError(errorMessage(err))),
     [],
   )
@@ -130,6 +152,7 @@ export function ControlPage({ me }: { me: AdminIdentity }) {
   /** An action changed one alert: put its new state in place (a closed alert leaves the list). */
   const changed = (row: ControlRow, message: string) => {
     setNote(message)
+    alertsChanged()
     setData((d) => d && { ...d, rows: row.state?.state === 'closed' && row.parked ? d.rows.filter((r) => r.key !== row.key) : d.rows.map((r) => (r.key === row.key ? row : r)) })
     if (row.parked) setOpen(null)
   }
@@ -212,7 +235,18 @@ export function ControlPage({ me }: { me: AdminIdentity }) {
             ) : (
               <ul className="ctl__list">
                 {shown.map((r) => (
-                  <Alert key={r.key} row={r} open={open === r.key} onToggle={() => setOpen((k) => (k === r.key ? null : r.key))} onChanged={changed} onReload={() => void load(true)} />
+                  <Alert
+                    key={r.key}
+                    row={r}
+                    open={open === r.key}
+                    onToggle={() => {
+                      // Opening an alert here is reading it: it stops being new in the bell.
+                      if (open !== r.key && r.state?.seen !== true) void markAlertsRead([r.key])
+                      setOpen((k) => (k === r.key ? null : r.key))
+                    }}
+                    onChanged={changed}
+                    onReload={() => void load(true)}
+                  />
                 ))}
               </ul>
             )}
@@ -325,7 +359,7 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
   }
 
   return (
-    <li className={`ctl__alert is-${row.tone}${open ? ' is-open' : ''}`}>
+    <li className={`ctl__alert is-${row.tone}${open ? ' is-open' : ''}`} data-alert={row.key}>
       <button type="button" className="ctl__head" onClick={onToggle} aria-expanded={open}>
         <Avatar name={row.customer.name} url={null} size={38} />
         <span className="ctl__text">

@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import { Router } from 'express'
+import { Types } from 'mongoose'
 import { z } from 'zod'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
 import { AdiMessage } from '../../models/Adi.ts'
+import { Admin } from '../../models/Admin.ts'
 import { AdminAlert, type AdminAlertDoc, type AlertOwner } from '../../models/AdminAlert.ts'
 import { Customer } from '../../models/Customer.ts'
 import { alertTeamMember, setTeamAlertMode, teamAlertMode, TEAM_ALERT_MODES } from '../../teamAlerts.ts'
@@ -81,6 +83,16 @@ export async function controlSnapshot(fresh = false): Promise<Snapshot> {
     building = null
   })
   cached = await building
+  return cached
+}
+
+/**
+ * For the bell, which every open admin tab asks every two minutes: the last list at once, and a new one is built in
+ * the background when it is older than a minute (so the bell never waits for a full build).
+ */
+async function bellSnapshot(): Promise<Snapshot> {
+  if (!cached) return controlSnapshot()
+  if (Date.now() - cached.builtAt >= SNAPSHOT_TTL) void controlSnapshot().catch(() => undefined)
   return cached
 }
 
@@ -389,6 +401,8 @@ controlRouter.post('/control/action', async (req, res) => {
       break
   }
   doc.by = admin.name
+  // Moved to someone: it is new again in the bell of everyone but the admin who moved it.
+  if (body.action === 'oren' || body.action === 'yarin') doc.seen.splice(0, doc.seen.length, ...doc.seen.filter((s) => s.admin === admin.id))
   doc.log.push({ at: new Date(now), by: admin.name, action: body.action })
   if (doc.log.length > 20) doc.log.splice(0, doc.log.length - 20)
   await doc.save()
@@ -398,6 +412,70 @@ controlRouter.post('/control/action', async (req, res) => {
   }
   const [withState] = await rowsWithState([row], admin.id)
   res.json({ row: { ...withState, parked: isParked(withState!.state) }, who: body.action === 'oren' || body.action === 'yarin' ? OWNER_HE[body.action] : null })
+})
+
+// ---------- The bell (PDF task 61): one list of alerts in the header, read or unread per admin ----------
+
+const BELL_MAX = 40
+
+/** The team member behind an admin account ('' = the main login or an account that is not Yarin or Oran). */
+async function teamOf(adminId: string): Promise<'' | 'yarin' | 'oren'> {
+  if (!Types.ObjectId.isValid(adminId)) return ''
+  const account = await Admin.findById(adminId, { team: 1 }).lean()
+  return account?.team === 'yarin' || account?.team === 'oren' ? account.team : ''
+}
+
+/** The live alerts of this admin: Yarin's account sees his and the shared ones, Oran's the same; others see all. */
+async function bellRows(adminId: string) {
+  const [snap, team] = await Promise.all([bellSnapshot(), teamOf(adminId)])
+  const now = Date.now()
+  const rows = (await rowsWithState(snap.rows, adminId)).filter((r) => !isParked(r.state, now))
+  return team ? rows.filter((r) => [team, 'both'].includes(r.state?.owner || r.owner)) : rows
+}
+
+controlRouter.get('/alerts', async (_req, res) => {
+  const rows = await bellRows(adminOf(res).id)
+  res.json({
+    unread: rows.filter((r) => !r.state?.seen).length,
+    total: rows.length,
+    items: rows.slice(0, BELL_MAX).map((r) => ({
+      key: r.key,
+      section: r.section,
+      customer: { id: r.customer.id, name: r.customer.name },
+      title: r.title,
+      tag: r.tag,
+      tone: r.tone,
+      owner: r.state?.owner || r.owner,
+      at: r.at,
+      seen: Boolean(r.state?.seen),
+    })),
+  })
+})
+
+/** Mark alerts as read for this admin: the given keys, or all of the live list. */
+controlRouter.post('/alerts/read', async (req, res) => {
+  const body = parseBody(z.object({ keys: z.array(z.string().min(1).max(300)).max(200).optional() }), req, res)
+  if (!body) return
+  const admin = adminOf(res)
+  const rows = await bellRows(admin.id)
+  const wanted = body.keys ? new Set(body.keys) : null
+  const unseen = rows.filter((r) => !r.state?.seen && (!wanted || wanted.has(r.key)))
+  const at = new Date()
+  if (unseen.length) {
+    // The filter skips an alert that this admin already saw; a missing record is made (its key is unique, so a
+    // parallel request only fails on the duplicate, which is fine).
+    await AdminAlert.bulkWrite(
+      unseen.map((r) => ({
+        updateOne: {
+          filter: { key: r.key, 'seen.admin': { $ne: admin.id } },
+          update: { $push: { seen: { admin: admin.id, at } }, $setOnInsert: { customerId: new Types.ObjectId(r.customer.id) } },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    ).catch(() => undefined)
+  }
+  res.json({ read: unseen.length })
 })
 
 /** The switch of the team alerts: rehearsal (written to the automation log only) or live (sent on WhatsApp). */

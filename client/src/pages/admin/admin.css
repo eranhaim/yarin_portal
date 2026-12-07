@@ -5580,3 +5580,231 @@
 .adm-team-alerts.is-live {
   border-color: var(--gold);
 }
+
+/* ---------- The alerts bell in the header (PDF task 61) ---------- */
+
+.adm-bell {
+  position: relative;
+  flex: none;
+}
+
+.adm-bell__btn {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  place-items: center;
+}
+
+.adm-bell__btn:hover,
+.adm-bell__btn[aria-expanded='true'] {
+  border-color: var(--gold);
+  background: #fdf6e4;
+}
+
+.adm-bell__btn.has-unread svg {
+  transform-origin: 50% 10%;
+  animation: wiggle 1s ease 0.3s 3;
+}
+
+.adm-bell__badge {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -8px;
+}
+
+.adm-bell__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  inset-inline-end: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 16px));
+  max-height: min(620px, calc(100vh - 90px));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.adm-bell__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.adm-bell__head div {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-bell__head b {
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+.adm-bell__head small {
+  color: var(--text-muted);
+}
+
+.adm-bell__list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.adm-bell__list a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.adm-bell__list a:hover {
+  background: var(--paper-3);
+}
+
+.adm-bell__list li.is-unread a {
+  background: #fdf8ec;
+}
+
+.adm-bell__list li.is-unread a:hover {
+  background: #fbf0d6;
+}
+
+.adm-bell__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.adm-bell__list li.is-unread .adm-bell__dot {
+  background: var(--gold);
+}
+
+.adm-bell__list li.is-unread .adm-bell__dot.is-danger {
+  background: var(--danger);
+}
+
+.adm-bell__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adm-bell__text b {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.adm-bell__list li:not(.is-unread) .adm-bell__text b {
+  font-weight: 600;
+}
+
+.adm-bell__text small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-bell__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.adm-bell__side small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.adm-bell__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: var(--success);
+  text-align: center;
+}
+
+.adm-bell__empty span {
+  color: var(--text);
+}
+
+.adm-bell__news {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.adm-bell__news small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.adm-bell__news a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.adm-bell__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px;
+  border-top: 1px solid var(--border);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.adm-bell__all:hover {
+  background: var(--paper-3);
+}
+
+/* On a phone the panel opens under the header, the full width of the screen. */
+@media (max-width: 600px) {
+  .adm-bell {
+    position: static;
+  }
+
+  .adm-bell__panel {
+    position: fixed;
+    top: 72px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}

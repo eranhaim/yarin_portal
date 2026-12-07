@@ -9,6 +9,7 @@ import { AdminCommunityPage } from './AdminCommunityPage'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
+import { AlertsBell } from './AlertsBell'
 import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
@@ -202,7 +203,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               className={`adm-top__link adm-top__inbox${unread > 0 ? ' has-unread' : ''}`}
               aria-label={unread > 0 ? `עבודות, ${unread} חדשות` : 'עבודות'}
             >
-              <Icon name="bell" size={18} /> עבודות
+              <Icon name="inbox" size={18} /> עבודות
               {unread > 0 && (
                 <span key={unread} className="adm-top__badge">
                   {unread > 99 ? '99+' : unread}
@@ -233,6 +234,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
               <Icon name="briefcase" size={18} /> מנהלים
             </NavLink>
           </nav>
+          <AlertsBell chat={chatTotal} leads={newLeads} />
           <span className="adm-top__me" title={me.email ?? undefined}>
             {me.name}
           </span>
