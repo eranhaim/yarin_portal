@@ -1895,6 +1895,19 @@
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
+.follow-tag--practice {
+  background: rgba(88, 199, 232, 0.12);
+  color: #58c7e8;
+  box-shadow: inset 0 0 0 1px rgba(88, 199, 232, 0.5);
+}
+
+.follow-view__practice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
 .follow-card__tags {
   display: flex;
   flex-wrap: wrap;

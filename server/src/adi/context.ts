@@ -1,4 +1,5 @@
 import { businessFile } from '../ai/businessFile.ts'
+import { BLOCKERS, type BlockerKey } from '../ai/coaches.ts'
 import { env } from '../env.ts'
 import { worksheetGuide, type Worksheet } from '../game/content.ts'
 import type { AdiMeetingDoc, AdiThreadDoc } from '../models/Adi.ts'
@@ -158,7 +159,7 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
       const lastHandIn = t.handIns[t.handIns.length - 1]
       const late = t.dueAt && t.status !== 'done' && t.dueAt.getTime() < now ? `, ${Math.floor((now - t.dueAt.getTime()) / DAY)} days late` : ''
       return [
-        `- "${t.title}"${t.required ? ' (REQUIRED: holds the next level until approved)' : ''}${t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
+        `- "${t.title}"${t.required ? ' (REQUIRED: holds the next level until approved)' : ''}${t.source === 'coach' ? ' (a practice task that an AI coach suggested and the participant chose: not from Yarin or Oran; the participant marks it done; do not ask about it)' : t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
         t.priority === 'high' ? ', high priority' : '',
         t.dueAt ? `, due ${day(t.dueAt)}${late}` : '',
         t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 300)}"` : '',
@@ -169,7 +170,10 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
     parts.push(`## Follow-up tasks from Yarin and Oren (personal next steps after their checks; the participant sees them on the home screen, hands in files there, and Yarin approves)\n${lines.join('\n')}`)
   }
   if (sessions.length) {
-    const lines = sessions.map((s) => `- ${day(s.updatedAt)}: ${PERSONA_LABEL[s.persona] ?? s.persona}${s.title ? `, "${s.title}"` : ''}${typeof s.evaluation?.score === 'number' ? `, score ${s.evaluation.score}` : ''}`)
+    const lines = sessions.map(
+      (s) =>
+        `- ${day(s.updatedAt)}: ${PERSONA_LABEL[s.persona] ?? s.persona}${s.title ? `, "${s.title}"` : ''}${typeof s.evaluation?.score === 'number' ? `, score ${s.evaluation.score}` : ''}${s.evaluation?.blocker && s.evaluation.blocker in BLOCKERS ? `, what blocks them: ${BLOCKERS[s.evaluation.blocker as BlockerKey]}` : ''}`,
+    )
     parts.push(`## Sessions with the AI coaches (14 days)\n${lines.join('\n')}`)
   }
   parts.push(`## Activity\nLast activity in the system: ${day(last)} (${Math.floor((Date.now() - last.getTime()) / DAY)} days ago). Last login: ${day(c.lastLoginAt)}.`)

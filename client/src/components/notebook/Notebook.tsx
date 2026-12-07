@@ -20,10 +20,13 @@ type Props = {
   initialLesson?: string | null
 }
 
-type Filter = 'all' | 'mine' | 'feedback' | 'meetings'
+type Filter = 'all' | 'mine' | 'coach' | 'feedback' | 'meetings'
 const PAGE = 15
 
 const isMine = (e: NotebookEntry): e is NotebookNote => e.kind === 'insight' || e.kind === 'summary'
+/** An answer of an AI coach that the customer saved from the chat (PDF task 20). */
+const isCoachNote = (e: NotebookEntry): e is NotebookNote => e.kind === 'coach'
+const isNote = (e: NotebookEntry): e is NotebookNote => isMine(e) || isCoachNote(e)
 const isFeedback = (e: NotebookEntry) => e.kind === 'feedback' || (e.kind === 'history' && e.type === 'feedback')
 const isMeeting = (e: NotebookEntry) => e.kind === 'meeting' || (e.kind === 'history' && e.type === 'meeting')
 const lessonSource = (lesson: { id: string; chapterId: string }): NotebookSource => ({ kind: 'lesson', id: lesson.id, chapterId: lesson.chapterId, workId: null })
@@ -61,6 +64,7 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
     return {
       all: entries.length,
       mine: entries.filter(isMine).length,
+      coach: entries.filter(isCoachNote).length,
       feedback: entries.filter(isFeedback).length,
       meetings: entries.filter(isMeeting).length,
     }
@@ -75,10 +79,13 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
     )
   }
 
-  const entries = data.entries.filter((e) => filter === 'all' || (filter === 'mine' ? isMine(e) : filter === 'feedback' ? isFeedback(e) : isMeeting(e)))
+  const entries = data.entries.filter(
+    (e) => filter === 'all' || (filter === 'mine' ? isMine(e) : filter === 'coach' ? isCoachNote(e) : filter === 'feedback' ? isFeedback(e) : isMeeting(e)),
+  )
   const filters: { key: Filter; label: string }[] = [
     { key: 'all', label: 'הכל' },
     { key: 'mine', label: team ? 'מה שהלקוח כתב' : 'מה שכתבתי' },
+    ...(counts.coach > 0 || filter === 'coach' ? [{ key: 'coach' as const, label: 'מהמאמנים' }] : []),
     { key: 'feedback', label: 'משוב' },
     { key: 'meetings', label: 'פגישות' },
   ]
@@ -111,7 +118,9 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
               ? team
                 ? 'הלקוח עוד לא כתב במחברת, ועוד אין משוב על העבודות שלו.'
                 : 'המחברת עוד ריקה. כתבו תובנה ראשונה, או סכמו שיעור שסיימתם.'
-              : filter === 'mine'
+              : filter === 'coach'
+                ? 'עוד אין תשובות שמורות מהמאמנים. בשיחה עם מאמן, לחצו „שמירה במחברת” מתחת לתשובה.'
+                : filter === 'mine'
                 ? team
                   ? 'הלקוח עוד לא כתב תובנות או סיכומים.'
                   : 'עוד לא כתבתם כאן. מה הדבר אחד שלקחתם מהשיעור האחרון?'
@@ -123,7 +132,7 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
           <ol className="nb__entries">
             {entries.slice(0, shown).map((e) => (
               <li key={`${e.kind}:${e.id}`}>
-                {isMine(e) ? (
+                {isNote(e) ? (
                   <NoteCard note={e} path={path} team={team} sourceLink={sourceLink} onChanged={reload} />
                 ) : e.kind === 'feedback' ? (
                   <FeedbackCard item={e} sourceLink={sourceLink} />
@@ -320,6 +329,7 @@ function NoteCard({ note, path, team, sourceLink, onChanged }: { note: NotebookN
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const summary = note.kind === 'summary'
+  const coach = note.kind === 'coach'
   const changed = new Date(note.updatedAt).getTime() - new Date(note.at).getTime() > 60_000
 
   const save = async (e: FormEvent) => {
@@ -337,7 +347,7 @@ function NoteCard({ note, path, team, sourceLink, onChanged }: { note: NotebookN
     }
   }
   const remove = async () => {
-    if (!window.confirm(summary ? 'למחוק את הסיכום של השיעור?' : 'למחוק את התובנה?')) return
+    if (!window.confirm(summary ? 'למחוק את הסיכום של השיעור?' : coach ? 'למחוק את התשובה השמורה?' : 'למחוק את התובנה?')) return
     try {
       await api(`${path}/${note.id}`, { method: 'DELETE' })
       onChanged()
@@ -350,11 +360,16 @@ function NoteCard({ note, path, team, sourceLink, onChanged }: { note: NotebookN
     <article className={`nb-card nb-card--${note.kind}`}>
       <header className="nb-card__head">
         <span className="nb-card__icon">
-          <Icon name={summary ? 'edit' : 'bulb'} size={17} />
+          <Icon name={summary ? 'edit' : coach ? 'target' : 'bulb'} size={17} />
         </span>
         <div className="nb-card__title">
-          <b>{summary ? 'סיכום שיעור' : 'תובנה'}</b>
+          <b>{summary ? 'סיכום שיעור' : coach ? note.title || 'תשובה מהמאמן' : 'תובנה'}</b>
           <small>
+            {coach && note.coachSessionId && (
+              <>
+                <To href={sourceLink({ kind: 'coach', id: note.coachSessionId })}>לשיחה המלאה</To> ·{' '}
+              </>
+            )}
             {note.lesson && (
               <>
                 <To href={sourceLink(lessonSource(note.lesson))}>{note.lesson.title}</To> ·{' '}
@@ -367,7 +382,7 @@ function NoteCard({ note, path, team, sourceLink, onChanged }: { note: NotebookN
       </header>
       {editing ? (
         <form className="nb-card__edit" onSubmit={(e) => void save(e)}>
-          <textarea className="textarea" rows={4} maxLength={6000} required value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
+          <textarea className="textarea" rows={coach ? 8 : 4} maxLength={coach ? 12000 : 6000} required value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
           <div className="nb__compose-actions">
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !text.trim()}>
               שמירה

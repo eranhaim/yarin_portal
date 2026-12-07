@@ -138,6 +138,11 @@ function Today({ data, onChange }: { data: AdiOverview; onChange: () => void }) 
                   <span className={`chip ${t.kind === 'urgent' || t.kind === 'leave' || t.kind === 'negative' ? 'chip--danger' : t.kind === 'win' ? 'chip--success' : 'chip--warn'}`}>{TICKET_KIND[t.kind]}</span>
                   <Link to={`/admin/customers/${t.customerId}#adi`}>{t.customerName}</Link>
                   <span>{OWNER[t.owner]}</span>
+                  {t.source === 'coach' && (
+                    <span className="chip chip--brand" title="הלקוח שאל מתוך שיחה עם מאמן AI. ההקשר הוא סיכום השיחה.">
+                      מהמאמן
+                    </span>
+                  )}
                   <time>{ago(t.createdAt)}</time>
                 </div>
                 <p>{t.text}</p>

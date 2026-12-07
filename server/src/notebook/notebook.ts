@@ -77,6 +77,8 @@ export function noteView(note: NotebookNoteDoc, lessons: Map<string, LessonRef>)
     text: note.text,
     taskId,
     lesson: taskId ? (lessons.get(taskId) ?? null) : null,
+    title: note.title ?? '',
+    coachSessionId: note.coachSessionId?.toString() ?? null,
     at: note.createdAt,
     updatedAt: note.updatedAt,
   }

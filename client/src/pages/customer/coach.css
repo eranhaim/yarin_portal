@@ -216,6 +216,51 @@
   color: var(--text-muted);
 }
 
+.coach-card__more summary {
+  padding: 4px 2px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.coach-card__more[open] summary {
+  margin-bottom: 8px;
+}
+
+.coach-card__blockers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coach-card__blockers small {
+  color: var(--text-muted);
+}
+
+.coach-card__blockers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-card__blockers li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  font-size: 0.86rem;
+}
+
+.coach-card__blockers b {
+  color: var(--c);
+  font-size: 0.8rem;
+}
+
 .coach-card__closed {
   display: flex;
   align-items: center;
@@ -634,10 +679,20 @@
 
 .evaluation__next {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 10px;
   padding: 14px 16px;
   border-radius: 14px;
   background: rgba(240, 184, 74, 0.1);
+}
+
+.evaluation__next > span {
+  flex: 1 1 260px;
+}
+
+.evaluation__next .btn {
+  align-self: center;
 }
 
 .evaluation__next svg {
@@ -763,7 +818,8 @@
   margin-top: 8px;
 }
 
-.chat__tools button {
+.chat__tools button,
+.chat__tools a {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -777,9 +833,50 @@
   cursor: pointer;
 }
 
-.chat__tools button:hover {
+.chat__tools button:hover,
+.chat__tools a:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
+}
+
+.chat__tools a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.chat__tools .spinner {
+  width: 13px;
+  height: 13px;
+}
+
+/* PDF task 20: a question for Yarin and Oran, under the chat. */
+.coach-chat__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-c);
+  border-radius: 14px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.coach-chat__ask p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.coach-chat__ask p svg {
+  color: var(--green, #56d48a);
+}
+
+.coach-chat__ask-note {
+  margin: 0 0 10px;
+  color: var(--text-muted);
 }
 
 .call {

@@ -19,7 +19,8 @@ export function FollowCard() {
     api<{ tasks: FollowTask[]; nextMeeting?: NextMeeting | null }>('/me/follow-tasks')
       .then((res) => {
         if (!alive) return
-        setTasks(res.tasks.filter((t) => t.status !== 'done'))
+        // The practice tasks of the coaches (PDF task 20) stay on the tasks page: this zone is for Yarin and Oran's tasks.
+        setTasks(res.tasks.filter((t) => t.status !== 'done' && t.source !== 'coach'))
         setMeeting(res.nextMeeting ?? null)
       })
       // The card is extra: without it the home screen still works.

@@ -756,7 +756,8 @@ export function followTaskCheck(tasks: FollowTaskDoc[], marks: Record<string, st
 async function followTaskChecks(s: AdiSettings, now: ReturnType<typeof israelTime>, people: CustomerDoc[]): Promise<void> {
   if (s.modes.followTask === 'off' || now.weekday > 4 || now.minutes < 11 * 60 || now.minutes > 19 * 60) return
   for (const c of people) {
-    const tasks = await FollowTask.find({ customerId: c._id, status: { $in: ['open', 'returned'] } }).limit(30)
+    // The practice tasks of the AI coaches are the customer's own choice: Adi does not ask about them.
+    const tasks = await FollowTask.find({ customerId: c._id, status: { $in: ['open', 'returned'] }, source: { $ne: 'coach' } }).limit(30)
     if (tasks.length === 0) continue
     const thread = await threadOf(c._id)
     const check = followTaskCheck(tasks, (thread.nudgedAt ?? {}) as Record<string, string>)

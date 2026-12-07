@@ -133,6 +133,17 @@ function CoachCard({ coach, busy, onStart, onChanged }: { coach: CoachInfo; busy
   const meta = COACH_META[coach.persona]
   const open = coach.commitments.filter((c) => !c.done).at(-1)
   const trained = coach.dimensions.some((d) => d.score !== null)
+  // PDF task 20: the main ways to train first; the rest under "עוד אפשרויות".
+  const main = coach.modes.filter((m) => !m.more)
+  const more = coach.modes.filter((m) => m.more)
+  const modeButton = (mode: CoachModeInfo) => (
+    <button key={mode.key} type="button" onClick={() => onStart(mode)} disabled={busy !== null}>
+      <strong>
+        {busy === `${coach.persona}:${mode.key}` && <span className="spinner" />} {mode.label}
+      </strong>
+      <small>{mode.description}</small>
+    </button>
+  )
 
   const finish = async (id: string) => {
     await api(`/me/coach-memory/${coach.persona}/commitments/${id}`, { method: 'PATCH', body: { done: true } }).catch(() => undefined)
@@ -196,17 +207,30 @@ function CoachCard({ coach, busy, onStart, onChanged }: { coach: CoachInfo; busy
         </div>
       )}
 
-      {coach.available ? (
-        <div className="coach-card__modes">
-          {coach.modes.map((mode) => (
-            <button key={mode.key} type="button" onClick={() => onStart(mode)} disabled={busy !== null}>
-              <strong>
-                {busy === `${coach.persona}:${mode.key}` && <span className="spinner" />} {mode.label}
-              </strong>
-              <small>{mode.description}</small>
-            </button>
-          ))}
+      {coach.blockers.length > 0 && (
+        <div className="coach-card__blockers">
+          <small>מה עצר אתכם בשיחות האחרונות</small>
+          <ul>
+            {coach.blockers.map((b) => (
+              <li key={b.key}>
+                {b.label}
+                {b.count > 1 && <b>×{b.count}</b>}
+              </li>
+            ))}
+          </ul>
         </div>
+      )}
+
+      {coach.available ? (
+        <>
+          <div className="coach-card__modes">{main.map(modeButton)}</div>
+          {more.length > 0 && (
+            <details className="coach-card__more">
+              <summary>עוד אפשרויות ({more.length})</summary>
+              <div className="coach-card__modes">{more.map(modeButton)}</div>
+            </details>
+          )}
+        </>
       ) : (
         <p className="coach-card__closed">
           <Icon name={coach.paused ? 'clock' : 'shield'} size={18} /> {coach.paused ? 'המאמנים בהפסקה קצרה. חזרו מאוחר יותר.' : 'המאמן בבדיקות איכות. הוא ייפתח כשיעבור את כולן.'}

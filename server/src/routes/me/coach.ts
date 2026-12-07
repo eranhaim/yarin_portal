@@ -4,7 +4,7 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { AiError, aiWorks, sendAiError, useAiQuota, type AiContent } from '../../ai/claude.ts'
-import { COACHES, DIFFICULTIES, dimensionsOf, modeOf, SCENARIOS, sessionScore } from '../../ai/coaches.ts'
+import { BLOCKERS, COACHES, DIFFICULTIES, dimensionsOf, modeOf, SCENARIOS, sessionScore, type BlockerKey } from '../../ai/coaches.ts'
 import { kindOf, readFiles, type WorkFile } from '../../ai/files.ts'
 import { voiceText } from '../../ai/media.ts'
 import { approvedMethod, botReleased } from '../../ai/release.ts'
@@ -15,8 +15,12 @@ import { answersAsText, type Worksheet, type WorksheetAnswers } from '../../game
 import { dayKey, XP } from '../../game/rules.ts'
 import { award } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
+import { AdiTicket } from '../../models/Adi.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
+import { FollowTask, MAX_FOLLOW_TASKS } from '../../models/FollowTask.ts'
 import { COACH_PERSONAS, CoachMemory, CoachSession, WorksheetResponse, type CoachPersona, type CoachSessionDoc } from '../../models/Game.ts'
+import { MAX_COACH_NOTE_LENGTH, MAX_NOTES, NotebookNote } from '../../models/NotebookNote.ts'
+import { noteView } from '../../notebook/notebook.ts'
 import { learnerTasks } from '../../models/Plan.ts'
 import { Submission } from '../../models/Submission.ts'
 import { headObject, putObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
@@ -42,7 +46,7 @@ const isPending = (session: CoachSessionDoc) => Boolean(session.pending?.since &
 
 type StoredScenario = Scenario & { label: string; difficultyLabel: string }
 
-function sessionView(session: CoachSessionDoc) {
+function sessionView(session: CoachSessionDoc, saved: number[] = []) {
   const scenario = session.scenario as StoredScenario | null
   return {
     id: session.id as string,
@@ -58,8 +62,21 @@ function sessionView(session: CoachSessionDoc) {
     // Whose cloned voice reads the answers (null = the device's Hebrew voice).
     speaker: speakerOf(session.persona),
     evaluation: session.evaluation ?? null,
+    // PDF task 20: the practice task from this session, the question to Yarin and Oran, and the answers kept in the notebook.
+    practiceTaskId: session.practiceTaskId?.toString() ?? null,
+    handoff: session.handoff?.at ? { at: session.handoff.at } : null,
+    saved,
     updatedAt: session.updatedAt,
   }
+}
+
+/** The view with the answers that the customer kept in the notebook (by their place in the session). */
+async function viewOf(session: CoachSessionDoc) {
+  const notes = await NotebookNote.find({ customerId: session.customerId, coachSessionId: session._id }).select('coachIndex')
+  return sessionView(
+    session,
+    notes.flatMap((n) => (typeof n.coachIndex === 'number' ? [n.coachIndex] : [])),
+  )
 }
 
 async function findSession(customer: CustomerDoc, id: string, res: Response): Promise<CoachSessionDoc | null> {
@@ -116,7 +133,15 @@ coachRouter.get('/coach', async (_req, res) => {
         title: coach.title,
         available: await botReleased(persona),
         paused: !aiWorks(),
-        modes: coach.modes.map((m) => ({ key: m.key, label: m.label, description: m.description, roleplay: Boolean(m.roleplay), needsWork: Boolean(m.needsWork), scored: dimensionsOf(persona, m.key).length > 0 })),
+        modes: coach.modes.map((m) => ({
+          key: m.key,
+          label: m.label,
+          description: m.description,
+          roleplay: Boolean(m.roleplay),
+          needsWork: Boolean(m.needsWork),
+          scored: dimensionsOf(persona, m.key).length > 0,
+          more: Boolean(m.more),
+        })),
         sessions: own.length,
         last: own[0] ? chatItem(own[0]) : null,
         scores: scored.slice(-12).map((s) => ({ id: s.id as string, score: s.evaluation!.score!, at: s.evaluation!.at ?? s.updatedAt })),
@@ -126,6 +151,8 @@ coachRouter.get('/coach', async (_req, res) => {
         }),
         notes: (memory?.notes ?? []).map((n) => ({ id: n._id.toString(), text: n.text ?? '', at: n.at })),
         commitments: (memory?.commitments ?? []).slice(-10).map((c) => ({ id: c._id.toString(), text: c.text ?? '', at: c.at, done: Boolean(c.doneAt) })),
+        // The mental coach: what blocked the customer in the last talks (PDF task 20).
+        blockers: persona === 'mental' ? blockersOf(own) : [],
       }
     }),
   )
@@ -137,6 +164,16 @@ coachRouter.get('/coach', async (_req, res) => {
     sessions: sessions.slice(0, 80).map(chatItem),
   })
 })
+
+/** The blockers that the mental coach named in the last ten summed-up talks, the most frequent first. */
+function blockersOf(sessions: CoachSessionDoc[]) {
+  const counts = new Map<BlockerKey, number>()
+  for (const s of sessions.filter((x) => x.evaluation).slice(0, 10)) {
+    const key = s.evaluation?.blocker
+    if (key && key in BLOCKERS) counts.set(key as BlockerKey, (counts.get(key as BlockerKey) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: BLOCKERS[key], count }))
+}
 
 // ---------- Memory: the customer sees what a coach knows, and can correct it ----------
 
@@ -207,7 +244,7 @@ coachRouter.post('/coach', async (req, res) => {
         createdAt: { $gte: new Date(Date.now() - 7 * 86_400_000) },
       }).sort({ createdAt: -1 })
       if (empty) {
-        res.status(201).json({ session: sessionView(empty) })
+        res.status(201).json({ session: await viewOf(empty) })
         return
       }
       const memory = await memoryOf(customer, body.persona)
@@ -230,7 +267,7 @@ coachRouter.post('/coach', async (req, res) => {
 
 coachRouter.get('/coach/:id', async (req, res) => {
   const session = await findSession(customerOf(res), req.params.id, res)
-  if (session) res.json({ session: sessionView(session) })
+  if (session) res.json({ session: await viewOf(session) })
 })
 
 /** One answer of the coach (?at = its place in the session) in Yarin's or Oren's own voice. Only words that the coach
@@ -496,13 +533,13 @@ coachRouter.post('/coach/:id/message', async (req, res) => {
       session.pending = { since: new Date(), progress: 0, eta: speechEta(Math.min(7200, body.seconds ?? secondsGuess(files))) }
       await session.save()
       void answerLater(customer.id as string, session.id as string, files)
-      res.status(202).json({ session: sessionView(session), skipped: [] })
+      res.status(202).json({ session: await viewOf(session), skipped: [] })
       return
     }
     await session.save()
     try {
       const { skipped } = await answer(customer, session.id as string, files)
-      res.json({ session: sessionView((await CoachSession.findById(session.id))!), skipped })
+      res.json({ session: await viewOf((await CoachSession.findById(session.id))!), skipped })
     } catch (err) {
       // The message comes back to the box, so it does not stay in the session without an answer.
       await CoachSession.updateOne({ _id: session._id }, { $pop: { messages: 1 } })
@@ -531,7 +568,7 @@ coachRouter.post('/coach/:id/retry', async (req, res) => {
     session.failed = ''
     await session.save()
     void answerLater(customer.id as string, session.id as string, files)
-    res.status(202).json({ session: sessionView(session), skipped: [] })
+    res.status(202).json({ session: await viewOf(session), skipped: [] })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }
@@ -577,9 +614,14 @@ coachRouter.post('/coach/:id/evaluate', async (req, res) => {
       improvements: out.improvements.slice(0, 3),
       nextStep: out.nextStep,
       dimensions,
+      blocker: persona === 'mental' && out.blocker !== 'none' ? out.blocker : '',
       at: new Date(),
     })
     await session.save()
+    // The analysis of a real sales call ends with a practice task (PDF task 20): the customer can remove it.
+    if (first && persona === 'sales' && session.mode === 'review' && out.nextStep.trim()) {
+      await practiceTask(customer, session).catch((err) => console.error('Coach practice task', err))
+    }
 
     // Remember for next time (once per session).
     if (first) {
@@ -600,8 +642,139 @@ coachRouter.post('/coach/:id/evaluate', async (req, res) => {
         mode: 'best',
       })
     }
-    res.json({ session: sessionView(session) })
+    res.json({ session: await viewOf(session) })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }
+})
+
+// ---------- PDF task 20: a practice task, a question to Yarin and Oran, and an answer kept in the notebook ----------
+
+/** At most this many open practice tasks from the coaches, so they do not hide the tasks from Yarin and Oran. */
+const MAX_OPEN_PRACTICE = 3
+/** At most this many open questions from the coaches to the team. */
+const MAX_OPEN_HANDOFFS = 3
+
+/** The start of a text, cut at a word, for a title. */
+function shortText(text: string, max: number): string {
+  const one = text.replace(/\s+/g, ' ').trim()
+  if (one.length <= max) return one
+  const cut = one.slice(0, max)
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).trim()}…`
+}
+
+/** Makes the practice task of a scored session (once). Returns the task, or the reason why not. */
+async function practiceTask(customer: CustomerDoc, session: CoachSessionDoc): Promise<{ taskId: string } | { status: number; error: string }> {
+  if (session.practiceTaskId) {
+    const existing = await FollowTask.findOne({ _id: session.practiceTaskId, customerId: customer._id }).select('_id')
+    if (existing) return { taskId: existing.id as string }
+  }
+  const evaluation = session.evaluation
+  if (!evaluation?.nextStep?.trim()) return { status: 409, error: 'סיימו את השיחה וקבלו משוב לפני שמוסיפים משימת תרגול.' }
+  const [openPractice, all] = await Promise.all([
+    FollowTask.countDocuments({ customerId: customer._id, source: 'coach', status: { $ne: 'done' } }),
+    FollowTask.countDocuments({ customerId: customer._id }),
+  ])
+  if (openPractice >= MAX_OPEN_PRACTICE) return { status: 409, error: 'יש לכם כבר שלוש משימות תרגול פתוחות מהמאמנים. סמנו אחת כבוצעה או הסירו אותה, ואז הוסיפו.' }
+  if (all >= MAX_FOLLOW_TASKS) return { status: 409, error: 'יש יותר מדי משימות. פנו לירין ואורן.' }
+  const coach = COACHES[session.persona]
+  const improvements = (evaluation.improvements ?? []).filter(Boolean).slice(0, 3)
+  const description = [
+    evaluation.nextStep.trim(),
+    improvements.length ? `\nמה לשפר:\n${improvements.map((i) => `• ${i}`).join('\n')}` : '',
+    `\nמתוך השיחה „${session.title || coach.title}” עם ${coach.title}. זו הצעה אוטומטית של המאמן, לא משימה מירין ואורן.`,
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const task = await FollowTask.create({
+    customerId: customer._id,
+    title: `תרגול: ${shortText(evaluation.nextStep, 110)}`,
+    description: description.slice(0, 4000),
+    priority: 'normal',
+    dueAt: null,
+    source: 'coach',
+    sourceTitle: (session.title || coach.title).slice(0, 200),
+    coachSessionId: session._id,
+    by: coach.title,
+    // The customer chose it, so it is not new to them.
+    customerSeenAt: new Date(),
+  })
+  session.practiceTaskId = task._id
+  await session.save()
+  return { taskId: task.id as string }
+}
+
+coachRouter.post('/coach/:id/practice-task', async (req, res) => {
+  const customer = customerOf(res)
+  const session = await findSession(customer, req.params.id, res)
+  if (!session) return
+  const out = await practiceTask(customer, session)
+  if ('error' in out) {
+    res.status(out.status).json({ error: out.error })
+    return
+  }
+  res.json({ taskId: out.taskId, session: await viewOf(session) })
+})
+
+/** A question from a coach session to Yarin and Oran: it goes to the team's inbox with the background of the session. */
+coachRouter.post('/coach/:id/handoff', async (req, res) => {
+  const body = parseBody(z.object({ question: z.string().trim().min(5, 'כתבו את השאלה (לפחות כמה מילים)').max(1000, 'השאלה ארוכה מדי') }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const session = await findSession(customer, req.params.id, res)
+  if (!session) return
+  if (session.handoff?.ticketId && (await AdiTicket.exists({ _id: session.handoff.ticketId, status: 'open' }))) {
+    res.status(409).json({ error: 'כבר שלחתם שאלה מהשיחה הזו. ירין ואורן יחזרו אליכם.' })
+    return
+  }
+  if ((await AdiTicket.countDocuments({ customerId: customer._id, source: 'coach', status: 'open' })) >= MAX_OPEN_HANDOFFS) {
+    res.status(409).json({ error: 'יש לכם כבר שלוש שאלות פתוחות לירין ואורן. הם יחזרו אליכם בקרוב.' })
+    return
+  }
+  const coach = COACHES[session.persona]
+  const lastAnswer = session.messages.findLast((m) => m.role === 'assistant')?.text ?? ''
+  const background = session.evaluation?.summary ? `סיכום המאמן: ${session.evaluation.summary}` : lastAnswer ? `התשובה האחרונה של המאמן: ${lastAnswer}` : ''
+  const context = `מתוך שיחה עם ${coach.title} („${session.title || coach.title}”, ${session.messages.length} הודעות).${background ? ` ${background.replace(/\s+/g, ' ')}` : ''}`
+  const ticket = await AdiTicket.create({
+    customerId: customer._id,
+    kind: 'question',
+    owner: 'both',
+    source: 'coach',
+    coachSessionId: session._id,
+    text: body.question,
+    context: shortText(context, 990),
+  })
+  session.handoff = { ticketId: ticket._id, at: new Date() }
+  await session.save()
+  res.status(201).json({ session: await viewOf(session) })
+})
+
+/** Keeps one answer of the coach (by its place in the session) in the notebook. Keeping it again changes nothing. */
+coachRouter.post('/coach/:id/messages/:index/save', async (req, res) => {
+  const customer = customerOf(res)
+  const session = await findSession(customer, req.params.id, res)
+  if (!session) return
+  const index = Number(req.params.index)
+  const message = Number.isInteger(index) && index >= 0 ? session.messages[index] : undefined
+  if (!message || message.role !== 'assistant' || !message.text?.trim()) {
+    res.status(404).json({ error: 'אין כאן מה לשמור' })
+    return
+  }
+  let note = await NotebookNote.findOne({ customerId: customer._id, coachSessionId: session._id, coachIndex: index })
+  if (!note) {
+    if ((await NotebookNote.countDocuments({ customerId: customer._id })) >= MAX_NOTES) {
+      res.status(409).json({ error: `המחברת מלאה (${MAX_NOTES} רשומות). מחקו רשומות ישנות כדי לשמור.` })
+      return
+    }
+    const coach = COACHES[session.persona]
+    note = await NotebookNote.create({
+      customerId: customer._id,
+      kind: 'coach',
+      title: shortText(`${coach.title} · ${session.title || modeOf(session.persona, session.mode).label}`, 200),
+      text: message.text.trim().slice(0, MAX_COACH_NOTE_LENGTH),
+      coachSessionId: session._id,
+      coachIndex: index,
+    })
+  }
+  res.json({ note: noteView(note, new Map()), session: await viewOf(session) })
 })

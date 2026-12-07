@@ -64,6 +64,7 @@ const ticketView = (t: InstanceType<typeof AdiTicket>, name?: string) => ({
   text: t.text,
   context: t.context ?? '',
   recommendation: t.recommendation ?? '',
+  source: (t.source ?? 'adi') as 'adi' | 'coach',
   status: t.status,
   createdAt: t.createdAt,
   doneAt: t.doneAt,
@@ -446,7 +447,7 @@ adiRouter.post('/adi/customers/:id/preview', async (req, res) => {
       extra = overdueValues(meeting)
     }
     if (body.kind === 'followTask') {
-      const tasks = await FollowTask.find({ customerId: customer._id, status: { $in: ['open', 'returned'] } }).limit(30)
+      const tasks = await FollowTask.find({ customerId: customer._id, status: { $in: ['open', 'returned'] }, source: { $ne: 'coach' } }).limit(30)
       const check = followTaskCheck(tasks, {})
       if (!check) {
         res.status(409).json({ error: 'אין משימת המשך באיחור או בתיקון.' })

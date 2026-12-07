@@ -14,7 +14,8 @@ progressRouter.get('/progress', async (_req, res) => {
   const customer = customerOf(res)
   const since = new Date(Date.now() - WEEK_MS)
   const [tasks, sessions, notes] = await Promise.all([
-    FollowTask.find({ customerId: customer._id }).select('title status priority dueAt createdAt'),
+    // Only the tasks from Yarin and Oran: the practice tasks of the coaches are not part of this count.
+    FollowTask.find({ customerId: customer._id, source: { $ne: 'coach' } }).select('title status priority dueAt createdAt source'),
     // A practice counts when the customer took part: a simulation, or a real call they brought to the sales coach.
     CoachSession.find({ customerId: customer._id, persona: 'sales', updatedAt: { $gte: since }, 'messages.role': 'user' })
       .select('evaluation updatedAt')

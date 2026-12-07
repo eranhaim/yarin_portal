@@ -5,6 +5,7 @@ import { goalFor } from '../game/finance.ts'
 import { CrmLead, FinanceSheet } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
+import { FollowTask, sortFollowTasks } from '../models/FollowTask.ts'
 import { BusinessReport, CoachMemory, Diagnosis, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
 import { HistoryItem } from '../models/HistoryItem.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
@@ -31,7 +32,9 @@ export async function businessFile(
   const plan = options.plan !== undefined ? options.plan : customer.planId ? await Plan.findById(customer.planId) : null
   // What the AI may read (PDF task 67): the team turns sources off on the permissions page.
   const { ai } = await privacySettings()
-  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history] = await Promise.all([
+  // The coaches (PDF task 20) also see the personal tasks from Yarin and Oran, in their order, and their last feedback.
+  const forCoach = Boolean(options.persona) && ai.works
+  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history, follow] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
     plan && ai.works ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
@@ -45,6 +48,7 @@ export async function businessFile(
         ])
       : [],
     ai.history ? HistoryItem.find({ customerId: customer._id, aiUse: true }).sort({ at: -1, createdAt: -1 }).limit(16) : [],
+    forCoach ? FollowTask.find({ customerId: customer._id }).sort({ updatedAt: -1 }).limit(30) : [],
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -137,6 +141,22 @@ export async function businessFile(
       const toFix = response.review?.improvements?.length ? `\nThe examiner asked to improve: ${response.review.improvements.join(' | ')}` : ''
       parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${toFix}`)
     }
+  }
+
+  if (follow.length > 0) {
+    const STATE: Record<string, string> = { open: 'open', returned: 'returned for a fix', submitted: 'handed in, waiting for Yarin or Oran' }
+    const own = follow.filter((t) => t.source !== 'coach')
+    const open = sortFollowTasks(own.filter((t) => t.status !== 'done')).slice(0, 6)
+    const practice = follow.filter((t) => t.source === 'coach' && t.status !== 'done').slice(0, 3)
+    const lines = open.map((t, i) => `${i + 1}. "${t.title}"${t.required ? ' (required)' : ''}${t.priority === 'high' ? ' (high priority)' : ''}: ${STATE[t.status] ?? t.status}${t.dueAt ? `, due ${t.dueAt.toISOString().slice(0, 10)}` : ''}${t.description ? `. ${t.description.replace(/\s+/g, ' ').slice(0, 220)}` : ''}`)
+    if (lines.length) parts.push(`## Personal tasks from Yarin and Oran (in their order; do not change it)\n${lines.join('\n')}`)
+    if (practice.length) parts.push(`## Open practice tasks from the AI coaches (do not give them again)\n${practice.map((t) => `- "${t.title}"`).join('\n')}`)
+    const feedback = own
+      .flatMap((t) => t.handIns.filter((h) => h.feedback && (h.verdict === 'approved' || h.verdict === 'returned')).map((h) => ({ t, h })))
+      .sort((a, b) => (b.h.feedbackAt?.getTime() ?? 0) - (a.h.feedbackAt?.getTime() ?? 0))
+      .slice(0, 3)
+      .map(({ t, h }) => `- ${h.feedbackAt?.toISOString().slice(0, 10) ?? ''} on "${t.title}" (${h.verdict === 'approved' ? 'approved' : 'returned for a fix'}): ${h.feedback.replace(/\s+/g, ' ').slice(0, 300)}`)
+    if (feedback.length) parts.push(`## The last personal feedback from Yarin and Oran (theirs, not automatic)\n${feedback.join('\n')}`)
   }
 
   for (const memory of memories) {

@@ -100,6 +100,7 @@ export function FollowTasksPanel({ customerId, workId }: Props) {
                 <span className="follow-row__title">
                   <strong>{t.title}</strong>
                   <small>
+                    {t.source === 'coach' ? 'תרגול שהמאמן הציע (אוטומטי, הלקוח מסמן) · ' : ''}
                     {t.sourceTitle ? `מתוך „${t.sourceTitle}” · ` : ''}
                     {formatDate(t.createdAt)}
                     {t.handIns.length > 0 && ` · ${t.handIns.length === 1 ? 'הגשה אחת' : `${t.handIns.length} הגשות`}`}

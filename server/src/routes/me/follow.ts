@@ -6,7 +6,8 @@ import { parseBody } from '../../http.ts'
 import { meetingGiver, mirrorToMeeting } from '../../meetingTasks.ts'
 import { AdiMeeting, AdiThread } from '../../models/Adi.ts'
 import type { CustomerDoc } from '../../models/Customer.ts'
-import { FollowTask, MAX_HAND_INS, sortFollowTasks, toFollowTaskView, type FollowTaskDoc } from '../../models/FollowTask.ts'
+import { deleteFollowTasks, FollowTask, MAX_HAND_INS, sortFollowTasks, toFollowTaskView, type FollowTaskDoc } from '../../models/FollowTask.ts'
+import { CoachSession } from '../../models/Game.ts'
 import { customerOf } from './shared.ts'
 
 // Follow-up tasks, the customer's side: the personal next steps from Yarin and Oren. The customer uploads the
@@ -23,6 +24,13 @@ async function findOwnTask(customer: CustomerDoc, id: string, res: Response): Pr
 function isOpen(task: FollowTaskDoc, res: Response): boolean {
   if (task.status !== 'done') return true
   res.status(409).json({ error: 'המשימה כבר אושרה וסגורה' })
+  return false
+}
+
+/** A practice task from an AI coach (PDF task 20) is the customer's own: nothing to hand in to Yarin. */
+function notPractice(task: FollowTaskDoc, res: Response): boolean {
+  if (task.source !== 'coach') return true
+  res.status(409).json({ error: 'זו משימת תרגול מהמאמן: אין מה להגיש. כשסיימתם, סמנו אותה כבוצעה.' })
   return false
 }
 
@@ -87,7 +95,7 @@ followRouter.post('/follow-tasks/:id/files', async (req, res) => {
   const body = parseBody(uploadBody, req, res)
   if (!body) return
   const task = await findOwnTask(customerOf(res), req.params.id, res)
-  if (task && isOpen(task, res)) await startUpload(task, 'draft', body, res)
+  if (task && isOpen(task, res) && notPractice(task, res)) await startUpload(task, 'draft', body, res)
 })
 
 followRouter.post('/follow-tasks/:id/files/:fileId/complete', async (req, res) => {
@@ -107,7 +115,7 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   const body = parseBody(handInBody, req, res)
   if (!body) return
   const task = await findOwnTask(customerOf(res), req.params.id, res)
-  if (!task || !isOpen(task, res)) return
+  if (!task || !isOpen(task, res) || !notPractice(task, res)) return
   const ready = task.draft.filter((f) => f.status === 'ready')
   if (ready.length === 0 && !body.note) {
     res.status(400).json({ error: 'צרפו קובץ או כתבו מה עשיתם', fields: { note: 'צרפו קובץ או כתבו מה עשיתם' } })
@@ -136,4 +144,38 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   await task.save()
   await mirrorToMeeting(task)
   await sendTask(res, task)
+})
+
+// ---------- PDF task 20: the practice tasks of the AI coaches ----------
+
+/** Only a practice task from a coach: the tasks from Yarin and Oran close when they approve them. */
+async function findPractice(customer: CustomerDoc, id: string, res: Response): Promise<FollowTaskDoc | null> {
+  const task = await findOwnTask(customer, id, res)
+  if (task && task.source !== 'coach') {
+    res.status(409).json({ error: 'את המשימה הזו ירין ואורן סוגרים כשהם מאשרים את ההגשה.' })
+    return null
+  }
+  return task
+}
+
+/** The customer marks a practice task as done (or opens it again). */
+followRouter.post('/follow-tasks/:id/done', async (req, res) => {
+  const body = parseBody(z.object({ done: z.boolean().default(true) }), req, res)
+  if (!body) return
+  const task = await findPractice(customerOf(res), req.params.id, res)
+  if (!task) return
+  task.status = body.done ? 'done' : 'open'
+  task.doneAt = body.done ? new Date() : null
+  task.customerSeenAt = new Date()
+  await task.save()
+  await sendTask(res, task)
+})
+
+/** The customer removes a practice task that does not fit them. */
+followRouter.delete('/follow-tasks/:id', async (req, res) => {
+  const task = await findPractice(customerOf(res), req.params.id, res)
+  if (!task) return
+  if (task.coachSessionId) await CoachSession.updateOne({ _id: task.coachSessionId, practiceTaskId: task._id }, { $set: { practiceTaskId: null } })
+  await deleteFollowTasks([task])
+  res.status(204).end()
 })

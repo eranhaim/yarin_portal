@@ -153,6 +153,9 @@ const adiTicketSchema = new Schema(
     /** The handoff to a person (PDF task 53): what led to it and what Adi already tried, and her recommendation. */
     context: { type: String, default: '', maxlength: 1000 },
     recommendation: { type: String, default: '', maxlength: 500 },
+    /** Who opened it: Adi, or the customer from a session with an AI coach ("שאלה לירין ואורן", PDF task 20). */
+    source: { type: String, enum: ['adi', 'coach'], default: 'adi' },
+    coachSessionId: { type: Schema.Types.ObjectId, default: null },
     status: { type: String, enum: ['open', 'done'], default: 'open' },
     doneAt: { type: Date, default: null },
     doneBy: { type: String, default: '', maxlength: 120 },

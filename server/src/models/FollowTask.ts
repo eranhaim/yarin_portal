@@ -46,8 +46,11 @@ const followTaskSchema = new Schema(
     description: { type: String, trim: true, default: '', maxlength: 4000 },
     priority: { type: String, enum: ['high', 'normal'], default: 'normal' },
     dueAt: { type: Date, default: null },
-    // Where the task came from: the check of a work (with the lesson's title), a meeting, or by hand.
-    source: { type: String, enum: ['review', 'meeting', 'manual'], default: 'manual' },
+    // Where the task came from: the check of a work (with the lesson's title), a meeting, by hand, or a practice
+    // task that an AI coach suggested (PDF task 20: the customer marks it done; it never goes to Yarin's review).
+    source: { type: String, enum: ['review', 'meeting', 'manual', 'coach'], default: 'manual' },
+    // A practice task from a coach: the coach session.
+    coachSessionId: { type: Schema.Types.ObjectId, default: null },
     workId: { type: Schema.Types.ObjectId, default: null },
     planTaskId: { type: Schema.Types.ObjectId, default: null },
     sourceTitle: { type: String, default: '', maxlength: 200 },
@@ -93,6 +96,7 @@ followTaskSchema.index({ customerId: 1, status: 1, createdAt: -1 })
 followTaskSchema.index({ status: 1, submittedAt: -1 })
 followTaskSchema.index({ workId: 1 })
 followTaskSchema.index({ meetingId: 1 }, { partialFilterExpression: { meetingId: { $type: 'objectId' } } })
+followTaskSchema.index({ coachSessionId: 1 }, { partialFilterExpression: { coachSessionId: { $type: 'objectId' } } })
 
 export type FollowTaskDoc = HydratedDocument<InferSchemaType<typeof followTaskSchema>>
 type FileDoc = FollowTaskDoc['files'][number]
@@ -115,13 +119,15 @@ async function fileView(f: FileDoc) {
 
 const readyFiles = (files: FileDoc[]) => Promise.all(files.filter((f) => f.status === 'ready').map(fileView))
 
-/** Open first: sent back, then waiting, then handed in, then done. High priority and the nearest due date first. */
+/** Open first: sent back, then waiting, then handed in, then done. Yarin and Oran's tasks before the practice tasks of
+ * the coaches, then high priority and the nearest due date first. */
 const STATUS_ORDER: Record<string, number> = { returned: 0, open: 1, submitted: 2, done: 3 }
-export function sortFollowTasks<T extends { status: string; priority: string; dueAt?: Date | null; createdAt: Date }>(tasks: T[]): T[] {
+export function sortFollowTasks<T extends { status: string; priority: string; dueAt?: Date | null; createdAt: Date; source?: string | null }>(tasks: T[]): T[] {
   const due = (t: T) => (t.dueAt ? new Date(t.dueAt).getTime() : Number.MAX_SAFE_INTEGER)
   return [...tasks].sort(
     (a, b) =>
       (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) ||
+      Number(a.source === 'coach') - Number(b.source === 'coach') ||
       Number(b.priority === 'high') - Number(a.priority === 'high') ||
       due(a) - due(b) ||
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -153,7 +159,8 @@ export async function toFollowTaskView(t: FollowTaskDoc) {
     description: t.description,
     priority: t.priority as 'high' | 'normal',
     dueAt: t.dueAt,
-    source: t.source as 'review' | 'meeting' | 'manual',
+    source: t.source as 'review' | 'meeting' | 'manual' | 'coach',
+    coachSessionId: t.coachSessionId?.toString() ?? null,
     workId: t.workId?.toString() ?? null,
     planTaskId: t.planTaskId?.toString() ?? null,
     meetingId: t.meetingId?.toString() ?? null,

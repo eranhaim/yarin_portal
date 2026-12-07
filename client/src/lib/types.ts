@@ -534,7 +534,8 @@ export type GameSummary = {
 // ---------- Coaches ----------
 
 export type CoachPersona = 'sales' | 'scripts' | 'mental'
-export type CoachModeInfo = { key: string; label: string; description: string; roleplay: boolean; needsWork: boolean; scored: boolean }
+/** more: shown under "עוד אפשרויות" on the coach card. */
+export type CoachModeInfo = { key: string; label: string; description: string; roleplay: boolean; needsWork: boolean; scored: boolean; more: boolean }
 export type CoachDimension = { key: string; label: string; score: number; evidence: string; better: string }
 export type CoachEvaluation = {
   score: number | null
@@ -543,6 +544,8 @@ export type CoachEvaluation = {
   improvements: string[]
   nextStep: string
   dimensions: CoachDimension[]
+  /** The mental coach: what blocks the customer (a BLOCKERS key), or empty. */
+  blocker?: string
   at: string
 }
 export type CoachMessage = ChatTurn & { attachments: { id: string; name: string }[] }
@@ -562,6 +565,10 @@ export type CoachSession = {
   evaluation: CoachEvaluation | null
   /** Whose cloned voice reads the answers; null = the device's Hebrew voice. */
   speaker: HostVoiceKey | null
+  /** PDF task 20: the practice task from this session, the question sent to Yarin and Oran, and the answers kept in the notebook (their places). */
+  practiceTaskId: string | null
+  handoff: { at: string } | null
+  saved: number[]
   updatedAt: string
 }
 /** A saved chat with a coach; preview = the first words the customer wrote. */
@@ -580,6 +587,8 @@ export type CoachInfo = {
   dimensions: { key: string; label: string; score: number | null }[]
   notes: { id: string; text: string; at: string }[]
   commitments: { id: string; text: string; at: string; done: boolean }[]
+  /** The mental coach: what blocked the customer in the last talks, the most frequent first. */
+  blockers: { key: string; label: string; count: number }[]
 }
 export type CoachAttachment = { id: string; name: string; contentType: string; size: number; key: string }
 export type CoachWork = { kind: 'worksheet' | 'file'; id: string; title: string; at: string }
@@ -739,7 +748,9 @@ export type FollowTask = {
   description: string
   priority: 'high' | 'normal'
   dueAt: string | null
-  source: 'review' | 'meeting' | 'manual'
+  /** coach: a practice task that an AI coach suggested (the customer marks it done; PDF task 20). */
+  source: 'review' | 'meeting' | 'manual' | 'coach'
+  coachSessionId: string | null
   workId: string | null
   planTaskId: string | null
   /** A task from a meeting summary: the summary. */
@@ -854,11 +865,14 @@ export type NotebookSource =
   | { kind: 'coach'; id: string }
 export type NotebookLesson = { id: string; title: string; chapterId: string; chapterTitle: string; done: boolean }
 export type NotebookNote = {
-  kind: 'insight' | 'summary'
+  /** coach: an answer of an AI coach that the customer kept (PDF task 20). */
+  kind: 'insight' | 'summary' | 'coach'
   id: string
   text: string
   taskId: string | null
   lesson: { id: string; title: string; chapterId: string } | null
+  title: string
+  coachSessionId: string | null
   at: string
   updatedAt: string
 }
@@ -1101,6 +1115,8 @@ export type AdiTicket = {
   /** What Adi passes with the case (PDF task 53): the background, and her recommendation for the next step. */
   context: string
   recommendation: string
+  /** coach: the customer asked from a session with an AI coach (PDF task 20). */
+  source: 'adi' | 'coach'
   status: 'open' | 'done'
   createdAt: string
   doneAt: string | null

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { parseBody } from '../../http.ts'
-import { MAX_NOTE_LENGTH, MAX_NOTES, NOTE_KINDS, NotebookNote } from '../../models/NotebookNote.ts'
+import { MAX_COACH_NOTE_LENGTH, MAX_NOTE_LENGTH, MAX_NOTES, NotebookNote, WRITTEN_KINDS } from '../../models/NotebookNote.ts'
 import { Plan } from '../../models/Plan.ts'
 import { allLessons, notebookOf, noteView } from '../../notebook/notebook.ts'
 import { customerOf } from './shared.ts'
@@ -16,8 +16,9 @@ const taskId = z
   .refine((v) => isValidObjectId(v), 'השיעור לא נמצא')
   .nullable()
   .default(null)
-const addBody = z.object({ kind: z.enum(NOTE_KINDS), text, taskId })
-const editBody = z.object({ text, taskId: taskId.optional() })
+const addBody = z.object({ kind: z.enum(WRITTEN_KINDS), text, taskId })
+// A kept answer of a coach (PDF task 20) can be longer.
+const editBody = z.object({ text: z.string().trim().min(1, 'כתבו משהו לפני ששומרים').max(MAX_COACH_NOTE_LENGTH, 'הטקסט ארוך מדי'), taskId: taskId.optional() })
 
 async function lessonsOfCustomer(planId: Types.ObjectId | null | undefined) {
   return allLessons(planId ? await Plan.findById(planId) : null)
@@ -79,6 +80,10 @@ notebookRouter.patch('/notebook/:id', async (req, res) => {
       return
     }
     note.set('taskId', body.taskId)
+  }
+  if (note.kind !== 'coach' && body.text.length > MAX_NOTE_LENGTH) {
+    res.status(400).json({ error: 'הטקסט ארוך מדי' })
+    return
   }
   note.text = body.text
   await note.save()

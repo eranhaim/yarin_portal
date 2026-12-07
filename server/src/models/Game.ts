@@ -346,12 +346,18 @@ const coachSessionSchema = new Schema(
             type: [new Schema({ key: String, label: String, score: Number, evidence: String, better: String }, { _id: false })],
             default: [],
           },
+          /** The mental coach: what blocks the customer most in this talk (a key of BLOCKERS, or "none"). */
+          blocker: { type: String, default: '' },
           at: Date,
         },
         { _id: false },
       ),
       default: null,
     },
+    /** PDF task 20: the practice task that came from this session (a FollowTask with source "coach"). */
+    practiceTaskId: { type: Schema.Types.ObjectId, default: null },
+    /** PDF task 20: the question that the customer sent from this session to Yarin and Oran (an AdiTicket). */
+    handoff: { type: new Schema({ ticketId: Schema.Types.ObjectId, at: Date }, { _id: false }), default: null },
   },
   { timestamps: true },
 )

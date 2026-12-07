@@ -212,7 +212,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
       kind: 'follow',
       title: t.title,
       detail: [
-        t.source === 'meeting' ? `מ${t.sourceTitle || 'פגישה'}` : 'משימת המשך',
+        t.source === 'meeting' ? `מ${t.sourceTitle || 'פגישה'}` : t.source === 'coach' ? 'תרגול שהמאמן הציע (אוטומטי)' : 'משימת המשך',
         t.status === 'returned' ? 'החזרתם לתיקון' : '',
         t.priority === 'high' ? 'דחוף' : '',
         late !== null ? `באיחור של ${span(Math.max(1, late))}` : t.dueAt ? `עד ${dayMonth(t.dueAt)}` : '',

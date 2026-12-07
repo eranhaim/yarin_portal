@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { FileBadge } from '../../components/FileList'
 import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
 import { Icon } from '../../components/Icon'
@@ -16,6 +16,15 @@ const STATUS: Record<FollowStatus, { label: string; tone: string }> = {
   submitted: { label: 'הוגש · מחכה לירין', tone: 'success' },
   done: { label: 'אושר', tone: 'success' },
 }
+
+// PDF task 20: a practice task that an AI coach suggested. The customer marks it done; Yarin and Oran do not check it.
+const isPractice = (t: FollowTask) => t.source === 'coach'
+const statusOf = (t: FollowTask) => (isPractice(t) ? (t.status === 'done' ? { label: 'בוצע', tone: 'success' } : { label: 'תרגול פתוח', tone: 'brand' }) : STATUS[t.status])
+const PRACTICE_TAG = (
+  <b className="follow-tag follow-tag--practice" title="תרגול שהמאמן הציע ואתם בחרתם. לא מירין ואורן, ולא נשלח לבדיקה.">
+    תרגול מהמאמן · אוטומטי
+  </b>
+)
 
 export function FollowTasksPage() {
   const { taskId } = useParams()
@@ -36,6 +45,7 @@ export function FollowTasksPage() {
   }, [load])
 
   const replace = useCallback((task: FollowTask) => setTasks((list) => (list ?? []).map((t) => (t.id === task.id ? task : t))), [])
+  const remove = useCallback((id: string) => setTasks((list) => (list ?? []).filter((t) => t.id !== id)), [])
 
   if (error) {
     return (
@@ -62,7 +72,7 @@ export function FollowTasksPage() {
         </div>
       )
     }
-    return <FollowTaskView key={task.id} task={task} onTask={replace} />
+    return <FollowTaskView key={task.id} task={task} onTask={replace} onRemoved={remove} />
   }
 
   const active = tasks.filter((t) => t.status !== 'done')
@@ -121,15 +131,16 @@ function TaskList({ tasks }: { tasks: FollowTask[] }) {
                 <strong>{t.title}</strong>
                 <small>
                   {sourceLabel(t)}
-                  {t.status === 'done' && t.doneAt ? `אושר ${formatDate(t.doneAt)}` : `ניתנה ${formatDate(t.createdAt)}`}
+                  {t.status === 'done' && t.doneAt ? `${isPractice(t) ? 'בוצע' : 'אושר'} ${formatDate(t.doneAt)}` : `${isPractice(t) ? 'נוסף' : 'ניתנה'} ${formatDate(t.createdAt)}`}
                 </small>
               </span>
               <span className="follow-card__tags">
                 {!t.seen && <b className="follow-tag follow-tag--new">חדש</b>}
+                {isPractice(t) && PRACTICE_TAG}
                 {t.priority === 'high' && t.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
                 {t.required && t.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
                 {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
-                <span className={`chip chip--${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
+                <span className={`chip chip--${statusOf(t).tone}`}>{statusOf(t).label}</span>
               </span>
               <Icon name="chevronLeft" size={18} />
             </Link>
@@ -140,7 +151,7 @@ function TaskList({ tasks }: { tasks: FollowTask[] }) {
   )
 }
 
-function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: FollowTask) => void }) {
+function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask: (task: FollowTask) => void; onRemoved: (id: string) => void }) {
   const base = `/me/follow-tasks/${task.id}`
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -187,6 +198,8 @@ function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: Fol
       setBusy(false)
     }
   }
+
+  if (isPractice(task)) return <PracticeView task={task} onTask={onTask} onRemoved={onRemoved} />
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
@@ -344,6 +357,94 @@ function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: Fol
           </ol>
         </section>
       )}
+    </div>
+  )
+}
+
+/** A practice task from a coach: the customer marks it done or removes it. Nothing to hand in. */
+function PracticeView({ task, onTask, onRemoved }: { task: FollowTask; onTask: (task: FollowTask) => void; onRemoved: (id: string) => void }) {
+  const base = `/me/follow-tasks/${task.id}`
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const done = task.status === 'done'
+
+  const mark = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<{ task: FollowTask }>(`${base}/done`, { body: { done: !done } })
+      onTask(res.task)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const drop = async () => {
+    if (!window.confirm('להסיר את התרגול מהמשימות שלכם?')) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api(base, { method: 'DELETE' })
+      onRemoved(task.id)
+      void navigate('/focus')
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="follow-page">
+      <BackLink />
+      <header className="follow-view__head">
+        <span className="follow-card__tags">
+          <span className={`chip chip--${statusOf(task).tone}`}>{statusOf(task).label}</span>
+          {PRACTICE_TAG}
+        </span>
+        <h1 className="gta-title">{task.title}</h1>
+        <p>
+          {task.by || 'המאמן'} · {formatDate(task.createdAt)}
+          {task.sourceTitle && ` · מהשיחה „${task.sourceTitle}”`}
+        </p>
+      </header>
+
+      {done && (
+        <div className="follow-view__callout is-done">
+          <Icon name="check" size={18} />
+          <div>
+            <b>סימנתם שתרגלתם{task.doneAt ? ` ב־${formatDate(task.doneAt)}` : ''}. כל הכבוד!</b>
+          </div>
+        </div>
+      )}
+
+      <section className="panel follow-view__brief">
+        <h2 className="panel__title">
+          <Icon name="list" size={18} /> מה לתרגל
+        </h2>
+        {task.description ? <p className="follow-view__text">{task.description}</p> : <p className="follow-view__muted">אין פירוט נוסף.</p>}
+        {error && (
+          <div className="alert alert--error" role="alert">
+            <Icon name="alert" size={18} /> {error}
+          </div>
+        )}
+        <div className="follow-view__practice">
+          <button type="button" className={`btn ${done ? 'btn--ghost' : 'btn--game'}`} onClick={() => void mark()} disabled={busy}>
+            {busy ? <span className="spinner" /> : <Icon name={done ? 'refresh' : 'check'} size={17} />} {done ? 'החזרה לפתוח' : 'סימון כבוצע'}
+          </button>
+          {task.coachSessionId && (
+            <Link className="btn btn--ghost" to={`/coach/${task.coachSessionId}`}>
+              <Icon name="chat" size={17} /> לשיחה עם המאמן
+            </Link>
+          )}
+          <button type="button" className="btn btn--ghost" onClick={() => void drop()} disabled={busy}>
+            <Icon name="trash" size={17} /> הסרה
+          </button>
+        </div>
+        <p className="follow-view__muted">זה תרגול אוטומטי שהמאמן הציע. הוא לא נשלח לבדיקה של ירין ואורן, ואין צורך להגיש קבצים.</p>
+      </section>
     </div>
   )
 }

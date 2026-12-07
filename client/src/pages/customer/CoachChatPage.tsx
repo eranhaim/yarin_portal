@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { COACH_META, COACH_TITLES, missionLabel } from '../../lib/game'
 import type { CoachAttachment, CoachEvaluation, CoachSession, CoachWork } from '../../lib/types'
@@ -319,7 +320,9 @@ function CoachChat({ id }: { id: string }) {
           <div key={i} className={`chat__msg chat__msg--${m.role}`}>
             {m.role === 'assistant' && <span className="chat__who">{session.scenario?.clientName ?? COACH_TITLES[session.persona]}</span>}
             <Rich text={m.text} />
-            {m.role === 'assistant' && !roleplay && i > 0 && <MessageTools text={m.text} voice={voice} session={session.id} at={i} cloned={cloned} />}
+            {m.role === 'assistant' && !roleplay && i > 0 && (
+              <MessageTools text={m.text} voice={voice} session={session.id} at={i} cloned={cloned} saved={session.saved.includes(i)} onSaved={setSession} onError={setError} />
+            )}
             {m.attachments.length > 0 && (
               <div className="chat__files">
                 {m.attachments.map((a) => (
@@ -342,7 +345,7 @@ function CoachChat({ id }: { id: string }) {
         <div ref={end} />
       </div>
 
-      {session.evaluation && <Evaluation session={session} evaluation={session.evaluation} />}
+      {session.evaluation && <Evaluation session={session} evaluation={session.evaluation} onChange={setSession} onError={setError} />}
 
       {notice && <div className="alert alert--info">{notice}</div>}
       {session.failed && !waiting && (
@@ -483,6 +486,8 @@ function CoachChat({ id }: { id: string }) {
         )}
       </form>
 
+      {session.messages.length > 1 && <AskTeam session={session} onChange={setSession} />}
+
       {call && (
         <VoiceCall
           name={other}
@@ -535,11 +540,32 @@ function lastAnswer(session: CoachSession): { text: string; at: number } {
   return { text: '', at: -1 }
 }
 
-type ToolsProps = { text: string; voice: SpeechSynthesisVoice | null; session: string; at: number; cloned: boolean }
+type ToolsProps = {
+  text: string
+  voice: SpeechSynthesisVoice | null
+  session: string
+  at: number
+  cloned: boolean
+  saved: boolean
+  onSaved: (session: CoachSession) => void
+  onError: (message: string) => void
+}
 
-/** Copy an answer (hooks, messages, scripts), or hear it. */
-function MessageTools({ text, voice, session, at, cloned }: ToolsProps) {
+/** Copy an answer (hooks, messages, scripts), hear it, or keep it in the notebook (PDF task 20). */
+function MessageTools({ text, voice, session, at, cloned, saved, onSaved, onError }: ToolsProps) {
   const [copied, setCopied] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const save = async () => {
+    setSaving(true)
+    try {
+      const res = await api<{ session: CoachSession }>(`/me/coach/${session}/messages/${at}/save`, { body: {} })
+      onSaved(res.session)
+    } catch (err) {
+      onError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
   const copy = () => {
     navigator.clipboard
       .writeText(text.replaceAll('**', ''))
@@ -559,6 +585,15 @@ function MessageTools({ text, voice, session, at, cloned }: ToolsProps) {
           <Icon name="volume" size={14} /> השמעה
         </button>
       )}
+      {saved ? (
+        <Link to="/learning/notebook">
+          <Icon name="check" size={14} /> נשמר במחברת
+        </Link>
+      ) : (
+        <button type="button" onClick={() => void save()} disabled={saving}>
+          {saving ? <span className="spinner" /> : <Icon name="pin" size={14} />} שמירה במחברת
+        </button>
+      )}
     </div>
   )
 }
@@ -572,7 +607,21 @@ function Rich({ text }: { text: string }) {
   )
 }
 
-function Evaluation({ session, evaluation }: { session: CoachSession; evaluation: CoachEvaluation }) {
+type EvaluationProps = { session: CoachSession; evaluation: CoachEvaluation; onChange: (session: CoachSession) => void; onError: (message: string) => void }
+
+function Evaluation({ session, evaluation, onChange, onError }: EvaluationProps) {
+  const [adding, setAdding] = useState(false)
+  const addTask = async () => {
+    setAdding(true)
+    try {
+      const res = await api<{ taskId: string; session: CoachSession }>(`/me/coach/${session.id}/practice-task`, { body: {} })
+      onChange(res.session)
+    } catch (err) {
+      onError(errorMessage(err))
+    } finally {
+      setAdding(false)
+    }
+  }
   const shown = evaluation.dimensions.filter((d) => d.score >= 0)
   const card = session.scenario?.card
   return (
@@ -630,8 +679,80 @@ function Evaluation({ session, evaluation }: { session: CoachSession; evaluation
           <small>עד הפעם הבאה</small>
           {evaluation.nextStep}
         </span>
+        {evaluation.nextStep &&
+          (session.practiceTaskId ? (
+            <Link className="btn btn--sm btn--ghost-light" to={`/focus/${session.practiceTaskId}`}>
+              <Icon name="check" size={15} /> במשימות שלי
+            </Link>
+          ) : (
+            <button type="button" className="btn btn--sm btn--ghost-light" onClick={() => void addTask()} disabled={adding} title="תרגול אוטומטי מהמאמן. אתם מסמנים אותו כבוצע. הוא לא נשלח לבדיקה של ירין ואורן.">
+              {adding ? <span className="spinner" /> : <Icon name="plus" size={15} />} הוספה למשימות שלי
+            </button>
+          ))}
       </p>
     </section>
+  )
+}
+
+/** PDF task 20: a question that the coach cannot answer goes to Yarin and Oran, with the session summary. */
+function AskTeam({ session, onChange }: { session: CoachSession; onChange: (session: CoachSession) => void }) {
+  const [open, setOpen] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const send = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api<{ session: CoachSession }>(`/me/coach/${session.id}/handoff`, { body: { question: question.trim() } })
+      onChange(res.session)
+      setOpen(false)
+      setQuestion('')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="coach-chat__ask">
+      {session.handoff ? (
+        <p>
+          <Icon name="check" size={16} /> שלחתם שאלה לירין ולאורן ({new Date(session.handoff.at).toLocaleDateString('he-IL')}). התשובה תגיע אליכם.
+        </p>
+      ) : (
+        <p>צריכים תשובה מבן אדם?</p>
+      )}
+      <button type="button" className="btn btn--sm btn--ghost-light" onClick={() => setOpen(true)}>
+        <Icon name="send" size={15} /> {session.handoff ? 'שאלה נוספת לירין ואורן' : 'שאלה לירין ואורן'}
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="שאלה לירין ואורן"
+        footer={
+          <>
+            <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)}>
+              ביטול
+            </button>
+            <button type="button" className="btn btn--game" onClick={() => void send()} disabled={busy || question.trim().length < 5}>
+              {busy ? <span className="spinner" /> : <Icon name="send" size={16} />} שליחה
+            </button>
+          </>
+        }
+      >
+        <p className="coach-chat__ask-note">ירין ואורן יראו את השאלה ואת סיכום השיחה עם המאמן, ויחזרו אליכם.</p>
+        <label className="visually-hidden" htmlFor="ask-team">
+          השאלה
+        </label>
+        <textarea id="ask-team" className="textarea" rows={4} maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="מה תרצו לשאול?" />
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        )}
+      </Modal>
+    </div>
   )
 }
 
