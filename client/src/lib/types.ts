@@ -108,6 +108,8 @@ export type Plan = {
   zones?: Zone[]
   /** Only the words Yarin changed (empty fields keep the catalog). */
   ownZones?: Zone[]
+  /** The words of the catalog for every zone (admin only): what an empty field shows. */
+  zoneCatalog?: Zone[]
   chapters: PlanChapter[]
   createdAt: string
   updatedAt: string

@@ -1087,6 +1087,85 @@
   }
 }
 
+/* The zone on the customer's map of a level or a lesson (PDF task 06). */
+.adm-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.adm-zone__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.adm-zone .select {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+/* The words of the zones of the map. */
+.adm-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-zones__item {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.adm-zones__item summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.adm-zones__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.adm-zones__item summary b {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-zones__item summary small {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.adm-zones__item summary > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.adm-zones__item[open] summary > svg {
+  transform: rotate(180deg);
+}
+
+.adm-zones__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 14px;
+}
+
 .adm-task__media {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
