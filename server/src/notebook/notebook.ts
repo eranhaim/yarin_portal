@@ -4,6 +4,7 @@ import { meetingGiver } from '../meetingTasks.ts'
 import { AdiMeeting } from '../models/Adi.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { FollowTask } from '../models/FollowTask.ts'
+import { HistoryItem } from '../models/HistoryItem.ts'
 import { CoachSession, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
 import { NotebookNote, type NotebookNoteDoc } from '../models/NotebookNote.ts'
 import { learnerTasks, Plan, type PlanDoc } from '../models/Plan.ts'
@@ -12,6 +13,7 @@ import { learnerTasks, Plan, type PlanDoc } from '../models/Plan.ts'
 //   mine      the insights and the lesson summaries the customer wrote (models/NotebookNote.ts)
 //   feedback  what the examiner, Yarin and Oran and the coaches said about the work, with what to improve
 //   meeting   the summaries of the meetings with the team (the shared ones)
+//   history   what the team imported from before the portal and shared with the customer (task 70)
 // and "practice": the points to keep practicing, from the newest feedback.
 
 type Lesson = { id: string; title: string; chapterId: string; chapterTitle: string; done: boolean }
@@ -81,13 +83,14 @@ export function noteView(note: NotebookNoteDoc, lessons: Map<string, LessonRef>)
 }
 
 export async function notebookOf(customer: CustomerDoc) {
-  const [plan, notes, responses, follows, sessions, meetings] = await Promise.all([
+  const [plan, notes, responses, follows, sessions, meetings, history] = await Promise.all([
     customer.planId ? Plan.findById(customer.planId) : null,
     NotebookNote.find({ customerId: customer._id }).sort({ createdAt: -1 }),
     WorksheetResponse.find({ customerId: customer._id, $or: [{ review: { $ne: null } }, { 'human.status': { $in: ['approved', 'returned'] } }] }),
     FollowTask.find({ customerId: customer._id, 'handIns.0': { $exists: true } }),
     CoachSession.find({ customerId: customer._id, evaluation: { $ne: null } }).sort({ updatedAt: -1 }).limit(40),
     AdiMeeting.find({ customerId: customer._id, shared: { $ne: false } }).sort({ at: -1 }).limit(40),
+    HistoryItem.find({ customerId: customer._id, shared: true }).sort({ at: -1, createdAt: -1 }).limit(200),
   ])
   const lessons = allLessons(plan)
 
@@ -204,12 +207,20 @@ export async function notebookOf(customer: CustomerDoc) {
       12,
     ),
   }))
+  const historyEntries = history.map((h) => ({
+    kind: 'history' as const,
+    id: h.id as string,
+    type: h.kind,
+    title: h.title,
+    text: h.text,
+    at: h.at,
+  }))
   const mine = notes.map((n) => noteView(n, lessons))
 
   return {
     practice,
     lessons: lessonsOf(plan, customer),
-    entries: [...mine, ...feedback, ...meetingEntries].sort((a, b) => time(b.at) - time(a.at)),
+    entries: [...mine, ...feedback, ...meetingEntries, ...historyEntries].sort((a, b) => time(b.at) - time(a.at)),
   }
 }
 

@@ -77,6 +77,7 @@ const KIND: Record<string, string> = {
   'log.adiHeld': 'עדי עיכבה הודעה (מניעת כפילות)',
   'log.calendarFeed': 'קישור ליומן (נוצר או בוטל)',
   'log.rewardDecision': 'החלטה על פרס (אישור, דחייה או מסירה)',
+  'log.historyImport': 'ייבוא היסטוריה לתיק לקוח (או ביטול ייבוא)',
 }
 
 const GROUP_ICON: Record<Group, IconName> = { adi: 'sparkles', customers: 'send', team: 'bell', access: 'eye' }

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
-import type { Notebook as NotebookData, NotebookEntry, NotebookFeedback, NotebookLesson, NotebookMeeting, NotebookNote, NotebookSource } from '../../lib/types'
+import type { HistoryKind, Notebook as NotebookData, NotebookEntry, NotebookFeedback, NotebookHistory, NotebookLesson, NotebookMeeting, NotebookNote, NotebookSource } from '../../lib/types'
 import { Icon, type IconName } from '../Icon'
 import './notebook.css'
 
 // "מחברת למידה אישית" (PDF task 14): what the customer learned in their own words (insights and lesson summaries),
 // the feedback they got from the examiner, Yarin and Oran and the coaches, the meeting summaries, and on top the
 // points to keep practicing. The customer writes in it; the team reads the same notebook on the customer page.
+// Items from before the portal that the team imported and shared (task 70) come in as "מהתיק הקודם".
 
 type Props = {
   /** "/me/notebook" or "/admin/customers/<id>/notebook". */
@@ -23,6 +24,8 @@ type Filter = 'all' | 'mine' | 'feedback' | 'meetings'
 const PAGE = 15
 
 const isMine = (e: NotebookEntry): e is NotebookNote => e.kind === 'insight' || e.kind === 'summary'
+const isFeedback = (e: NotebookEntry) => e.kind === 'feedback' || (e.kind === 'history' && e.type === 'feedback')
+const isMeeting = (e: NotebookEntry) => e.kind === 'meeting' || (e.kind === 'history' && e.type === 'meeting')
 const lessonSource = (lesson: { id: string; chapterId: string }): NotebookSource => ({ kind: 'lesson', id: lesson.id, chapterId: lesson.chapterId, workId: null })
 
 function To({ href, children }: { href: string | null; children: ReactNode }) {
@@ -58,8 +61,8 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
     return {
       all: entries.length,
       mine: entries.filter(isMine).length,
-      feedback: entries.filter((e) => e.kind === 'feedback').length,
-      meetings: entries.filter((e) => e.kind === 'meeting').length,
+      feedback: entries.filter(isFeedback).length,
+      meetings: entries.filter(isMeeting).length,
     }
   }, [data])
 
@@ -72,7 +75,7 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
     )
   }
 
-  const entries = data.entries.filter((e) => filter === 'all' || (filter === 'mine' ? isMine(e) : filter === 'feedback' ? e.kind === 'feedback' : e.kind === 'meeting'))
+  const entries = data.entries.filter((e) => filter === 'all' || (filter === 'mine' ? isMine(e) : filter === 'feedback' ? isFeedback(e) : isMeeting(e)))
   const filters: { key: Filter; label: string }[] = [
     { key: 'all', label: 'הכל' },
     { key: 'mine', label: team ? 'מה שהלקוח כתב' : 'מה שכתבתי' },
@@ -124,6 +127,8 @@ export function Notebook({ path, viewer, sourceLink, initialLesson = null }: Pro
                   <NoteCard note={e} path={path} team={team} sourceLink={sourceLink} onChanged={reload} />
                 ) : e.kind === 'feedback' ? (
                   <FeedbackCard item={e} sourceLink={sourceLink} />
+                ) : e.kind === 'history' ? (
+                  <HistoryCard item={e} />
                 ) : (
                   <MeetingCard item={e} />
                 )}
@@ -455,6 +460,41 @@ function FeedbackCard({ item, sourceLink }: { item: NotebookFeedback; sourceLink
       {long && (
         <button type="button" className="nb__toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <Icon name={open ? 'chevronUp' : 'chevronDown'} size={14} /> {open ? 'פחות' : 'כל המשוב'}
+        </button>
+      )}
+    </article>
+  )
+}
+
+const HISTORY_LABEL: Record<HistoryKind, string> = {
+  meeting: 'סיכום פגישה',
+  feedback: 'משוב',
+  decision: 'החלטה',
+  progress: 'התקדמות',
+  note: 'הערה',
+}
+
+/** An item from before the portal (task 70): what Yarin and Oran wrote then, as they wrote it. */
+function HistoryCard({ item }: { item: NotebookHistory }) {
+  const long = item.text.length > 420 || item.text.split('\n').length > 5
+  const [open, setOpen] = useState(false)
+  return (
+    <article className="nb-card nb-card--history">
+      <header className="nb-card__head">
+        <span className="nb-card__icon">
+          <Icon name="clock" size={17} />
+        </span>
+        <div className="nb-card__title">
+          <b>{item.title}</b>
+          <small>
+            {HISTORY_LABEL[item.type]} · מהתיק הקודם{item.at ? ` · ${formatDate(item.at)}` : ''}
+          </small>
+        </div>
+      </header>
+      <p className={`nb-card__text${long && !open ? ' is-clamped' : ''}`}>{item.text}</p>
+      {long && (
+        <button type="button" className="nb__toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <Icon name={open ? 'chevronUp' : 'chevronDown'} size={14} /> {open ? 'פחות' : 'הכל'}
         </button>
       )}
     </article>

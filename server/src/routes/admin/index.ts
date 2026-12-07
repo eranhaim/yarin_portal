@@ -22,6 +22,7 @@ import { customerStatusRouter } from './customerStatus.ts'
 import { dictationRouter } from './dictation.ts'
 import { adminDocsRouter } from './docs.ts'
 import { adminNotebookRouter } from './notebook.ts'
+import { historyRouter } from './history.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
@@ -118,6 +119,7 @@ adminRouter.use(worksRouter)
 adminRouter.use(followRouter)
 adminRouter.use(adminDocsRouter)
 adminRouter.use(adminNotebookRouter)
+adminRouter.use(historyRouter)
 adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)

@@ -25,6 +25,7 @@ import { BusinessToolsPanel } from './BusinessToolsPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
+import { HistoryPanel } from './HistoryPanel'
 import { TeamTasksPanel } from './TeamTasksPanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
@@ -509,6 +510,8 @@ function CustomerDetail({ id }: { id: string }) {
             <h2>המחברת של הלקוח</h2>
             <Notebook path={`/admin/customers/${customer.id}/notebook`} viewer="team" sourceLink={adminNotebookLink} />
           </section>
+
+          <HistoryPanel customerId={customer.id} name={customer.name} />
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />
 

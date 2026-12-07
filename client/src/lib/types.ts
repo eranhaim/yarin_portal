@@ -878,7 +878,30 @@ export type NotebookFeedback = {
   source: NotebookSource
 }
 export type NotebookMeeting = { kind: 'meeting'; id: string; title: string; at: string; workedOn: string; decisions: string; goal: string; tasks: string[] }
-export type NotebookEntry = NotebookNote | NotebookFeedback | NotebookMeeting
+/** An item from before the portal that the team imported and shared (PDF task 70). */
+export type NotebookHistory = { kind: 'history'; id: string; type: HistoryKind; title: string; text: string; at: string | null }
+export type NotebookEntry = NotebookNote | NotebookFeedback | NotebookMeeting | NotebookHistory
+
+// ---------- Customer history import (PDF task 70) ----------
+export type HistoryKind = 'meeting' | 'feedback' | 'decision' | 'progress' | 'note'
+export type HistorySource = 'paste' | 'file' | 'link' | 'mixed'
+export type HistoryItem = {
+  id: string
+  importId: string
+  kind: HistoryKind
+  /** YYYY-MM-DD, or '' when the old text has no day. */
+  day: string
+  title: string
+  text: string
+  source: HistorySource
+  sourceName: string
+  shared: boolean
+  aiUse: boolean
+  by: string
+  createdAt: string
+}
+export type HistoryImport = { id: string; at: string; by: string; sourceName: string; count: number }
+export type HistoryDraft = { kind: HistoryKind; day: string; title: string; text: string }
 export type NotebookPractice = { text: string; from: NotebookFeedback['from']; by: string; title: string; at: string | null; source: NotebookSource }
 export type Notebook = { practice: NotebookPractice[]; lessons: NotebookLesson[]; entries: NotebookEntry[] }
 

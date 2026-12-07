@@ -1,0 +1,514 @@
+/* The history from before the portal (PDF task 70): the panel in the customer's file and the import window. */
+
+.hist .adm-card__head > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.hist__notice,
+.hist__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.hist__notice {
+  background: var(--success-bg);
+  color: var(--text-strong);
+}
+
+.hist__error {
+  background: var(--danger-bg);
+  color: var(--text-strong);
+}
+
+.hist__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* ---------- Filters ---------- */
+
+.hist__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+
+.hist__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-end: auto;
+}
+
+.hist__filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hist__filters button span {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.hist__filters button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.hist__filters button[aria-pressed='true'] span {
+  color: inherit;
+}
+
+.hist__filters button:focus-visible,
+.hist__toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.hist__summary {
+  color: var(--text-muted);
+}
+
+/* ---------- Items ---------- */
+
+.hist__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hist-item {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.hist-item.is-editing {
+  background: var(--paper);
+  border-color: var(--border-strong);
+}
+
+.hist-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.hist-item__title {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.hist-item__day {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hist-item__text {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hist-item__text.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hist__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--info);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hist-item__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.hist-item__switch {
+  font-size: 0.85rem;
+}
+
+.hist-item__switch input {
+  width: 36px;
+  height: 22px;
+}
+
+.hist-item__switch input::after {
+  width: 14px;
+  height: 14px;
+}
+
+.hist-item__switch input:checked::after {
+  inset-inline-start: 16px;
+}
+
+.hist-item__by {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.hist-item__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.hist__more {
+  justify-self: center;
+  margin-top: 10px;
+}
+
+/* ---------- Imports ---------- */
+
+.hist__imports {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.hist__imports summary {
+  color: var(--text-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hist__imports summary small {
+  margin-inline-start: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.hist__imports ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hist__imports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font-size: 0.9rem;
+}
+
+.hist__imports li small {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Draft fields (import review and the edit form) ---------- */
+
+.hist-fields {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(140px, 170px) minmax(0, 1fr);
+  gap: 10px 12px;
+}
+
+.hist-fields__text {
+  grid-column: 1 / -1;
+}
+
+.hist-fields .textarea {
+  min-height: 110px;
+  line-height: 1.6;
+}
+
+/* ---------- The import window ---------- */
+
+.hist-dialog {
+  display: grid;
+  gap: 16px;
+}
+
+.hist-dialog__error {
+  margin-bottom: 12px;
+}
+
+.hist-dialog__sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hist-dialog__source {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.hist-dialog__source > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-strong);
+}
+
+.hist-dialog__source > small {
+  color: var(--text-muted);
+}
+
+.hist-dialog__source > .btn {
+  justify-self: start;
+  margin-top: 4px;
+  cursor: pointer;
+}
+
+.hist-dialog__source > .btn.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.hist-dialog__source input[type='file']:focus-visible + .btn {
+  box-shadow: var(--focus);
+}
+
+.hist-dialog__link {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.hist-dialog__link .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hist-dialog__reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.hist-dialog__read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hist-dialog__read .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hist-dialog .field__label small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.hist-dialog__text {
+  min-height: 220px;
+  line-height: 1.6;
+}
+
+.hist-dialog__modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hist-dialog__modes legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.hist-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.hist-mode.is-active {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.hist-mode input {
+  margin-top: 3px;
+  accent-color: var(--ink);
+}
+
+.hist-mode span {
+  display: grid;
+  gap: 2px;
+}
+
+.hist-mode small {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.hist-dialog__review-bar {
+  display: grid;
+  gap: 8px;
+}
+
+.hist-dialog__review-bar p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.hist-dialog__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hist-dialog__bulk small {
+  margin-inline-end: auto;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.hist-dialog__drafts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hist-draft {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.hist-draft__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.hist-draft__head .icon-btn {
+  margin-inline-start: auto;
+}
+
+.hist-draft__n {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.hist-draft .toggle {
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .hist-dialog__sources,
+  .hist-dialog__modes {
+    grid-template-columns: 1fr;
+  }
+
+  .hist-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hist-fields__title {
+    grid-column: 1 / -1;
+  }
+
+  .hist-item__by {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+}

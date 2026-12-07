@@ -6,11 +6,12 @@ import { CrmLead, FinanceSheet } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, CoachMemory, Diagnosis, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
+import { HistoryItem } from '../models/HistoryItem.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
 
 // The "business file" (תיק העסק): everything the AI may know about one customer, in one text.
-// It comes from what the customer told us: the diagnosis, the monthly numbers, the worksheets, and what the
-// coaches remember. The customer sees the same facts on their business page.
+// It comes from what the customer told us: the diagnosis, the monthly numbers, the worksheets, what the
+// coaches remember, and the history from before the portal that the team imported and let the AI read (task 70). The customer sees the same facts on their business page.
 
 const MAX = 14_000
 const shekels = (value: number | null) => (value === null ? 'unknown' : `₪${Math.round(value).toLocaleString('en-US')}`)
@@ -18,7 +19,7 @@ const percent = (value: number | null) => (value === null ? 'unknown' : `${Math.
 
 export async function businessFile(customer: CustomerDoc, options: { plan?: PlanDoc | null; persona?: CoachPersona; skipTaskId?: string } = {}): Promise<string> {
   const plan = options.plan !== undefined ? options.plan : customer.planId ? await Plan.findById(customer.planId) : null
-  const [diagnosis, reports, responses, memories, crm, sheet, openLeads] = await Promise.all([
+  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
     plan ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
@@ -29,6 +30,7 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
       { $match: { customerId: customer._id, status: { $in: ['new', 'talking', 'meeting'] } } },
       { $group: { _id: '$status', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
     ]),
+    HistoryItem.find({ customerId: customer._id, aiUse: true }).sort({ at: -1, createdAt: -1 }).limit(16),
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -76,6 +78,20 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
     const label: Record<string, string> = { new: 'new', talking: 'in conversation', meeting: 'meeting or offer' }
     const open = openLeads.map((o) => `${o.n} ${label[o._id] ?? o._id}${o.value > 0 ? ` (${shekels(o.value)})` : ''}`)
     parts.push(`## Open leads in their CRM\n${open.join(', ')}`)
+  }
+
+  // The history from before the portal, newest first: what Yarin and Oran already said and decided with them.
+  if (history.length > 0) {
+    const KIND: Record<string, string> = { meeting: 'meeting summary', feedback: 'feedback', decision: 'decision', progress: 'progress', note: 'note' }
+    const lines: string[] = []
+    let budget = 3500
+    for (const item of history) {
+      const line = `- ${item.at ? item.at.toISOString().slice(0, 10) : 'no date'} · ${KIND[item.kind] ?? item.kind} · ${item.title}: ${item.text.replace(/\s+/g, ' ').slice(0, 500)}`
+      if (line.length > budget) break
+      budget -= line.length
+      lines.push(line)
+    }
+    if (lines.length) parts.push(`## History from before the portal (imported by the team)\n${lines.join('\n')}`)
   }
 
   if (plan) {
