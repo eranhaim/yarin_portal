@@ -6,6 +6,15 @@
   gap: 18px;
 }
 
+.page-head .coaches__ai {
+  margin-top: 6px;
+  font-size: 0.92rem;
+}
+
+.coaches__ai .ai-chip {
+  margin-inline-end: 4px;
+}
+
 .coaches__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -929,6 +938,24 @@
   font: 800 clamp(3.4rem, 14vw, 5.4rem) / 1 var(--font-ui);
   cursor: pointer;
   transition: transform 0.25s ease;
+}
+
+/* The 3D face fills the round button exactly (a grid item with percent sizes would size from the canvas). */
+.call__face--3d {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+
+.call__face--3d .mascot {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.call__face--3d .call__initial {
+  position: relative;
 }
 
 .call__face.is-speaking {

@@ -3120,6 +3120,24 @@
   font-size: 1.1rem;
 }
 
+.adm-voice__consent {
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper-2);
+}
+
+.adm-voice__consent span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-voice__consent small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .adm-voice__try,
 .adm-voice__actions {
   display: flex;

@@ -31,22 +31,26 @@ type Props = {
   cast?: CastMember[]
   base?: boolean
   className?: string
-  /** Head to toe, or from the thighs up. By default: the whole body in tall frames, from the thighs up in small ones. */
+  /** Head to toe, from the thighs up, or head and shoulders. By default: the whole body in tall frames, from the thighs up in small ones. */
   framing?: Framing
+  /** The mouth moves as in speech. */
+  talking?: boolean
   /** Shown while the scene loads, and instead of it when 3D is not available. */
   fallback?: ReactNode
+  /** Called once the people are in the scene (their models have loaded). */
+  onReady?: () => void
 }
 
-export function Mascot({ look, pose = 'idle', hopKey = 0, cast, base = true, className, framing, fallback = null }: Props) {
+export function Mascot({ look, pose = 'idle', hopKey = 0, cast, base = true, className, framing, talking, fallback = null, onReady }: Props) {
   const [canRender] = useState(supportsWebGL)
   const [reducedMotion] = useState(prefersReducedMotion)
-  const members = cast ?? [{ look: look ?? DEFAULT_LOOK, pose, hopKey, base }]
+  const members = cast ?? [{ look: look ?? DEFAULT_LOOK, pose, hopKey, base, talking }]
   return (
     <span className={`mascot${className ? ` ${className}` : ''}`}>
       {canRender ? (
         <SceneBoundary fallback={fallback}>
           <Suspense fallback={fallback}>
-            <MascotScene cast={members} reducedMotion={reducedMotion} framing={framing ?? (base || members.length > 1 ? 'full' : 'bust')} />
+            <MascotScene cast={members} reducedMotion={reducedMotion} framing={framing ?? (base || members.length > 1 ? 'full' : 'bust')} onReady={onReady} />
           </Suspense>
         </SceneBoundary>
       ) : (

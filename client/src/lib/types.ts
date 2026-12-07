@@ -1061,8 +1061,11 @@ export type HostVoiceKey = 'yarin' | 'oren'
 export type CoachSpeaker = HostVoiceKey | 'device'
 export type VoiceModel = 'eleven_v4' | 'eleven_v4_turbo'
 export type HostVoice = { id: string; name: string; at: string | null; own: boolean }
+/** Explicit permission to use the host's voice. at = null: given with the recordings, before the portal recorded it. */
+export type VoiceConsent = { by: string; at: string | null }
 export type VoiceSettings = {
   voices: Record<HostVoiceKey, HostVoice | null>
+  consent: Record<HostVoiceKey, VoiceConsent | null>
   coaches: Record<CoachPersona, CoachSpeaker>
   model: VoiceModel
   monthlyLimit: number

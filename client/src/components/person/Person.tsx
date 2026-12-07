@@ -69,7 +69,9 @@ type Rig = {
   actions: Map<string, THREE.AnimationAction>
   parts: Map<string, THREE.Mesh[]>
   face: THREE.Mesh | null
-  bones: Record<'head' | 'chest' | 'hand' | 'forearm', THREE.Object3D | null>
+  bones: Record<'head' | 'chest' | 'hand' | 'forearm' | 'jaw', THREE.Object3D | null>
+  /** The jaw's rest turn: speech opens the mouth from it. */
+  jawRest: THREE.Quaternion | null
   /** Where each extra sits on its bone, measured once in the rest pose. */
   anchors: Partial<Record<'glasses' | 'chain' | 'held', { bone: THREE.Object3D; local: THREE.Matrix4 }>>
   materials: THREE.Material[]
@@ -143,6 +145,7 @@ function buildRig(gltf: GLTF): Rig {
     chest: bone('mixamorigSpine2') ?? bone('mixamorigNeck'),
     hand: bone('mixamorigLeftHand'),
     forearm: bone('mixamorigLeftForeArm'),
+    jaw: bone('Bip01_MJaw'),
   }
   // Everything below is measured in the rest pose, before any move plays.
   model.updateMatrixWorld(true)
@@ -183,7 +186,7 @@ function buildRig(gltf: GLTF): Rig {
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]))
   const face = (parts.get('Body')?.find((m) => m.morphTargetDictionary) as THREE.Mesh | undefined) ?? null
-  return { root, model, mixer, actions, parts, face, bones, anchors, materials, extras: [] }
+  return { root, model, mixer, actions, parts, face, bones, jawRest: bones.jaw?.quaternion.clone() ?? null, anchors, materials, extras: [] }
 }
 
 /** suit = a suit (their own, or one fitted to them), blazer = a buttoned shirt, tee = a T-shirt, hoodie = their own clothes. */
@@ -236,15 +239,28 @@ export type PersonProps = {
   groundShadow?: boolean
   /** Pose updates per second. Small people far away look the same at 30 (the moves were recorded at 15). */
   rate?: number
+  /** The mouth moves as in speech (the voice call, while the voice plays). */
+  talking?: boolean
 }
 
-export function Person({ look, pose, hopKey = 0, reducedMotion = false, base = false, groundShadow = false, rate = 60 }: PersonProps) {
+/** The jaw turns on this axis of its own bone; the most it opens, in radians. */
+const JAW_AXIS = new THREE.Vector3(0, 0, 1)
+const JAW_OPEN = 0.3
+
+/** How open the mouth is (0..1) at a moment of speech: syllables in an uneven beat, and short pauses between phrases. */
+function syllable(t: number): number {
+  const beat = Math.max(0, Math.sin(t * 14.2) * 0.62 + Math.sin(t * 8.9 + 1.3) * 0.38)
+  const pause = Math.sin(t * 1.6) + Math.sin(t * 2.7 + 0.7) > 1.45
+  return pause ? 0 : beat
+}
+
+export function Person({ look, pose, hopKey = 0, reducedMotion = false, base = false, groundShadow = false, rate = 60, talking = false }: PersonProps) {
   const info = personFor(look)
   // While a newly chosen person loads, the one before stays on screen.
   const id = useDeferredValue(info.id)
   const gltf = useLoader(GLTFLoader, personUrl(id), withMeshopt)
   const rig = useMemo(() => buildRig(gltf), [gltf])
-  const state = useRef({ clip: '', hopUntil: -1, hop: hopKey, blinkAt: 2 + Math.random() * 2, bend: 0, time: 0, owed: 0 })
+  const state = useRef({ clip: '', hopUntil: -1, hop: hopKey, blinkAt: 2 + Math.random() * 2, bend: 0, time: 0, owed: 0, mouth: 0 })
 
   useEffect(
     () => () => {
@@ -281,7 +297,7 @@ export function Person({ look, pose, hopKey = 0, reducedMotion = false, base = f
   const shadow = useMemo(() => (groundShadow ? buildContactShadow() : null), [groundShadow])
   const lift = base ? 0.058 : 0
 
-  const scratch = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), wq: new THREE.Quaternion(), pq: new THREE.Quaternion(), f: new THREE.Vector3(), l: new THREE.Vector3() }), [])
+  const scratch = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), dir: new THREE.Vector3(), q: new THREE.Quaternion(), wq: new THREE.Quaternion(), pq: new THREE.Quaternion(), f: new THREE.Vector3(), l: new THREE.Vector3(), jq: new THREE.Quaternion() }), [])
 
   useFrame((_, delta) => {
     const s = state.current
@@ -339,6 +355,15 @@ export function Person({ look, pose, hopKey = 0, reducedMotion = false, base = f
       forearm.parent.getWorldQuaternion(pq)
       forearm.quaternion.copy(pq.invert().multiply(q).multiply(wq))
       forearm.updateMatrixWorld(true)
+    }
+
+    // Speech: the jaw opens and closes (after the move, on top of it). People who do not talk skip this.
+    const { jaw } = rig.bones
+    if (jaw && rig.jawRest && (talking || s.mouth > 0)) {
+      const target = talking && !reducedMotion ? syllable(s.time) : 0
+      s.mouth += (target - s.mouth) * Math.min(1, dt * 16)
+      if (!talking && s.mouth < 0.01) s.mouth = 0
+      jaw.quaternion.copy(rig.jawRest).multiply(scratch.jq.setFromAxisAngle(JAW_AXIS, s.mouth * JAW_OPEN))
     }
 
     // Blinks, now and then, and a hint of a smile.

@@ -14,10 +14,15 @@ export const HOST_NAMES: Record<HostKey, { he: string; en: string }> = { yarin: 
 
 /** own = the clone was made on the admin page, so replacing it also deletes it from ElevenLabs. */
 export type HostVoice = { id: string; name: string; at: string | null; own: boolean }
+/** Yarin's or Oren's explicit permission to speak in their voice (PDF task 22). at = null: the voice was made from
+ * recordings they gave before the portal recorded permissions. */
+export type VoiceConsent = { by: string; at: string | null }
 export type CoachSpeaker = HostKey | 'device'
 
 export type VoiceSettings = {
   voices: Record<HostKey, HostVoice | null>
+  /** Without permission the voice stays saved, but the coaches speak with the device's voice. */
+  consent: Record<HostKey, VoiceConsent | null>
   coaches: Record<CoachPersona, CoachSpeaker>
   model: VoiceModel
   /** The most characters a month that the portal reads aloud. */
@@ -28,6 +33,7 @@ const fromEnv = (id: string | undefined, host: HostKey): HostVoice | null => (id
 
 const DEFAULTS: VoiceSettings = {
   voices: { yarin: fromEnv(env.ELEVENLABS_VOICE_YARIN, 'yarin'), oren: fromEnv(env.ELEVENLABS_VOICE_OREN, 'oren') },
+  consent: { yarin: null, oren: null },
   // Oren is the sales expert; Yarin leads the marketing and the mental coaching.
   coaches: { sales: 'oren', scripts: 'yarin', mental: 'yarin' },
   model: 'eleven_v4',
@@ -39,7 +45,11 @@ let current: VoiceSettings = DEFAULTS
 /** Reads the saved choices (once at start, and after each save). */
 export async function loadVoiceSettings(): Promise<VoiceSettings> {
   const saved = await getSetting<Partial<VoiceSettings>>('voices', {})
-  current = { ...DEFAULTS, ...saved, voices: { ...DEFAULTS.voices, ...saved.voices }, coaches: { ...DEFAULTS.coaches, ...saved.coaches } }
+  const voices = { ...DEFAULTS.voices, ...saved.voices }
+  // Settings saved before permissions were recorded: the voices were made from recordings that Yarin and Oren gave.
+  const given = (host: HostKey): VoiceConsent | null => (voices[host] ? { by: '', at: null } : null)
+  const consent = saved.consent ?? { yarin: given('yarin'), oren: given('oren') }
+  current = { ...DEFAULTS, ...saved, voices, consent: { ...DEFAULTS.consent, ...consent }, coaches: { ...DEFAULTS.coaches, ...saved.coaches } }
   return current
 }
 
@@ -54,7 +64,7 @@ export async function saveVoiceSettings(next: VoiceSettings): Promise<VoiceSetti
 export function speakerOf(persona: CoachPersona): HostKey | null {
   if (!voicesConfigured) return null
   const who = current.coaches[persona]
-  return who !== 'device' && current.voices[who] ? who : null
+  return who !== 'device' && current.voices[who] && current.consent[who] ? who : null
 }
 
 // ---------- The monthly cap ----------

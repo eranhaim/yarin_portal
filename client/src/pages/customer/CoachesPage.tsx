@@ -67,6 +67,9 @@ export function CoachesPage() {
         <span className="gta-eyebrow">חדר האימונים</span>
         <h1 className="gta-title">המאמנים</h1>
         <p>הם מכירים את העסק שלכם, מלמדים את השיטה של ירין ואורן, ובודקים עבודה אמיתית.</p>
+        <p className="coaches__ai">
+          <span className="ai-chip">AI</span> המאמנים הם דמויות AI, גם כשהם מדברים בקול של ירין או של אורן (באישורם). הם לא ירין ואורן עצמם: שאלה אליהם שולחים מתוך כל שיחה.
+        </p>
       </header>
 
       {error && (

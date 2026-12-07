@@ -280,7 +280,7 @@ export function useHebrewVoice(): SpeechSynthesisVoice | null {
 const forReading = (text: string) => text.replace(/\*\*|[„”"#]/g, '').replace(/₪/g, ' שקלים ').replace(/[–—]/g, ', ')
 
 /** Reads a text aloud. Long texts go sentence by sentence (some browsers stop in the middle of long ones). */
-export function speak(text: string, voice: SpeechSynthesisVoice | null, onEnd?: () => void): void {
+export function speak(text: string, voice: SpeechSynthesisVoice | null, onEnd?: () => void, onStart?: () => void): void {
   if (!canSpeak()) {
     onEnd?.()
     return
@@ -303,6 +303,7 @@ export function speak(text: string, voice: SpeechSynthesisVoice | null, onEnd?: 
     u.lang = 'he-IL'
     if (voice) u.voice = voice
     u.rate = 1.02
+    if (i === 0 && onStart) u.onstart = onStart
     if (i === sentences.length - 1) {
       u.onend = finish
       u.onerror = finish
@@ -342,13 +343,15 @@ export type Answer = {
   cloned: boolean
   voice: SpeechSynthesisVoice | null
   onEnd?: () => void
+  /** The sound starts (the clip arrives a moment after the text). */
+  onStart?: () => void
 }
 
 /** Reads a coach's answer: in Yarin's or Oren's voice when there is one, else (or when it does not play) with the device's voice. */
-export function speakAnswer({ session, at, text, cloned, voice, onEnd }: Answer): void {
+export function speakAnswer({ session, at, text, cloned, voice, onEnd, onStart }: Answer): void {
   stopSpeaking()
   if (!cloned || at < 0 || !text.trim()) {
-    speak(text, voice, onEnd)
+    speak(text, voice, onEnd, onStart)
     return
   }
   const el = audioElement()
@@ -357,15 +360,17 @@ export function speakAnswer({ session, at, text, cloned, voice, onEnd }: Answer)
     finished = true
     el.onended = null
     el.onerror = null
+    el.onplaying = null
     detach = null
   }
   const finish = (fallback: boolean) => {
     if (finished) return
     clear()
-    if (fallback) speak(text, voice, onEnd)
+    if (fallback) speak(text, voice, onEnd, onStart)
     else onEnd?.()
   }
   detach = clear
+  el.onplaying = () => onStart?.()
   el.onended = () => finish(false)
   el.onerror = () => finish(true)
   el.src = `/api/me/coach/${session}/speech?at=${at}`

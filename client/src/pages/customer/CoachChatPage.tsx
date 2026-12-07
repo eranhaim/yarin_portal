@@ -49,7 +49,7 @@ export function CoachChatPage() {
 }
 
 function CoachChat({ id }: { id: string }) {
-  const { refreshGame } = useCustomer()
+  const { refreshGame, hosts } = useCustomer()
   const [session, setSession] = useState<CoachSession | null>(null)
   const [text, setText] = useState('')
   const [files, setFiles] = useState<CoachAttachment[]>([])
@@ -147,6 +147,11 @@ function CoachChat({ id }: { id: string }) {
   const empty = !text.trim() && files.length === 0 && work.length === 0
   const withRecording = session.messages.some((m) => m.attachments.some((a) => /\.(mp3|m4a|wav|ogg|oga|opus|aac|amr|3gp|flac|mp4|mov|webm)$/i.test(a.name)))
   const other = session.scenario?.clientName ?? COACH_TITLES[session.persona]
+  // A coach that speaks in Yarin's or Oren's voice shows their 3D character in a call. A simulated client does not.
+  const face = !roleplay && session.speaker ? (hosts.find((h) => h.key === session.speaker)?.look ?? null) : null
+  const aiNote = roleplay
+    ? 'הלקוח בשיחה הזאת הוא דמות AI לתרגול, לא אדם אמיתי.'
+    : 'זה מאמן AI שמלמד את השיטה של ירין ואורן. זה לא ירין או אורן עצמם: אותם פוגשים בפגישות, ואפשר לשלוח להם שאלה בכפתור "שאלה לירין ואורן".'
 
   const upload = async (list: File[]) => {
     setUploading(0)
@@ -292,6 +297,9 @@ function CoachChat({ id }: { id: string }) {
         <div>
           <h1>{session.title}</h1>
           <p>
+            <span className="ai-chip" title={aiNote}>
+              AI
+            </span>{' '}
             {COACH_TITLES[session.persona]}
             {session.scenario && ` · ${session.scenario.clientName} · ${session.scenario.difficulty}`}
           </p>
@@ -476,7 +484,7 @@ function CoachChat({ id }: { id: string }) {
                 }}
                 title={aloud ? 'התשובות מושמעות בקול. לחיצה: בשקט' : 'התשובות בשקט. לחיצה: להשמיע בקול'}
               >
-                <Icon name={aloud ? 'volume' : 'volumeMute'} size={16} /> {aloud ? (session.speaker ? `בקול של ${SPEAKER_NAME[session.speaker]}` : 'בקול') : 'בשקט'}
+                <Icon name={aloud ? 'volume' : 'volumeMute'} size={16} /> {aloud ? (session.speaker ? `קול AI של ${SPEAKER_NAME[session.speaker]}` : 'בקול') : 'בשקט'}
               </button>
             )}
             <button type="submit" className="btn btn--game" disabled={busy !== null || uploading !== null || empty || waiting || dictation.state !== 'idle'}>
@@ -494,6 +502,7 @@ function CoachChat({ id }: { id: string }) {
           color={meta.color}
           session={session.id}
           speaker={session.speaker ? SPEAKER_NAME[session.speaker] : null}
+          face={face}
           opening={lastAnswer(session)}
           onSay={say}
           onClose={() => setCall(false)}

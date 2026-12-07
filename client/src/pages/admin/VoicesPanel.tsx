@@ -6,8 +6,8 @@ import type { CoachPersona, CoachSpeaker, HostVoiceKey, VoiceSettings, VoicesSta
 import { contentTypeOf } from '../../lib/upload'
 import { clock, useRecorder } from '../../lib/voice'
 
-// Yarin's and Oren's own voices (ElevenLabs instant clones): who speaks for each coach, a new clone from a recording,
-// a preview, and how many characters were read aloud this month.
+// Yarin's and Oren's own voices (ElevenLabs instant clones): their recorded permission, who speaks for each coach,
+// a new clone from a recording, a preview, and how many characters were read aloud this month (PDF task 22).
 
 const HOSTS: { key: HostVoiceKey; name: string }[] = [
   { key: 'yarin', name: 'ירין' },
@@ -74,6 +74,12 @@ export function VoicesPanel() {
     void run(host, () => api(`/admin/voices/${host}/clone`, { method: 'POST', raw }), `הקול החדש של ${name} מוכן. נסו אותו בכפתור ההשמעה.`)
   }
 
+  const consent = (host: HostVoiceKey, given: boolean) => {
+    const name = HOSTS.find((h) => h.key === host)!.name
+    if (!given && !window.confirm(`לבטל את האישור? המאמנים יפסיקו מיד לדבר בקול של ${name} וידברו בקול של המכשיר.`)) return
+    void run(host, () => api(`/admin/voices/${host}/consent`, { method: 'PUT', body: { given } }), given ? `האישור של ${name} נרשם.` : `האישור בוטל. המאמנים לא משתמשים בקול של ${name}.`)
+  }
+
   const choose = (host: HostVoiceKey, voiceId: string) => {
     if (!voiceId && !window.confirm(`להסיר את הקול של ${HOSTS.find((h) => h.key === host)!.name}? המאמנים שלו ידברו בקול של המכשיר.`)) return
     void run(host, () => api(`/admin/voices/${host}`, { method: 'PUT', body: { voiceId: voiceId || null } }), 'הקול הוחלף.')
@@ -86,7 +92,10 @@ export function VoicesPanel() {
       <div className="adm-card__head">
         <div>
           <h2>הקולות</h2>
-          <p>המאמנים מדברים בקול של ירין ושל אורן: בשיחה קולית, ובהשמעה של תשובות בצ׳אט. הקולות נוצרים ב-ElevenLabs מהקלטה קצרה.</p>
+          <p>
+            המאמנים מדברים בקול של ירין ושל אורן: בשיחה קולית, ובהשמעה של תשובות בצ׳אט. הקולות נוצרים ב-ElevenLabs מהקלטה קצרה, ורק עם אישור מפורש. הלקוח
+            תמיד רואה שזו דמות AI ולא ירין או אורן עצמם.
+          </p>
         </div>
         {status?.configured && dirty && (
           <button type="button" className="btn btn--primary" onClick={save} disabled={busy !== null}>
@@ -119,6 +128,7 @@ export function VoicesPanel() {
                 disabled={busy !== null}
                 onFile={(file) => clone(h.key, file)}
                 onChoose={(id) => choose(h.key, id)}
+                onConsent={(given) => consent(h.key, given)}
               />
             ))}
           </div>
@@ -137,6 +147,7 @@ export function VoicesPanel() {
                     {SPEAKERS.map((s) => (
                       <option key={s.key} value={s.key} disabled={s.key !== 'device' && !status.settings.voices[s.key]}>
                         {s.label}
+                        {s.key !== 'device' && status.settings.voices[s.key] && !status.settings.consent[s.key] ? ' (אין אישור: קול המכשיר)' : ''}
                       </option>
                     ))}
                   </select>
@@ -202,10 +213,12 @@ type CardProps = {
   disabled: boolean
   onFile: (file: File) => void
   onChoose: (voiceId: string) => void
+  onConsent: (given: boolean) => void
 }
 
-function HostVoiceCard({ host, name, status, busy, disabled, onFile, onChoose }: CardProps) {
+function HostVoiceCard({ host, name, status, busy, disabled, onFile, onChoose, onConsent }: CardProps) {
   const voice = status.settings.voices[host]
+  const consent = status.settings.consent[host]
   const recorder = useRecorder()
   const fileInput = useRef<HTMLInputElement>(null)
   const player = useRef<HTMLAudioElement | null>(null)
@@ -239,9 +252,23 @@ function HostVoiceCard({ host, name, status, busy, disabled, onFile, onChoose }:
     <div className="adm-voice">
       <div className="adm-voice__head">
         <strong>{name}</strong>
-        {voice ? <span className="chip chip--success">יש קול</span> : <span className="chip chip--warn">אין קול</span>}
+        {!voice ? <span className="chip chip--warn">אין קול</span> : consent ? <span className="chip chip--success">בשימוש</span> : <span className="chip chip--warn">לא בשימוש: אין אישור</span>}
       </div>
       <small className="adm-voices__muted">{voice ? `${voice.name}${voice.at ? ` · ${formatDate(voice.at)}` : ''}` : 'העלו הקלטה או הקליטו כאן.'}</small>
+
+      <label className="toggle adm-voice__consent">
+        <input type="checkbox" checked={Boolean(consent)} onChange={(e) => onConsent(e.target.checked)} disabled={disabled} />
+        <span>
+          {name} אישר במפורש להשתמש בקול שלו בפורטל
+          <small>
+            {!consent
+              ? 'בלי האישור אי אפשר ליצור קול, והמאמנים מדברים בקול של המכשיר.'
+              : consent.at
+                ? `נרשם ע״י ${consent.by} ב-${formatDate(consent.at)}.`
+                : 'הקול נוצר מהקלטות שנמסרו לפני שהפורטל רשם אישורים.'}
+          </small>
+        </span>
+      </label>
 
       {voice && (
         <div className="adm-voice__try">
@@ -255,10 +282,10 @@ function HostVoiceCard({ host, name, status, busy, disabled, onFile, onChoose }:
       <div className="adm-voice__actions">
         {recorder.state === 'idle' ? (
           <>
-            <button type="button" className="btn btn--ghost" onClick={() => fileInput.current?.click()} disabled={disabled}>
+            <button type="button" className="btn btn--ghost" onClick={() => fileInput.current?.click()} disabled={disabled || !consent}>
               {busy ? <span className="spinner" /> : <Icon name="upload" size={16} />} {busy ? 'יוצרים קול…' : 'קול חדש מקובץ'}
             </button>
-            <button type="button" className="btn btn--ghost" onClick={() => void recorder.start()} disabled={disabled}>
+            <button type="button" className="btn btn--ghost" onClick={() => void recorder.start()} disabled={disabled || !consent}>
               <Icon name="mic" size={16} /> הקלטה כאן
             </button>
           </>
@@ -285,7 +312,7 @@ function HostVoiceCard({ host, name, status, busy, disabled, onFile, onChoose }:
       {status.available.length > 0 && (
         <label className="field">
           <span className="field__label">או קול שכבר נמצא בחשבון ElevenLabs</span>
-          <select className="select" value={voice?.id ?? ''} onChange={(e) => onChoose(e.target.value)} disabled={disabled}>
+          <select className="select" value={voice?.id ?? ''} onChange={(e) => onChoose(e.target.value)} disabled={disabled || (!consent && !voice)}>
             <option value="">בלי קול</option>
             {voice && !status.available.some((v) => v.id === voice.id) && <option value={voice.id}>{voice.name}</option>}
             {status.available.map((v) => (

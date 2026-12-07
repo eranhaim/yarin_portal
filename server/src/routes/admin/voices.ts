@@ -1,11 +1,14 @@
 import express, { Router } from 'express'
 import { z } from 'zod'
+import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
+import { logAction } from '../../models/ActionLog.ts'
 import { accountVoices, cloneVoice, deleteVoice, voiceAccount, VoiceError, VOICE_MODELS, voicesConfigured } from '../../voice/elevenlabs.ts'
 import { HOST_NAMES, HOSTS, saveVoiceSettings, sendSpeech, usedThisMonth, voiceSettings, type HostKey, type HostVoice } from '../../voice/voices.ts'
 
 // Yarin's and Oren's voices (ElevenLabs): who speaks for each coach, a new clone from a recording, a voice that is
-// already in the ElevenLabs account, a preview, and the characters used this month.
+// already in the ElevenLabs account, a preview, and the characters used this month. A host's voice is used only with
+// their recorded permission (PDF task 22).
 export const voicesRouter = Router()
 
 /** The site's proxy takes up to 10 MB: about ten minutes of MP3, OGG or M4A. */
@@ -36,6 +39,26 @@ voicesRouter.put('/voices/settings', async (req, res) => {
   res.json({ settings: await saveVoiceSettings({ ...voiceSettings(), ...body }) })
 })
 
+const NO_CONSENT = 'קודם מסמנים שיש אישור מפורש להשתמש בקול הזה.'
+
+/** Records or takes back Yarin's or Oren's permission to use their voice. Without it the coaches use the device's voice. */
+voicesRouter.put('/voices/:host/consent', async (req, res) => {
+  const host = hostParam.safeParse(req.params.host)
+  const body = parseBody(z.object({ given: z.boolean() }), req, res)
+  if (!body) return
+  if (!host.success) {
+    res.status(404).json({ error: 'לא נמצא' })
+    return
+  }
+  const admin = adminOf(res)
+  const settings = voiceSettings()
+  const consent = body.given ? { by: admin.name, at: new Date().toISOString() } : null
+  const saved = await saveVoiceSettings({ ...settings, consent: { ...settings.consent, [host.data]: consent } })
+  const name = HOST_NAMES[host.data].he
+  await logAction({ kind: 'privacy', actor: admin.name, actorId: admin.id, to: name, text: body.given ? `נרשם אישור להשתמש בקול של ${name}` : `האישור להשתמש בקול של ${name} בוטל`, result: 'done' })
+  res.json({ settings: saved })
+})
+
 /** Puts a new voice in place of the host's voice. A clone that was made here is then deleted from ElevenLabs. */
 async function replaceVoice(host: HostKey, next: HostVoice | null) {
   const settings = voiceSettings()
@@ -57,6 +80,10 @@ voicesRouter.put('/voices/:host', async (req, res) => {
     res.json({ settings: await replaceVoice(host.data, null) })
     return
   }
+  if (!voiceSettings().consent[host.data]) {
+    res.status(400).json({ error: NO_CONSENT })
+    return
+  }
   const voice = (await accountVoices().catch(() => [])).find((v) => v.id === body.voiceId)
   if (!voice) {
     res.status(404).json({ error: 'הקול לא נמצא בחשבון ElevenLabs' })
@@ -70,6 +97,10 @@ voicesRouter.post('/voices/:host/clone', express.raw({ type: () => true, limit: 
   const host = hostParam.safeParse(req.params.host)
   if (!host.success) {
     res.status(404).json({ error: 'לא נמצא' })
+    return
+  }
+  if (!voiceSettings().consent[host.data]) {
+    res.status(400).json({ error: NO_CONSENT })
     return
   }
   const data: unknown = req.body

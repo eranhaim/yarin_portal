@@ -8,12 +8,18 @@ import type { MascotPose } from './pose'
 
 // A small canvas with one person (or a few side by side), lit like a photo studio. Loaded lazily, see Mascot.tsx.
 
-export type CastMember = { look: Look; pose: MascotPose; hopKey?: number; base?: boolean }
+export type CastMember = { look: Look; pose: MascotPose; hopKey?: number; base?: boolean; talking?: boolean }
 
-/** full = head to toe; bust = from the thighs up, like a game character card. */
-export type Framing = 'full' | 'bust'
+/** full = head to toe; bust = from the thighs up, like a game character card; face = head and shoulders (a call). */
+export type Framing = 'full' | 'bust' | 'face'
 
-export type MascotSceneProps = { cast: CastMember[]; reducedMotion: boolean; framing?: Framing }
+export type MascotSceneProps = { cast: CastMember[]; reducedMotion: boolean; framing?: Framing; onReady?: () => void }
+
+/** Mounts together with the people (one Suspense), so it tells when their models have loaded. */
+function Ready({ onReady }: { onReady: () => void }) {
+  useEffect(() => onReady(), [onReady])
+  return null
+}
 
 /** Horizontal spacing between people in one scene, in meters. */
 const GAP = 0.95
@@ -43,9 +49,9 @@ function Camera({ count, framing, lift }: { count: number; framing: Framing; lif
   const { camera, size } = useThree()
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera
-    const top = HEIGHT + lift + 0.04
-    const bottom = framing === 'full' ? -0.04 : 0.8 + lift
-    const width = (count - 1) * GAP + (framing === 'full' ? 0.7 : 0.62)
+    const top = HEIGHT + lift + (framing === 'face' ? 0.03 : 0.04)
+    const bottom = framing === 'full' ? -0.04 : framing === 'face' ? 1.38 + lift : 0.8 + lift
+    const width = (count - 1) * GAP + (framing === 'full' ? 0.7 : framing === 'face' ? 0.42 : 0.62)
     const half = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))
     const aspect = size.width / Math.max(1, size.height)
     const distance = Math.max(((top - bottom) * 1.06) / 2 / half, (width * 1.1) / 2 / (half * aspect))
@@ -59,7 +65,7 @@ function Camera({ count, framing, lift }: { count: number; framing: Framing; lif
   return null
 }
 
-export default function MascotScene({ cast, reducedMotion, framing }: MascotSceneProps) {
+export default function MascotScene({ cast, reducedMotion, framing, onReady }: MascotSceneProps) {
   const wide = cast.length > 1
   const anyBase = cast.some((m) => m.base)
   return (
@@ -85,10 +91,11 @@ export default function MascotScene({ cast, reducedMotion, framing }: MascotScen
           return (
             // People on the sides turn a little toward the middle.
             <group key={i} position={[x, 0, 0]} rotation={[0, wide ? -x * 0.22 : 0, 0]}>
-              <Person look={member.look} pose={member.pose} hopKey={member.hopKey} base={member.base} groundShadow reducedMotion={reducedMotion} />
+              <Person look={member.look} pose={member.pose} hopKey={member.hopKey} base={member.base} groundShadow reducedMotion={reducedMotion} talking={member.talking} />
             </group>
           )
         })}
+        {onReady && <Ready onReady={onReady} />}
       </Suspense>
     </Canvas>
   )
