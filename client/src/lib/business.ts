@@ -1,4 +1,5 @@
-import type { CrmSource, CrmStatus, FinanceLine } from './types'
+import type { IconName } from '../components/Icon'
+import type { CrmLead, CrmSource, CrmStatus, FinanceLine } from './types'
 
 // Helpers of the customer's business tools: the finance table and the CRM.
 
@@ -179,4 +180,34 @@ export function whatsappLink(phone: string): string | null {
   let digits = phone.replace(/\D/g, '')
   if (digits.startsWith('0')) digits = `972${digits.slice(1)}`
   return digits.length >= 9 ? `https://wa.me/${digits}` : null
+}
+
+/** The icon of each stage: a stage never shows by its color alone. */
+export const CRM_STATUS_ICON: Record<CrmStatus, IconName> = {
+  new: 'inbox',
+  talking: 'chat',
+  meeting: 'briefcase',
+  won: 'check',
+  lost: 'x',
+}
+
+/** Whole days from one "YYYY-MM-DD" to another (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  const utc = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+    return Date.UTC(y, m - 1, d)
+  }
+  return Math.round((utc(to) - utc(from)) / 86_400_000)
+}
+
+/** A follow-up day that has come (today or earlier). */
+export const isDue = (lead: CrmLead, today: string) => lead.followUpOn !== null && lead.followUpOn <= today
+
+/** Does the lead match the search text? Name, phone (digits only), what they want and the notes. */
+export function matchesSearch(lead: CrmLead, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const digits = q.replace(/\D/g, '')
+  if (digits.length >= 3 && lead.phone.replace(/\D/g, '').includes(digits)) return true
+  return [lead.name, lead.want, lead.notes].some((text) => text.toLowerCase().includes(q))
 }

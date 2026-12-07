@@ -96,15 +96,16 @@
   gap: 8px;
 }
 
-/* Stat tiles of the tools: a label, the value in proportional figures, an optional change. */
+/* Stat tiles of the tools: a label, the value in proportional figures, an optional change.
+   Two classes: metrics.css (.stat-row) can load after this file and must not win. */
 
-.tool-stats b {
+.stat-row.tool-stats b {
   font-size: 1.7rem;
   font-weight: 700;
   font-variant-numeric: proportional-nums;
 }
 
-.tool-stats .change {
+.stat-row.tool-stats .change {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -112,19 +113,19 @@
 }
 
 @media (max-width: 560px) {
-  .tool-stats {
+  .stat-row.tool-stats {
     grid-template-columns: 1fr 1fr;
   }
 
-  .tool-stats li:first-child:nth-last-child(odd) {
+  .stat-row.tool-stats li:first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
   }
 
-  .tool-stats li {
+  .stat-row.tool-stats li {
     padding: 12px 14px;
   }
 
-  .tool-stats b {
+  .stat-row.tool-stats b {
     font-size: 1.35rem;
   }
 }
@@ -168,6 +169,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  /* max-content: at left 50% the box would shrink to half the screen and wrap short texts. */
+  width: max-content;
   max-width: min(560px, calc(100vw - 32px));
   padding: 10px 12px 10px 18px;
   border: 1px solid var(--line-strong);
