@@ -52,6 +52,15 @@
   white-space: nowrap;
 }
 
+.sheet-bar__kind .select {
+  width: auto;
+  min-height: 32px;
+  height: 32px;
+  margin-inline: 2px 4px;
+  padding-block: 0;
+  font-size: 0.84rem;
+}
+
 .cx .icon-btn--danger:hover:not(:disabled) {
   background: var(--danger-bg);
   color: var(--danger);
@@ -264,6 +273,45 @@
   background: #22121499;
 }
 
+.sheet__input.is-warn {
+  outline-color: var(--gold);
+}
+
+/* Why the sum cannot go in, or a check that it is not an extra zero: under the cell, above the rest of the table. */
+.sheet__bubble {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  inline-size: 260px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  background: #2a1618;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: normal;
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.85);
+  cursor: default;
+}
+
+.sheet__bubble--warn {
+  border-color: var(--gold);
+  background: #2a2314;
+}
+
+/* A sum above 5 million ₪ from before the limit: the table does not save until it is fixed. */
+.sheet td.is-flagged {
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
 .sheet__cur {
   margin-inline-end: 1px;
   color: var(--text-muted);
@@ -307,16 +355,28 @@
   content: '';
 }
 
+/* Income is green, the two kinds of expenses are gold, debt repayments are blue. Each part has its title too. */
+.sheet__group--fixed .sheet__section th > span::before,
 .sheet__group--expense .sheet__section th > span::before {
   background: var(--gold);
 }
 
-.sheet__group--expense .sheet__section > * {
+.sheet__group--debt .sheet__section th > span::before {
+  background: var(--learn);
+}
+
+.sheet__group:not(.sheet__group--income) .sheet__section > * {
   border-top: 10px solid var(--surface);
 }
 
-.sheet__group--expense .sheet__section th.sheet__name {
+.sheet__group:not(.sheet__group--income) .sheet__section th.sheet__name {
   border-top-color: var(--sticky);
+}
+
+.sheet .sheet__hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .sheet__add {
@@ -389,6 +449,32 @@
 .sheet__ratio > * {
   color: var(--text-muted);
   font-size: 0.86rem;
+}
+
+.sheet__profit th small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.sheet__flow > * {
+  background: #16202c;
+}
+
+.sheet__flow th.sheet__name {
+  background: #192533;
+}
+
+.sheet__goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.sheet__goal--met {
+  color: var(--success);
 }
 
 .sheet__trend {
@@ -464,7 +550,7 @@
   }
 
   .sheet-scroll {
-    --name-w: 116px;
+    --name-w: 124px;
     --col-w: 88px;
     --row-h: 46px;
     max-height: 64vh;
@@ -500,5 +586,556 @@
 
   .sheet-bar__end {
     margin-inline-start: 0;
+  }
+}
+
+/* ---------- The month at a glance: the goal, four numbers, the cash flow ---------- */
+
+.fin-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fin-glance__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.fin-glance__head h2 {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.fin-glance__pick .select {
+  width: auto;
+  min-height: 38px;
+  padding-block: 6px;
+}
+
+.fin-goal {
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
+  border-radius: 14px;
+  background: rgba(240, 184, 74, 0.06);
+}
+
+.fin-goal__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.fin-goal__empty > svg {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+.fin-goal__empty p {
+  flex: 1 1 260px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.fin-goal__empty b {
+  color: #fff;
+}
+
+.fin-goal__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fin-goal__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.fin-goal__row > span {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.fin-goal__row b {
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.fin-goal__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fin-goal__edit:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.fin-goal__bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.fin-goal__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold);
+}
+
+.fin-goal__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.fin-goal__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.fin-goal__form .field {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.fin-goal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fin-goal__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.fin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fin-chip--good {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.fin-chip--info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.fin-chip--warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.stat-row.tool-stats.fin-glance__stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat-row.tool-stats.fin-glance__stats li {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stat-row.tool-stats.fin-glance__stats b {
+  font-size: 1.45rem;
+}
+
+.fin-glance__flow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--info-bg);
+  line-height: 1.6;
+}
+
+.fin-glance__flow svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--learn);
+}
+
+.fin-glance__flow b {
+  color: #fff;
+}
+
+.fin-glance__note {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+/* ---------- Two months side by side, and the debts ---------- */
+
+.fin-duo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.fin-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.fin-panel-head h2,
+.fin-link h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.fin-panel-head h2 svg,
+.fin-link h2 svg {
+  color: var(--gold);
+}
+
+.fin-panel-sub {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.fin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.fin-compare__picks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.fin-compare__pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.fin-compare__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.fin-compare__table th,
+.fin-compare__table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line-c);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fin-compare__table thead th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.fin-compare__table tbody th {
+  color: #fff;
+  font-weight: 700;
+  white-space: normal;
+}
+
+.fin-compare__note {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.fin-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.fin-change small {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.fin-change--good {
+  color: var(--success);
+}
+
+.fin-change--bad {
+  color: var(--danger);
+}
+
+.fin-debts__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-debts__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.fin-debts__list li.is-editing {
+  border-color: var(--learn);
+}
+
+.fin-debts__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fin-debts__main b {
+  color: #fff;
+}
+
+.fin-debts__main > span:not(.fin-chip),
+.fin-debts__main small {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.fin-debts__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.fin-debts__form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+
+.fin-debts__form .field {
+  margin: 0;
+}
+
+.fin-debts__form .field:first-child,
+.fin-debts__error,
+.fin-debts__buttons {
+  grid-column: 1 / -1;
+}
+
+.fin-debts__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.fin-debts__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.fin-debts__total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.fin-debts__total b {
+  color: #fff;
+}
+
+/* ---------- The link to the customer's own sheet ---------- */
+
+.fin-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.fin-link__text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fin-link__text p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.fin-link__form {
+  display: flex;
+  flex: 1 1 360px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fin-link__form .input {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.fin-link__error {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.fin-link__saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fin-link__host {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+@media (max-width: 900px) {
+  .stat-row.tool-stats.fin-glance__stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  /* A long title takes two lines; the add button stays next to it. */
+  .sheet__section th.sheet__name {
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .sheet__section th > span {
+    max-width: calc(100% - 36px);
+    gap: 6px;
+    white-space: normal;
+    vertical-align: middle;
+  }
+
+  .sheet__bubble {
+    inline-size: 196px;
+  }
+}
+
+@media (max-width: 560px) {
+  .fin-goal {
+    padding: 12px;
+  }
+
+  .fin-goal__empty .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .stat-row.tool-stats.fin-glance__stats b {
+    font-size: 1.2rem;
+  }
+
+  /* Two month pickers side by side: room for "אוקטובר 2026" in each. */
+  .fin-compare__picks {
+    gap: 6px;
+  }
+
+  .fin-compare__pick .select {
+    padding-inline: 8px 4px;
+    font-size: 0.88rem;
+  }
+
+  .fin-compare__table {
+    font-size: 0.84rem;
+  }
+
+  .fin-compare__table th,
+  .fin-compare__table td {
+    padding: 8px 3px;
+  }
+
+  .fin-compare__table td:last-child {
+    white-space: normal;
+  }
+
+  .fin-debts__form {
+    grid-template-columns: 1fr;
   }
 }

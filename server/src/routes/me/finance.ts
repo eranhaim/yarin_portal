@@ -2,10 +2,19 @@ import { Router } from 'express'
 import { Types } from 'mongoose'
 import { z } from 'zod'
 import { currentMonth } from '../../game/business.ts'
+import { crmMonths } from '../../game/crm.ts'
 import { earliestMonth, monthsFrom, sheetOf, sheetTotals, syncReports } from '../../game/finance.ts'
 import { gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
-import { FINANCE_KINDS, FinanceSheet, MAX_FINANCE_LINES, MAX_FINANCE_MONTHS } from '../../models/Business.ts'
+import {
+  FINANCE_KINDS,
+  FinanceSheet,
+  MAX_DEBT_LEFT,
+  MAX_DEBTS,
+  MAX_FINANCE_LINES,
+  MAX_FINANCE_MONTHS,
+  MAX_MONTH_MONEY,
+} from '../../models/Business.ts'
 import { customerOf, planOf } from './shared.ts'
 
 // The customer's finance table: lines of income and expenses, a column per month.
@@ -14,16 +23,33 @@ export const financeRouter = Router()
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 
+/**
+ * The table, its months, and the money of each month from the CRM: the turnover of the deals closed in it and the
+ * payments collected in it. Those stay apart from the income in the table (a deal can be paid over months).
+ */
 async function view(customerId: Types.ObjectId) {
-  const sheet = await sheetOf(customerId)
-  return { sheet, months: monthsFrom(sheet.from), current: currentMonth(), earliest: earliestMonth() }
+  const [sheet, crm] = await Promise.all([sheetOf(customerId), crmMonths(customerId)])
+  const months = monthsFrom(sheet.from)
+  const crmByMonth = Object.fromEntries(
+    months.flatMap((m) => {
+      const c = crm.get(m)
+      return c && (c.deals > 0 || c.collected > 0) ? [[m, { deals: c.deals, value: c.value, collected: c.collected }]] : []
+    }),
+  )
+  return { sheet, months, current: currentMonth(), earliest: earliestMonth(), crm: crmByMonth }
 }
 
 financeRouter.get('/finance', async (_req, res) => {
   res.json(await view(customerOf(res)._id))
 })
 
-const value = z.number().min(-100_000_000, 'הסכום גבוה מדי').max(100_000_000, 'הסכום גבוה מדי').nullable()
+const TOO_MUCH = 'יותר מ־5 מיליון ₪ בחודש? בדקו שאין אפס מיותר'
+const value = z.number().min(-MAX_MONTH_MONEY, TOO_MUCH).max(MAX_MONTH_MONEY, TOO_MUCH).nullable()
+const sheetUrl = z
+  .string()
+  .trim()
+  .max(500, 'הקישור ארוך מדי')
+  .refine((u) => u === '' || (/^https?:\/\/\S+$/i.test(u) && URL.canParse(u)), 'קישור שמתחיל ב־https://')
 
 const sheetSchema = z
   .object({
@@ -39,6 +65,23 @@ const sheetSchema = z
         }),
       )
       .max(MAX_FINANCE_LINES, `עד ${MAX_FINANCE_LINES} שורות`),
+    // The next three are optional: a page that does not send them (an older open tab) leaves them as they are.
+    goals: z
+      .record(z.string().regex(MONTH), z.number().min(0, 'יעד לא יכול להיות שלילי').max(MAX_MONTH_MONEY, TOO_MUCH))
+      .refine((g) => Object.keys(g).length <= MAX_FINANCE_MONTHS + 12, 'יותר מדי יעדים')
+      .optional(),
+    sheetUrl: sheetUrl.optional(),
+    debts: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+          name: z.string().trim().max(60, 'השם ארוך מדי'),
+          left: z.number().min(0, 'סכום לא יכול להיות שלילי').max(MAX_DEBT_LEFT, 'הסכום גבוה מדי'),
+          monthly: z.number().min(0, 'סכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, TOO_MUCH).nullable(),
+        }),
+      )
+      .max(MAX_DEBTS, `עד ${MAX_DEBTS} חובות`)
+      .optional(),
   })
   .refine((b) => b.from <= currentMonth() && b.from >= earliestMonth(), { message: 'הטבלה מתחילה עד שלוש שנים אחורה', path: ['from'] })
 
@@ -56,8 +99,19 @@ financeRouter.put('/finance', async (req, res) => {
   }))
 
   // Two open tabs cannot overwrite each other: the save names the version it started from.
+  const set: Record<string, unknown> = { from: body.from, lines }
+  if (body.goals) set.goals = new Map(Object.entries(body.goals).map(([m, v]) => [m, Math.round(v)]))
+  if (body.sheetUrl !== undefined) set.sheetUrl = body.sheetUrl
+  if (body.debts) {
+    set.debts = body.debts.map((d) => ({
+      _id: d.id ? new Types.ObjectId(d.id) : new Types.ObjectId(),
+      name: d.name,
+      left: Math.round(d.left),
+      monthly: d.monthly === null ? null : Math.round(d.monthly),
+    }))
+  }
   const filter = { customerId: customer._id, rev: body.rev }
-  const update = { $set: { from: body.from, lines }, $inc: { rev: 1 } }
+  const update = { $set: set, $inc: { rev: 1 } }
   let saved
   try {
     saved = await FinanceSheet.findOneAndUpdate(filter, update, { returnDocument: 'after', upsert: body.rev === 0, runValidators: true })

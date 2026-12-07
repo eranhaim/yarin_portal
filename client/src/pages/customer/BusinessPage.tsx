@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { formatAmount } from '../../lib/business'
+import { formatAmount, looksTooBig, MAX_MONTH_MONEY, TOO_MUCH_TEXT } from '../../lib/business'
 import { currentMonth, formatShekels, monthLabel, monthShort, percent, RANKS } from '../../lib/game'
 import type { BusinessNumbers, BusinessSummary, CrmMonth, GameSummary } from '../../lib/types'
 import { BusinessTabs } from './business/BusinessTabs'
@@ -345,6 +345,8 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
   const [note, setNote] = useState(() => business.history.find((h) => h.month === startMonth)?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** A sum that looks too big (the 10M mistake): the customer confirms it once before it saves. */
+  const [check, setCheck] = useState<string | null>(null)
   const current = business.history.find((h) => h.month === month)
   /** Income and expenses that the finance table writes: shown here, changed there. */
   const fromSheet = (key: FieldKey) => (key === 'revenue' || key === 'expenses') && (current?.sheet.includes(key) ?? false)
@@ -355,14 +357,34 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
     return counted ? counted[key] : null
   }
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
+  /** The largest income (or expenses) of the other months: what "usual" means for this business. */
+  const usualOf = (key: 'revenue' | 'expenses') => {
+    const others = business.history.filter((h) => h.month !== month).map((h) => h[key] ?? 0)
+    return others.length ? Math.max(...others) : null
+  }
+
+  /** `sure`: the customer already confirmed a sum that looks too big. */
+  const save = async (sure: boolean) => {
     setError(null)
     const number = (key: FieldKey) => (values[key].trim() === '' ? null : Number(values[key].replace(/[^\d]/g, '')))
+    // A total that the finance table owns is not sent: the server keeps the table's number.
+    const revenue = fromSheet('revenue') ? 0 : (number('revenue') ?? 0)
+    const expenses = fromSheet('expenses') ? null : number('expenses')
+    if (revenue > MAX_MONTH_MONEY || (expenses ?? 0) > MAX_MONTH_MONEY) {
+      setError(TOO_MUCH_TEXT)
+      return
+    }
+    const big = (['revenue', 'expenses'] as const).filter((key) => !fromSheet(key) && looksTooBig(key === 'revenue' ? revenue : (expenses ?? 0), usualOf(key)))
+    if (big.length > 0 && !sure) {
+      const what = big.length === 2 ? 'ההכנסה וההוצאות גבוהות' : big[0] === 'revenue' ? `ההכנסה (${formatShekels(revenue)}) גבוהה` : `ההוצאות (${formatShekels(expenses ?? 0)}) גבוהות`
+      setCheck(`${what} בהרבה מבחודשים אחרים. בדקו שאין אפס מיותר.`)
+      return
+    }
+    setCheck(null)
+    setBusy(true)
     try {
       const res = await api<{ game: GameSummary }>('/me/business/reports', {
-        body: { month, revenue: number('revenue') ?? 0, expenses: number('expenses'), leads: number('leads'), calls: number('calls'), deals: number('deals'), note },
+        body: { month, revenue, expenses, leads: number('leads'), calls: number('calls'), deals: number('deals'), note },
       })
       onSaved(res.game)
       setShown(false)
@@ -388,7 +410,14 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
         )}
       </div>
       {shown && (
-        <form className="report__form" onSubmit={(e) => void submit(e)}>
+        <form
+          className="report__form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save(false)
+          }}
+          onChange={() => setCheck(null)}
+        >
           <label className="field">
             <span className="field__label">חודש</span>
             <input
@@ -449,6 +478,15 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
           {error && (
             <div className="alert alert--error" role="alert">
               <Icon name="alert" size={18} /> {error}
+            </div>
+          )}
+          {check && (
+            <div className="alert alert--info report__check" role="alert">
+              <Icon name="alert" size={18} />
+              <span>{check}</span>
+              <button type="button" className="btn btn--sm btn--ghost-light" disabled={busy} onClick={() => void save(true)}>
+                כן, הסכום נכון
+              </button>
             </div>
           )}
           <div className="report__actions">

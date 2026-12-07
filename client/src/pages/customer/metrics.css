@@ -731,6 +731,15 @@ a.road__task:hover {
   gap: 10px;
 }
 
+.report__check {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.report__check span {
+  flex: 1 1 200px;
+}
+
 .report__table-wrap {
   overflow-x: auto;
 }

@@ -30,23 +30,32 @@ export function earliestMonth(now = currentMonth()): string {
 
 type Line = { kind: FinanceKind | string; values: Map<string, number> | Record<string, number> }
 
-export type MonthTotals = { income: number | null; expenses: number | null }
+/** Expenses are fixed and variable together (they come off the profit). Debt repayments are apart (cash flow only). */
+export type MonthTotals = { income: number | null; expenses: number | null; debt: number | null }
 
 const entries = (values: Line['values']) => (values instanceof Map ? [...values.entries()] : Object.entries(values))
 
-/** Income and expenses per month. A month that has no value in a kind stays null (unknown), not zero. */
+/** Income, expenses and debt repayments per month. A month that has no value in a kind stays null (unknown), not zero. */
 export function sheetTotals(lines: Line[]): Map<string, MonthTotals> {
   const totals = new Map<string, MonthTotals>()
   for (const line of lines) {
+    const field = line.kind === 'income' ? 'income' : line.kind === 'debt' ? 'debt' : 'expenses'
     for (const [month, value] of entries(line.values)) {
       if (typeof value !== 'number' || !Number.isFinite(value)) continue
-      const t = totals.get(month) ?? { income: null, expenses: null }
-      if (line.kind === 'income') t.income = (t.income ?? 0) + value
-      else t.expenses = (t.expenses ?? 0) + value
+      const t = totals.get(month) ?? { income: null, expenses: null, debt: null }
+      t[field] = (t[field] ?? 0) + value
       totals.set(month, t)
     }
   }
   return totals
+}
+
+/** The goal of a month: the newest goal set in it or before it. Null when there is none (or it was set to zero). */
+export function goalFor(goals: Map<string, number> | Record<string, number>, month: string): number | null {
+  let key = ''
+  for (const [m] of entries(goals)) if (m <= month && m > key) key = m
+  const goal = key ? (goals instanceof Map ? goals.get(key) : goals[key]) : undefined
+  return typeof goal === 'number' && goal > 0 ? goal : null
 }
 
 const money = (value: number) => Math.round(Math.max(0, value))
@@ -67,7 +76,7 @@ export async function syncReports(customerId: Types.ObjectId, totals: Map<string
 
   for (const month of months) {
     if (month > now) continue
-    const t = totals.get(month) ?? { income: null, expenses: null }
+    const t = totals.get(month) ?? { income: null, expenses: null, debt: null }
     const report = byMonth.get(month)
 
     if (!report) {
@@ -112,7 +121,16 @@ export async function syncReports(customerId: Types.ObjectId, totals: Map<string
 }
 
 export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
-export type SheetView = { from: string; rev: number; lines: SheetLineView[]; saved: boolean }
+export type DebtView = { id: string; name: string; left: number; monthly: number | null }
+export type SheetView = {
+  from: string
+  rev: number
+  lines: SheetLineView[]
+  goals: Record<string, number>
+  sheetUrl: string
+  debts: DebtView[]
+  saved: boolean
+}
 
 /**
  * The customer's table. Before the first save it is a starting table: their monthly reports are already in it
@@ -126,6 +144,9 @@ export async function sheetOf(customerId: Types.ObjectId): Promise<SheetView> {
       rev: sheet.rev,
       saved: true,
       lines: sheet.lines.map((l) => ({ id: l._id.toString(), kind: l.kind as FinanceKind, name: l.name, values: Object.fromEntries(l.values ?? new Map()) })),
+      goals: Object.fromEntries(sheet.goals ?? new Map()),
+      sheetUrl: sheet.sheetUrl ?? '',
+      debts: sheet.debts.map((d) => ({ id: d._id.toString(), name: d.name, left: d.left, monthly: d.monthly ?? null })),
     }
   }
 
@@ -151,16 +172,18 @@ export async function sheetOf(customerId: Types.ObjectId): Promise<SheetView> {
     ? [
         { id: id(), kind: 'income', name: 'הכנסות (מהעדכון החודשי)', values: income },
         { id: id(), kind: 'income', name: 'מכירות', values: {} },
+        { id: id(), kind: 'fixed', name: 'שכירות', values: {} },
+        { id: id(), kind: 'fixed', name: 'כלים ותוכנות', values: {} },
         { id: id(), kind: 'expense', name: 'הוצאות (מהעדכון החודשי)', values: expenses },
         { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
-        { id: id(), kind: 'expense', name: 'כלים ותוכנות', values: {} },
       ]
     : [
         { id: id(), kind: 'income', name: 'מכירות', values: {} },
         { id: id(), kind: 'income', name: 'שירותים', values: {} },
+        { id: id(), kind: 'fixed', name: 'שכירות', values: {} },
+        { id: id(), kind: 'fixed', name: 'כלים ותוכנות', values: {} },
         { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
-        { id: id(), kind: 'expense', name: 'כלים ותוכנות', values: {} },
         { id: id(), kind: 'expense', name: 'ספקים וחומרים', values: {} },
       ]
-  return { from, rev: 0, saved: false, lines }
+  return { from, rev: 0, saved: false, lines, goals: {}, sheetUrl: '', debts: [] }
 }

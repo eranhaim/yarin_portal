@@ -8,11 +8,30 @@ const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
 // ---------- The finance table ----------
 
-export const FINANCE_KINDS = ['income', 'expense'] as const
+/**
+ * The kinds of lines: income, fixed expenses, variable expenses ('expense', the old name, so saved tables keep their
+ * meaning) and debt repayments. Repayments leave the bank account but are not an expense of the business: they come
+ * off the cash flow, not off the profit.
+ */
+export const FINANCE_KINDS = ['income', 'fixed', 'expense', 'debt'] as const
 export type FinanceKind = (typeof FINANCE_KINDS)[number]
 export const MAX_FINANCE_LINES = 60
 /** Three years of columns at most. */
 export const MAX_FINANCE_MONTHS = 36
+/**
+ * The largest sum one cell or one monthly number can hold: 5 million ₪ a month. Above it is a typo (an extra zero, as
+ * in the 10 million ₪ December that opened levels and prizes), not a small business.
+ */
+export const MAX_MONTH_MONEY = 5_000_000
+export const MAX_DEBT_LEFT = 50_000_000
+export const MAX_DEBTS = 20
+
+/** A loan or a debt that the business pays back: what is left and the monthly payment. */
+const debtSchema = new Schema({
+  name: { type: String, trim: true, maxlength: 60, default: '' },
+  left: { type: Number, min: 0, default: 0 },
+  monthly: { type: Number, min: 0, default: null },
+})
 
 const financeLineSchema = new Schema({
   kind: { type: String, enum: FINANCE_KINDS, required: true },
@@ -27,6 +46,14 @@ const financeSheetSchema = new Schema(
     /** The first month column. The table runs from it to the current month. */
     from: { type: String, required: true, match: MONTH },
     lines: { type: [financeLineSchema], default: [] },
+    /**
+     * The monthly income goal, by the month it starts in. A goal holds for the months after it until a newer one, so
+     * the customer sets it once. Zero means no goal from that month.
+     */
+    goals: { type: Map, of: Number, default: () => new Map() },
+    /** A link to the customer's own sheet (Google Sheets, Excel online), so they open it from here. */
+    sheetUrl: { type: String, trim: true, maxlength: 500, default: '' },
+    debts: { type: [debtSchema], default: [] },
     /** Grows on every save, so two open tabs cannot overwrite each other in silence. */
     rev: { type: Number, default: 0 },
   },

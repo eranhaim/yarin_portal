@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { isValidObjectId, Types } from 'mongoose'
 import { currentMonth, monthBefore } from '../../game/business.ts'
 import { crmMonths, israelDay } from '../../game/crm.ts'
-import { monthsFrom, sheetOf, sheetTotals } from '../../game/finance.ts'
+import { goalFor, monthsFrom, sheetOf, sheetTotals } from '../../game/finance.ts'
 import { CRM_LOST_REASONS, CRM_STATUSES, CrmLead } from '../../models/Business.ts'
 import { Customer } from '../../models/Customer.ts'
 
@@ -81,6 +81,9 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
       current: month,
       lines: sheet.saved ? sheet.lines : [],
       totals: Object.fromEntries(totals),
+      goal: goalFor(sheet.goals, month),
+      debts: sheet.debts,
+      sheetUrl: sheet.sheetUrl,
     },
     crm: {
       total: byStatus.reduce((sum, b) => sum + b.n, 0),

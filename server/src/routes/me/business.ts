@@ -17,6 +17,7 @@ import {
 import { gameSummary } from '../../game/xp.ts'
 import { currentMonth, monthBefore } from '../../game/business.ts'
 import { parseBody } from '../../http.ts'
+import { MAX_MONTH_MONEY } from '../../models/Business.ts'
 import type { CustomerDoc } from '../../models/Customer.ts'
 import { BusinessReport, Diagnosis, type DiagnosisDoc } from '../../models/Game.ts'
 import { learnerTasks } from '../../models/Plan.ts'
@@ -170,7 +171,8 @@ async function saveBaseline(customer: CustomerDoc, answers: DiagnosisAnswers): P
 
 // ---------- Monthly results ----------
 
-const amount = z.number().min(0, 'הסכום לא יכול להיות שלילי').max(100_000_000, 'הסכום גבוה מדי')
+// A month above 5 million ₪ is a typo (the extra zero that once opened levels and prizes), so it is refused.
+const amount = z.number().min(0, 'הסכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, 'יותר מ־5 מיליון ₪ בחודש? בדקו שאין אפס מיותר')
 const count = z.number().int('מספר שלם בבקשה').min(0, 'המספר לא יכול להיות שלילי').max(1_000_000, 'המספר גבוה מדי')
 
 businessRouter.post('/business/reports', async (req, res) => {

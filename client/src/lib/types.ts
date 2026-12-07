@@ -910,10 +910,32 @@ export type ChatEvent =
 
 // ---------- The customer's business tools: the finance table and the CRM ----------
 
-export type FinanceKind = 'income' | 'expense'
+/** Income, fixed expenses, variable expenses ('expense') and debt repayments (cash flow, not profit). */
+export type FinanceKind = 'income' | 'fixed' | 'expense' | 'debt'
 export type FinanceLine = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
-export type FinanceSheet = { from: string; rev: number; saved: boolean; lines: FinanceLine[] }
-export type FinanceResponse = { sheet: FinanceSheet; months: string[]; current: string; earliest: string; game?: GameSummary }
+/** A loan or a debt: what is left to pay and the monthly payment. */
+export type FinanceDebt = { id: string; name: string; left: number; monthly: number | null }
+export type FinanceSheet = {
+  from: string
+  rev: number
+  saved: boolean
+  lines: FinanceLine[]
+  /** The monthly income goal by the month it starts in; it holds until a newer one. */
+  goals: Record<string, number>
+  /** A link to the customer's own sheet. */
+  sheetUrl: string
+  debts: FinanceDebt[]
+}
+/** The CRM's money in a month: the deals closed and their value (turnover), and the payments collected. */
+export type FinanceCrmMonth = { deals: number; value: number; collected: number }
+export type FinanceResponse = {
+  sheet: FinanceSheet
+  months: string[]
+  current: string
+  earliest: string
+  crm: Record<string, FinanceCrmMonth>
+  game?: GameSummary
+}
 
 export type CrmSource = 'instagram' | 'whatsapp' | 'facebook' | 'referral' | 'website' | 'other'
 export type CrmStatus = 'new' | 'talking' | 'meeting' | 'won' | 'lost'
@@ -953,7 +975,17 @@ export type CrmPayment = { id: string; on: string; amount: number }
 
 /** What the admins see of a customer's business tools (no lead names or phones). */
 export type AdminBusinessTools = {
-  finance: { saved: boolean; months: string[]; current: string; lines: FinanceLine[]; totals: Record<string, { income: number | null; expenses: number | null }> }
+  finance: {
+    saved: boolean
+    months: string[]
+    current: string
+    lines: FinanceLine[]
+    totals: Record<string, { income: number | null; expenses: number | null; debt: number | null }>
+    /** This month's income goal. */
+    goal: number | null
+    debts: FinanceDebt[]
+    sheetUrl: string
+  }
   crm: {
     total: number
     byStatus: Record<CrmStatus, number>
