@@ -52,3 +52,43 @@ export async function readSessionToken(req: Request, role: Role): Promise<{ subj
 export async function readSession(req: Request, role: Role): Promise<string | null> {
   return (await readSessionToken(req, role))?.subject ?? null
 }
+
+// ---------- "View as the customer" (PDF task 31) ----------
+// An admin looks at one customer's portal, read-only. The session has its own short-lived cookie, so it never
+// replaces a real customer session in the same browser. It keeps the admin's session fingerprint: when the admin
+// signs out by a password change (or the account is deleted), the view ends too.
+
+const VIEW = { cookie: 'yp_view', path: '/api', maxAgeSeconds: 30 * 60 } as const
+const viewCookieOptions = { httpOnly: true, secure: isProduction, sameSite: 'strict', path: VIEW.path } as const
+
+export type ViewSession = { customerId: string; adminId: string; adminName: string; adminFingerprint: string; until: Date }
+
+export async function startViewSession(res: Response, view: Omit<ViewSession, 'until'>): Promise<Date> {
+  const until = new Date(Date.now() + VIEW.maxAgeSeconds * 1000)
+  const token = await new SignJWT({ role: 'view', adm: view.adminId, an: view.adminName, afp: view.adminFingerprint })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(view.customerId)
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(until.getTime() / 1000))
+    .sign(key)
+  res.cookie(VIEW.cookie, token, { ...viewCookieOptions, maxAge: VIEW.maxAgeSeconds * 1000 })
+  return until
+}
+
+export function endViewSession(res: Response): void {
+  res.clearCookie(VIEW.cookie, viewCookieOptions)
+}
+
+/** The view session of this request, or null (no cookie, a bad signature or past its time). */
+export async function readViewSession(req: Request): Promise<ViewSession | null> {
+  const token: unknown = req.cookies?.[VIEW.cookie]
+  if (typeof token !== 'string') return null
+  try {
+    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] })
+    const { sub, adm, an, afp, exp } = payload
+    if (payload.role !== 'view' || !sub || typeof adm !== 'string' || typeof afp !== 'string' || !exp) return null
+    return { customerId: sub, adminId: adm, adminName: typeof an === 'string' ? an : '', adminFingerprint: afp, until: new Date(exp * 1000) }
+  } catch {
+    return null
+  }
+}

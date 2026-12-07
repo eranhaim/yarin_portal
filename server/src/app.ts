@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import helmet from 'helmet'
+import { ViewOnlyError } from './auth/viewOnly.ts'
 import { isProduction } from './env.ts'
 import { adminRouter } from './routes/admin/index.ts'
 import { authRouter } from './routes/auth.ts'
@@ -32,8 +33,15 @@ app.use('/api', (_req, res) => {
 })
 
 // Express 5 sends errors from async handlers here.
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   const e = err as { code?: number; status?: number; type?: string; message?: string }
+
+  // A write in a "view as the customer" session was stopped (nothing changed).
+  if (err instanceof ViewOnlyError) {
+    console.warn(`View as the customer: a write was stopped in ${req.method} ${req.originalUrl}`)
+    res.status(403).json({ error: err.message, code: 'viewOnly' })
+    return
+  }
 
   if (e.code === 11000) {
     res.status(409).json({ error: 'כבר קיים לקוח עם האימייל הזה', fields: { email: 'האימייל כבר בשימוש' } })

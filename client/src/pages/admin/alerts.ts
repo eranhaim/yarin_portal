@@ -11,6 +11,15 @@ export const alertsChanged = () => window.dispatchEvent(new Event(ALERTS_CHANGED
 /** The alert in the control center, open and in view. */
 export const alertLink = (key: string) => `/admin/control?alert=${encodeURIComponent(key)}`
 
+/** The chip color of an alert: red for danger, blue for a meeting or a task of today, amber for late, gold to wait. */
+export function tagTone(a: { tone: string; section: string; kind?: string }): 'danger' | 'warn' | 'info' | 'wait' {
+  if (a.tone === 'danger') return 'danger'
+  if (a.section === 'meetings' || a.kind === 'files') return 'info'
+  if (a.section === 'overdue') return 'warn'
+  if (a.section === 'team') return a.tone === 'warn' ? 'warn' : 'info'
+  return 'wait'
+}
+
 /** Mark alerts as read for this admin (no keys: all of them). */
 export async function markAlertsRead(keys?: string[]): Promise<void> {
   await api('/admin/alerts/read', { body: keys ? { keys } : {} }).catch(() => undefined)

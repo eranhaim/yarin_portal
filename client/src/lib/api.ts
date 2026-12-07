@@ -21,7 +21,22 @@ type Options = {
 /** Fired when an admin request gets 401, so the admin app can show the login screen. */
 export const ADMIN_UNAUTHORIZED = 'yp:admin-unauthorized'
 
+// "View as the customer" (PDF task 31): an admin looks at a customer's screens, read-only. The server refuses every
+// change; in this tab a change stops here already, with a clear message, before it is sent.
+export const VIEW_ONLY_MESSAGE = 'זו תצוגה כלקוח: אפשר רק לצפות, ושום שינוי לא נשמר.'
+let viewOnly = false
+const VIEW_EXITS = new Set(['/auth/view/exit', '/auth/logout'])
+
+export function setViewOnly(on: boolean): void {
+  viewOnly = on
+}
+
 export async function api<T = unknown>(path: string, options: Options = {}): Promise<T> {
+  const method = options.method ?? (options.raw || options.body !== undefined ? 'POST' : 'GET')
+  if (viewOnly && method !== 'GET' && !path.startsWith('/admin/') && !VIEW_EXITS.has(path)) {
+    throw new ApiError(403, VIEW_ONLY_MESSAGE)
+  }
+
   const headers: Record<string, string> = {}
   let body: BodyInit | undefined
   if (options.raw) {
@@ -35,7 +50,7 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
-      method: options.method ?? (body ? 'POST' : 'GET'),
+      method,
       headers,
       body,
       credentials: 'same-origin',

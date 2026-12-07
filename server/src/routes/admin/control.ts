@@ -8,19 +8,20 @@ import { AdiMessage } from '../../models/Adi.ts'
 import { Admin } from '../../models/Admin.ts'
 import { AdminAlert, type AdminAlertDoc, type AlertOwner } from '../../models/AdminAlert.ts'
 import { Customer } from '../../models/Customer.ts'
+import { TeamTask } from '../../models/TeamTask.ts'
 import { alertTeamMember, setTeamAlertMode, teamAlertMode, TEAM_ALERT_MODES } from '../../teamAlerts.ts'
 import { israelTime } from '../../whatsapp/notify.ts'
 import { customerStatus, type CustomerStatus, type TeamOwner, type Tone } from './customerStatus.ts'
 
 // The control center (PDF tasks 34 and 36): the first admin screen of the day. It shows only the customers and the
 // actions that need Yarin or Oran now: a high drop-out risk, work that waits for a check, follow-up tasks that wait for
-// approval, Adi's tickets, the meetings of today and tomorrow, and overdue tasks. Every alert says why it is there,
+// approval, Adi's tickets, the team's own tasks that are due, the meetings of today and tomorrow, and overdue tasks. Every alert says why it is there,
 // what to do, who owns it and by when, and can be handled, moved to Oran, returned to Adi, snoozed or closed.
 // The rules are the ones of the customer status card (customerStatus.ts), so the two screens never disagree.
 
 export const controlRouter = Router()
 
-export type ControlSection = 'risk' | 'tickets' | 'checks' | 'handins' | 'meetings' | 'overdue'
+export type ControlSection = 'risk' | 'tickets' | 'team' | 'checks' | 'handins' | 'meetings' | 'overdue'
 
 export type ControlRow = {
   /** Stable for the same thing: the handling and the read marks of each admin are kept by this key. */
@@ -48,7 +49,7 @@ export type ControlRow = {
 }
 
 const TONE_ORDER: Record<Tone, number> = { danger: 0, warn: 1, info: 2, ok: 3 }
-const SECTION_ORDER: Record<ControlSection, number> = { risk: 0, tickets: 1, checks: 2, handins: 3, meetings: 4, overdue: 5 }
+const SECTION_ORDER: Record<ControlSection, number> = { risk: 0, tickets: 1, team: 2, checks: 3, handins: 4, meetings: 5, overdue: 6 }
 const daysText = (days: number) => (days === 1 ? 'יום' : days === 2 ? 'יומיים' : `${days} ימים`)
 const DAY = 86_400_000
 const SNAPSHOT_TTL = 60_000
@@ -121,6 +122,11 @@ async function buildSnapshot(): Promise<Snapshot> {
   const tomorrow = israelTime(new Date(now + DAY)).date
   const rows: ControlRow[] = []
   const calm: Snapshot['calm'] = []
+
+  // The team's own tasks (task 36) that are due today or late, by customer.
+  const teamTasks = await TeamTask.find({ status: { $ne: 'done' }, dueAt: { $ne: null, $lte: endOfToday(now) } }).sort({ dueAt: 1 })
+  const teamByCustomer = new Map<string, typeof teamTasks>()
+  for (const t of teamTasks) teamByCustomer.set(String(t.customerId), [...(teamByCustomer.get(String(t.customerId)) ?? []), t])
 
   for (const { c, s } of statuses) {
     const id = c.id as string
@@ -224,6 +230,31 @@ async function buildSnapshot(): Promise<Snapshot> {
           at: t.at ?? null,
         })
       }
+    }
+
+    for (const t of teamByCustomer.get(id) ?? []) {
+      const due = t.dueAt!
+      const late = israelTime(due).date < today
+      const days = Math.max(1, Math.round((new Date(today).getTime() - new Date(israelTime(due).date).getTime()) / DAY))
+      const note = t.note && (/[.!?:]$/.test(t.note) ? t.note : `${t.note}.`)
+      row({
+        // The key holds the due date: a new date is a new alert, even after the last one was closed.
+        key: `team:${t.id as string}:${due.toISOString()}`,
+        section: 'team',
+        kind: 'team',
+        title: t.title,
+        why: [late ? `משימת צוות באיחור של ${daysText(days)}.` : 'משימת צוות להיום.', note, t.status === 'doing' ? 'סומנה „בטיפול”.' : '', t.createdBy && `נפתחה על ידי ${t.createdBy}.`]
+          .filter(Boolean)
+          .join(' '),
+        tone: !late ? 'info' : days >= 3 ? 'danger' : 'warn',
+        tag: late ? 'משימת צוות באיחור' : 'משימת צוות',
+        advice: 'לבצע ולסמן „בוצעה”, או לקבוע לה תאריך חדש בכרטיס הלקוח.',
+        owner: t.owner as TeamOwner,
+        dueAt: due,
+        id: t.id as string,
+        link: `${page}#team`,
+        at: due,
+      })
     }
 
     if (s.nextMeeting) {
@@ -407,6 +438,10 @@ controlRouter.post('/control/action', async (req, res) => {
   if (doc.log.length > 20) doc.log.splice(0, doc.log.length - 20)
   await doc.save()
 
+  // A team task (task 36) moves with its alert, so the customer card shows the new owner too.
+  if ((body.action === 'oren' || body.action === 'yarin') && row.kind === 'team' && row.id) {
+    await TeamTask.updateOne({ _id: row.id }, { $set: { owner: body.action } })
+  }
   if (body.action === 'oren' || body.action === 'yarin') {
     void alertTeamMember(body.action, { key: row.key, customerId: row.customer.id, customerName: row.customer.name, title: row.title, why: row.advice }, admin)
   }
@@ -419,7 +454,7 @@ controlRouter.post('/control/action', async (req, res) => {
 const BELL_MAX = 40
 
 /** The team member behind an admin account ('' = the main login or an account that is not Yarin or Oran). */
-async function teamOf(adminId: string): Promise<'' | 'yarin' | 'oren'> {
+export async function teamOf(adminId: string): Promise<'' | 'yarin' | 'oren'> {
   if (!Types.ObjectId.isValid(adminId)) return ''
   const account = await Admin.findById(adminId, { team: 1 }).lean()
   return account?.team === 'yarin' || account?.team === 'oren' ? account.team : ''
@@ -441,6 +476,7 @@ controlRouter.get('/alerts', async (_req, res) => {
     items: rows.slice(0, BELL_MAX).map((r) => ({
       key: r.key,
       section: r.section,
+      kind: r.kind,
       customer: { id: r.customer.id, name: r.customer.name },
       title: r.title,
       tag: r.tag,

@@ -2,15 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api } from '../../lib/api'
-import { ALERTS_CHANGED, alertLink, markAlertsRead } from './alerts'
+import { ALERTS_CHANGED, alertLink, markAlertsRead, tagTone } from './alerts'
 
 // The alerts center (PDF task 61): one bell in the admin header, in place of notes in many places. It lists the
-// live alerts of the control center (drop-out risk, works and hand-ins that wait, Adi tickets, meetings, late
-// tasks), each read or unread for this admin, and below them the other news (community messages, new friends).
+// live alerts of the control center (drop-out risk, works and hand-ins that wait, Adi tickets, the team's own tasks,
+// meetings, late tasks), each read or unread for this admin, and below them the other news (community messages, new friends).
 // An account that is marked as Yarin or Oran sees its own alerts and the shared ones.
 
 type Tone = 'ok' | 'info' | 'warn' | 'danger'
-type BellItem = { key: string; section: string; customer: { id: string; name: string }; title: string; tag: string; tone: Tone; owner: string; at: string | null; seen: boolean }
+type BellItem = { key: string; section: string; kind: string; customer: { id: string; name: string }; title: string; tag: string; tone: Tone; owner: string; at: string | null; seen: boolean }
 type Bell = { unread: number; total: number; items: BellItem[] }
 
 const POLL_MS = 120_000
@@ -122,7 +122,7 @@ export function AlertsBell({ chat, leads }: { chat: number; leads: number }) {
                       <small>{it.title}</small>
                     </span>
                     <span className="adm-bell__side">
-                      <span className={`ctl__tag is-${it.tone === 'danger' ? 'danger' : it.section === 'meetings' ? 'info' : it.section === 'overdue' ? 'warn' : 'wait'}`}>{it.tag}</span>
+                      <span className={`ctl__tag is-${tagTone(it)}`}>{it.tag}</span>
                       {OWNER_HE[it.owner] && <small>אצל {OWNER_HE[it.owner]}</small>}
                     </span>
                     {!it.seen && <span className="visually-hidden">חדש</span>}

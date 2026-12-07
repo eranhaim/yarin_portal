@@ -10,6 +10,7 @@ import { voiceText } from '../../ai/media.ts'
 import { approvedMethod, botReleased } from '../../ai/release.ts'
 import { castClient, coachReply, evaluateSession, transcriptOf, type CoachTurn, type Scenario } from '../../ai/sessions.ts'
 import { speechEta, speechMode } from '../../ai/speech.ts'
+import { isViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { dayKey, XP } from '../../game/rules.ts'
 import { award } from '../../game/xp.ts'
@@ -235,6 +236,11 @@ coachRouter.get('/coach/:id', async (req, res) => {
 /** One answer of the coach (?at = its place in the session) in Yarin's or Oren's own voice. Only words that the coach
  * really wrote in this customer's session are spoken, so nobody can make the voice say anything else. */
 coachRouter.get('/coach/:id/speech', async (req, res) => {
+  // A voice costs money and is kept: not in an admin's view as the customer.
+  if (isViewOnly()) {
+    res.status(403).json({ error: VIEW_ONLY_MESSAGE, code: 'viewOnly' })
+    return
+  }
   const session = await findSession(customerOf(res), req.params.id, res)
   if (!session) return
   const at = Number(req.query.at)

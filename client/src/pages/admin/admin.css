@@ -6114,3 +6114,265 @@
     width: auto;
   }
 }
+
+/* ---------- Team tasks on the customer card (PDF task 36) ---------- */
+
+.tt__count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fdf0cf;
+  color: var(--gold-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tt__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.tt__title {
+  flex: 1 1 260px;
+}
+
+.tt__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tt__field > span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tt__add .tt__field .select {
+  width: 130px;
+}
+
+.tt__add .tt__field .input {
+  width: 150px;
+}
+
+.tt__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.tt__empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.tt__empty svg {
+  flex: none;
+  color: var(--success);
+}
+
+.tt__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tt__item {
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.tt__item.is-info {
+  border-inline-start-color: var(--info);
+}
+
+.tt__item.is-wait {
+  border-inline-start-color: var(--gold);
+}
+
+.tt__item.is-warn {
+  border-inline-start-color: var(--warning);
+}
+
+.tt__item.is-danger {
+  border-inline-start-color: var(--danger);
+}
+
+.tt__item.is-open {
+  box-shadow: var(--shadow-md);
+}
+
+.tt__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 10px;
+  color: var(--text-muted);
+}
+
+.tt__done {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: #fff;
+  color: transparent;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.tt__done:hover,
+.tt__done:focus-visible {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.tt__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tt__main b {
+  overflow-wrap: anywhere;
+}
+
+.tt__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.tt__meta small {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.tt__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.tt__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.tt__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.tt__history {
+  margin-top: 12px;
+}
+
+.tt__history summary {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tt__history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tt__history li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.tt__history li > svg {
+  flex: none;
+  color: var(--success);
+}
+
+.tt__history li > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+
+.tt__history li small {
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .tt__add .tt__field {
+    flex: 1 1 40%;
+  }
+
+  .tt__add .tt__field .select,
+  .tt__add .tt__field .input {
+    width: 100%;
+  }
+
+  .tt__add .btn {
+    flex: 1 1 100%;
+  }
+
+  .tt__fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
