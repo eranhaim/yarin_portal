@@ -86,6 +86,23 @@ const adiThreadSchema = new Schema(
     },
     /** The last time each kind of nudge went out. */
     nudgedAt: { type: Schema.Types.Mixed, default: {} },
+    /** The mentor's last approved quick update (Yarin, 2026-12-07): Adi follows it until a newer one. */
+    coach: {
+      type: new Schema(
+        {
+          at: Date,
+          by: { type: String, default: '' },
+          headline: { type: String, default: '' },
+          snapshot: { type: String, default: '' },
+          outside: { type: [String], default: [] },
+          focus: { type: String, default: '' },
+          guidance: { type: String, default: '' },
+          tasks: { type: [String], default: [] },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { timestamps: true },
 )

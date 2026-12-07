@@ -39,6 +39,8 @@ function CustomerDetail({ id }: { id: string }) {
   const navigate = useNavigate()
   const [customer, setCustomer] = useState<AdminCustomer | null>(null)
   const [progress, setProgress] = useState<PlanProgress | null>(null)
+  /** Goes up when a quick update from the mentor is approved, so the tasks and Adi panels load again. */
+  const [synced, setSynced] = useState(0)
   const [plans, setPlans] = useState<PlanListItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busyTask, setBusyTask] = useState<string | null>(null)
@@ -291,9 +293,13 @@ function CustomerDetail({ id }: { id: string }) {
               setOpenChapter(chapterId)
               requestAnimationFrame(() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
             }}
+            onSynced={() => {
+              setSynced((n) => n + 1)
+              void loadProgress()
+            }}
           />
 
-          <TeamTasksPanel customerId={customer.id} name={customer.name} />
+          <TeamTasksPanel key={`team-${synced}`} customerId={customer.id} name={customer.name} />
 
           <section className="adm-card">
             <div className="adm-card__head">
@@ -498,7 +504,7 @@ function CustomerDetail({ id }: { id: string }) {
 
           <section className="adm-card" id="follow">
             <h2>משימות המשך</h2>
-            <FollowTasksPanel customerId={customer.id} />
+            <FollowTasksPanel key={`follow-${synced}`} customerId={customer.id} />
           </section>
 
           <section className="adm-card" id="docs">
@@ -513,7 +519,7 @@ function CustomerDetail({ id }: { id: string }) {
 
           <HistoryPanel customerId={customer.id} name={customer.name} />
 
-          <AdiCustomerPanel customerId={customer.id} name={customer.name} />
+          <AdiCustomerPanel key={`adi-${synced}`} customerId={customer.id} name={customer.name} />
 
           <BusinessToolsPanel customerId={customer.id} />
 

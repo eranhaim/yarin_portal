@@ -117,6 +117,22 @@ const REASON_LABEL: Record<string, string> = { understanding: 'not clear to them
 export function memoryText(thread: AdiThreadDoc | null, tickets: AdiTicketDoc[]): string {
   if (!thread) return '## What you remember\nNothing yet: this is the beginning.'
   const parts: string[] = []
+  const coach = thread.coach
+  if (coach?.at && Date.now() - new Date(coach.at).getTime() < 30 * 86_400_000) {
+    parts.push(
+      [
+        `## The latest update from ${coach.by || 'Yarin or Oren'} (${shortDate(coach.at).slice(0, 10)}; they spoke with the participant themselves; it is newer than what the system shows)`,
+        coach.snapshot && `Where the participant stands: ${coach.snapshot}`,
+        coach.outside?.length ? `Done outside the portal (do not ask for it again):\n${coach.outside.map((o) => `- ${o}`).join('\n')}` : '',
+        coach.tasks?.length ? `The tasks agreed for now:\n${coach.tasks.map((t) => `- ${t}`).join('\n')}` : '',
+        coach.focus && `The focus until the next meeting: ${coach.focus}`,
+        coach.guidance && `Their guidance for you (follow it): ${coach.guidance}`,
+        'Follow this update. Do not add other tasks now, and do not ask again about what it says is done or answered.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+  }
   const blocks = thread.blocks.filter((b) => !b.resolvedAt)
   parts.push(
     blocks.length

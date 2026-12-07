@@ -5853,6 +5853,511 @@
   }
 }
 
+/* The 10-second card (Yarin, 2026-12-07, mockup 17:14): the latest update, the counts, the service history, Adi's guideline */
+
+.cst__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.cst__latest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid #cfe0f5;
+  border-inline-start: 4px solid var(--info);
+  border-radius: var(--radius);
+  background: var(--info-bg);
+}
+
+.cst__latest.is-empty {
+  border-color: var(--border);
+  border-inline-start-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.cst__latest small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cst__latest > b {
+  color: var(--ink);
+  font-size: 1.08rem;
+  line-height: 1.35;
+}
+
+.cst__latest p {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.cst__latest.is-empty p {
+  color: var(--text-muted);
+}
+
+.cst__latest-focus svg {
+  vertical-align: -2px;
+  color: var(--info);
+}
+
+.cst__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.cst__tiles > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.cst__tiles dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cst__tiles dd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.cst__tiles dd small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cst__tile-text {
+  font-size: 1rem;
+}
+
+.cst__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cst__bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.cst__history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cst__history li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.cst__history li > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.cst__history .is-done > svg {
+  color: var(--success);
+}
+
+.cst__history .is-open > svg {
+  color: var(--warning);
+}
+
+.cst__history small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.cst__guide p {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #f3effd;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.cst__guide .cst__guide-none {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.cst__more {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.cst__more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cst__more > summary span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.cst__more[open] > summary {
+  margin-bottom: 14px;
+}
+
+.cst__more .cst__meta {
+  margin-bottom: 16px;
+}
+
+/* ---------- The quick update from the mentor (CoachUpdateBox) ---------- */
+
+.cup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid var(--blue);
+  border-radius: var(--radius);
+  background: #f7fbff;
+}
+
+.cup--loading {
+  align-items: center;
+  min-height: 90px;
+}
+
+.cup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.cup__head h3 {
+  margin: 0;
+}
+
+.cup__hint,
+.cup__hint > p {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.cup__said {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.cup__said summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.cup__said p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+.cup__input {
+  width: 100%;
+  min-height: 130px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.cup__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cup__grow {
+  flex: 1;
+}
+
+.cup__wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.cup__check {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 600;
+  list-style: none;
+}
+
+.cup__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.cup__box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.cup__box--wide {
+  grid-column: 1 / -1;
+}
+
+.cup__box legend {
+  padding: 0 6px;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.cup__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cup__field > span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cup__box input:not([type='checkbox']),
+.cup__box select,
+.cup__box textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.cup__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.cup__line input[type='date'],
+.cup__line select {
+  width: auto;
+}
+
+.cup__note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.cup__ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cup__ticks label,
+.cup__send {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.cup__ticks input,
+.cup__send input {
+  flex: none;
+  margin-top: 3px;
+}
+
+.cup__levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cup__level {
+  padding: 5px 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cup__level.is-on.is-green {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.cup__level.is-on.is-yellow {
+  border-color: #b9930b;
+  background: #fff6cc;
+  color: #7a5f00;
+}
+
+.cup__level.is-on.is-orange {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.cup__level.is-on.is-red {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.cup__plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cup__plan > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cup__plan small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.cup__plan select {
+  width: auto !important;
+  flex: none;
+}
+
+.cup__more summary {
+  color: var(--blue);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cup__more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cup__done {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.cup__done > p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--success);
+  font-weight: 800;
+}
+
+.cup__done ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cup__done li svg {
+  color: var(--success);
+  vertical-align: -2px;
+}
+
+@media (max-width: 860px) {
+  .cst__bottom,
+  .cup__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cup__line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cup__line > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- Control center (PDF tasks 34 and 36, mockups V16 and V52): what needs Yarin and Oran today ---------- */
 
 .ctl {

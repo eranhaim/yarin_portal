@@ -2,10 +2,12 @@ import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { lastActivity, lastProgress } from '../../adi/context.ts'
 import { AdiMeeting, AdiMessage, AdiThread, AdiTicket, type AdiLevel } from '../../models/Adi.ts'
+import { CoachUpdate } from '../../models/CoachUpdate.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, sortFollowTasks } from '../../models/FollowTask.ts'
 import { WorksheetResponse } from '../../models/Game.ts'
 import { Submission } from '../../models/Submission.ts'
+import { TeamTask } from '../../models/TeamTask.ts'
 import { israelTime } from '../../whatsapp/notify.ts'
 import { planOf, planView } from '../me/shared.ts'
 
@@ -86,9 +88,45 @@ customerStatusRouter.get('/customers/:id/status', async (req, res) => {
     res.status(404).json({ error: 'הלקוח לא נמצא' })
     return
   }
-  const s = await customerStatus(customer)
-  res.json({ status: { level: s.level, reasons: s.reasons, where: s.where, activity: s.activity, adi: s.adi, customerTodo: s.customerTodo.slice(0, 9), teamTodo: s.teamTodo.slice(0, 8) } })
+  const [s, history] = await Promise.all([customerStatus(customer), serviceHistory(customer)])
+  res.json({
+    status: {
+      level: s.level,
+      reasons: s.reasons,
+      where: s.where,
+      activity: s.activity,
+      adi: s.adi,
+      coach: s.coach,
+      openTasks: s.openTasks,
+      customerTodo: s.customerTodo.slice(0, 9),
+      teamTodo: s.teamTodo.slice(0, 8),
+      history,
+    },
+  })
 })
+
+/**
+ * The service history at a glance (Yarin, 2026-12-07): the mentor's updates, the meetings, and Adi's alerts: the
+ * handled ones with a check mark, the open ones with "!". The newest first.
+ */
+async function serviceHistory(c: CustomerDoc) {
+  const since = new Date(Date.now() - 45 * DAY)
+  const [updates, meetings, tickets] = await Promise.all([
+    CoachUpdate.find({ customerId: c._id, status: 'approved', approvedAt: { $gt: since } }).sort({ approvedAt: -1 }).limit(4).select('approvedAt approvedBy approved.headline'),
+    AdiMeeting.find({ customerId: c._id, at: { $gt: since, $lt: new Date() } }).sort({ at: -1 }).limit(3).select('at with'),
+    AdiTicket.find({ customerId: c._id, $or: [{ status: 'open' }, { doneAt: { $gt: since } }] }).sort({ createdAt: -1 }).limit(6).select('kind text status doneAt doneBy createdAt'),
+  ])
+  const items: { at: Date; done: boolean; text: string; by: string }[] = [
+    ...updates.map((u) => ({ at: u.approvedAt ?? u.createdAt, done: true, text: u.approved?.headline || 'עדכון מהמלווה', by: u.approvedBy ?? '' })),
+    ...meetings.map((m) => ({ at: m.at, done: true, text: `פגישה עם ${WITH[m.with ?? ''] ?? 'ירין ואורן'}`, by: '' })),
+    ...tickets.map((t) =>
+      t.status === 'open'
+        ? { at: t.createdAt, done: false, text: `${TICKET[t.kind] ?? 'פנייה'}: ${quote(t.text, 90)}`, by: 'עדי' }
+        : { at: t.doneAt ?? t.createdAt, done: true, text: `טופל: ${TICKET[t.kind] ?? 'פנייה'}: ${quote(t.text, 70)}`, by: t.doneBy ?? '' },
+    ),
+  ]
+  return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 6)
+}
 
 export type CustomerStatus = Awaited<ReturnType<typeof customerStatus>>
 
@@ -100,7 +138,7 @@ export type CustomerStatus = Awaited<ReturnType<typeof customerStatus>>
 export async function customerStatus(c: CustomerDoc, now = Date.now()) {
   const v = verbFor(c)
   const plan = await planOf(c)
-  const [view, activity, progress, thread, meetings, tickets, follow, responses, unseenFiles] = await Promise.all([
+  const [view, activity, progress, thread, meetings, tickets, follow, responses, unseenFiles, team] = await Promise.all([
     plan ? planView(c, plan).catch(() => null) : null,
     lastActivity(c),
     lastProgress(c),
@@ -110,6 +148,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
     FollowTask.find({ customerId: c._id, status: { $ne: 'done' } }).limit(40),
     WorksheetResponse.find({ customerId: c._id, 'human.status': { $in: ['requested', 'returned'] } }).select('taskId human submittedAt attempts updatedAt'),
     Submission.countDocuments({ customerId: c._id, status: 'ready', seenAt: null }),
+    TeamTask.find({ customerId: c._id, status: { $ne: 'done' } }).sort({ dueAt: 1, createdAt: 1 }).limit(10),
   ])
   const [unanswered, adiSent14] = thread?.introducedAt
     ? await Promise.all([
@@ -117,6 +156,13 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
         AdiMessage.countDocuments({ customerId: c._id, role: 'adi', at: { $gt: new Date(now - 14 * DAY) } }),
       ])
     : [0, 0]
+
+  // The mentor's last quick update (Yarin, 2026-12-07). It is newer than what the system sees: when the mentor talked
+  // with the customer in the last two weeks, the signs of silence and delay are only information, not a risk.
+  const coach = thread?.coach?.at && now - new Date(thread.coach.at).getTime() < 14 * DAY ? thread.coach : null
+  const coachDays = coach ? (daysSince(coach.at, now) ?? 0) : 0
+  const soft = (tone: Tone): Tone => (coach && (tone === 'danger' || tone === 'warn') ? 'info' : tone)
+  const talked = coach ? ` (אבל ${coach.by || 'המלווה'} ${coach.by?.includes(' ו') ? 'דיברו' : 'דיבר'} ${c.gender === 'female' ? 'איתה' : 'איתו'} ${ago(coachDays)})` : ''
 
   const reasons: Reason[] = []
   const customerTodo: Item[] = []
@@ -126,6 +172,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
 
   // ---------- Risk: the reasons, the worst first ----------
 
+  if (coach) reasons.push({ tone: 'ok', text: `עדכון מ${coach.by || 'המלווה'} ${ago(coachDays)}: ${coach.headline || quote(coach.snapshot ?? '', 120)}` })
   if (!c.active) reasons.push({ tone: 'info', text: 'החשבון כבוי: הלקוח לא יכול להיכנס לאפליקציה.' })
   if (!plan) reasons.push({ tone: 'warn', text: 'לא שויכה תוכנית, ולכן אין לו מה לעשות באפליקציה.' })
 
@@ -134,9 +181,9 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
   if (!c.lastLoginAt) {
     reasons.push({ tone: sinceJoin >= 3 ? 'danger' : 'warn', text: `עוד לא ${v('נכנס', 'נכנסה')} לאפליקציה (${v('נוסף', 'נוספה')} ${ago(sinceJoin)}).` })
   } else if (idle >= 14) {
-    reasons.push({ tone: 'danger', text: `אין פעילות במערכת ${span(idle)}.` })
+    reasons.push({ tone: soft('danger'), text: `אין פעילות במערכת ${span(idle)}${talked}.` })
   } else if (idle >= 7) {
-    reasons.push({ tone: 'warn', text: `אין פעילות במערכת ${span(idle)}.` })
+    reasons.push({ tone: soft('warn'), text: `אין פעילות במערכת ${span(idle)}${talked}.` })
   } else {
     reasons.push({ tone: 'ok', text: `${v('פעיל', 'פעילה')} במערכת ${ago(idle)}.` })
   }
@@ -144,8 +191,8 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
   if (plan && c.lastLoginAt) {
     const still = daysSince(progress ?? c.planAssignedAt ?? c.createdAt, now) ?? 0
     const what = progress ? `לא ${v('התקדם', 'התקדמה')} במסלול ${span(still)}` : `עוד לא ${v('התחיל', 'התחילה')} את המסלול (${ago(still)} ${v('קיבל', 'קיבלה')} אותו)`
-    if (still >= 21) reasons.push({ tone: 'danger', text: `${what}.` })
-    else if (still >= 10) reasons.push({ tone: 'warn', text: `${what}.` })
+    if (still >= 21) reasons.push({ tone: soft('danger'), text: `${what}${talked}.` })
+    else if (still >= 10) reasons.push({ tone: soft('warn'), text: `${what}${talked}.` })
     else if (progress) reasons.push({ tone: 'ok', text: `${v('התקדם', 'התקדמה')} במסלול ${ago(still)}.` })
   }
 
@@ -153,7 +200,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
     const adi = ADI[thread.status as AdiLevel]
     reasons.push({ tone: adi.tone, text: `הסטטוס של עדי: ${adi.label}${thread.statusReason ? `. ${quote(thread.statusReason, 160)}` : '.'}` })
   }
-  if (unanswered >= 3) reasons.push({ tone: unanswered >= 5 ? 'danger' : 'warn', text: `לא ${v('ענה', 'ענתה', 'ענה/תה')} ל-${unanswered} הודעות של עדי בוואטסאפ.` })
+  if (unanswered >= 3) reasons.push({ tone: soft(unanswered >= 5 ? 'danger' : 'warn'), text: `לא ${v('ענה', 'ענתה', 'ענה/תה')} ל-${unanswered} הודעות של עדי בוואטסאפ.` })
 
   for (const t of tickets.filter((t) => RISKY_TICKETS.has(t.kind))) {
     reasons.push({ tone: 'danger', text: `עדי פתחה פנייה (${TICKET[t.kind]}): „${quote(t.text, 140)}”` })
@@ -169,7 +216,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
   if (returnedOpen.length && oldestReturn >= 7) reasons.push({ tone: 'warn', text: `עבודה שהחזרתם מחכה לתיקון ${span(oldestReturn)}.` })
 
   const lateTasks = tasks.filter((t) => !t.completed && !t.locked && t.dueAt && new Date(t.dueAt).getTime() < now)
-  if (lateTasks.length) reasons.push({ tone: 'warn', text: lateTasks.length === 1 ? `משימה במסלול עברה את תאריך היעד: „${quote(lateTasks[0]!.title, 60)}”.` : `${lateTasks.length} משימות במסלול עברו את תאריך היעד.` })
+  if (lateTasks.length) reasons.push({ tone: soft('warn'), text: lateTasks.length === 1 ? `משימה במסלול עברה את תאריך היעד: „${quote(lateTasks[0]!.title, 60)}”.` : `${lateTasks.length} משימות במסלול עברו את תאריך היעד.` })
 
   // A meeting task with a follow-up task is counted there (one task, not two).
   const meetingTasks = meetings.flatMap((m) => m.tasks.filter((t) => !t.doneAt && !t.followTaskId).map((t) => ({ meeting: m, text: t.text ?? '', late: Boolean(m.due && m.due.getTime() < now) })))
@@ -212,7 +259,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
       kind: 'follow',
       title: t.title,
       detail: [
-        t.source === 'meeting' ? `מ${t.sourceTitle || 'פגישה'}` : t.source === 'coach' ? 'תרגול שהמאמן הציע (אוטומטי)' : 'משימת המשך',
+        t.source === 'meeting' ? `מ${t.sourceTitle || 'פגישה'}` : t.source === 'coach' ? 'תרגול שהמאמן הציע (אוטומטי)' : t.source === 'manual' && t.sourceTitle ? `מ${t.sourceTitle}` : 'משימת המשך',
         t.status === 'returned' ? 'החזרתם לתיקון' : '',
         t.priority === 'high' ? 'דחוף' : '',
         late !== null ? `באיחור של ${span(Math.max(1, late))}` : t.dueAt ? `עד ${dayMonth(t.dueAt)}` : '',
@@ -278,6 +325,21 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
     const at = daysSince(t.createdAt, now) ?? 0
     teamTodo.push({ kind: 'ticket', title: `${TICKET[t.kind] ?? 'פנייה'}: ${quote(t.text, 140)}`, detail: `עדי פתחה ${ago(at)}`, tone: RISKY_TICKETS.has(t.kind) ? 'danger' : 'warn', link: '/admin/adi', id: t.id as string, at: t.createdAt, owner: asOwner(t.owner), sub: t.kind })
   }
+  // The team's own tasks on this customer (from the team tasks list, or from an approved quick update).
+  for (const t of team) {
+    const late = t.dueAt && t.dueAt.getTime() < now ? (daysSince(t.dueAt, now) ?? 0) : null
+    const soon = t.dueAt && !late && t.dueAt.getTime() - now < 2 * DAY
+    teamTodo.push({
+      kind: 'team',
+      title: t.title,
+      detail: [WITH[t.owner ?? 'both'], late !== null ? `באיחור של ${span(Math.max(1, late))}` : t.dueAt ? `עד ${dayMonth(t.dueAt)}` : '', t.status === 'doing' ? 'בטיפול' : ''].filter(Boolean).join(' · '),
+      tone: late !== null ? 'danger' : soon ? 'warn' : 'info',
+      link: '#team',
+      id: t.id as string,
+      at: t.dueAt ?? null,
+      owner: asOwner(t.owner),
+    })
+  }
   if (unseenFiles) teamTodo.push({ kind: 'files', title: unseenFiles === 1 ? 'קובץ חדש שעוד לא נפתח' : `${unseenFiles} קבצים חדשים שעוד לא נפתחו`, detail: 'ברשימת המשימות וההגשות למטה', tone: 'info', link: '#tasks' })
   const next = thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > now - 2 * 3_600_000 ? thread.nextMeetingAt : null
   if (next) {
@@ -314,6 +376,12 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
       lastHeardAt: thread?.lastHeardAt ?? null,
     },
     adi: thread?.status ? { status: thread.status, reason: thread.statusReason, at: thread.statusAt } : null,
+    /** The mentor's last approved quick update, when it is from the last two weeks. */
+    coach: coach
+      ? { at: coach.at, by: coach.by ?? '', headline: coach.headline ?? '', snapshot: coach.snapshot ?? '', outside: coach.outside ?? [], focus: coach.focus ?? '', guidance: coach.guidance ?? '' }
+      : null,
+    /** The customer's open tasks: follow-up tasks and tasks from the meetings. */
+    openTasks: openFollow.length + meetingTasks.length,
     customerTodo,
     teamTodo,
     overdue,

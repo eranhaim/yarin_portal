@@ -5,10 +5,14 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import type { AdiLevel } from '../../lib/types'
 import { ago, StatusChip } from './adiParts'
+import { CoachUpdateBox } from './CoachUpdateBox'
 
 // The top of the admin customer page (Yarin, 2026-12-07, in place of the board): at one look, where the customer
 // is in the program, whether they are at risk of dropping out and why, what they must work on now, and what waits
 // for Yarin and Oren. The server computes it from simple rules on real data (routes/admin/customerStatus.ts).
+// Yarin, 2026-12-07 (mockup 17:14): understand the card in 10 seconds. The latest update from the mentor comes first
+// (a call or a WhatsApp talk is newer than what the portal shows), then the counts, the top 3 for the customer and for
+// the team, the service history and the guideline Adi follows. The full route and all the signals fold below.
 
 type Tone = 'ok' | 'info' | 'warn' | 'danger'
 type Item = { kind: string; title: string; detail: string; tone: Tone; link: string | null }
@@ -28,8 +32,11 @@ export type CustomerStatus = {
   } | null
   activity: { lastActivityAt: string; lastProgressAt: string | null; lastLoginAt: string | null; lastHeardAt: string | null }
   adi: { status: AdiLevel; reason: string; at: string | null } | null
+  coach: { at: string; by: string; headline: string; snapshot: string; outside: string[]; focus: string; guidance: string } | null
+  openTasks: number
   customerTodo: Item[]
   teamTodo: Item[]
+  history: { at: string; done: boolean; text: string; by: string }[]
 }
 
 const LEVEL = {
@@ -52,6 +59,7 @@ const KIND_ICON: Record<string, Parameters<typeof Icon>[0]['name']> = {
   files: 'clip',
   call: 'phone',
   paused: 'pause',
+  team: 'briefcase',
 }
 
 type Props = {
@@ -61,11 +69,17 @@ type Props = {
   /** Changes when the progress changes on the page, so the status loads again. */
   version: unknown
   onOpenChapter: (chapterId: string) => void
+  /** After a quick update from the mentor is approved: the tasks and Adi on the page load again. */
+  onSynced?: () => void
 }
 
-export function CustomerStatusPanel({ customerId, name, gender, version, onOpenChapter }: Props) {
+const TOP = 3
+
+export function CustomerStatusPanel({ customerId, name, gender, version, onOpenChapter, onSynced }: Props) {
   const [status, setStatus] = useState<CustomerStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -75,7 +89,7 @@ export function CustomerStatusPanel({ customerId, name, gender, version, onOpenC
     return () => {
       live = false
     }
-  }, [customerId, version])
+  }, [customerId, version, reload])
 
   if (error && !status) {
     return (
@@ -96,7 +110,8 @@ export function CustomerStatusPanel({ customerId, name, gender, version, onOpenC
   const g = byGender(gender)
   const level = LEVEL[status.level]
   const signals = status.reasons.filter((r) => r.tone === 'danger' || r.tone === 'warn')
-  const { where, activity } = status
+  const { where, activity, coach } = status
+  const pct = where?.total ? Math.round((where.done / where.total) * 100) : 0
 
   return (
     <section className={`adm-card cst cst--${status.level}`} aria-label={`המצב של ${first}`}>
@@ -111,6 +126,153 @@ export function CustomerStatusPanel({ customerId, name, gender, version, onOpenC
           </div>
         </div>
         <p className="cst__summary">{signals.length ? signals.slice(0, 2).map((r) => r.text).join(' ') : level.hint}</p>
+        <div className="cst__actions">
+          <button type="button" className={`btn btn--sm ${updating ? 'btn--ghost' : 'btn--primary'}`} onClick={() => setUpdating((u) => !u)} aria-expanded={updating}>
+            <Icon name="sparkles" size={15} /> עדכון מהיר מהמלווה
+          </button>
+          <Link to={`/admin/customers/${customerId}/prep`} className="btn btn--sm btn--ghost" title="מה סוכם בפגישה הקודמת, מה בוצע, המספרים של המחזור ומה להחליט">
+            <Icon name="flag" size={15} /> הכנה לפגישת חתך
+          </Link>
+        </div>
+      </header>
+
+      {updating && (
+        <CoachUpdateBox
+          customerId={customerId}
+          name={name}
+          gender={gender}
+          onClose={() => setUpdating(false)}
+          onApproved={() => {
+            setReload((n) => n + 1)
+            onSynced?.()
+          }}
+        />
+      )}
+
+      <div className={`cst__latest${coach ? '' : ' is-empty'}`}>
+        <small>
+          <Icon name="chat" size={14} /> עדכון אחרון מהמלווה
+          {coach && (
+            <span title={formatDateTime(coach.at)}>
+              {' '}
+              · {coach.by || 'המלווה'} · {ago(coach.at)}
+            </span>
+          )}
+        </small>
+        {coach ? (
+          <>
+            {coach.headline && <b>{coach.headline}</b>}
+            {coach.snapshot && <p>{coach.snapshot}</p>}
+            {coach.focus && (
+              <p className="cst__latest-focus">
+                <Icon name="target" size={14} /> <b>המיקוד:</b> {coach.focus}
+              </p>
+            )}
+          </>
+        ) : (
+          <p>
+            אין עדכון מהשבועיים האחרונים. אחרי שיחה עם {first} לחצו „עדכון מהיר מהמלווה”, וכל המערכת (עדי, המשימות וההתראות) תתעדכן.
+          </p>
+        )}
+      </div>
+
+      <dl className="cst__tiles">
+        <div>
+          <dt>משימות פתוחות</dt>
+          <dd>{status.openTasks}</dd>
+        </div>
+        {coach && (
+          <div>
+            <dt>פעולות שטח שדווחו</dt>
+            <dd title={coach.outside.join('\n') || undefined}>{coach.outside.length}</dd>
+          </div>
+        )}
+        <div>
+          <dt>התקדמות במסלול</dt>
+          <dd title={where ? `${where.done} מתוך ${where.total} משימות` : undefined}>
+            {where ? `${pct}%` : '—'}
+            {where && !where.level.finished && <small>שלב {where.level.index + 1}/{where.level.total}</small>}
+          </dd>
+        </div>
+        <div>
+          <dt>פעילות אחרונה</dt>
+          <dd title={formatDateTime(activity.lastActivityAt)}>
+            <span className="cst__tile-text">{activity.lastLoginAt ? ago(activity.lastActivityAt) : g('עוד לא נכנס', 'עוד לא נכנסה')}</span>
+          </dd>
+        </div>
+        {status.adi && (
+          <div>
+            <dt>הסטטוס של עדי</dt>
+            <dd title={status.adi.reason || undefined}>
+              <StatusChip level={status.adi.status} small />
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="cst__todo">
+        <div>
+          <h3>
+            <Icon name="target" size={17} /> מה {first} {g('צריך', 'צריכה')} לעשות עכשיו
+          </h3>
+          <Items items={status.customerTodo} numbered empty={`אין ל${first} משימות פתוחות.`} />
+        </div>
+        <div>
+          <h3>
+            <Icon name="bell" size={17} /> מה דורש טיפול מירין ואורן
+          </h3>
+          <Items items={status.teamTodo} empty="שום דבר לא מחכה לכם כרגע." />
+        </div>
+      </div>
+
+      <div className="cst__bottom">
+        <div>
+          <h3>
+            <Icon name="clock" size={17} /> היסטוריית שירות
+          </h3>
+          {status.history.length ? (
+            <ul className="cst__history">
+              {status.history.map((h, i) => (
+                <li key={i} className={h.done ? 'is-done' : 'is-open'}>
+                  <Icon name={h.done ? 'check' : 'alert'} size={14} />
+                  <span>
+                    {h.text}
+                    <small title={formatDateTime(h.at)}>
+                      {h.by ? `${h.by} · ` : ''}
+                      {ago(h.at)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="cst__empty">אין עדיין עדכונים, פגישות או פניות מ-45 הימים האחרונים.</p>
+          )}
+        </div>
+        <div className="cst__guide">
+          <h3>
+            <Icon name="brain" size={17} /> ההנחיה העדכנית לעדי
+          </h3>
+          {coach?.guidance ? (
+            <p>{coach.guidance}</p>
+          ) : (
+            <p className="cst__guide-none">
+              אין הנחיה מיוחדת. עדי עובדת לפי המסלול, המשימות הפתוחות וסיכומי הפגישות. עדכון מהיר מהמלווה מוסיף כאן הנחיה, ועדי פועלת לפיה.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <details className="cst__more">
+        <summary>
+          <Icon name="map" size={16} /> המסלול, כל הסימנים והפעילות
+          {where && (
+            <span>
+              {' '}
+              · {where.done} מתוך {where.total} משימות
+            </span>
+          )}
+        </summary>
         <dl className="cst__meta">
           <div>
             <dt>פעילות אחרונה</dt>
@@ -124,61 +286,29 @@ export function CustomerStatusPanel({ customerId, name, gender, version, onOpenC
             <dt>{g('כתב לעדי', 'כתבה לעדי', 'כתב/ה לעדי')}</dt>
             <dd title={activity.lastHeardAt ? formatDateTime(activity.lastHeardAt) : undefined}>{activity.lastHeardAt ? ago(activity.lastHeardAt) : 'עדיין לא'}</dd>
           </div>
-          {status.adi && (
-            <div>
-              <dt>עדי</dt>
-              <dd>
-                <StatusChip level={status.adi.status} small />
-              </dd>
-            </div>
-          )}
         </dl>
-      </header>
-
-      <Link to={`/admin/customers/${customerId}/prep`} className="cst__prep">
-        <Icon name="flag" size={16} />
-        <span>
-          <b>הכנה לפגישת חתך</b> מה סוכם בפגישה הקודמת, מה בוצע, המספרים של המחזור ומה להחליט
-        </span>
-        <Icon name="arrowLeft" size={16} />
-      </Link>
-
-      <div className="cst__body">
-        <div className="cst__where">
-          <h3>
-            <Icon name="map" size={17} /> איפה {first} עכשיו
-          </h3>
-          {where ? <Where where={where} g={g} onOpenChapter={onOpenChapter} /> : <p className="empty-note">לא שויכה תוכנית. בחרו תוכנית בכרטיס „תוכנית”.</p>}
+        <div className="cst__body">
+          <div className="cst__where">
+            <h3>
+              <Icon name="map" size={17} /> איפה {first} עכשיו
+            </h3>
+            {where ? <Where where={where} g={g} onOpenChapter={onOpenChapter} /> : <p className="empty-note">לא שויכה תוכנית. בחרו תוכנית בכרטיס „תוכנית”.</p>}
+          </div>
+          <div className="cst__why">
+            <h3>
+              <Icon name="gauge" size={17} /> הסימנים
+            </h3>
+            <ul className="cst__reasons">
+              {status.reasons.map((r, i) => (
+                <li key={i} className={`is-${r.tone}`}>
+                  <Icon name={TONE_ICON[r.tone]} size={15} />
+                  <span>{r.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className="cst__why">
-          <h3>
-            <Icon name="gauge" size={17} /> הסימנים
-          </h3>
-          <ul className="cst__reasons">
-            {status.reasons.map((r, i) => (
-              <li key={i} className={`is-${r.tone}`}>
-                <Icon name={TONE_ICON[r.tone]} size={15} />
-                <span>{r.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      <div className="cst__todo">
-        <div>
-          <h3>
-            <Icon name="target" size={17} /> על מה {first} {g('צריך', 'צריכה')} לעבוד עכשיו
-          </h3>
-          <Items items={status.customerTodo} numbered empty={`אין ל${first} משימות פתוחות.`} />
-        </div>
-        <div>
-          <h3>
-            <Icon name="bell" size={17} /> מה מחכה לכם
-          </h3>
-          <Items items={status.teamTodo} empty="שום דבר לא מחכה לכם כרגע." />
-        </div>
-      </div>
+      </details>
     </section>
   )
 }
@@ -268,22 +398,31 @@ function byGender(gender: Props['gender']): Gendered {
 }
 
 function Items({ items, numbered, empty }: { items: Item[]; numbered?: boolean; empty: string }) {
+  const [all, setAll] = useState(false)
   if (items.length === 0) return <p className="cst__empty">{empty}</p>
   const List = numbered ? 'ol' : 'ul'
+  const shown = all ? items : items.slice(0, TOP)
   return (
-    <List className="cst__items">
-      {items.map((item, i) => (
-        <li key={i} className={`is-${item.tone}`}>
-          <span className="cst__item-icon" aria-hidden="true">
-            <Icon name={KIND_ICON[item.kind] ?? 'flag'} size={15} />
-          </span>
-          <span className="cst__item-text">
-            <ItemTitle item={item} />
-            {item.detail && <small>{item.detail}</small>}
-          </span>
-        </li>
-      ))}
-    </List>
+    <>
+      <List className="cst__items">
+        {shown.map((item, i) => (
+          <li key={i} className={`is-${item.tone}`}>
+            <span className="cst__item-icon" aria-hidden="true">
+              <Icon name={KIND_ICON[item.kind] ?? 'flag'} size={15} />
+            </span>
+            <span className="cst__item-text">
+              <ItemTitle item={item} />
+              {item.detail && <small>{item.detail}</small>}
+            </span>
+          </li>
+        ))}
+      </List>
+      {items.length > TOP && (
+        <button type="button" className="cst__toggle" onClick={() => setAll((a) => !a)} aria-expanded={all}>
+          <Icon name={all ? 'chevronUp' : 'chevronDown'} size={14} /> {all ? 'הצגת פחות' : `הצגת עוד ${items.length - TOP}`}
+        </button>
+      )}
+    </>
   )
 }
 
