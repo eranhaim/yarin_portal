@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AdminApp } from './pages/admin/AdminApp'
 import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
+import { ContentPage } from './pages/customer/business/ContentPage'
 import { CrmPage } from './pages/customer/business/CrmPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/business/money" element={<FinancePage />} />
         <Route path="/business/crm" element={<CrmPage />} />
+        <Route path="/business/content" element={<ContentPage />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
         <Route path="/community" element={<CommunityPage />} />

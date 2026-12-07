@@ -295,6 +295,13 @@ const PATHS = {
     </>
   ),
   hash: <path d="M4.5 9h16M3.5 15h16M10 3.5 8 20.5M16 3.5l-2 17" />,
+  scissors: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS

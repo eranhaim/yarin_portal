@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, totalsOf } from '../../lib/business'
+import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, dayLabel, totalsOf } from '../../lib/business'
+import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, leadsText, shortCount } from '../../lib/content'
 import { formatDate } from '../../lib/format'
 import { formatShekels, monthLabel, monthShort, percent } from '../../lib/game'
 import type { AdminBusinessTools, FinanceKind, FinanceLine } from '../../lib/types'
 import './businessTools.css'
 
 // The customer's business tools, for Yarin and Oran, read-only: the finance table as the customer keeps it,
-// and a summary of the CRM. Only counts and money: the names and phone numbers of the leads stay the customer's.
+// a summary of the CRM, and a summary of the content work. Only counts and money: the names and phone numbers of
+// the leads stay the customer's.
 
 /** The months the table shows at first: the last half year. */
 const SHOWN_MONTHS = 6
@@ -44,7 +46,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
       <div className="adm-card__head">
         <div>
           <h2>כלי העסק</h2>
-          <p className="biz-tools__sub">ה־CRM וטבלת הכספים, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
+          <p className="biz-tools__sub">ה־CRM, טבלת הכספים וניהול התוכן, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
         </div>
       </div>
 
@@ -127,6 +129,11 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
               {allMonths ? `רק ${SHOWN_MONTHS} החודשים האחרונים` : `כל החודשים (${data.finance.months.length})`}
             </button>
           )}
+
+          <h3 className="biz-tools__title">
+            <Icon name="calendar" size={17} /> ניהול תוכן
+          </h3>
+          {data.content.total === 0 && data.content.hooks === 0 ? <p className="empty-note">הלקוח עוד לא הוסיף רעיונות לתוכן.</p> : <ContentDetails content={data.content} />}
         </>
       )}
     </section>
@@ -355,6 +362,120 @@ function CrmDetails({ crm }: { crm: AdminBusinessTools['crm'] }) {
             ))}
           </tbody>
         </table>
+      </div>
+    </>
+  )
+}
+
+/** The content work in short: where the posts are, what is late and next, the last 6 months, and the last posts out. */
+function ContentDetails({ content }: { content: AdminBusinessTools['content'] }) {
+  const wrap = useNewestInView(content.months.length)
+  const now = content.months[content.months.length - 1]
+  const inWork = content.byStage.script + content.byStage.shoot + content.byStage.edit
+  const rows: { label: string; value: (m: AdminBusinessTools['content']['months'][number]) => string }[] = [
+    { label: 'פורסמו', value: (m) => m.published.toLocaleString('he-IL') },
+    { label: 'צפיות', value: (m) => (m.views ? m.views.toLocaleString('he-IL') : '—') },
+    { label: 'פניות מהתוכן', value: (m) => (m.leads ? m.leads.toLocaleString('he-IL') : '—') },
+  ]
+
+  return (
+    <>
+      <div className="adm-stats">
+        <div>
+          <span>בבנק הרעיונות</span>
+          <strong>{content.byStage.idea.toLocaleString('he-IL')}</strong>
+          <small>{content.hooks ? `ועוד ${content.hooks.toLocaleString('he-IL')} הוקים` : 'בלי הוקים שמורים'}</small>
+        </div>
+        <div>
+          <span>בעבודה</span>
+          <strong>{inWork.toLocaleString('he-IL')}</strong>
+          <small>{content.next ? `הבא ב־${dayLabel(content.next.on)}` : 'אין פוסט מתוכנן'}</small>
+        </div>
+        <div>
+          <span>פורסמו ב{now ? monthLabel(now.month).split(' ')[0] : 'חודש הזה'}</span>
+          <strong>{(now?.published ?? 0).toLocaleString('he-IL')}</strong>
+          <small>
+            {content.late > 0 ? (
+              <span className="biz-tools__due">
+                <Icon name="alert" size={13} /> {content.late === 1 ? 'פוסט אחד באיחור' : `${content.late} פוסטים באיחור`}
+              </span>
+            ) : (
+              'אף פוסט לא באיחור'
+            )}
+          </small>
+        </div>
+        <div>
+          <span>צפיות החודש</span>
+          <strong>{now?.views ? shortCount(now.views) : '—'}</strong>
+          <small>{now?.leads ? `ו־${leadsText(now.leads)} מהתוכן` : content.lastActivityAt ? `עדכון אחרון ${formatDate(content.lastActivityAt)}` : ' '}</small>
+        </div>
+      </div>
+      <ul className="biz-tools__stages" aria-label="תוכן לפי שלב">
+        {CONTENT_STAGES.map((s) => (
+          <li key={s} className={`biz-tools__stage biz-tools__stage--content-${s}`}>
+            <Icon name={CONTENT_STAGE_ICON[s]} size={14} />
+            {CONTENT_STAGE_LABEL[s]}
+            <b>{content.byStage[s].toLocaleString('he-IL')}</b>
+          </li>
+        ))}
+      </ul>
+      {content.next && (
+        <p className="biz-tools__line biz-tools__line--plain">
+          הפוסט הבא: <b>״{content.next.title}״</b>, ב־{dayLabel(content.next.on)}
+        </p>
+      )}
+
+      <div className="biz-tools__crm-grid biz-tools__content-grid">
+        <div className="biz-tools__wrap biz-tools__wrap--content" ref={wrap}>
+          <table className="biz-tools__table">
+            <thead>
+              <tr>
+                <th scope="col">לפי חודש</th>
+                {content.months.map((m) => (
+                  <th key={m.month} scope="col">
+                    {monthShort(m.month)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label}>
+                  <th scope="row">{r.label}</th>
+                  {content.months.map((m) => (
+                    <td key={m.month}>{r.value(m)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="biz-tools__box">
+          <h4 className="biz-tools__mini">פורסמו לאחרונה</h4>
+          {content.recent.length === 0 ? (
+            <p className="empty-note">עוד לא פורסם פוסט.</p>
+          ) : (
+            <ul className="biz-tools__reasons biz-tools__posts">
+              {content.recent.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    {/^https?:\/\//i.test(p.link) ? (
+                      <a href={p.link} target="_blank" rel="noreferrer noopener">
+                        {p.title}
+                      </a>
+                    ) : (
+                      p.title
+                    )}
+                    <small>
+                      {CONTENT_FORMAT_LABEL[p.format]} · {dayLabel(p.on)}
+                    </small>
+                  </span>
+                  <b>{p.views === null ? 'בלי מספרים' : `${shortCount(p.views)} צפיות${p.leads ? ` · ${leadsText(p.leads)}` : ''}`}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </>
   )
