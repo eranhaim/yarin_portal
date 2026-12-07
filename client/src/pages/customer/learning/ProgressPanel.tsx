@@ -191,7 +191,7 @@ function ResultsPart({ business, diagnosed }: { business: BusinessSummary; diagn
     !latest && !diagnosed
       ? { to: '/diagnosis', label: 'לאבחון העסק', why: 'האבחון קובע את נקודת ההתחלה של העסק.' }
       : due
-        ? { to: '/business', label: `לעדכן את ${monthLabel(due)}`, why: 'שתי דקות בחודש, וככה רואים אם העבודה משנה את העסק.' }
+        ? { to: '/business?update=1', label: `לעדכן את ${monthLabel(due)}`, why: 'שתי דקות בחודש, וככה רואים אם העבודה משנה את העסק.' }
         : { to: '/business', label: 'לכל נתוני העסק' }
 
   return (
@@ -217,7 +217,7 @@ function ResultsPart({ business, diagnosed }: { business: BusinessSummary; diagn
               <small>{tile.label}</small>
               <b className="ltr">{value === null ? '—' : tile.show(value)}</b>
               {value === null ? (
-                <Link to={!latest && !diagnosed ? '/diagnosis' : '/business'} className="pp__need">
+                <Link to={!latest && !diagnosed ? '/diagnosis' : due ? '/business?update=1' : '/business'} className="pp__need">
                   נדרש עדכון
                 </Link>
               ) : (

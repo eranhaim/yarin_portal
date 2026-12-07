@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatAmount } from '../../lib/business'
@@ -18,7 +18,16 @@ const CRM_NAME = 'CRM ומכירות'
 
 export function BusinessPage() {
   const { game, applyGame, plan } = useCustomer()
-  const [month, setMonth] = useState<string | null>(null)
+  // "/business?update=1" (from "ההתקדמות שלי") opens the update of the month that waits, and scrolls to it.
+  const [params] = useSearchParams()
+  const fromLink = params.has('update')
+  const [month, setMonth] = useState<string | null>(() => (fromLink ? (game?.business.due ?? null) : null))
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (!fromLink || month === null || scrolled.current) return
+    scrolled.current = true
+    document.getElementById('report')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [fromLink, month])
   const [liveFunnel, setLiveFunnel] = useState(false)
   if (!game) {
     return (

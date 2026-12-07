@@ -47,6 +47,7 @@ export default function App() {
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/business/money" element={<FinancePage />} />
         <Route path="/business/crm" element={<CrmPage />} />
+        <Route path="/business/docs" element={<DocsPage area="business" />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
         <Route path="/community" element={<CommunityPage />} />
