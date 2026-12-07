@@ -79,6 +79,8 @@ export type PlanTask = {
   /** Who the task is for; empty = everyone. */
   tracks?: TrackKey[]
   stages?: StageKey[]
+  /** The place of the task's work in "מסמכי העסק". */
+  docSlot?: DocSlotKey
 }
 export type PlanChapter = { id: string; title: string; description: string; tasks: PlanTask[] }
 
@@ -495,6 +497,8 @@ export type TaskContent = {
   minutes: number | null
   tracks: TrackKey[]
   stages: StageKey[]
+  /** Where the work of the lesson goes in "מסמכי העסק". */
+  docSlot: DocSlotKey
 }
 
 /** What a recorded lesson teaches. */
@@ -607,6 +611,75 @@ export type FollowTask = {
 }
 /** In the admin queue: with the customer. */
 export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+
+// ---------- "מסמכי העסק" (PDF task 13) ----------
+
+export type DocSlotKey =
+  | 'startMap'
+  | 'moneyMap'
+  | 'diagnosisMap'
+  | 'avatar'
+  | 'research'
+  | 'offer'
+  | 'brand'
+  | 'messages'
+  | 'scripts'
+  | 'ideas'
+  | 'hooks'
+  | 'modeling'
+  | 'salesScripts'
+  | 'objections'
+  | 'meetings'
+  | 'workPlans'
+  | 'other'
+export type DocFile = { name: string; url: string | null; downloadUrl: string | null; size: number | null }
+export type DocFeedback = {
+  from: 'team' | 'examiner'
+  by: string
+  verdict: 'approved' | 'returned' | 'passed' | 'fix' | null
+  text: string
+  points: string[]
+  score: number | null
+  at: string | null
+}
+/** One hand-in of a lesson's work or of a follow-up task, with what was said about it. */
+export type DocVersion = { number: number; at: string | null; note: string; answers: { label: string; text: string }[]; files: DocFile[]; feedback: DocFeedback | null }
+export type DocLessonItem = {
+  kind: 'lesson'
+  id: string
+  title: string
+  chapterId: string
+  chapterTitle: string
+  workId: string | null
+  check: CheckState
+  completed: boolean
+  at: string | null
+  latest: DocVersion
+  older: DocVersion[]
+}
+export type DocFollowItem = { kind: 'follow'; id: string; title: string; sourceTitle: string; status: FollowStatus; at: string | null; latest: DocVersion; older: DocVersion[] }
+export type DocMeetingItem = { kind: 'meeting'; id: string; title: string; at: string; workedOn: string; decisions: string; goal: string; recordingUrl: string; tasks: string[] }
+/** A file or a link that the customer or the team added by hand. */
+export type DocAddedItem = {
+  kind: 'added'
+  id: string
+  slot: DocSlotKey
+  type: 'file' | 'link'
+  title: string
+  note: string
+  url: string | null
+  downloadUrl: string | null
+  fileName: string
+  contentType: string
+  size: number | null
+  addedBy: 'customer' | 'team'
+  byName: string
+  at: string
+  canDelete: boolean
+}
+export type DocItem = DocLessonItem | DocFollowItem | DocMeetingItem | DocAddedItem
+export type DocSlot = { key: DocSlotKey; label: string; hint: string; items: DocItem[] }
+export type DocsCenter = { slots: DocSlot[] }
 
 // ---------- The coach lab ----------
 

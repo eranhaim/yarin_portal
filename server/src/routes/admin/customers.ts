@@ -12,6 +12,7 @@ import { deleteBusinessTools } from '../../models/Business.ts'
 import { Plan, planTaskIds, toPlanProgressView, type PlanDoc } from '../../models/Plan.ts'
 import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { deleteFollowTasks, FollowTask } from '../../models/FollowTask.ts'
+import { BusinessDoc, deleteBusinessDocs } from '../../models/BusinessDoc.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { deleteObject, deleteObjects, putObject, storageEnabled } from '../../storage.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
@@ -142,6 +143,7 @@ customersRouter.delete('/:id', async (req, res) => {
   // The customer's homework and game data go with them.
   await deleteSubmissions(await Submission.find({ customerId: customer._id }))
   await deleteFollowTasks(await FollowTask.find({ customerId: customer._id }))
+  await deleteBusinessDocs(await BusinessDoc.find({ customerId: customer._id }))
   const keys = await deleteGameData(customer._id)
   await deleteBusinessTools(customer._id)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDuration } from '../../lib/format'
+import { DOC_SLOT_KEYS, DOC_SLOT_META } from '../../lib/docSlots'
 import { SKILL_META } from '../../lib/game'
-import type { LessonNote, RouteOptions, SkillKey, StageKey, TaskContent, TrackKey } from '../../lib/types'
+import type { DocSlotKey, LessonNote, RouteOptions, SkillKey, StageKey, TaskContent, TrackKey } from '../../lib/types'
 
 // One task's game content: the skill it trains, who it is for, how it is done, the worksheet, the quiz, the
 // points the AI examiner checks, and what the lesson teaches (the coaches learn from it).
@@ -99,6 +100,16 @@ export function TaskGameContent({ planId, taskId, content, routes, onSaved }: Pr
             <option value="file">דף העבודה (קובץ)</option>
             <option value="video">סרטון (דף העבודה רק להכנה)</option>
             <option value="both">דף העבודה וגם סרטון</option>
+          </select>
+        </label>
+        <label className="adm-content__skill" title="העבודה של המשימה, כל הגרסאות והמשוב, נכנסת למקום הזה בעמוד 'מסמכי העסק' של הלקוח.">
+          <span>מקום במסמכי העסק</span>
+          <select className="select" value={content.docSlot} disabled={busy !== null} onChange={(e) => void patch({ docSlot: e.target.value as DocSlotKey })}>
+            {DOC_SLOT_KEYS.filter((key) => key !== 'meetings').map((key) => (
+              <option key={key} value={key}>
+                {DOC_SLOT_META[key].label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="adm-content__skill adm-content__check" title="בלי כפתור 'ממשיכים, ומשפרים אחר כך': המשימה נסגרת רק כשהבוחן, או ירין ואורן, מאשרים את העבודה.">

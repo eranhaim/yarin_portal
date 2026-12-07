@@ -1,0 +1,728 @@
+/* "מסמכי העסק": the list of the documents of the business, the open document place and its documents. Built on the
+   shared tokens, so the same component reads well on the dark customer area and on the light admin pages. The
+   layout follows the room it gets (a container query): a list beside the open place on a wide screen, and on a
+   phone the list first, then one place with a way back. */
+
+.bdocs {
+  --bdocs-accent: var(--gold);
+  container-type: inline-size;
+}
+
+.bdocs__loading {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  color: var(--text-muted);
+}
+
+.bdocs__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bdocs__side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---------- How far the documents are ---------- */
+
+.bdocs__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.bdocs__summary b {
+  color: var(--text-strong);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bdocs__bar {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--paper-3);
+}
+
+.bdocs__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bdocs-accent);
+}
+
+/* ---------- What waits for someone ---------- */
+
+.bdocs__needs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: 12px;
+  background: var(--warning-bg);
+}
+
+.bdocs__needs > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-strong);
+  font-size: 0.92rem;
+}
+
+.bdocs__needs > b svg {
+  color: var(--warning);
+}
+
+.bdocs__needs ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bdocs__needs .bdoc__link {
+  color: var(--text-strong);
+  text-align: start;
+}
+
+/* ---------- The list of places ---------- */
+
+.bdocs__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bdocs__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bdocs__group-title {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.bdocs__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+}
+
+.bdocs__slot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 1px 10px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.bdocs__slot:hover {
+  border-color: color-mix(in srgb, var(--bdocs-accent) 50%, var(--border));
+}
+
+.bdocs__slot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus, 0 0 0 3px color-mix(in srgb, var(--bdocs-accent) 45%, transparent));
+}
+
+.bdocs__slot.is-active {
+  border-color: var(--bdocs-accent);
+  background: color-mix(in srgb, var(--bdocs-accent) 12%, var(--paper));
+  box-shadow: inset 0 0 0 1px var(--bdocs-accent);
+}
+
+.bdocs__slot-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bdocs-accent) 16%, transparent);
+  color: var(--bdocs-accent);
+}
+
+.bdocs__slot.is-empty .bdocs__slot-icon {
+  background: var(--paper-2);
+  color: var(--text-muted);
+}
+
+.bdocs__slot b {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bdocs__slot.is-empty b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.bdocs__slot small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.bdocs__slot-state {
+  font-weight: 800;
+}
+
+.bdocs__slot-state.is-warn {
+  color: var(--warning);
+}
+
+.bdocs__slot-state.is-info {
+  color: var(--info);
+}
+
+/* ---------- The open place ---------- */
+
+.bdocs__back {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--bdocs-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bdocs__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.bdocs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.bdocs__head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.bdocs__head h3 svg {
+  color: var(--bdocs-accent);
+}
+
+.bdocs__head p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+
+.bdocs__empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.bdocs__items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- One document ---------- */
+
+.bdoc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+
+.bdoc__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.bdoc__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bdocs-accent) 16%, transparent);
+  color: var(--bdocs-accent);
+}
+
+.bdoc--follow .bdoc__icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.bdoc--meeting .bdoc__icon {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.bdoc__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bdoc__title b {
+  color: var(--text-strong);
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.bdoc__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bdoc__title a:hover b {
+  text-decoration: underline;
+}
+
+.bdoc__title small {
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.bdoc__state {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bdoc__state.is-ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.bdoc__state.is-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.bdoc__state.is-warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.bdoc__state.is-muted {
+  background: var(--paper-3);
+  color: var(--text-muted);
+}
+
+.bdoc__version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bdoc__version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 0.85rem;
+}
+
+.bdoc__version-head b {
+  color: var(--text-strong);
+}
+
+.bdoc__version-head span {
+  color: var(--text-muted);
+}
+
+.bdoc__note,
+.bdoc__section p {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.bdoc__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.bdoc__files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bdoc__files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.bdoc__files li > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.bdoc__files a:not(.icon-btn) {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bdoc__files small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.bdoc__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bdocs-accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bdoc__answers dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.bdoc__answers dt {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.bdoc__answers dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.bdoc__feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--info);
+  border-radius: 10px;
+  background: var(--info-bg);
+}
+
+.bdoc__feedback.is-ok {
+  border-inline-start-color: var(--success);
+  background: var(--success-bg);
+}
+
+.bdoc__feedback.is-warn {
+  border-inline-start-color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.bdoc__feedback p {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+.bdoc__feedback-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--text-strong);
+}
+
+.bdoc__feedback-head small {
+  color: var(--text-muted);
+}
+
+.bdoc__score {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--text-strong);
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bdoc__points-title {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.bdoc__points {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--text);
+}
+
+.bdoc__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bdoc__section > small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.bdoc__clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.bdoc__older {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--border);
+  list-style: none;
+}
+
+.bdoc__older .bdoc__version {
+  opacity: 0.88;
+}
+
+.bdoc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bdoc__actions:empty {
+  display: none;
+}
+
+.bdoc__delete {
+  margin-inline-start: auto;
+  color: var(--danger) !important;
+}
+
+/* ---------- Add a document ---------- */
+
+.bdocs__add {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--bdocs-accent) 40%, var(--border));
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+
+.bdocs__kinds {
+  display: inline-flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.bdocs__kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bdocs__kinds button[aria-checked='true'] {
+  background: color-mix(in srgb, var(--bdocs-accent) 18%, transparent);
+  color: var(--text-strong);
+}
+
+.bdocs__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 12px;
+}
+
+.bdocs__note-field {
+  grid-column: 1 / -1;
+}
+
+.bdocs__add-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bdocs__spinner {
+  width: 14px;
+  height: 14px;
+}
+
+/* A wide room: the list beside the open place. */
+@container (min-width: 760px) {
+  .bdocs__layout {
+    display: grid;
+    grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .bdocs__slots {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  /* One short row for each place, so the whole list fits beside the open place. */
+  .bdocs__slot {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    min-height: 42px;
+    padding: 5px 10px;
+  }
+
+  .bdocs__slot-icon {
+    grid-row: auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+}
+
+/* A phone: the list, or one place. */
+@container (max-width: 559px) {
+  .bdocs__slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bdocs__slot {
+    align-items: start;
+  }
+
+  .bdocs__slot b {
+    white-space: normal;
+  }
+
+  .bdocs__layout:not(.is-open) .bdocs__panel,
+  .bdocs__layout.is-open .bdocs__side {
+    display: none;
+  }
+
+  .bdocs__back {
+    display: inline-flex;
+  }
+
+  .bdocs__panel {
+    padding: 14px 12px;
+  }
+
+  .bdoc {
+    padding: 12px;
+  }
+
+  .bdoc__head {
+    flex-wrap: wrap;
+  }
+
+  .bdoc__state {
+    order: 3;
+    margin-inline-start: 42px;
+  }
+}

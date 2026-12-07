@@ -38,7 +38,7 @@ const planInput = z.object({
 })
 
 /** Game content and rules of a task (the game part of the editor saves them on their own). */
-const CONTENT_FIELDS = ['skill', 'worksheet', 'quiz', 'rubric', 'practice', 'fileRule', 'handIn', 'mustPass', 'passScore', 'minutes', 'tracks', 'stages'] as const
+const CONTENT_FIELDS = ['skill', 'worksheet', 'quiz', 'rubric', 'practice', 'fileRule', 'handIn', 'mustPass', 'passScore', 'minutes', 'tracks', 'stages', 'docSlot'] as const
 type TaskContent = Partial<Record<(typeof CONTENT_FIELDS)[number], unknown>>
 
 /** Game content of the plan's tasks, by task id. The editor does not send it, so a save keeps it. */
