@@ -1,6 +1,7 @@
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/content.ts'
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths } from '../game/crm.ts'
+import { goalFor } from '../game/finance.ts'
 import { CrmLead, FinanceSheet } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
@@ -48,13 +49,26 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
   }
 
   // Their finance table: where the money goes, line by line, in the last three months.
+  // Debt repayments are cash going out, not an expense: they are not part of the profit.
+  const KIND_LABEL: Record<string, string> = { income: 'Income', fixed: 'Fixed expense', expense: 'Variable expense', debt: 'Debt repayment (cash flow, not profit)' }
   if (sheet && sheet.lines.length > 0) {
     const months = [monthBefore(monthBefore(currentMonth())), monthBefore(currentMonth()), currentMonth()]
     const lines = sheet.lines.flatMap((line) => {
       const values = months.map((m) => line.values?.get(m)).map((v) => (typeof v === 'number' ? shekels(v) : '-'))
-      return values.every((v) => v === '-') ? [] : [`- ${line.kind === 'income' ? 'Income' : 'Expense'}: ${line.name || 'no name'}: ${values.join(' | ')}`]
+      return values.every((v) => v === '-') ? [] : [`- ${KIND_LABEL[line.kind] ?? 'Expense'}: ${line.name || 'no name'}: ${values.join(' | ')}`]
     })
     if (lines.length) parts.push(`## Finance table (${months.join(' | ')})\n${lines.slice(0, 20).join('\n')}`)
+  }
+  if (sheet) {
+    const goal = goalFor(sheet.goals ?? new Map(), currentMonth())
+    const debts = sheet.debts.filter((d) => d.left > 0)
+    const facts = [
+      ...(goal ? [`Monthly income goal: ${shekels(goal)}`] : []),
+      ...(debts.length
+        ? [`Debts and loans: ${shekels(debts.reduce((sum, d) => sum + d.left, 0))} left, ${shekels(debts.reduce((sum, d) => sum + (d.monthly ?? 0), 0))} a month in repayments`]
+        : []),
+    ]
+    if (facts.length) parts.push(`## Money goals and debts\n${facts.map((f) => `- ${f}`).join('\n')}`)
   }
 
   // Their CRM: the open deals right now (never names or phones).

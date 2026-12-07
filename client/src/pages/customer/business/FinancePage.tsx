@@ -1,55 +1,65 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
-import { downloadCsv, formatAmount, monthBefore, monthsBetween, newId, parseAmount, parseBlock, totalsOf } from '../../../lib/business'
-import { formatShekels, monthLabel, monthShort, percent } from '../../../lib/game'
-import type { FinanceKind, FinanceLine, FinanceResponse } from '../../../lib/types'
+import {
+  downloadCsv,
+  goalFor,
+  looksTooBig,
+  MAX_MONTH_MONEY,
+  monthBefore,
+  monthsBetween,
+  newId,
+  parseAmount,
+  parseBlock,
+  signedShekels as shekels,
+  sumOf,
+  TOO_MUCH_TEXT,
+  totalsOf,
+} from '../../../lib/business'
+import { monthLabel, monthShort, percent } from '../../../lib/game'
+import type { FinanceCrmMonth, FinanceDebt, FinanceKind, FinanceLine, FinanceResponse } from '../../../lib/types'
 import { useCustomer } from '../customerContext'
 import { BusinessTabs } from './BusinessTabs'
+import { FinanceCompare } from './FinanceCompare'
+import { FinanceDebts } from './FinanceDebts'
+import { FinanceLink, Money } from './FinanceParts'
+import { FinanceSummary } from './FinanceSummary'
 import './finance.css'
 
-// The finance table: a line for every income and every expense, a column for every month.
+// The money of the business (PDF task 12): the month at a glance with the income goal, the table, a comparison of two
+// months, the debts, and a link to the customer's own sheet.
+// The table has a line for every income, fixed expense, variable expense and debt repayment, and a column per month.
 // It works like a spreadsheet (arrows, Tab, Enter, paste from Sheets or Excel, undo) and saves by itself.
 // The month totals are the business metric's income and expenses, so each number has one source.
 
-type Doc = { from: string; lines: FinanceLine[] }
+type Doc = { from: string; lines: FinanceLine[]; goals: Record<string, number>; sheetUrl: string; debts: FinanceDebt[] }
 type Pos = { row: number; col: number }
-type Edit = Pos & { draft: string; invalid: boolean; touch: boolean }
+/**
+ * A cell being edited. `error`: why the text cannot go in. `warn`: the sum looks like an extra zero, and `warned` is
+ * the text it was shown for: Enter again on the same text confirms it.
+ */
+type Edit = Pos & { draft: string; error: string; warn: string; warned: string | null; touch: boolean }
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
-type Meta = { current: string; earliest: string; saved: boolean }
+type Meta = { current: string; earliest: string; saved: boolean; crm: Record<string, FinanceCrmMonth> }
 
 const MAX_LINES = 60
 const HISTORY = 50
-const KINDS: FinanceKind[] = ['income', 'expense']
-const SECTION: Record<FinanceKind, { title: string; total: string; add: string; empty: string }> = {
-  income: { title: 'הכנסות', total: 'סך הכנסות', add: 'שורת הכנסה', empty: 'עוד אין שורות הכנסה' },
-  expense: { title: 'הוצאות', total: 'סך הוצאות', add: 'שורת הוצאה', empty: 'עוד אין שורות הוצאה' },
+const NOT_A_NUMBER = 'כותבים רק מספר, למשל 12,500'
+const KINDS: FinanceKind[] = ['income', 'fixed', 'expense', 'debt']
+const SECTION: Record<FinanceKind, { title: string; hint: string; total: string; add: string; empty: string }> = {
+  income: { title: 'הכנסות', hint: 'מכירות, שירותים, כל מה שנכנס', total: 'סך הכנסות', add: 'שורת הכנסה', empty: 'עוד אין שורות הכנסה' },
+  fixed: { title: 'הוצאות קבועות', hint: 'שכירות, משכורות, ביטוחים, מנויים', total: 'סך הוצאות קבועות', add: 'הוצאה קבועה', empty: 'עוד אין הוצאות קבועות' },
+  expense: { title: 'הוצאות משתנות', hint: 'פרסום, חומרים, ספקים, עמלות', total: 'סך הוצאות משתנות', add: 'הוצאה משתנה', empty: 'עוד אין הוצאות משתנות' },
+  debt: { title: 'החזרי חובות', hint: 'יורדים מהתזרים, לא מהרווח', total: 'סך החזרים', add: 'שורת החזר', empty: 'אין החזרים' },
 }
+const KIND_LABEL: Record<FinanceKind, string> = { income: 'הכנסה', fixed: 'הוצאה קבועה', expense: 'הוצאה משתנה', debt: 'החזר חוב' }
 
-/** Income lines first, then expenses: the order of the rows on the screen. */
-const ordered = (lines: FinanceLine[]) => [...lines.filter((l) => l.kind === 'income'), ...lines.filter((l) => l.kind === 'expense')]
-
-const sumOf = (values: (number | null | undefined)[]) =>
-  values.reduce<number | null>((sum, v) => (typeof v === 'number' ? (sum ?? 0) + v : sum), null)
+/** The rows on the screen: income, fixed, variable, repayments; inside a kind, the order the customer set. */
+const ordered = (lines: FinanceLine[]) => KINDS.flatMap((kind) => lines.filter((l) => l.kind === kind))
 
 const cellId = (row: number, col: number) => `fin-${row}-${col}`
-
-/** "₪12,500", and "−₪300" for a loss. */
-const shekels = (value: number) => (value < 0 ? `−${formatShekels(-value)}` : formatShekels(value))
-
-/** "₪12,500" (or "−₪300"), left to right inside the Hebrew line. */
-function Money({ value, empty = '' }: { value: number | null | undefined; empty?: string }) {
-  if (typeof value !== 'number') return empty ? <span className="sheet__none">{empty}</span> : null
-  return (
-    <bdi dir="ltr" className={value < 0 ? 'sheet__neg' : undefined}>
-      {value < 0 && '−'}
-      <span className="sheet__cur">₪</span>
-      {formatAmount(Math.abs(value))}
-    </bdi>
-  )
-}
 
 function UndoGlyph({ redo = false }: { redo?: boolean }) {
   return (
@@ -105,8 +115,8 @@ export function FinancePage() {
     undoStack.current = []
     redoStack.current = []
     syncHistory()
-    setDoc({ from: res.sheet.from, lines: ordered(res.sheet.lines) })
-    setMeta({ current: res.current, earliest: res.earliest, saved: res.sheet.saved })
+    setDoc({ from: res.sheet.from, lines: ordered(res.sheet.lines), goals: res.sheet.goals ?? {}, sheetUrl: res.sheet.sheetUrl ?? '', debts: res.sheet.debts ?? [] })
+    setMeta({ current: res.current, earliest: res.earliest, saved: res.sheet.saved, crm: res.crm ?? {} })
     setSave('saved')
   }
 
@@ -130,7 +140,10 @@ export function FinancePage() {
     saving.current = true
     setSave('saving')
     try {
-      const res = await api<FinanceResponse>('/me/finance', { method: 'PUT', body: { rev: rev.current, from: next.from, lines: next.lines } })
+      const res = await api<FinanceResponse>('/me/finance', {
+        method: 'PUT',
+        body: { rev: rev.current, from: next.from, lines: next.lines, goals: next.goals, sheetUrl: next.sheetUrl, debts: next.debts },
+      })
       rev.current = res.sheet.rev
       if (res.game) applyGame(res.game)
       setMeta((m) => m && { ...m, saved: true })
@@ -238,7 +251,7 @@ export function FinancePage() {
     const month = months[p.col - 1]
     if (!month) return true
     const value = parseAmount(raw)
-    if (value === undefined) return false
+    if (value === undefined || (value !== null && Math.abs(value) > MAX_MONTH_MONEY)) return false
     if ((line.values[month] ?? null) === value) return true
     const values = { ...line.values }
     if (value === null) delete values[month]
@@ -247,25 +260,70 @@ export function FinancePage() {
     return true
   }
 
+  /** The usual size of a sum in a cell: the line's other months, or else the section's totals in other months. */
+  const usualFor = (line: FinanceLine, month: string): number | null => {
+    const others = months.filter((m) => m !== month)
+    for (const values of [others.map((m) => line.values[m]), others.map((m) => totals[m]?.[line.kind])]) {
+      const sizes = values.filter((v): v is number => typeof v === 'number' && v !== 0).map(Math.abs)
+      if (sizes.length) return Math.max(...sizes)
+    }
+    return null
+  }
+
+  /** Why a typed sum cannot go in (`error`), or why it needs a second look (`warn`). Null when it is fine. */
+  const checkCell = (p: Pos, raw: string): { error: string } | { warn: string } | null => {
+    const line = docRef.current?.lines[p.row]
+    const month = months[p.col - 1]
+    if (p.col === 0 || !line || !month) return null
+    const value = parseAmount(raw)
+    if (value === undefined) return { error: NOT_A_NUMBER }
+    if (value === null || value === (line.values[month] ?? null)) return null
+    if (Math.abs(value) > MAX_MONTH_MONEY) return { error: TOO_MUCH_TEXT }
+    if (looksTooBig(value, usualFor(line, month))) return { warn: `${shekels(value)} בחודש אחד? זה הרבה יותר מהרגיל כאן. בדקו שאין אפס מיותר.` }
+    return null
+  }
+
   const startEdit = (p: Pos, typed: string | null, touch = false) => {
     const line = docRef.current?.lines[p.row]
     if (!line || conflicted.current) return
     const value = p.col === 0 ? line.name : line.values[months[p.col - 1] ?? '']
     setActive({ row: p.row, col: p.col })
-    setEdit({ ...p, draft: typed ?? (value === undefined ? '' : String(value)), invalid: false, touch })
+    setEdit({ ...p, draft: typed ?? (value === undefined ? '' : String(value)), error: '', warn: '', warned: null, touch })
   }
 
-  /** Ends the edit. Returns false (and keeps editing) when the text is not a number. */
+  /**
+   * Ends the edit. Returns false (and keeps editing) when the text is not a number or too big, and the first time a
+   * sum looks like an extra zero: the second Enter on the same text writes it.
+   */
   const finishEdit = (keep: boolean, refocus = true): boolean => {
     const e = editRef.current
     if (!e) return true
-    if (keep && !writeCell(e, e.draft)) {
-      setEdit({ ...e, invalid: true })
-      return false
+    if (keep) {
+      const check = checkCell(e, e.draft)
+      if (check && 'error' in check) {
+        setEdit({ ...e, error: check.error, warn: '' })
+        return false
+      }
+      if (check && 'warn' in check && e.warned !== e.draft) {
+        setEdit({ ...e, warn: check.warn, warned: e.draft })
+        return false
+      }
+      if (!writeCell(e, e.draft)) {
+        setEdit({ ...e, error: NOT_A_NUMBER })
+        return false
+      }
     }
     setEdit(null)
     if (refocus) gridRef.current?.focus({ preventScroll: true })
     return true
+  }
+
+  /** The "yes, the sum is right" button of the warning. */
+  const confirmBig = () => {
+    const e = editRef.current
+    if (!e) return
+    setEdit({ ...e, warned: e.draft })
+    finishEdit(true)
   }
 
   const moveTo = (p: Pos) => {
@@ -365,11 +423,19 @@ export function FinancePage() {
     }
   }
 
-  const onEditBlur = () => {
-    if (!editRef.current) return
+  const onEditBlur = (e: FocusEvent<HTMLInputElement>) => {
+    // A press on the "the sum is right" button keeps the edit open: the button confirms it.
+    if (!editRef.current || (e.relatedTarget instanceof Element && e.relatedTarget.closest('.sheet__bubble'))) return
     if (!finishEdit(true, false)) {
+      const failed = editRef.current
       setEdit(null)
-      setNotice({ text: 'מה שנכתב בתא הוא לא מספר, אז התא נשאר כמו שהיה.' })
+      setNotice({
+        text: failed?.warn
+          ? 'הסכום הגדול לא נשמר, והתא נשאר כמו שהיה. אם הסכום נכון, כתבו אותו שוב ואשרו.'
+          : failed?.error === TOO_MUCH_TEXT
+            ? 'סכום של יותר מ־5 מיליון ₪ בחודש לא נכנס, והתא נשאר כמו שהיה.'
+            : 'מה שנכתב בתא הוא לא מספר, אז התא נשאר כמו שהיה.',
+      })
     }
   }
 
@@ -399,6 +465,8 @@ export function FinancePage() {
     let filled = 0
     let skipped = 0
     let added = 0
+    let tooBig = 0
+    const big: number[] = []
     block.forEach((cells, i) => {
       let line = section[first + i]
       if (!line) {
@@ -423,17 +491,27 @@ export function FinancePage() {
           if (raw.trim()) skipped++
           return
         }
+        // Above 5 million ₪ is a typo: it stays out. A sum far above the line's others goes in, with a warning.
+        if (value !== null && Math.abs(value) > MAX_MONTH_MONEY) {
+          tooBig++
+          return
+        }
+        if (value !== null && looksTooBig(value, usualFor(line, month))) big.push(value)
         if (value === null) delete line.values[month]
         else line.values[month] = value
         filled++
       })
     })
     const others = copy.filter((l) => l.kind !== kind)
-    apply({ ...d, lines: kind === 'income' ? [...section, ...others] : [...others, ...section] })
-    const parts = [filled === 1 ? 'הודבק תא אחד' : `הודבקו ${filled} תאים`]
+    const changed = filled > 0 || added > 0
+    if (changed) apply({ ...d, lines: ordered([...others, ...section]) })
+    const parts = [!changed ? 'לא הודבק כלום' : filled === 1 ? 'הודבק תא אחד' : `הודבקו ${filled} תאים`]
     if (added) parts.push(added === 1 ? 'נוספה שורה' : `נוספו ${added} שורות`)
     if (skipped) parts.push(skipped === 1 ? 'תא אחד לא היה מספר או יצא מהטבלה, ודילגנו עליו' : `${skipped} תאים לא היו מספר או יצאו מהטבלה, ודילגנו עליהם`)
-    setNotice({ text: `${parts.join(', ')}.`, undo: true })
+    if (tooBig) parts.push(tooBig === 1 ? 'סכום אחד של יותר מ־5 מיליון ₪ לא נכנס' : `${tooBig} סכומים של יותר מ־5 מיליון ₪ לא נכנסו`)
+    let text = changed || parts.length === 1 ? `${parts.join(', ')}.` : `${parts[0]}: ${parts.slice(1).join(', ')}.`
+    if (big.length) text += ` שימו לב: ${big.length === 1 ? `${shekels(big[0]!)} גדול` : `${big.length} סכומים גדולים`} הרבה יותר מהרגיל. בדקו שאין אפס מיותר.`
+    setNotice({ text, undo: changed })
   }
 
   useLayoutEffect(() => {
@@ -512,6 +590,49 @@ export function FinancePage() {
     moveTo({ row: pos.row + dir, col: pos.col })
   }
 
+  /** Moves the marked line to another kind (fixed and variable expenses, for one). It goes to the end of that part. */
+  const setKind = (kind: FinanceKind) => {
+    const d = docRef.current
+    const line = d?.lines[pos.row]
+    if (!d || !line || line.kind === kind) return
+    const moved = { ...line, kind }
+    const next = ordered([...d.lines.filter((l) => l !== line), moved])
+    apply({ ...d, lines: next })
+    moveTo({ row: next.indexOf(moved), col: pos.col })
+  }
+
+  const setGoal = (month: string, goal: number | null) => {
+    const d = docRef.current
+    if (!d) return
+    apply({ ...d, goals: { ...d.goals, [month]: goal ?? 0 } })
+    setNotice({ text: goal === null ? 'היעד הוסר.' : `היעד נשמר: ${shekels(goal)} בחודש, מ${monthLabel(month)} והלאה.`, undo: true })
+  }
+
+  const setDebts = (debts: FinanceDebt[], added?: FinanceDebt) => {
+    const d = docRef.current
+    if (!d) return
+    // A new debt gets its repayment line in the table, unless there is one with its name.
+    // The monthly payment goes into this month at once, so the cash flow counts it.
+    const line =
+      added && meta && d.lines.length < MAX_LINES && !d.lines.some((l) => l.kind === 'debt' && l.name === added.name)
+        ? { id: newId(), kind: 'debt' as const, name: added.name, values: added.monthly ? { [meta.current]: added.monthly } : {} }
+        : null
+    apply({ ...d, debts, lines: line ? ordered([...d.lines, line]) : d.lines })
+    if (line)
+      setNotice({
+        text: added?.monthly
+          ? `נוספה לטבלה שורת החזר ״${line.name}״, עם ההחזר של החודש. בחודשים הבאים רשמו בה כמה החזרתם בפועל.`
+          : `נוספה לטבלה שורת החזר ״${line.name}״. רשמו בה את ההחזר של כל חודש.`,
+        undo: true,
+      })
+  }
+
+  const setSheetUrl = (sheetUrl: string) => {
+    const d = docRef.current
+    if (!d || d.sheetUrl === sheetUrl) return
+    apply({ ...d, sheetUrl })
+  }
+
   const removeLine = () => {
     const d = docRef.current
     const line = d?.lines[pos.row]
@@ -553,61 +674,98 @@ export function FinancePage() {
     const t = totals[m]
     return t && t.income !== null && t.expenses !== null ? t.income - t.expenses : null
   }
-  const incomeTotal = sumOf(months.map((m) => totals[m]?.income))
-  const expenseTotal = sumOf(months.map((m) => totals[m]?.expenses))
+  /** The cash flow: the profit, less the debt repayments. */
+  const flowOf = (m: string) => {
+    const profit = profitOf(m)
+    return profit === null ? null : profit - (totals[m]?.debt ?? 0)
+  }
+  const kindTotal = (kind: FinanceKind) => sumOf(months.map((m) => totals[m]?.[kind]))
   const profitMonths = months.filter((m) => profitOf(m) !== null)
   const profitTotal = sumOf(profitMonths.map(profitOf))
+  const flowTotal = sumOf(profitMonths.map(flowOf))
   const profitIncome = sumOf(profitMonths.map((m) => totals[m]?.income))
   const marginOf = (profit: number | null, income: number | null | undefined) => (profit !== null && income ? profit / income : null)
   const expensesOnly = months.filter((m) => totals[m]?.income === null && totals[m]?.expenses !== null)
   const hasValues = lines.some((l) => Object.keys(l.values).length > 0)
-
-  // The stat tiles: the newest month with income, the month before it, and this year so far.
-  const focus = [...months].reverse().find((m) => totals[m]?.income !== null) ?? null
-  const before = focus ? months[months.indexOf(focus) - 1] : undefined
-  const year = current.slice(0, 4)
-  const yearMonths = months.filter((m) => m.startsWith(year) && totals[m]?.income !== null)
+  const hasGoal = months.some((m) => goalFor(doc.goals, m) !== null)
+  const hasDebt = lines.some((l) => l.kind === 'debt')
+  // Sums above the limit from before it (the 10 million ₪ bug): the server refuses to save them, so they are marked.
+  const flagged = lines.flatMap((line) => months.filter((m) => Math.abs(line.values[m] ?? 0) > MAX_MONTH_MONEY).map((m) => ({ line, month: m })))
 
   const exportCsv = () => {
     const rows: (string | number | null)[][] = [['שורה', 'סוג', ...months.map(monthLabel), 'סה״כ']]
     for (const line of lines) {
       const values = months.map((m) => line.values[m] ?? null)
-      rows.push([line.name, line.kind === 'income' ? 'הכנסה' : 'הוצאה', ...values, sumOf(values)])
+      rows.push([line.name, KIND_LABEL[line.kind], ...values, sumOf(values)])
     }
-    rows.push(['סך הכנסות', '', ...months.map((m) => totals[m]?.income ?? null), incomeTotal])
-    rows.push(['סך הוצאות', '', ...months.map((m) => totals[m]?.expenses ?? null), expenseTotal])
+    for (const kind of KINDS) rows.push([SECTION[kind].total, '', ...months.map((m) => totals[m]?.[kind] ?? null), kindTotal(kind)])
     rows.push(['רווח', '', ...months.map(profitOf), profitTotal])
-    downloadCsv(`טבלת-הכספים-${current}.csv`, rows)
+    rows.push(['תזרים', '', ...months.map(flowOf), flowTotal])
+    if (hasGoal) rows.push(['יעד הכנסות', '', ...months.map((m) => goalFor(doc.goals, m)), null])
+    downloadCsv(`כספים-${current}.csv`, rows)
   }
 
   const renderCell = (line: FinanceLine, row: number, col: number) => {
     const month = col === 0 ? null : months[col - 1]!
     const isActive = pos.row === row && pos.col === col
     const editing = edit && edit.row === row && edit.col === col ? edit : null
-    const className = ['sheet__cell', col === 0 ? 'sheet__name' : 'sheet__num', month === current && 'is-current', isActive && 'is-active', editing && 'is-editing']
+    const tooBig = month !== null && Math.abs(line.values[month] ?? 0) > MAX_MONTH_MONEY
+    const className = [
+      'sheet__cell',
+      col === 0 ? 'sheet__name' : 'sheet__num',
+      month === current && 'is-current',
+      isActive && 'is-active',
+      editing && 'is-editing',
+      tooBig && 'is-flagged',
+    ]
       .filter(Boolean)
       .join(' ')
+    const message = editing ? editing.error || editing.warn : ''
     const content = editing ? (
-      <input
-        className={`sheet__input${editing.invalid ? ' is-invalid' : ''}`}
-        autoFocus
-        value={editing.draft}
-        dir={col === 0 ? 'auto' : 'ltr'}
-        inputMode={col === 0 ? 'text' : 'decimal'}
-        enterKeyHint="next"
-        maxLength={col === 0 ? 60 : 40}
-        aria-label={col === 0 ? 'שם השורה' : `${line.name || 'שורה בלי שם'}, ${monthLabel(month!)}`}
-        aria-invalid={editing.invalid || undefined}
-        title={editing.invalid ? 'כותבים רק מספר, למשל 12,500' : undefined}
-        onFocus={(e) => {
-          const el = e.currentTarget
-          if (editing.touch) el.select()
-          else el.setSelectionRange(el.value.length, el.value.length)
-        }}
-        onChange={(e) => setEdit({ ...editing, draft: e.target.value, invalid: false })}
-        onKeyDown={onEditKey}
-        onBlur={onEditBlur}
-      />
+      <>
+        <input
+          className={`sheet__input${editing.error ? ' is-invalid' : editing.warn ? ' is-warn' : ''}`}
+          autoFocus
+          value={editing.draft}
+          dir={col === 0 ? 'auto' : 'ltr'}
+          inputMode={col === 0 ? 'text' : 'decimal'}
+          enterKeyHint="next"
+          maxLength={col === 0 ? 60 : 40}
+          aria-label={col === 0 ? 'שם השורה' : `${line.name || 'שורה בלי שם'}, ${monthLabel(month!)}`}
+          aria-invalid={Boolean(editing.error) || undefined}
+          aria-describedby={message ? 'fin-cell-message' : undefined}
+          onFocus={(e) => {
+            const el = e.currentTarget
+            if (editing.touch) el.select()
+            else el.setSelectionRange(el.value.length, el.value.length)
+          }}
+          onChange={(e) => setEdit({ ...editing, draft: e.target.value, error: '', warn: '' })}
+          onKeyDown={onEditKey}
+          onBlur={onEditBlur}
+        />
+        {message && (
+          <span className={`sheet__bubble${editing.error ? '' : ' sheet__bubble--warn'}`} id="fin-cell-message" role="alert">
+            <span>{message}</span>
+            {!editing.error && (
+              // The field keeps the focus (a blur would drop the sum), so the press does not move it. The click stays
+              // here: on the cell it would open the edit again.
+              <button
+                type="button"
+                className="btn btn--sm"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  confirmBig()
+                }}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                כן, הסכום נכון
+              </button>
+            )}
+          </span>
+        )}
+      </>
     ) : col === 0 ? (
       <span className={line.name ? 'sheet__label' : 'sheet__label sheet__placeholder'}>{line.name || 'שורה בלי שם'}</span>
     ) : (
@@ -645,38 +803,26 @@ export function FinancePage() {
 
       <header className="tool-head">
         <div className="tool-head__text">
-          <span className="gta-eyebrow">טבלת הכספים</span>
+          <span className="gta-eyebrow">כספים</span>
           <h1 className="gta-title">כל שקל, חודש אחרי חודש</h1>
-          <p>שורה לכל הכנסה ולכל הוצאה. סך ההכנסות וההוצאות של כל חודש נכנס לבד למדד העסק.</p>
+          <p>הכנסות, הוצאות, רווח ותזרים במקום אחד. סך ההכנסות וההוצאות של כל חודש נכנס לבד למדד העסק.</p>
         </div>
       </header>
 
-      {focus && (
-        <ul className="stat-row tool-stats">
-          <li>
-            <small>
-              הכנסות ב{monthLabel(focus)}
-              {focus === current && ' (עד עכשיו)'}
-            </small>
-            <b>{shekels(totals[focus]!.income!)}</b>
-            {focus === current ? (
-              // The month is not over: a percent against a whole month would mislead.
-              <span>{before && totals[before]?.income != null ? `ב${monthLabel(before)}: ${shekels(totals[before]!.income!)}` : 'החודש עוד לא נגמר'}</span>
-            ) : (
-              <Delta value={totals[focus]!.income!} base={before ? totals[before]?.income : null} month={before} />
-            )}
-          </li>
-          <li>
-            <small>רווח ב{monthLabel(focus)}</small>
-            <b>{profitOf(focus) === null ? '—' : shekels(profitOf(focus)!)}</b>
-            <span>{profitOf(focus) === null ? 'חסרות ההוצאות של החודש' : `${percent(marginOf(profitOf(focus), totals[focus]!.income))} מההכנסות`}</span>
-          </li>
-          <li>
-            <small>הכנסות מתחילת {year}</small>
-            <b>{shekels(sumOf(yearMonths.map((m) => totals[m]?.income)) ?? 0)}</b>
-            <span>{yearMonths.length === 1 ? 'חודש אחד בטבלה' : `${yearMonths.length} חודשים בטבלה`}</span>
-          </li>
-        </ul>
+      <FinanceSummary months={months} current={current} totals={totals} crm={meta.crm} goals={doc.goals} onGoal={setGoal} />
+
+      {flagged.length > 0 && (
+        <div className="alert alert--error finance__alert" role="alert">
+          <Icon name="alert" size={18} />
+          <span>
+            יש בטבלה {flagged.length === 1 ? 'סכום' : `${flagged.length} סכומים`} של יותר מ־5 מיליון ₪ בחודש (
+            {flagged
+              .slice(0, 3)
+              .map((f) => `${f.line.name || 'שורה בלי שם'}, ${monthLabel(f.month)}`)
+              .join('; ')}
+            ). זה כנראה אפס מיותר. תקנו {flagged.length === 1 ? 'אותו' : 'אותם'} כדי שהטבלה תישמר.
+          </span>
+        </div>
       )}
 
       {!meta.saved && (
@@ -724,6 +870,16 @@ export function FinancePage() {
           {activeLine && (
             <div className="sheet-bar__group sheet-bar__line" aria-label="השורה המסומנת">
               <span className="sheet-bar__name">{activeLine.name || 'שורה בלי שם'}</span>
+              <label className="sheet-bar__kind">
+                <span className="visually-hidden">סוג השורה</span>
+                <select className="select" value={activeLine.kind} onChange={(e) => setKind(e.target.value as FinanceKind)}>
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button type="button" className="icon-btn" onClick={() => moveLine(-1)} disabled={lines[pos.row - 1]?.kind !== activeLine.kind} aria-label="להעלות את השורה" title="להעלות">
                 <Icon name="arrowUp" size={17} />
               </button>
@@ -776,19 +932,22 @@ export function FinancePage() {
               </tr>
             </thead>
             {KINDS.map((kind) => {
-              const field = kind === 'income' ? 'income' : 'expenses'
               const count = lines.filter((l) => l.kind === kind).length
+              // No debts: the part is only its title, with the add button.
+              const bare = kind === 'debt' && count === 0
               return (
                 <tbody key={kind} className={`sheet__group sheet__group--${kind}`}>
                   <tr className="sheet__section">
                     <th scope="rowgroup" className="sheet__name">
                       <span>{SECTION[kind].title}</span>
-                      <button type="button" className="sheet__add" onClick={() => addLine(kind)} disabled={lines.length >= MAX_LINES} aria-label={`הוספת ${SECTION[kind].add}`}>
+                      <button type="button" className="sheet__add" onClick={() => addLine(kind)} disabled={lines.length >= MAX_LINES} aria-label={`הוספת ${SECTION[kind].add}`} title={`הוספת ${SECTION[kind].add}`}>
                         <Icon name="plus" size={14} />
-                        <span>{SECTION[kind].add}</span>
+                        <span>שורה</span>
                       </button>
                     </th>
-                    <td colSpan={months.length + 1} />
+                    <td colSpan={months.length + 1} className="sheet__hint">
+                      {SECTION[kind].hint}
+                    </td>
                   </tr>
                   {lines.map((line, row) =>
                     line.kind !== kind ? null : (
@@ -801,7 +960,7 @@ export function FinancePage() {
                       </tr>
                     ),
                   )}
-                  {count === 0 && (
+                  {count === 0 && !bare && (
                     <tr className="sheet__blank">
                       <th scope="row" className="sheet__name">
                         {SECTION[kind].empty}
@@ -809,19 +968,21 @@ export function FinancePage() {
                       <td colSpan={months.length + 1} />
                     </tr>
                   )}
-                  <tr className="sheet__total">
-                    <th scope="row" className="sheet__name">
-                      {SECTION[kind].total}
-                    </th>
-                    {months.map((m) => (
-                      <td key={m} className={`sheet__num${m === current ? ' is-current' : ''}`}>
-                        <Money value={totals[m]?.[field]} empty="—" />
+                  {!bare && (
+                    <tr className="sheet__total">
+                      <th scope="row" className="sheet__name">
+                        {SECTION[kind].total}
+                      </th>
+                      {months.map((m) => (
+                        <td key={m} className={`sheet__num${m === current ? ' is-current' : ''}`}>
+                          <Money value={totals[m]?.[kind]} empty="—" />
+                        </td>
+                      ))}
+                      <td className="sheet__num sheet__sum">
+                        <Money value={kindTotal(kind)} empty="—" />
                       </td>
-                    ))}
-                    <td className="sheet__num sheet__sum">
-                      <Money value={kind === 'income' ? incomeTotal : expenseTotal} empty="—" />
-                    </td>
-                  </tr>
+                    </tr>
+                  )}
                 </tbody>
               )
             })}
@@ -850,6 +1011,44 @@ export function FinancePage() {
                 ))}
                 <td className="sheet__num sheet__sum">{percent(marginOf(profitTotal, profitIncome))}</td>
               </tr>
+              <tr className="sheet__profit sheet__flow">
+                <th scope="row" className="sheet__name">
+                  תזרים
+                  <small>{hasDebt ? 'רווח פחות החזרים' : 'הכסף שנשאר בפועל'}</small>
+                </th>
+                {months.map((m) => (
+                  <td key={m} className={`sheet__num${m === current ? ' is-current' : ''}`}>
+                    <Money value={flowOf(m)} empty="—" />
+                  </td>
+                ))}
+                <td className="sheet__num sheet__sum">
+                  <Money value={flowTotal} empty="—" />
+                </td>
+              </tr>
+              {hasGoal && (
+                <tr className="sheet__ratio">
+                  <th scope="row" className="sheet__name">
+                    מהיעד
+                  </th>
+                  {months.map((m) => {
+                    const goal = goalFor(doc.goals, m)
+                    const income = totals[m]?.income
+                    return (
+                      <td key={m} className={`sheet__num${m === current ? ' is-current' : ''}`} title={goal ? `יעד: ${shekels(goal)}` : undefined}>
+                        {goal && typeof income === 'number' ? (
+                          <span className={income >= goal ? 'sheet__goal sheet__goal--met' : 'sheet__goal'}>
+                            {income >= goal && <Icon name="check" size={13} />}
+                            {Math.round((income / goal) * 100)}%
+                          </span>
+                        ) : (
+                          <span className="sheet__none">—</span>
+                        )}
+                      </td>
+                    )
+                  })}
+                  <td className="sheet__num sheet__sum" />
+                </tr>
+              )}
               <tr className="sheet__ratio">
                 <th scope="row" className="sheet__name">
                   שינוי בהכנסה
@@ -876,6 +1075,13 @@ export function FinancePage() {
           <span>נוגעים בתא כדי לכתוב בו, ו־Enter עובר לשורה הבאה. גוררים את הטבלה הצידה כדי לראות עוד חודשים.</span>
         </p>
       </section>
+
+      <div className="fin-duo">
+        <FinanceCompare months={months} current={current} totals={totals} crm={meta.crm} />
+        <FinanceDebts debts={doc.debts} onChange={setDebts} />
+      </div>
+
+      <FinanceLink url={doc.sheetUrl} onChange={setSheetUrl} />
 
       {expensesOnly.length > 0 && (
         <p className="tool-note tool-note--warn">
@@ -913,18 +1119,6 @@ export function FinancePage() {
         </div>
       )}
     </div>
-  )
-}
-
-function Delta({ value, base, month }: { value: number; base: number | null | undefined; month: string | undefined }) {
-  if (!month || typeof base !== 'number' || base <= 0) return <span>אין חודש קודם להשוואה</span>
-  const change = value / base - 1
-  if (Math.abs(change) < 0.005) return <span>כמו ב{monthLabel(month)}</span>
-  return (
-    <span className={`change change--${change > 0 ? 'up' : 'down'}`}>
-      <Icon name={change > 0 ? 'arrowUp' : 'arrowDown'} size={14} />
-      {change > 0 ? 'עלייה' : 'ירידה'} של {Math.round(Math.abs(change) * 100)}% מ{monthLabel(month)}
-    </span>
   )
 }
 

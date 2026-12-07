@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES } from '../../lib/business'
+import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, totalsOf } from '../../lib/business'
 import { formatDate } from '../../lib/format'
 import { formatShekels, monthLabel, monthShort, percent } from '../../lib/game'
-import type { AdminBusinessTools, FinanceLine } from '../../lib/types'
+import type { AdminBusinessTools, FinanceKind, FinanceLine } from '../../lib/types'
 import './businessTools.css'
 
 // The customer's business tools, for Yarin and Oran, read-only: the finance table as the customer keeps it,
@@ -117,7 +117,10 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
           {!data.finance.saved ? (
             <p className="empty-note">הלקוח עוד לא פתח את טבלת הכספים.</p>
           ) : (
-            <FinanceTable lines={data.finance.lines} months={allMonths ? data.finance.months : data.finance.months.slice(-SHOWN_MONTHS)} totals={data.finance.totals} />
+            <>
+              <FinanceFacts finance={data.finance} />
+              <FinanceTable lines={data.finance.lines} months={allMonths ? data.finance.months : data.finance.months.slice(-SHOWN_MONTHS)} />
+            </>
           )}
           {data.finance.saved && data.finance.months.length > SHOWN_MONTHS && (
             <button type="button" className="btn btn--sm btn--outline biz-tools__more" onClick={() => setAllMonths((v) => !v)}>
@@ -130,25 +133,59 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
   )
 }
 
-type TableProps = { lines: FinanceLine[]; months: string[]; totals: AdminBusinessTools['finance']['totals'] }
+/** The income goal of this month, the debts, and the link to the customer's own sheet: one short line. */
+function FinanceFacts({ finance }: { finance: AdminBusinessTools['finance'] }) {
+  const open = finance.debts.filter((d) => d.left > 0)
+  const left = open.reduce((sum, d) => sum + d.left, 0)
+  const monthly = open.reduce((sum, d) => sum + (d.monthly ?? 0), 0)
+  const income = finance.totals[finance.current]?.income ?? null
+  const link = /^https?:\/\//i.test(finance.sheetUrl) ? finance.sheetUrl : ''
+  if (!finance.goal && !open.length && !link) return null
+  return (
+    <ul className="biz-tools__facts">
+      {finance.goal !== null && (
+        <li>
+          <Icon name="target" size={14} />
+          יעד הכנסות חודשי: <b>{formatShekels(finance.goal)}</b>
+          {income !== null && <span>({percent(income / finance.goal)} עד עכשיו החודש)</span>}
+        </li>
+      )}
+      {open.length > 0 && (
+        <li>
+          <Icon name="briefcase" size={14} />
+          חובות והלוואות: <b>{formatShekels(left)}</b> נשארו
+          {monthly > 0 && <span>(החזרים של {formatShekels(monthly)} בחודש)</span>}
+        </li>
+      )}
+      {link && (
+        <li>
+          <Icon name="external" size={14} />
+          <a href={link} target="_blank" rel="noopener noreferrer">
+            הטבלה של הלקוח
+          </a>
+        </li>
+      )}
+    </ul>
+  )
+}
 
-function FinanceTable({ lines, months, totals }: TableProps) {
-  const income = lines.filter((l) => l.kind === 'income')
-  const expenses = lines.filter((l) => l.kind === 'expense')
+const SECTIONS: { kind: FinanceKind; title: string; total: string }[] = [
+  { kind: 'income', title: 'הכנסות', total: 'סך ההכנסות' },
+  { kind: 'fixed', title: 'הוצאות קבועות', total: 'סך הקבועות' },
+  { kind: 'expense', title: 'הוצאות משתנות', total: 'סך המשתנות' },
+  { kind: 'debt', title: 'החזרי חובות', total: 'סך ההחזרים' },
+]
+
+const profitText = (p: number | null) => (p === null ? '—' : p < 0 ? `הפסד ${formatShekels(-p)}` : formatShekels(p))
+
+function FinanceTable({ lines, months }: { lines: FinanceLine[]; months: string[] }) {
+  const totals = totalsOf(lines, months)
   const profit = (month: string) => {
     const t = totals[month]
     return t && t.income !== null && t.expenses !== null ? t.income - t.expenses : null
   }
+  const hasDebt = lines.some((l) => l.kind === 'debt')
   const wrap = useNewestInView(months.length)
-  const rows = (group: FinanceLine[]) =>
-    group.map((line) => (
-      <tr key={line.id}>
-        <th scope="row">{line.name || 'בלי שם'}</th>
-        {months.map((m) => (
-          <td key={m}>{money(line.values[m])}</td>
-        ))}
-      </tr>
-    ))
 
   return (
     <div className="biz-tools__wrap" ref={wrap}>
@@ -164,44 +201,73 @@ function FinanceTable({ lines, months, totals }: TableProps) {
           </tr>
         </thead>
         <tbody>
-          <tr className="biz-tools__group">
-            <th scope="rowgroup" colSpan={months.length + 1}>
-              הכנסות
-            </th>
-          </tr>
-          {rows(income)}
-          <tr className="biz-tools__total">
-            <th scope="row">סך ההכנסות</th>
-            {months.map((m) => (
-              <td key={m}>{money(totals[m]?.income)}</td>
-            ))}
-          </tr>
-          <tr className="biz-tools__group">
-            <th scope="rowgroup" colSpan={months.length + 1}>
-              הוצאות
-            </th>
-          </tr>
-          {rows(expenses)}
-          <tr className="biz-tools__total">
-            <th scope="row">סך ההוצאות</th>
-            {months.map((m) => (
-              <td key={m}>{money(totals[m]?.expenses)}</td>
-            ))}
-          </tr>
+          {SECTIONS.filter((s) => s.kind !== 'debt' || hasDebt).map((section) => (
+            <SectionRows key={section.kind} section={section} lines={lines.filter((l) => l.kind === section.kind)} months={months} totals={totals} />
+          ))}
           <tr className="biz-tools__profit">
             <th scope="row">רווח</th>
             {months.map((m) => {
               const p = profit(m)
               return (
                 <td key={m} className={p !== null && p < 0 ? 'is-negative' : undefined}>
-                  {p === null ? '—' : p < 0 ? `הפסד ${formatShekels(-p)}` : formatShekels(p)}
+                  {profitText(p)}
                 </td>
               )
             })}
           </tr>
+          {hasDebt && (
+            <tr className="biz-tools__profit">
+              <th scope="row">תזרים (אחרי החזרים)</th>
+              {months.map((m) => {
+                const p = profit(m)
+                const flow = p === null ? null : p - (totals[m]?.debt ?? 0)
+                return (
+                  <td key={m} className={flow !== null && flow < 0 ? 'is-negative' : undefined}>
+                    {profitText(flow)}
+                  </td>
+                )
+              })}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
+  )
+}
+
+function SectionRows({
+  section,
+  lines,
+  months,
+  totals,
+}: {
+  section: (typeof SECTIONS)[number]
+  lines: FinanceLine[]
+  months: string[]
+  totals: ReturnType<typeof totalsOf>
+}) {
+  return (
+    <>
+      {/* The title sits in the sticky first cell, so it stays in view when the months scroll. */}
+      <tr className="biz-tools__group">
+        <th scope="rowgroup">{section.title}</th>
+        <td colSpan={months.length} />
+      </tr>
+      {lines.map((line) => (
+        <tr key={line.id}>
+          <th scope="row">{line.name || 'בלי שם'}</th>
+          {months.map((m) => (
+            <td key={m}>{money(line.values[m])}</td>
+          ))}
+        </tr>
+      ))}
+      <tr className="biz-tools__total">
+        <th scope="row">{section.total}</th>
+        {months.map((m) => (
+          <td key={m}>{money(totals[m]?.[section.kind])}</td>
+        ))}
+      </tr>
+    </>
   )
 }
 

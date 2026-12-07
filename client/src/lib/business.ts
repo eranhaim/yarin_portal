@@ -31,6 +31,13 @@ export function formatAmount(value: number): string {
   return value.toLocaleString('he-IL', { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 })
 }
 
+/** "₪12,500", and "−₪300" for a loss. */
+export const signedShekels = (value: number) => `${value < 0 ? '−' : ''}₪${formatAmount(Math.round(Math.abs(value)))}`
+
+/** The sum of the numbers; null when there is none (unknown is not zero). */
+export const sumOf = (values: (number | null | undefined)[]) =>
+  values.reduce<number | null>((sum, v) => (typeof v === 'number' ? (sum ?? 0) + v : sum), null)
+
 /**
  * Reads a typed or pasted amount: "₪1,234", "1 234.50", "(300)" (negative), "-300", "1200+350*2".
  * Returns undefined when the text is not a number; null when it is empty.
@@ -43,7 +50,27 @@ export function parseAmount(raw: string): number | null | undefined {
   text = text.replace(/,/g, '.')
   if (!/^[\d.+\-*/()]+$/.test(text)) return undefined
   const value = calculate(text)
-  return value === undefined || !Number.isFinite(value) || Math.abs(value) > 100_000_000 ? undefined : Math.round(value * 100) / 100
+  // A sum this long is not a sum. Smaller ones that are still too big get their own message where they are used.
+  return value === undefined || !Number.isFinite(value) || Math.abs(value) >= 1e12 ? undefined : Math.round(value * 100) / 100
+}
+
+/**
+ * The most one month can hold in one line or one monthly number: 5 million ₪. Above it is a typo (an extra zero, as
+ * in the 10 million ₪ December that opened levels and prizes). The server refuses it too.
+ */
+export const MAX_MONTH_MONEY = 5_000_000
+export const TOO_MUCH_TEXT = 'יותר מ־5 מיליון ₪ בחודש? בדקו שאין אפס מיותר.'
+
+/**
+ * A sum that looks like an extra zero: far above the usual sums next to it (`usual`, null when there are none).
+ * It is allowed, but the customer confirms it first.
+ */
+export function looksTooBig(value: number, usual: number | null): boolean {
+  const v = Math.abs(value)
+  const u = usual === null ? 0 : Math.abs(usual)
+  if (v >= 1_000_000) return u === 0 || v >= u * 5
+  if (v >= 100_000) return u > 0 && v >= u * 10
+  return false
 }
 
 /** A small, safe calculator: numbers, + - * / and brackets (no eval). */
@@ -103,22 +130,31 @@ export function parseBlock(text: string): string[][] {
   return rows.map((row) => row.split('\t'))
 }
 
-export type MonthTotal = { income: number | null; expenses: number | null }
+/** A month's sums by kind. `expenses` is fixed and variable together (they come off the profit); `debt` is apart. */
+export type MonthTotal = { income: number | null; fixed: number | null; expense: number | null; debt: number | null; expenses: number | null }
 
-/** Income and expenses per month. A month with no value in a kind stays null (unknown), not zero. */
+/** The sums of each month. A month with no value in a kind stays null (unknown), not zero. */
 export function totalsOf(lines: FinanceLine[], months: string[]): Record<string, MonthTotal> {
   const totals: Record<string, MonthTotal> = {}
-  for (const month of months) totals[month] = { income: null, expenses: null }
+  for (const month of months) totals[month] = { income: null, fixed: null, expense: null, debt: null, expenses: null }
   for (const line of lines) {
     for (const month of months) {
       const value = line.values[month]
       if (typeof value !== 'number') continue
       const t = totals[month]!
-      if (line.kind === 'income') t.income = (t.income ?? 0) + value
-      else t.expenses = (t.expenses ?? 0) + value
+      t[line.kind] = (t[line.kind] ?? 0) + value
+      if (line.kind === 'fixed' || line.kind === 'expense') t.expenses = (t.expenses ?? 0) + value
     }
   }
   return totals
+}
+
+/** The goal of a month: the newest one set in it or before it. Null when there is none (or it was set to zero). */
+export function goalFor(goals: Record<string, number>, month: string): number | null {
+  let key = ''
+  for (const m of Object.keys(goals)) if (m <= month && m > key) key = m
+  const goal = key ? goals[key] : undefined
+  return typeof goal === 'number' && goal > 0 ? goal : null
 }
 
 /** A CSV file that Excel opens in Hebrew (a BOM, CRLF lines). */

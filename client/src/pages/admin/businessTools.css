@@ -115,9 +115,25 @@
   font-weight: 600;
 }
 
+/* A soft edge on the side the months scroll under, so a cut-off month reads as "more here". */
+.biz-tools__table th:first-child::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -10px;
+  width: 10px;
+  border-inline-start: 1px solid var(--border-strong);
+  background: linear-gradient(to left, transparent, rgb(16 24 40 / 0.07));
+  pointer-events: none;
+}
+
 .biz-tools__table thead th:first-child {
   background: var(--paper-2);
   color: var(--text-muted);
+}
+
+.biz-tools__group td {
+  background: var(--paper);
 }
 
 .biz-tools__group th:first-child {
@@ -263,4 +279,26 @@
   .biz-tools__funnel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.biz-tools__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.biz-tools__facts li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.biz-tools__facts b {
+  color: var(--ink);
 }

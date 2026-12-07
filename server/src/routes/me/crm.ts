@@ -12,6 +12,7 @@ import {
   MAX_CRM_LEADS,
   MAX_CRM_LOG,
   MAX_CRM_PAYMENTS,
+  MAX_MONTH_MONEY,
   toCrmLeadView,
   type CrmLeadDoc,
   type CrmStatus,
@@ -34,7 +35,7 @@ const fields = {
     .regex(/^[\d\s+()\-.]*$/, 'רק ספרות, רווחים, + ו־-'),
   source: z.enum(CRM_SOURCES),
   want: z.string().trim().max(300, 'עד 300 תווים'),
-  value: z.number().min(0, 'הסכום לא יכול להיות שלילי').max(100_000_000, 'הסכום גבוה מדי').nullable(),
+  value: z.number().min(0, 'הסכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, 'יותר מ־5 מיליון ₪? בדקו שאין אפס מיותר').nullable(),
   status: z.enum(CRM_STATUSES),
   followUpOn: z.string().regex(DAY, 'תאריך לא תקין').nullable(),
   notes: z.string().trim().max(2000, 'עד 2000 תווים'),
@@ -185,7 +186,7 @@ crmRouter.delete('/crm/:id/log/:entry', async (req, res) => {
 
 const paymentSchema = z.object({
   on: z.string().regex(DAY, 'תאריך לא תקין'),
-  amount: z.number().min(1, 'סכום של שקל לפחות').max(100_000_000, 'הסכום גבוה מדי'),
+  amount: z.number().min(1, 'סכום של שקל לפחות').max(MAX_MONTH_MONEY, 'יותר מ־5 מיליון ₪? בדקו שאין אפס מיותר'),
 })
 
 crmRouter.post('/crm/:id/payments', async (req, res) => {
