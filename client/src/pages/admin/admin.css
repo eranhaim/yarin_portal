@@ -742,6 +742,33 @@
   font-weight: 600;
 }
 
+.adm-task-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-task-row.is-skipped .adm-task-row__title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* The progress lock (PDF tasks 09, 46): a locked, opened or held level. */
+.adm-chapter__tasks > li.adm-chapter__lock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.adm-chapter__lock span {
+  flex: 1;
+  min-width: 180px;
+}
+
 .adm-due {
   font-size: 0.78rem;
   font-weight: 700;

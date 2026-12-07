@@ -6,7 +6,7 @@ import { adminOf } from '../../auth/admin.ts'
 import { completeUpload, removeFile, sendTask, startUpload, uploadBody } from '../../follow.ts'
 import { parseBody } from '../../http.ts'
 import { forgetMeetingTask, mirrorToMeeting } from '../../meetingTasks.ts'
-import { Customer, toCustomerView } from '../../models/Customer.ts'
+import { Customer, toCustomerView, type CustomerDoc } from '../../models/Customer.ts'
 import {
   deleteFollowTasks,
   FollowTask,
@@ -16,7 +16,7 @@ import {
   type FollowTaskDoc,
 } from '../../models/FollowTask.ts'
 import { WorksheetResponse } from '../../models/Game.ts'
-import { Plan } from '../../models/Plan.ts'
+import { levelState, Plan } from '../../models/Plan.ts'
 
 // Follow-up tasks, the admin side: Yarin and Oren give a customer personal next steps (often right after they
 // check a work), add files, and approve or return what the customer hands in.
@@ -29,9 +29,19 @@ const taskBody = z.object({
   description: z.string().trim().max(4000, 'התיאור ארוך מדי').default(''),
   priority: z.enum(['high', 'normal']).default('normal'),
   dueAt: localDay.nullable().default(null),
+  // A required task holds the customer's current level until it is approved (PDF task 46).
+  required: z.boolean().default(false),
 })
 
 const createBody = taskBody.extend({ workId: z.string().nullable().default(null) })
+
+/** The level that a required task holds: where the customer is now (the last level when the plan is done). */
+async function holdChapterOf(customer: CustomerDoc): Promise<Types.ObjectId | null> {
+  const plan = customer.planId ? await Plan.findById(customer.planId) : null
+  if (!plan || plan.chapters.length === 0) return null
+  const level = levelState(plan, customer)
+  return plan.chapters[Math.min(level.index, plan.chapters.length - 1)]!._id
+}
 
 /** The task is due at the end of that day (Israel time). */
 const dueOf = (day: string | null) => (day ? israelAt(day, 20 * 60) : null)
@@ -107,6 +117,8 @@ followRouter.post('/customers/:id/follow-tasks', async (req, res) => {
     priority: body.priority,
     dueAt: dueOf(body.dueAt),
     ...source,
+    required: body.required,
+    holdChapterId: body.required ? await holdChapterOf(customer) : null,
     by: admin.owner ? 'ירין ואורן' : admin.name,
     byId: admin.id,
   })
@@ -133,6 +145,11 @@ followRouter.put('/follow-tasks/:id', async (req, res) => {
   task.description = body.description
   task.priority = body.priority
   task.dueAt = dueOf(body.dueAt)
+  if (body.required !== task.required) {
+    const customer = body.required ? await Customer.findById(task.customerId) : null
+    task.required = body.required
+    task.holdChapterId = customer ? await holdChapterOf(customer) : null
+  }
   await task.save()
   await mirrorToMeeting(task)
   await sendTask(res, task)

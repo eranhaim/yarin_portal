@@ -90,8 +90,27 @@ export type TaskProgress = {
   completedAt?: Date | null
 }
 
+type Id = { toString(): string }
+
 /** What decides which tasks a customer sees, and their status. A Customer document fits. */
-export type Learner = { taskProgress: TaskProgress[]; track?: string | null; stage?: string | null }
+export type Learner = {
+  taskProgress: TaskProgress[]
+  track?: string | null
+  stage?: string | null
+  /** Levels that Yarin or Oran opened by hand before the level before them was done. */
+  openedChapters?: readonly { chapterId: Id }[] | null
+  /** Lessons that are not needed for this customer: they do not hold the level. */
+  skippedTasks?: readonly { taskId: Id }[] | null
+  /** Open required follow-up tasks: each holds its level open until it is approved. */
+  holds?: readonly { chapterId: Id; title: string }[] | null
+}
+
+const skippedOf = (learner: Learner) => new Set((learner.skippedTasks ?? []).map((s) => s.taskId.toString()))
+
+/** The customer's tasks of a chapter that count for the level (not the ones marked as not needed). */
+function countedTasks<T extends { _id: Id; tracks?: string[] | null; stages?: string[] | null }>(tasks: Iterable<T>, learner: Learner, skipped: Set<string>): T[] {
+  return visibleTasks(tasks, learner).filter((task) => !skipped.has(task._id.toString()))
+}
 
 const fits = (list: string[] | null | undefined, value: string | null | undefined) =>
   !list || list.length === 0 || (typeof value === 'string' && list.includes(value))
@@ -112,7 +131,8 @@ export function learnerTasks(plan: PlanDoc, learner: Learner): TaskDoc[] {
 }
 
 export function progressSummary(plan: PlanDoc, learner: Learner) {
-  const ids = new Set(learnerTasks(plan, learner).map((task) => task._id.toString()))
+  const skipped = skippedOf(learner)
+  const ids = new Set(learnerTasks(plan, learner).flatMap((task) => (skipped.has(task._id.toString()) ? [] : [task._id.toString()])))
   let started = 0
   let completed = 0
   for (const entry of learner.taskProgress) {
@@ -127,20 +147,28 @@ export type ChapterState = 'completed' | 'current' | 'locked'
 
 /**
  * Where the customer is on the map.
- * The current level is the first chapter with an open task. Chapters before it are completed,
- * chapters after it are locked. A chapter without tasks counts as completed.
+ * The current level is the first chapter with an open task, or with an open required follow-up task (the progress
+ * lock, PDF task 46). Chapters before it are completed, chapters after it are locked, except the ones that Yarin or
+ * Oran opened by hand. A chapter without tasks counts as completed. Lessons marked as not needed do not count.
  */
 export function levelState(plan: PlanDoc, learner: Learner) {
   const done = new Set(learner.taskProgress.filter((p) => p.completedAt).map((p) => p.taskId.toString()))
-  const own = plan.chapters.map((chapter) => visibleTasks(chapter.tasks, learner))
+  const skipped = skippedOf(learner)
+  const opened = new Set((learner.openedChapters ?? []).map((o) => o.chapterId.toString()))
+  const holds = new Map<string, string[]>()
+  for (const h of learner.holds ?? []) holds.set(h.chapterId.toString(), [...(holds.get(h.chapterId.toString()) ?? []), h.title])
+  const own = plan.chapters.map((chapter) => countedTasks(chapter.tasks, learner, skipped))
   const chapters = plan.chapters.map((chapter, i) => {
+    const id = chapter._id.toString()
     const total = own[i]!.length
     const completed = own[i]!.filter((task) => done.has(task._id.toString())).length
-    return { id: chapter._id.toString(), title: chapter.title, total, completed }
+    return { id, title: chapter.title, total, completed, held: holds.get(id) ?? [], opened: opened.has(id) }
   })
-  const firstOpen = chapters.findIndex((c) => c.completed < c.total)
+  const firstOpen = chapters.findIndex((c) => c.completed < c.total || c.held.length > 0)
   const index = firstOpen === -1 ? chapters.length : firstOpen
-  const states: ChapterState[] = chapters.map((_, i) => (i < index ? 'completed' : i === index ? 'current' : 'locked'))
+  const states: ChapterState[] = chapters.map((c, i) =>
+    i < index ? 'completed' : i === index ? 'current' : !c.opened ? 'locked' : c.total > 0 && c.completed >= c.total ? 'completed' : 'current',
+  )
   // position = the customer's place on the map: the index (in plan order, over their tasks) of the
   // first open task of the current chapter. It equals the number of tasks when the plan is finished.
   let position = 0
@@ -157,6 +185,8 @@ export function levelState(plan: PlanDoc, learner: Learner) {
     total: chapters.length,
     finished: chapters.length > 0 && index >= chapters.length,
     title: chapters[index]?.title ?? null,
+    /** The required follow-up tasks that hold the current level (empty: nothing holds it). */
+    heldBy: chapters[index]?.held ?? [],
     chapters: chapters.map((c, i) => ({ ...c, state: states[i]! })),
   }
 }
@@ -219,12 +249,13 @@ export function toPlanView(plan: PlanDoc) {
 export function toPlanProgressView(plan: PlanDoc, assignedAt: Date | null | undefined, learner: Learner) {
   const byTask = new Map(learner.taskProgress.map((entry) => [entry.taskId.toString(), entry]))
   const level = levelState(plan, learner)
+  const skipped = skippedOf(learner)
   const placed = placeInZones(plan.chapters)
   return {
     ...toPlanView(plan),
     assignedAt: assignedAt ?? null,
     summary: progressSummary(plan, learner),
-    level: { index: level.index, position: level.position, total: level.total, finished: level.finished, title: level.title },
+    level: { index: level.index, position: level.position, total: level.total, finished: level.finished, title: level.title, heldBy: level.heldBy },
     chapters: plan.chapters.map((chapter, i) => ({
       id: chapter._id.toString(),
       title: chapter.title,
@@ -233,10 +264,15 @@ export function toPlanProgressView(plan: PlanDoc, assignedAt: Date | null | unde
       zoneKey: placed.chapters[i]!,
       state: level.chapters[i]!.state,
       completedCount: level.chapters[i]!.completed,
+      /** The lessons that count (the ones marked as not needed do not). */
+      countedTotal: level.chapters[i]!.total,
+      held: level.chapters[i]!.held,
+      opened: level.chapters[i]!.opened,
       tasks: visibleTasks(chapter.tasks, learner).map((task) => {
         const entry = byTask.get(task._id.toString())
         return {
           ...toTaskView(task),
+          skipped: skipped.has(task._id.toString()),
           zoneKey: placed.tasks.get(task._id.toString())!,
           started: Boolean(entry?.startedAt),
           startedAt: entry?.startedAt ?? null,

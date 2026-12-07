@@ -127,6 +127,7 @@ function TaskList({ tasks }: { tasks: FollowTask[] }) {
               <span className="follow-card__tags">
                 {!t.seen && <b className="follow-tag follow-tag--new">חדש</b>}
                 {t.priority === 'high' && t.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+                {t.required && t.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
                 {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
                 <span className={`chip chip--${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
               </span>
@@ -200,6 +201,7 @@ function FollowTaskView({ task, onTask }: { task: FollowTask; onTask: (task: Fol
         <span className="follow-card__tags">
           <span className={`chip chip--${STATUS[task.status].tone}`}>{STATUS[task.status].label}</span>
           {task.priority === 'high' && task.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+          {task.required && task.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
           {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
         </span>
         <h1 className="gta-title">{task.title}</h1>

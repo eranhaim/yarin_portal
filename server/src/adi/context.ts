@@ -122,6 +122,10 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
     const tasks = new Map(learnerTasks(plan, c).map((t) => [t._id.toString(), t.title]))
     const level = levelState(plan, c)
     const lines = [`Level ${Math.min(level.index + 1, level.total)} of ${level.total}${level.title ? ` ("${level.title}")` : ''}.`]
+    // The progress lock (PDF task 46): Adi guides by this order and does not send them ahead.
+    if (level.heldBy.length) lines.push(`The next level opens only after Yarin or Oren approve these required follow-up tasks: ${level.heldBy.map((t) => `"${t}"`).join(', ')}. Guide them to finish these first.`)
+    const opened = level.chapters.filter((ch, i) => i > level.index && ch.opened && ch.state !== 'locked').map((ch) => `"${ch.title}"`)
+    if (opened.length) lines.push(`Yarin or Oren opened these later levels early, to work on in parallel: ${opened.join(', ')}.`)
     try {
       const { focus, summary } = await planView(c, plan)
       lines.push(`Missions done: ${summary.completed} of ${summary.total}.`)
@@ -154,7 +158,7 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
       const lastHandIn = t.handIns[t.handIns.length - 1]
       const late = t.dueAt && t.status !== 'done' && t.dueAt.getTime() < now ? `, ${Math.floor((now - t.dueAt.getTime()) / DAY)} days late` : ''
       return [
-        `- "${t.title}"${t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
+        `- "${t.title}"${t.required ? ' (REQUIRED: holds the next level until approved)' : ''}${t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
         t.priority === 'high' ? ', high priority' : '',
         t.dueAt ? `, due ${day(t.dueAt)}${late}` : '',
         t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 200)}"` : '',

@@ -1,5 +1,6 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
 import { deleteObjects, signedUrl } from '../storage.ts'
+import { Customer } from './Customer.ts'
 
 // A follow-up task ("משימת המשך"): after Yarin or Oren check a customer's work (or in a meeting), they give the
 // customer a personal next step: a title, a description and sometimes files. The customer hands in the finished
@@ -64,9 +65,29 @@ const followTaskSchema = new Schema(
     byId: { type: String, default: '' },
     // null = the customer has not opened it since it was given (or since Yarin answered).
     customerSeenAt: { type: Date, default: null },
+    // A required task (PDF task 46): the level of the plan where the customer was when it was given stays the
+    // current level until Yarin or Oran approve the task. The customer keeps the copy in Customer.holds.
+    required: { type: Boolean, default: false },
+    holdChapterId: { type: Schema.Types.ObjectId, default: null },
   },
   { timestamps: true },
 )
+
+/** Copies the open required tasks of a customer to Customer.holds (the level rules read them from there). */
+export async function syncHolds(customerId: Types.ObjectId | string): Promise<void> {
+  const open = await FollowTask.find({ customerId, required: true, status: { $ne: 'done' }, holdChapterId: { $ne: null } })
+    .sort({ createdAt: 1 })
+    .select('title holdChapterId')
+  await Customer.updateOne({ _id: customerId }, { $set: { holds: open.map((t) => ({ followTaskId: t._id, chapterId: t.holdChapterId, title: t.title })) } })
+}
+
+// Every save of a required task (or of a task that stopped being required) updates the copy.
+followTaskSchema.pre('save', function () {
+  this.$locals.syncHolds = this.required || this.isModified('required')
+})
+followTaskSchema.post('save', async function () {
+  if (this.$locals.syncHolds) await syncHolds(this.customerId)
+})
 
 followTaskSchema.index({ customerId: 1, status: 1, createdAt: -1 })
 followTaskSchema.index({ status: 1, submittedAt: -1 })
@@ -137,6 +158,7 @@ export async function toFollowTaskView(t: FollowTaskDoc) {
     planTaskId: t.planTaskId?.toString() ?? null,
     meetingId: t.meetingId?.toString() ?? null,
     sourceTitle: t.sourceTitle,
+    required: Boolean(t.required),
     files,
     draft,
     handIns,
@@ -163,6 +185,8 @@ export async function deleteFollowTasks(tasks: FollowTaskDoc[]): Promise<void> {
   const keys = tasks.flatMap(followKeys)
   if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete follow-up task files', err))
   await FollowTask.deleteMany({ _id: { $in: tasks.map((t) => t._id) } })
+  const held = new Set(tasks.filter((t) => t.required).map((t) => t.customerId.toString()))
+  for (const customerId of held) await syncHolds(customerId)
 }
 
 const DAY = 86_400_000

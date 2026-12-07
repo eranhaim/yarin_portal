@@ -133,6 +133,11 @@ export function TaskChips({ task }: { task: FollowTask }) {
   return (
     <span className="follow-chips">
       {task.priority === 'high' && task.status !== 'done' && <span className="chip chip--danger">דחוף</span>}
+      {task.required && task.status !== 'done' && (
+        <span className="chip chip--warn" title="השלב הבא של הלקוח נפתח רק אחרי שהמשימה מאושרת">
+          <Icon name="lock" size={12} /> משימת חובה
+        </span>
+      )}
       {due && <span className={`chip${due.tone === 'danger' || due.tone === 'warn' ? ` chip--${due.tone}` : ''}`}>{due.label}</span>}
       <span className={`chip chip--${FOLLOW_STATUS[task.status].tone}`}>{FOLLOW_STATUS[task.status].label}</span>
     </span>
@@ -153,6 +158,7 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [urgent, setUrgent] = useState(task?.priority === 'high')
+  const [required, setRequired] = useState(task?.required ?? false)
   const [due, setDue] = useState(task ? israelDay(task.dueAt) : '')
   const [files, setFiles] = useState<File[]>([])
   const [progress, setProgress] = useState<{ name: string; value: number } | null>(null)
@@ -164,7 +170,7 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const body = { title, description, priority: urgent ? 'high' : 'normal', dueAt: due || null }
+    const body = { title, description, priority: urgent ? 'high' : 'normal', dueAt: due || null, required }
     let saved: FollowTask
     try {
       const res = task
@@ -218,6 +224,10 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
         <label className="toggle follow-form__urgent">
           <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
           <span>דחוף: המשימה עולה ראשונה אצל הלקוח</span>
+        </label>
+        <label className="toggle follow-form__urgent">
+          <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
+          <span>משימת חובה: השלב הבא נפתח רק אחרי שהיא מאושרת</span>
         </label>
       </div>
       {!task && (

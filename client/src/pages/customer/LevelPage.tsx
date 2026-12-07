@@ -30,13 +30,22 @@ export function LevelPage() {
   }
 
   if (chapter.state === 'locked') {
+    // A required follow-up task can hold the next level (PDF tasks 09, 46): then say which one.
+    const held = plan.chapters[index - 1]?.held ?? []
     return (
       <div className="cx-empty">
         <span className="cx-empty__icon">
           <Icon name="lock" size={32} />
         </span>
         <h2>שלב {index + 1} עדיין נעול</h2>
-        <p>סיימו את המשימות בשלב שלפניו כדי לפתוח אותו.</p>
+        {held.length > 0 ? (
+          <p>
+            השלב ייפתח אחרי שירין ואורן יאשרו את משימת החובה: <b>{held.join(', ')}</b>.{' '}
+            <Link to="/focus">למשימות ההמשך</Link>
+          </p>
+        ) : (
+          <p>סיימו את המשימות בשלב שלפניו כדי לפתוח אותו.</p>
+        )}
         <Link to="/map" className="btn btn--light">
           חזרה לעיר
         </Link>
@@ -44,7 +53,9 @@ export function LevelPage() {
     )
   }
 
-  const percent = chapter.tasks.length ? Math.round((chapter.completedCount / chapter.tasks.length) * 100) : 100
+  // Lessons that Yarin or Oran marked as not needed do not count.
+  const counted = chapter.countedTotal ?? chapter.tasks.length
+  const percent = counted ? Math.min(100, Math.round((chapter.completedCount / counted) * 100)) : 100
   const next = plan.chapters[index + 1]
 
   return (
@@ -68,9 +79,15 @@ export function LevelPage() {
               <div className="progress__bar" style={{ width: `${percent}%` }} />
             </div>
             <span>
-              {chapter.completedCount}/{chapter.tasks.length} משימות
+              {chapter.completedCount}/{counted} משימות
             </span>
           </div>
+          {(chapter.held?.length ?? 0) > 0 && (
+            <p className="cx-level__held">
+              <Icon name="lock" size={15} /> השלב הבא נפתח אחרי שירין ואורן יאשרו את משימת החובה: <b>{chapter.held!.join(', ')}</b>.{' '}
+              <Link to="/focus">למשימות ההמשך</Link>
+            </p>
+          )}
         </div>
       </header>
 
@@ -96,13 +113,14 @@ export function LevelPage() {
             const status = taskStatus(task)
             const due = dueInfo(task.dueAt, task.completed)
             return (
-              <li key={task.id} className={`cx-task cx-task--${status}`} style={{ '--i': i } as CSSProperties}>
+              <li key={task.id} className={`cx-task cx-task--${status}${task.skipped ? ' cx-task--skipped' : ''}`} style={{ '--i': i } as CSSProperties}>
                 <Link to={`/level/${chapter.id}/task/${task.id}`} className="cx-task__link">
                   <span className="cx-task__number">{task.completed ? <Icon name="check" size={18} /> : missionLabel(task.title, i + 1).badge}</span>
                   <span className="cx-task__body">
                     <span className="cx-task__title">{missionLabel(task.title, i + 1).label}</span>
                     <span className="cx-task__meta">
-                      {due && <span className={`cx-due cx-due--${due.tone}`}>{due.label}</span>}
+                      {task.skipped && <span className="cx-due cx-due--muted">לא נדרש לכם: לא נספר בהתקדמות</span>}
+                      {due && !task.skipped && <span className={`cx-due cx-due--${due.tone}`}>{due.label}</span>}
                       {task.videoCount > 0 && (
                         <span className="cx-task__media">
                           <Icon name="video" size={14} /> {task.videoCount}

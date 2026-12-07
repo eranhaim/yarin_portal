@@ -21,7 +21,15 @@ export type Asset = {
 }
 
 /** position = the customer's square on the board (index over all tasks; the task count when finished). */
-export type LevelInfo = { index: number; position: number; total: number; finished: boolean; title: string | null }
+export type LevelInfo = {
+  index: number
+  position: number
+  total: number
+  finished: boolean
+  title: string | null
+  /** Required follow-up tasks that hold the current level (PDF task 46). Only in the full plan view. */
+  heldBy?: string[]
+}
 
 export type CustomerSelf = {
   id: string
@@ -132,6 +140,8 @@ export type PlanListItem = {
 }
 
 export type ProgressTask = PlanTask & {
+  /** Yarin or Oran marked the lesson as not needed for this customer: it does not hold the level. */
+  skipped?: boolean
   started: boolean
   startedAt: string | null
   completed: boolean
@@ -141,6 +151,12 @@ export type ProgressTask = PlanTask & {
 export type ProgressChapter = Omit<PlanChapter, 'tasks'> & {
   state: ChapterState
   completedCount: number
+  /** The lessons that count for the level (without the ones marked as not needed). */
+  countedTotal?: number
+  /** Titles of the required follow-up tasks that hold this level open. */
+  held?: string[]
+  /** Yarin or Oran opened the level by hand. */
+  opened?: boolean
   tasks: ProgressTask[]
 }
 
@@ -644,6 +660,8 @@ export type FollowTask = {
   /** A task from a meeting summary: the summary. */
   meetingId: string | null
   sourceTitle: string
+  /** Required: holds the next level until it is approved (PDF task 46). */
+  required: boolean
   files: FollowFile[]
   draft: FollowFile[]
   handIns: FollowHandIn[]

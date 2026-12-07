@@ -66,6 +66,7 @@ export function FollowCard() {
                     {t.status === 'returned' && <b className="follow-tag follow-tag--fix">חזר לתיקון</b>}
                     {t.status === 'submitted' && <b className="follow-tag follow-tag--sent">הוגש · מחכה לירין</b>}
                     {t.priority === 'high' && t.status !== 'submitted' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+                    {t.required && t.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
                     {due && t.status !== 'submitted' && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
                   </span>
                   <Icon name="chevronLeft" size={16} />
