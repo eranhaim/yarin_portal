@@ -607,6 +607,21 @@ export type FollowTask = {
 }
 /** In the admin queue: with the customer. */
 export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+/** The next meeting with Yarin and Oren ("with" is already in Hebrew: "ירין", "אורן" or "ירין ואורן"). */
+export type NextMeeting = { at: string; with: string }
+/** A past meeting, as the customer sees it ("הליווי האישי שלי"). */
+export type CoachingMeeting = {
+  id: string
+  at: string
+  with: string
+  workedOn: string
+  decisions: string
+  goal: string
+  recordingUrl: string
+  due: string | null
+  /** followTaskId is set while the follow-up task exists, so the customer can open it. */
+  tasks: { id: string; text: string; followTaskId: string | null; status: FollowStatus }[]
+}
 
 // ---------- The coach lab ----------
 
@@ -757,6 +772,12 @@ export type AdiMeeting = {
   due: string | null
   goal: string
   personal: string
+  /** What was decided (the customer sees it). */
+  decisions: string
+  /** A link to the recording (the customer sees it). */
+  recordingUrl: string
+  /** False: the summary stays with the team and Adi (the customer does not see it at all). */
+  shared: boolean
   by: string
   createdAt: string
 }

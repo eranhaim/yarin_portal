@@ -344,6 +344,48 @@
   display: none;
 }
 
+/* The next meeting with Yarin and Oren: a quiet row above the tasks, to the personal coaching page. */
+.follow-card__meeting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(240, 184, 74, 0.12);
+  color: #fff;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.follow-card__meeting:hover {
+  background: rgba(240, 184, 74, 0.2);
+}
+
+.follow-card__meeting > svg {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+
+.follow-card__meeting > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.follow-card__meeting small {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.78rem;
+}
+
+.follow-card__meeting b {
+  font-size: 0.92rem;
+}
+
+.follow-card__meeting-narrow {
+  display: none;
+}
+
 @media (max-width: 760px) {
   /* Under the two metrics, beside the small map: the first task and a link to the rest. */
   .follow-card {
@@ -367,6 +409,23 @@
 
   .follow-card__item {
     padding: 7px 10px;
+  }
+
+  /* One line on a phone: the date only (the row still leads to the coaching page). */
+  .follow-card__meeting {
+    padding: 6px 10px;
+  }
+
+  .follow-card__meeting small {
+    display: none;
+  }
+
+  .follow-card__meeting-narrow {
+    display: inline;
+  }
+
+  .follow-card__meeting-wide {
+    display: none;
   }
 
   .follow-card__title {

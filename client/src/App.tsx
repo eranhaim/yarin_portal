@@ -4,6 +4,7 @@ import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
+import { CoachingPage } from './pages/customer/CoachingPage'
 import { CoachesPage } from './pages/customer/CoachesPage'
 import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/map" element={<MapPage />} />
         <Route path="/focus" element={<FollowTasksPage />} />
         <Route path="/focus/:taskId" element={<FollowTasksPage />} />
+        <Route path="/coaching" element={<CoachingPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />
