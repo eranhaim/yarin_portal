@@ -96,6 +96,19 @@ export const CROSS_HALF = 6.5
 /** How far a side street goes on each side of the avenue (the fog covers the rest). */
 const SIDE_STREET = 80
 
+/** Parking bays along the left curb (the right lane is the customer's): 6 m long, from this line to the curb. */
+export const BAY = { length: 6, line: 7.1 }
+
+/** The middle of every parking bay in a part of the avenue. Bays keep away from the crossings and their zebras. */
+export function parkingBays(layout: CityLayout, from: number, to: number) {
+  const bays: number[] = []
+  for (let k = Math.ceil(from / BAY.length); (k + 1) * BAY.length <= to; k++) {
+    const d = k * BAY.length + BAY.length / 2
+    if (!layout.crossings.some((c) => Math.abs(c - d) < CROSS_HALF + 9)) bays.push(d)
+  }
+  return bays
+}
+
 function streetGeometry(layout: CityLayout, [from, to]: [number, number]) {
   const crossings = layout.crossings.filter((c) => c > from + CROSS_HALF && c < to - CROSS_HALF)
   const parts = {
@@ -130,7 +143,10 @@ function streetGeometry(layout: CityLayout, [from, to]: [number, number]) {
     for (let d = a + 3; d < b - 3; d += 9) {
       for (const side of [-1, 1]) parts.paint.push(ribbon(layout, d, d + 3.2, side * 4.85 - 0.07, side * 4.85 + 0.07, 0.012, [1, 1]))
     }
-    for (const side of [-1, 1]) parts.paint.push(ribbon(layout, a, b, side * 8.2 - 0.05, side * 8.2 + 0.05, 0.012, [1, 1]))
+    // The edge lines; on the left, the line of the parking bays, and short lines between the bays.
+    for (const edge of [-BAY.line, 8.2]) parts.paint.push(ribbon(layout, a, b, edge - 0.05, edge + 0.05, 0.012, [1, 1]))
+    const ends = new Set(parkingBays(layout, a, b).flatMap((d) => [d - BAY.length / 2, d + BAY.length / 2]))
+    for (const d of ends) parts.paint.push(pad(layout, d, -(BAY.line + ROAD.half) / 2, ROAD.half - BAY.line, 0.1, 0.012))
   }
   for (const c of crossings) {
     // The side street, on both sides of the avenue.
@@ -138,11 +154,12 @@ function streetGeometry(layout: CityLayout, [from, to]: [number, number]) {
       parts.road.push(tagRoad(pad(layout, c, side * (ROAD.half + SIDE_STREET / 2), SIDE_STREET, CROSS_HALF * 2 - 2, 0.002, 5), false))
       for (let k = 0; k < Math.floor((SIDE_STREET - 14) / 9); k++) parts.paint.push(pad(layout, c, side * (ROAD.half + 14 + k * 9), 3.2, 0.14, 0.014))
     }
-    // Zebra crossings before and after it, and stop lines.
+    // Zebra crossings before and after it, and the stop lines: before the crossing on the right half (where the cars
+    // of the avenue come to it), after it on the left half (the other way).
     for (const e of [-1, 1]) {
       const at = c + e * (CROSS_HALF + 2.4)
       for (let x = -ROAD.half + 0.9; x < ROAD.half - 0.4; x += 1.15) parts.paint.push(pad(layout, at, x, 0.55, 3, 0.013))
-      parts.paint.push(pad(layout, c + e * (CROSS_HALF + 5), e > 0 ? 5 : -5, 6.6, 0.4, 0.013))
+      parts.paint.push(pad(layout, c + e * (CROSS_HALF + 5), e > 0 ? -5 : 5, 6.6, 0.4, 0.013))
     }
   }
   return {

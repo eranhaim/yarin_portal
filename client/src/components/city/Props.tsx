@@ -1,5 +1,5 @@
 import { useFrame, useLoader } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -7,9 +7,10 @@ import { ROAD, seeded, type CityLayout } from './layout'
 import { cityMaterials, wind } from './materials'
 import { TRAFFIC_CAR_URL } from './assets'
 import { withMeshopt } from './PlayerCar'
-import { CROSS_HALF } from './Street'
+import { CROSS_HALF, parkingBays } from './Street'
+import { STOP_LINE, type Signals } from './Signals'
 
-// Life on the street: palms, trees, lamps, traffic lights, benches, parked cars and traffic. All instanced.
+// Life on the street: palms, trees, lamps, benches, cafe tables, parked cars and traffic. All instanced.
 
 type Placement = { position: THREE.Vector3; rotation: number; scale: number }
 
@@ -126,20 +127,6 @@ function benchParts() {
   )!
 }
 
-function trafficLightParts() {
-  return {
-    metal: mergeGeometries(
-      [
-        new THREE.CylinderGeometry(0.07, 0.09, 5.6, 8).translate(0, 2.8, 0),
-        new THREE.CylinderGeometry(0.06, 0.06, 4.6, 6).rotateZ(Math.PI / 2).translate(-2.3, 5.5, 0),
-        new THREE.BoxGeometry(0.34, 1.05, 0.3).translate(-4.1, 5.1, 0),
-        new THREE.BoxGeometry(0.34, 1.05, 0.3).translate(0, 3.4, 0),
-      ].map(strip),
-    )!,
-    green: mergeGeometries([new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14).rotateX(Math.PI / 2).translate(-4.1, 4.78, 0.16), new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14).rotateX(Math.PI / 2).translate(0, 3.08, 0.16)].map(strip))!,
-  }
-}
-
 /** A cafe table on the sidewalk: a round top, two chairs and a parasol (the canopy is a separate, colored mesh). */
 function cafeParts() {
   const chair = (z: number, turn: number) =>
@@ -165,7 +152,6 @@ function cafeParts() {
 /** The square of soil and grate around a tree on the sidewalk. */
 const pitGeometry = () => strip(new THREE.BoxGeometry(1.5, 0.03, 1.5).translate(0, 0.015, 0))
 
-const GREEN = new THREE.MeshStandardMaterial({ color: '#34d27b', emissive: '#22c16a', emissiveIntensity: 1.6 })
 const WOOD = new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.8 })
 const BISTRO = new THREE.MeshStandardMaterial({ color: '#3b3a36', roughness: 0.5, metalness: 0.55 })
 const CANVAS = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide })
@@ -205,7 +191,7 @@ export function StreetLife({ layout, range, reducedMotion = false }: { layout: C
   useFrame(({ clock }) => {
     if (!reducedMotion) wind.value = clock.elapsedTime
   })
-  const parts = useMemo(() => ({ palm: palmParts(), tree: treeParts(), lamp: lampParts(), bench: benchParts(), traffic: trafficLightParts(), cafe: cafeParts(), pit: pitGeometry() }), [])
+  const parts = useMemo(() => ({ palm: palmParts(), tree: treeParts(), lamp: lampParts(), bench: benchParts(), cafe: cafeParts(), pit: pitGeometry() }), [])
   const places = useMemo(() => {
     const random = seeded(515)
     const free = (d: number, margin: number) => !layout.crossings.some((c) => Math.abs(c - d) < CROSS_HALF + margin)
@@ -216,7 +202,6 @@ export function StreetLife({ layout, range, reducedMotion = false }: { layout: C
     const trees: Placement[] = []
     const lamps: Placement[] = []
     const benches: Placement[] = []
-    const lights: Placement[] = []
     const pits: Placement[] = []
     const cafes: Placement[] = []
     // The gate of a closed district stands on the median; palms keep away from it.
@@ -247,14 +232,8 @@ export function StreetLife({ layout, range, reducedMotion = false }: { layout: C
         benches.push({ position: layout.point(d + 8, side * (ROAD.half + 3.4), 0.16), rotation: f.angle + (side > 0 ? 0 : Math.PI), scale: 1 })
       }
     }
-    for (const c of layout.crossings) {
-      const before = layout.frame(c - CROSS_HALF - 1)
-      lights.push({ position: layout.point(c - CROSS_HALF - 1, ROAD.half + 0.6, 0.16), rotation: before.angle, scale: 1 })
-      const after = layout.frame(c + CROSS_HALF + 1)
-      lights.push({ position: layout.point(c + CROSS_HALF + 1, -ROAD.half - 0.6, 0.16), rotation: after.angle + Math.PI, scale: 1 })
-    }
     const near = inRange(range)
-    return { palms: palms.filter(near), trees: trees.filter(near), lamps: lamps.filter(near), benches: benches.filter(near), lights: lights.filter(near), pits: pits.filter(near), cafes: cafes.filter(near) }
+    return { palms: palms.filter(near), trees: trees.filter(near), lamps: lamps.filter(near), benches: benches.filter(near), pits: pits.filter(near), cafes: cafes.filter(near) }
   }, [layout, range])
   return (
     <>
@@ -265,8 +244,6 @@ export function StreetLife({ layout, range, reducedMotion = false }: { layout: C
       <Instances geometry={parts.lamp.metal} material={m.metal} places={places.lamps} />
       <Instances geometry={parts.lamp.light} material={m.lamp} places={places.lamps} castShadow={false} />
       <Instances geometry={parts.bench} material={WOOD} places={places.benches} />
-      <Instances geometry={parts.traffic.metal} material={m.metal} places={places.lights} />
-      <Instances geometry={parts.traffic.green} material={GREEN} places={places.lights} castShadow={false} />
       <Instances geometry={parts.pit} material={SOIL} places={places.pits} castShadow={false} receiveShadow />
       <Instances geometry={parts.cafe.frame} material={BISTRO} places={places.cafes} />
       <ColoredInstances geometry={parts.cafe.canopy} material={CANVAS} places={places.cafes} colors={PARASOLS} />
@@ -276,11 +253,12 @@ export function StreetLife({ layout, range, reducedMotion = false }: { layout: C
 
 // ---------- Other cars ----------
 
-const PAINTS = ['#d8dadd', '#2b2f35', '#8c9298', '#7b2028', '#24405e', '#e9e6df', '#3d4a3f', '#b08a4a']
+const PAINTS = ['#d8dadd', '#2b2f35', '#8c9298', '#7b2028', '#24405e', '#e9e6df', '#3d4a3f', '#b08a4a'].map((c) => new THREE.Color(c))
+// The lights of the cars are brighter than white when they are on, so they glow.
+const TAIL = { off: new THREE.Color(0.22, 0.02, 0.02), on: new THREE.Color(1.5, 0.07, 0.04), brake: new THREE.Color(6, 0.35, 0.2) }
+const HEAD = { off: new THREE.Color(0.5, 0.52, 0.56), on: new THREE.Color(1.8, 1.8, 1.9) }
 
-type Moving = { lane: number; direction: 1 | -1; speed: number; start: number; paint: number }
-
-/** Traffic that flows past, and parked cars along the curb. */
+// The traffic and the parked cars use one light car model, in many places at once.
 const CAR_LAYERS = ['paint', 'glass', 'dark', 'tail', 'head'] as const
 type CarLayers = Record<(typeof CAR_LAYERS)[number], THREE.BufferGeometry>
 const trafficCache = new WeakMap<GLTF, CarLayers>()
@@ -330,7 +308,55 @@ function trafficCar(gltf: GLTF): CarLayers {
   return plain
 }
 
-export function Traffic({ layout, avoid, range }: { layout: CityLayout; avoid: number; range: [number, number] }) {
+// How the cars drive: each keeps a safe gap behind the car or the red light ahead of it, and speeds up or brakes
+// smoothly (the "intelligent driver model" of traffic research). So no car drives into another, and none waits for ever.
+const CAR = 4.5
+/** The gap to the car ahead when standing, and the time behind it when moving. */
+const STILL_GAP = 2.2
+const HEADWAY = 1.3
+const ACCEL = 1.5
+const BRAKE = 2.8
+
+type Car = { d: number; v: number; v0: number; paint: number; out: boolean; through: number; braking: boolean }
+type Lane = { offset: number; dir: 1 | -1; cars: Car[] }
+
+/** The inner lane of the customer's side, and both lanes of the other side. The customer's own lane stays free. */
+const LANES: { offset: number; dir: 1 | -1 }[] = [
+  { offset: ROAD.innerLane, dir: 1 },
+  { offset: -ROAD.innerLane, dir: -1 },
+  { offset: -ROAD.lane + 0.6, dir: -1 },
+]
+
+function acceleration(v: number, v0: number, gap: number, closing: number) {
+  const wanted = STILL_GAP + Math.max(0, v * HEADWAY + (v * closing) / (2 * Math.sqrt(ACCEL * BRAKE)))
+  return Math.max(-9, ACCEL * (1 - (v / v0) ** 4 - (wanted / Math.max(gap, 0.05)) ** 2))
+}
+
+/** Meters from the front of a car to the stop line where it must stand, or Infinity if it may go on. */
+function stopAhead(car: Car, dir: 1 | -1, s: Signals) {
+  const front = car.d * dir + CAR / 2
+  const n = s.crossings.length
+  for (let j = 0; j < n; j++) {
+    const i = dir > 0 ? j : n - 1 - j
+    const gap = s.crossings[i]! * dir - STOP_LINE - front
+    if (gap < -0.6) continue
+    const light = s.light[i]
+    if (light === 'green' || car.through === i) return Infinity
+    // On yellow a car that is too close to stop goes on.
+    if (light === 'yellow' && gap < (car.v * car.v) / (2 * BRAKE) + 1) {
+      car.through = i
+      return Infinity
+    }
+    return gap
+  }
+  return Infinity
+}
+
+/** Within this distance of the camera and in its view, a car never appears or disappears. */
+const SEEN = 230
+
+/** density: the part of the cars that drive (lower on slow devices). A change takes effect as cars leave and come. */
+export function Traffic({ layout, range, signals, density = 1 }: { layout: CityLayout; range: [number, number]; signals: Signals; density?: number }) {
   const gltf = useLoader(GLTFLoader, TRAFFIC_CAR_URL, withMeshopt)
   const geometry = useMemo(() => trafficCar(gltf), [gltf])
   const materials = useMemo(
@@ -339,73 +365,154 @@ export function Traffic({ layout, avoid, range }: { layout: CityLayout; avoid: n
       paint: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.45, envMapIntensity: 1.2 }),
       glass: new THREE.MeshStandardMaterial({ color: '#0b0f14', roughness: 0.06, metalness: 0.5, envMapIntensity: 1.6 }),
       dark: new THREE.MeshStandardMaterial({ color: '#0e1013', roughness: 0.8 }),
-      tail: new THREE.MeshStandardMaterial({ color: '#4a0808', emissive: '#ff2a1f', emissiveIntensity: 1.1 }),
-      head: new THREE.MeshStandardMaterial({ color: '#f4f6fa', emissive: '#ffffff', emissiveIntensity: 0.8 }),
+      // The lights take their color from each car: on, off or braking.
+      tail: new THREE.MeshBasicMaterial(),
+      head: new THREE.MeshBasicMaterial(),
     }),
     [],
   )
-  const { parked, moving } = useMemo(() => {
+  // The first share places the cars; later shares only change how many come back.
+  const [first] = useState(density)
+  const share = useRef(density)
+  useEffect(() => {
+    share.current = density
+  }, [density])
+  const { parked, lanes } = useMemo(() => {
     const random = seeded(99)
-    const parked: (Placement & { paint: number })[] = []
-    for (const side of [1, -1] as const) {
-      for (let d = -40; d < layout.length + 100; d += 8.5) {
-        const nearCross = layout.crossings.some((c) => Math.abs(c - d) < CROSS_HALF + 9)
-        const nearMission = layout.missionAt.some((a) => d > a - 34 && d < a + 9) && side === 1
-        if (nearCross || nearMission || random() > 0.28) continue
-        const f = layout.frame(d)
-        // The parking strip along the curb; on the left the cars face the other way.
-        parked.push({ position: layout.point(d, side * (ROAD.half - 1.15), 0), rotation: f.angle + (side > 0 ? 0 : Math.PI), scale: 0.98 + random() * 0.06, paint: Math.floor(random() * PAINTS.length) })
+    // Parked cars in about two of three bays, each a little differently.
+    const parked: { matrix: THREE.Matrix4; at: THREE.Vector3; paint: number }[] = []
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    for (const d of parkingBays(layout, range[0], range[1])) {
+      if (random() > 0.64) continue
+      const at = d + (random() - 0.5) * 0.9
+      const position = layout.point(at, -ROAD.half + 1.1 + (random() - 0.5) * 0.16, 0)
+      const angle = layout.frame(at).angle + Math.PI + (random() - 0.5) * 0.05
+      const scale = 0.98 + random() * 0.05
+      parked.push({ matrix: new THREE.Matrix4().compose(position, q.setFromAxisAngle(up, angle), new THREE.Vector3(scale, scale, scale)), at: position, paint: Math.floor(random() * PAINTS.length) })
+    }
+    // Moving cars spread along the part of the avenue that is built.
+    const length = range[1] - range[0]
+    const lanes: Lane[] = LANES.map((lane) => {
+      const count = Math.max(2, Math.round(length / 46))
+      // The driving cars are spread evenly between the others.
+      const driving = Math.max(1, Math.round(count * first))
+      const cars = Array.from({ length: count }, (_, k): Car => {
+        const v0 = 10 + random() * 3.5
+        const d = range[0] + ((k + 0.5 + (random() - 0.5) * 0.5) / count) * length
+        return { d, v: v0, v0, paint: Math.floor(random() * PAINTS.length), out: Math.floor(((k + 1) * driving) / count) === Math.floor((k * driving) / count), through: -1, braking: false }
+      })
+      return { ...lane, cars }
+    })
+    return { parked, lanes }
+  }, [layout, range, first])
+
+  const capacity = parked.length + lanes.reduce((n, l) => n + l.cars.length, 0)
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([])
+  const tools = useMemo(() => ({ frustum: new THREE.Frustum(), view: new THREE.Matrix4(), sphere: new THREE.Sphere(new THREE.Vector3(), 5), matrix: new THREE.Matrix4(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), one: new THREE.Vector3(1, 1, 1), at: new THREE.Vector3() }), [])
+
+  // The colors exist from the start, so the shaders that Prepare makes are the ones that draw them.
+  useLayoutEffect(() => {
+    for (const i of [0, 3, 4]) {
+      const mesh = refs.current[i]
+      if (mesh) mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+    }
+  }, [capacity])
+
+  useFrame(({ camera }, delta) => {
+    const { frustum, view, sphere, matrix, q, up, one, at } = tools
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(view)
+    const inView = (p: THREE.Vector3) => {
+      sphere.center.copy(p)
+      return frustum.intersectsSphere(sphere)
+    }
+    const seen = (d: number, offset: number) => {
+      const p = layout.point(d, offset, 1)
+      return inView(p) && p.distanceTo(camera.position) < SEEN
+    }
+
+    // Drive, in small steps: one long frame must not throw a car into the one ahead.
+    const time = Math.min(delta, 0.25)
+    const steps = Math.ceil(time / (1 / 30))
+    for (const lane of lanes) {
+      const { dir, cars } = lane
+      for (let k = 0; k < steps; k++) {
+        const h = time / steps
+        cars.sort((a, b) => (b.d - a.d) * dir)
+        let lead: Car | undefined
+        for (const car of cars) {
+          if (car.out) continue
+          let gap = Infinity
+          let closing = 0
+          if (lead) {
+            gap = (lead.d - car.d) * dir - CAR
+            closing = car.v - lead.v
+          }
+          // A red light is a car that stands a little before the line.
+          const line = stopAhead(car, dir, signals)
+          if (line + STILL_GAP - 0.8 < gap) {
+            gap = Math.max(0.05, line + STILL_GAP - 0.8)
+            closing = car.v
+          }
+          const a = acceleration(car.v, car.v0, gap, closing)
+          car.v = Math.max(0, car.v + a * h)
+          // And for sure: never into the car ahead, never over the line at red.
+          let move = car.v * h
+          if (lead) move = Math.min(move, Math.max(0, (lead.d - car.d) * dir - CAR - 0.5))
+          move = Math.min(move, Math.max(0, line + 0.3))
+          if (move < car.v * h - 0.01) car.v = move / h
+          car.d += dir * move
+          car.braking = a < -0.8 || car.v < 0.5
+          lead = car
+        }
+      }
+      // At the end of the built street a car leaves, and comes back at its start, where nobody sees it.
+      const exit = dir > 0 ? range[1] : range[0]
+      const entry = dir > 0 ? range[0] : range[1]
+      let last: Car | undefined
+      for (const car of cars) {
+        if (car.out) continue
+        const past = (car.d - exit) * dir
+        if ((past > 0 && (past > 40 || !seen(car.d, lane.offset))) || (car.d - entry) * dir < -80) car.out = true
+        else if (!last || car.d * dir < last.d * dir) last = car
+      }
+      const driving = cars.reduce((n, c) => n + (c.out ? 0 : 1), 0)
+      const waiting = driving < Math.round(cars.length * share.current) ? cars.find((c) => c.out) : undefined
+      const room = last ? (last.d - entry) * dir - CAR : Infinity
+      if (waiting && room > STILL_GAP + (last?.v ?? 0) * HEADWAY + 8 && !seen(entry, lane.offset)) {
+        Object.assign(waiting, { out: false, d: entry, v: last ? Math.min(waiting.v0, last.v + 1) : waiting.v0, through: -1 })
       }
     }
-    const moving: Moving[] = Array.from({ length: 10 }, (_, i) => ({
-      lane: i % 2 === 0 ? -ROAD.innerLane : i % 4 === 1 ? ROAD.innerLane : -ROAD.lane + 0.6,
-      direction: i % 2 === 0 || i % 4 !== 1 ? -1 : 1,
-      speed: 9 + random() * 4,
-      start: random() * layout.length,
-      paint: Math.floor(random() * PAINTS.length),
-    }))
-    return { parked: parked.filter(inRange(range)), moving }
-  }, [layout, range])
 
-  const total = parked.length + moving.length
-  const refs = useRef<(THREE.InstancedMesh | null)[]>([])
-  const dummy = useMemo(() => new THREE.Object3D(), [])
-
-  useEffect(() => {
-    const c = new THREE.Color()
+    // Only the cars in view are drawn (and cast shadows): the meshes hold them in their first places.
+    const [paint, , , tail, head] = refs.current
+    if (!paint || !tail || !head) return
+    let n = 0
+    const put = (m: THREE.Matrix4, color: THREE.Color, back: THREE.Color, front: THREE.Color) => {
+      for (const mesh of refs.current) mesh?.setMatrixAt(n, m)
+      paint.setColorAt(n, color)
+      tail.setColorAt(n, back)
+      head.setColorAt(n, front)
+      n++
+    }
+    for (const p of parked) if (inView(p.at)) put(p.matrix, PAINTS[p.paint]!, TAIL.off, HEAD.off)
+    for (const lane of lanes) {
+      for (const car of lane.cars) {
+        if (car.out) continue
+        const f = layout.frame(car.d)
+        at.copy(f.position).addScaledVector(f.right, lane.offset).setY(0)
+        if (!inView(at)) continue
+        matrix.compose(at, q.setFromAxisAngle(up, f.angle + (lane.dir > 0 ? 0 : Math.PI)), one)
+        put(matrix, PAINTS[car.paint]!, car.braking ? TAIL.brake : TAIL.on, HEAD.on)
+      }
+    }
     for (const mesh of refs.current) {
       if (!mesh) continue
-      parked.forEach((p, i) => {
-        dummy.position.copy(p.position)
-        dummy.rotation.set(0, p.rotation, 0)
-        dummy.scale.setScalar(p.scale)
-        dummy.updateMatrix()
-        mesh.setMatrixAt(i, dummy.matrix)
-      })
+      mesh.count = n
       mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
-    const paint = refs.current[0]
-    if (paint) {
-      ;[...parked, ...moving].forEach((p, i) => paint.setColorAt(i, c.set(PAINTS[p.paint]!)))
-      if (paint.instanceColor) paint.instanceColor.needsUpdate = true
-    }
-  }, [parked, moving, dummy])
-
-  useFrame(({ clock }) => {
-    const span = layout.length + 120
-    moving.forEach((car, i) => {
-      const d = ((((car.start + car.direction * car.speed * clock.elapsedTime) % span) + span) % span) - 40
-      const f = layout.frame(d)
-      // Cars of the player's direction keep away from where the player stands.
-      // Out of sight (fog) they are not drawn at all.
-      const hide = (car.direction === 1 && Math.abs(d - avoid) < 7) || d < range[0] || d > range[1]
-      dummy.position.copy(f.position).addScaledVector(f.right, car.lane).setY(hide ? -20 : 0)
-      dummy.rotation.set(0, f.angle + (car.direction === 1 ? 0 : Math.PI), 0)
-      dummy.scale.setScalar(1)
-      dummy.updateMatrix()
-      for (const mesh of refs.current) mesh?.setMatrixAt(parked.length + i, dummy.matrix)
-    })
-    for (const mesh of refs.current) if (mesh) mesh.instanceMatrix.needsUpdate = true
   })
 
   const layers = [
@@ -419,11 +526,11 @@ export function Traffic({ layout, avoid, range }: { layout: CityLayout; avoid: n
     <>
       {layers.map(([g, material], i) => (
         <instancedMesh
-          key={i}
+          key={`${i}-${capacity}`}
           ref={(mesh) => {
             refs.current[i] = mesh
           }}
-          args={[g, material, total]}
+          args={[g, material, Math.max(1, capacity)]}
           castShadow={i === 0}
           frustumCulled={false}
         />
