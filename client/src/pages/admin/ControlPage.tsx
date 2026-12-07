@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { israelDay } from '../../lib/format'
 import type { AdminIdentity } from '../../lib/types'
-import { alertsChanged, markAlertsRead } from './alerts'
+import { alertsChanged, markAlertsRead, tagTone } from './alerts'
 
 // The control center (PDF tasks 34 and 36; mockups V16 and V52): the first admin screen of the day. A greeting, four
 // numbers, and "מה דורש אותך היום?": only what needs Yarin or Oran now, each alert with its reason, a recommended
@@ -14,7 +14,7 @@ import { alertsChanged, markAlertsRead } from './alerts'
 
 type Tone = 'ok' | 'info' | 'warn' | 'danger'
 type Owner = 'yarin' | 'oren' | 'both' | 'adi'
-export type ControlSection = 'risk' | 'tickets' | 'checks' | 'handins' | 'meetings' | 'overdue'
+export type ControlSection = 'risk' | 'tickets' | 'team' | 'checks' | 'handins' | 'meetings' | 'overdue'
 type RowState = { owner: '' | 'yarin' | 'oren' | 'adi'; state: 'open' | 'snoozed' | 'closed'; until: string | null; dueAt: string | null; by: string; at: string; seen: boolean }
 export type ControlRow = {
   key: string
@@ -36,11 +36,12 @@ export type ControlRow = {
 }
 type Control = { builtAt: string; customers: number; calm: { id: string; name: string }[]; adi: { sent: number; people: number }; rows: ControlRow[]; closed: number }
 
-type Filter = 'all' | 'risk' | 'tickets' | 'reviews' | 'meetings' | 'overdue' | 'parked'
+type Filter = 'all' | 'risk' | 'tickets' | 'team' | 'reviews' | 'meetings' | 'overdue' | 'parked'
 const FILTERS: { key: Filter; label: string; match: (r: ControlRow) => boolean }[] = [
   { key: 'all', label: 'הכול', match: () => true },
   { key: 'risk', label: 'בסיכון', match: (r) => r.section === 'risk' },
   { key: 'tickets', label: 'ממתינים למענה', match: (r) => r.section === 'tickets' },
+  { key: 'team', label: 'משימות צוות', match: (r) => r.section === 'team' },
   { key: 'reviews', label: 'לבדיקה ולאישור', match: (r) => r.section === 'checks' || r.section === 'handins' },
   { key: 'meetings', label: 'פגישות קרובות', match: (r) => r.section === 'meetings' },
   { key: 'overdue', label: 'באיחור', match: (r) => r.section === 'overdue' },
@@ -53,6 +54,7 @@ const KIND_ICON: Record<string, IconName> = {
   files: 'clip',
   handin: 'inbox',
   ticket: 'chat',
+  team: 'list',
   meeting: 'users',
   'overdue-follow': 'flag',
   'overdue-meeting': 'users',
@@ -66,6 +68,7 @@ const HANDLE: Record<string, string> = {
   handin: 'לאישור ההגשה',
   ticket: 'לפנייה',
   meeting: 'לכרטיס הלקוח',
+  team: 'למשימה בכרטיס',
 }
 
 const hourInIsrael = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(new Date()))
@@ -321,7 +324,6 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
   const phone = row.customer.phone.replace(/[^\d+]/g, '')
   const owner: Owner = row.state?.owner || row.owner
   const due = dueText(row.state?.dueAt ?? row.dueAt)
-  const tagTone = row.tone === 'danger' ? 'danger' : row.section === 'meetings' || row.kind === 'files' ? 'info' : row.section === 'overdue' ? 'warn' : 'wait'
 
   const act = async (action: 'oren' | 'yarin' | 'adi' | 'snooze' | 'close' | 'reopen', days?: number) => {
     setBusy(action)
@@ -346,11 +348,13 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
     }
   }
 
-  const ticketDone = async () => {
+  // "טופל" on an Adi ticket, "בוצעה" on a team task (task 36): the thing itself is done, and the alert leaves.
+  const markDone = async () => {
     if (!row.id) return
     setBusy('done')
     try {
-      await api(`/admin/adi/tickets/${row.id}`, { method: 'PATCH', body: { status: 'done' } })
+      if (row.kind === 'team') await api(`/admin/team-tasks/${row.id}`, { method: 'PATCH', body: { status: 'done' } })
+      else await api(`/admin/adi/tickets/${row.id}`, { method: 'PATCH', body: { status: 'done' } })
       onReload()
     } catch (err) {
       setError(errorMessage(err))
@@ -367,8 +371,8 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
           <small>{row.title}</small>
         </span>
         <span className="ctl__side">
-          <span className={`ctl__tag is-${tagTone}`}>{row.tag}</span>
-          {row.state?.owner && row.state.owner !== 'adi' && !row.parked && <small className="ctl__owner">אצל {OWNER_HE[row.state.owner]}</small>}
+          <span className={`ctl__tag is-${tagTone(row)}`}>{row.tag}</span>
+          {(owner === 'yarin' || owner === 'oren') && !row.parked && <small className="ctl__owner">אצל {OWNER_HE[owner]}</small>}
         </span>
         <Icon name={open ? 'chevronUp' : 'chevronLeft'} size={18} />
       </button>
@@ -390,7 +394,7 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
             </div>
             {due && (
               <div>
-                <dt>{row.section === 'overdue' ? 'תאריך היעד' : row.section === 'meetings' ? 'מתי' : 'עד'}</dt>
+                <dt>{row.section === 'overdue' || row.section === 'team' ? 'תאריך היעד' : row.section === 'meetings' ? 'מתי' : 'עד'}</dt>
                 <dd className={due.late && row.section !== 'overdue' ? 'is-late' : undefined}>{due.text}</dd>
               </div>
             )}
@@ -405,9 +409,9 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
             <Link to={row.link} className="btn btn--primary btn--sm">
               <Icon name="check" size={15} /> טיפול · {HANDLE[row.kind] ?? 'למשימה'}
             </Link>
-            {row.kind === 'ticket' && (
-              <button type="button" className="btn btn--outline btn--sm" onClick={() => void ticketDone()} disabled={Boolean(busy)}>
-                {busy === 'done' ? <span className="spinner" /> : <Icon name="check" size={15} />} טופל
+            {(row.kind === 'ticket' || row.kind === 'team') && (
+              <button type="button" className="btn btn--outline btn--sm" onClick={() => void markDone()} disabled={Boolean(busy)}>
+                {busy === 'done' ? <span className="spinner" /> : <Icon name="check" size={15} />} {row.kind === 'team' ? 'בוצעה' : 'טופל'}
               </button>
             )}
             {row.kind === 'risk' && phone && (
@@ -421,7 +425,7 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
               </button>
             ) : (
               <>
-                {row.state?.owner === 'oren' ? (
+                {owner === 'oren' ? (
                   <button type="button" className="btn btn--outline btn--sm" onClick={() => void act('yarin')} disabled={Boolean(busy)}>
                     {busy === 'yarin' ? <span className="spinner" /> : <Icon name="users" size={15} />} העברה לירין
                   </button>
@@ -430,9 +434,11 @@ function Alert({ row, open, onToggle, onChanged, onReload }: AlertProps) {
                     {busy === 'oren' ? <span className="spinner" /> : <Icon name="users" size={15} />} העברה לאורן
                   </button>
                 )}
-                <button type="button" className="btn btn--outline btn--sm" onClick={() => void act('adi')} disabled={Boolean(busy)} title="עדי ממשיכה לעקוב, וההתראה יורדת מהרשימה ל-3 ימים">
-                  {busy === 'adi' ? <span className="spinner" /> : <Icon name="sparkles" size={15} />} החזרה לעדי
-                </button>
+                {row.kind !== 'team' && (
+                  <button type="button" className="btn btn--outline btn--sm" onClick={() => void act('adi')} disabled={Boolean(busy)} title="עדי ממשיכה לעקוב, וההתראה יורדת מהרשימה ל-3 ימים">
+                    {busy === 'adi' ? <span className="spinner" /> : <Icon name="sparkles" size={15} />} החזרה לעדי
+                  </button>
+                )}
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSnooze((v) => !v)} aria-expanded={snooze} disabled={Boolean(busy)}>
                   <Icon name="clock" size={15} /> דחייה
                 </button>

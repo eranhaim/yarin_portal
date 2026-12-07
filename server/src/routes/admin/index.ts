@@ -26,6 +26,7 @@ import { lessonsRouter } from './lessons.ts'
 import { plansRouter } from './plans.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { submissionsRouter } from './submissions.ts'
+import { teamTasksRouter } from './teamTasks.ts'
 import { viewAsRouter } from './viewAs.ts'
 import { voicesRouter } from './voices.ts'
 import { whatsappRouter } from './whatsapp.ts'
@@ -92,6 +93,7 @@ adminRouter.get('/status', async (_req, res) => {
 })
 
 adminRouter.use(viewAsRouter)
+adminRouter.use(teamTasksRouter)
 adminRouter.use('/customers', customersRouter)
 adminRouter.use(customerStatusRouter)
 adminRouter.use(controlRouter)

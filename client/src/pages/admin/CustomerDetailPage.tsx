@@ -20,6 +20,7 @@ import { AdiCustomerPanel } from './AdiCustomerPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
+import { TeamTasksPanel } from './TeamTasksPanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
 
@@ -263,6 +264,8 @@ function CustomerDetail({ id }: { id: string }) {
               requestAnimationFrame(() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
             }}
           />
+
+          <TeamTasksPanel customerId={customer.id} name={customer.name} />
 
           <section className="adm-card">
             <div className="adm-card__head">
