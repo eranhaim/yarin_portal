@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { FileBadge } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
@@ -9,6 +9,7 @@ import { formatBytes, formatDateTime } from '../../lib/format'
 import type { CheckState, WorkDetail, WorkItem } from '../../lib/types'
 import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
+import { CheckComposer, composerOf, decisionExtras, emptyComposer, type Composer } from './ReviewDraft'
 import { ReviewView } from './ReviewView'
 
 // The review queue. The AI checked the work already; Yarin and Oren approve it, send it back, or add a note.
@@ -38,6 +39,9 @@ export function WorkTabs() {
       <NavLink to="/admin/inbox" className="adm-tab">
         קבצים {summary.unread > 0 && <span className="adm-tab__count">{summary.unread}</span>}
       </NavLink>
+      <NavLink to="/admin/review-style" className="adm-tab">
+        הסגנון של ירין
+      </NavLink>
     </div>
   )
 }
@@ -46,7 +50,9 @@ export function WorksPage() {
   const { works: counts, refresh } = useInbox()
   const [filter, setFilter] = useState<'open' | 'all'>('open')
   const [items, setItems] = useState<WorkItem[] | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // ?work=<id> opens one work at once (a link from the customer's status card).
+  const [params, setParams] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('work'))
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -65,6 +71,7 @@ export function WorksPage() {
 
   const close = () => {
     setOpenId(null)
+    if (params.has('work')) setParams({}, { replace: true })
     void load()
     void refresh()
   }
@@ -142,6 +149,7 @@ export function WorksPage() {
 function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
   const [work, setWork] = useState<WorkDetail | null>(null)
   const [note, setNote] = useState('')
+  const [check, setCheck] = useState<Composer>(emptyComposer)
   const [version, setVersion] = useState<number | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -150,16 +158,20 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
     api<{ work: WorkDetail }>(`/admin/works/${id}`)
       .then((res) => {
         setWork(res.work)
-        setNote(res.work.human?.status === 'returned' ? res.work.human.note : '')
+        setCheck(composerOf(res.work))
+        // A saved draft of this version wins over the note that was sent before it.
+        setNote(res.work.draft ? res.work.draft.note : res.work.human?.status === 'returned' ? res.work.human.note : '')
       })
       .catch((err) => setError(errorMessage(err)))
   }, [id])
 
   const decide = async (action: 'approve' | 'return' | 'note') => {
+    const extras = decisionExtras(check)
+    if (action === 'approve' && extras.comments.some((c) => c.level === 'must') && !window.confirm('יש הערות "חובה לתקן". לאשר בכל זאת? הלקוח יראה אותן כהערות.')) return
     setBusy(action)
     setError(null)
     try {
-      await api(`/admin/works/${id}/decision`, { body: { action, note } })
+      await api(`/admin/works/${id}/decision`, { body: { action, note, ...extras } })
       onClose()
     } catch (err) {
       setError(errorMessage(err))
@@ -178,12 +190,12 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
       footer={
         work && (
           <div className="adm-decision">
-            <textarea className="textarea" rows={2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="הערה ללקוח: מה טוב, ומה בדיוק לשפר" aria-label="הערה ללקוח" />
+            <textarea className="textarea" rows={note.length > 160 ? 4 : 2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="הערה ללקוח: מה טוב, ומה בדיוק לשפר" aria-label="הערה ללקוח" />
             <div>
-              <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={() => void decide('approve')}>
+              <button type="button" className={`btn btn--primary${check.verdict === 'approve' ? ' is-suggested' : ''}`} disabled={busy !== null} onClick={() => void decide('approve')}>
                 {busy === 'approve' ? <span className="spinner" /> : <Icon name="check" size={16} />} אישור
               </button>
-              <button type="button" className="btn btn--outline" disabled={busy !== null || !note.trim()} onClick={() => void decide('return')}>
+              <button type="button" className={`btn btn--outline${check.verdict === 'return' ? ' is-suggested' : ''}`} disabled={busy !== null || !note.trim()} onClick={() => void decide('return')}>
                 {busy === 'return' ? <span className="spinner" /> : <Icon name="edit" size={16} />} החזרה לתיקון
               </button>
               <button type="button" className="btn btn--ghost" disabled={busy !== null || !note.trim()} onClick={() => void decide('note')}>
@@ -249,6 +261,7 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
             )}
           </div>
           <div className="adm-work__review">{work.review ? <ReviewView review={work.review} chat={work.chat} /> : <p className="empty-note">הבוחן עוד לא בדק את העבודה.</p>}</div>
+          <CheckComposer work={work} value={check} onChange={setCheck} onNote={setNote} />
           <section className="adm-work__follow">
             <h3>משימות המשך מהעבודה הזאת</h3>
             <FollowTasksPanel customerId={work.customer.id} workId={work.id} />

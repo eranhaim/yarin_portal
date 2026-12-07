@@ -109,22 +109,23 @@ export const worksheetAnswersSchema = z.record(
 )
 export type WorksheetAnswers = z.infer<typeof worksheetAnswersSchema>
 
-/** Worksheet answers as readable text, for the AI reviewer and the admin. */
 /** The worksheet's questions as text: what the task's file asks the participant to fill in. */
-export function worksheetGuide(ws: Worksheet): string {
+export function worksheetGuide(ws: Worksheet, options: { ids?: boolean } = {}): string {
   const lines: string[] = []
   for (const section of ws.sections) {
     lines.push(`## ${section.title}`)
     if (section.description) lines.push(section.description)
     for (const field of section.fields) {
       const extra = field.type === 'table' && field.columns.length ? ` (table: ${field.columns.join(' | ')})` : field.type === 'list' && field.rows ? ` (${field.rows} items)` : field.options.length ? ` (${field.options.join(' / ')})` : ''
-      lines.push(`- ${field.label}${extra}`)
+      lines.push(`- ${options.ids ? `[${field.id}] ` : ''}${field.label}${extra}`)
     }
   }
   return lines.join('\n')
 }
 
-export function answersAsText(ws: Worksheet, answers: WorksheetAnswers): string {
+/** Worksheet answers as readable text, for the AI reviewer and the admin.
+ * With `ids`, each answer starts with its field id in square brackets, so the AI can point at one answer. */
+export function answersAsText(ws: Worksheet, answers: WorksheetAnswers, options: { ids?: boolean } = {}): string {
   const lines: string[] = []
   for (const section of ws.sections) {
     lines.push(`## ${section.title}`)
@@ -139,7 +140,7 @@ export function answersAsText(ws: Worksheet, answers: WorksheetAnswers): string 
       } else if (value !== undefined && value !== '') {
         text = String(value)
       }
-      lines.push(`- ${field.label}:\n${text ? text : '  (ריק)'}`)
+      lines.push(`- ${options.ids ? `[${field.id}] ` : ''}${field.label}:\n${text ? text : '  (ריק)'}`)
     }
   }
   return lines.join('\n')

@@ -2,6 +2,7 @@ import type { Types } from 'mongoose'
 import { aiWorks } from '../ai/claude.ts'
 import { voiceText } from '../ai/media.ts'
 import { env } from '../env.ts'
+import { adiHeardMeetingTask } from '../meetingTasks.ts'
 import {
   AdiMeeting,
   AdiMessage,
@@ -304,13 +305,17 @@ async function apply(c: CustomerDoc, thread: AdiThreadDoc, ctx: Pick<Context, 't
   // Tasks from the meetings that they did.
   const meetingTasks = openMeetingTasks(ctx.meetings)
   const changed = new Set<AdiMeetingDoc>()
+  const heard: AdiMeetingDoc['tasks'][number][] = []
   for (const n of out.meetingDone) {
     const item = meetingTasks[n - 1]
     if (!item) continue
     item.task.doneAt = now
     changed.add(item.meeting)
+    heard.push(item.task)
   }
   for (const meeting of changed) await meeting.save()
+  // The follow-up task of each one is handed in, and waits for Yarin's approval.
+  for (const task of heard) await adiHeardMeetingTask(task).catch((err) => console.error('Adi meeting task hand-in', err))
   // Tasks that do not move, and why; and the ones that move again.
   const stuck = thread.blocks.filter((b) => !b.resolvedAt)
   for (const n of out.resolved) if (stuck[n - 1]) stuck[n - 1]!.resolvedAt = now

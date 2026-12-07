@@ -7,6 +7,7 @@ import { buildReport, compose, inAudience, israelAt, meetingValues, overdueValue
 import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, MESSAGE_MODES, PROFILE, saveAdiSettings, type AdiSettings } from '../../adi/settings.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
+import { dropMeetingTasks, syncMeetingTasks, teamMarkedMeetingTask } from '../../meetingTasks.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
@@ -38,10 +39,13 @@ const meetingView = (m: AdiMeetingDoc) => ({
   with: m.with,
   workedOn: m.workedOn,
   problem: m.problem,
-  tasks: m.tasks.map((t) => ({ id: t._id.toString(), text: t.text, doneAt: t.doneAt, checkedAt: t.checkedAt })),
+  tasks: m.tasks.map((t) => ({ id: t._id.toString(), text: t.text, doneAt: t.doneAt, checkedAt: t.checkedAt, followTaskId: t.followTaskId?.toString() ?? null })),
   due: m.due,
   goal: m.goal,
   personal: m.personal,
+  decisions: m.decisions,
+  recordingUrl: m.recordingUrl,
+  shared: m.shared,
   by: m.by,
   createdAt: m.createdAt,
 })
@@ -271,6 +275,15 @@ const meetingBody = z.object({
   due: localDay.or(z.literal('')),
   goal: z.string().trim().max(2000),
   personal: z.string().trim().max(2000),
+  decisions: z.string().trim().max(2000).default(''),
+  recordingUrl: z
+    .string()
+    .trim()
+    .max(500, 'הקישור ארוך מדי')
+    .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'קישור להקלטה מתחיל ב-https://')
+    .default(''),
+  /** The customer sees the summary (without the problem and the personal points). */
+  shared: z.boolean().default(true),
   /** The next meeting, set together with the summary (optional). */
   nextMeeting: z.object({ at: localTime, with: z.enum(['yarin', 'oren', 'both']) }).nullable().optional(),
 })
@@ -285,14 +298,19 @@ async function saveMeeting(meeting: AdiMeetingDoc, body: z.infer<typeof meetingB
     'tasks',
     body.tasks.map((t) => {
       const before = t.id ? old.get(t.id) : undefined
-      return before ? { _id: before._id, text: t.text, doneAt: before.doneAt, checkedAt: before.checkedAt } : { text: t.text }
+      return before ? { _id: before._id, text: t.text, doneAt: before.doneAt, checkedAt: before.checkedAt, followTaskId: before.followTaskId } : { text: t.text }
     }),
   )
   // The tasks are due at the end of that day.
   meeting.due = body.due ? israelAt(body.due, 20 * 60) : null
   meeting.goal = body.goal
   meeting.personal = body.personal
+  meeting.decisions = body.decisions
+  meeting.recordingUrl = body.recordingUrl
+  meeting.shared = body.shared
   await meeting.save()
+  // Each task of the summary is also a follow-up task in the customer's task centre.
+  await syncMeetingTasks(meeting)
   if (body.nextMeeting !== undefined) {
     await AdiThread.updateOne(
       { customerId },
@@ -339,12 +357,15 @@ adiRouter.patch('/adi/meetings/:id/tasks/:taskId', async (req, res) => {
   }
   task.doneAt = body.done ? new Date() : null
   await meeting.save()
+  const admin = adminOf(res)
+  await teamMarkedMeetingTask(task, body.done, admin.owner ? 'ירין ואורן' : admin.name)
   res.json({ meeting: meetingView(meeting) })
 })
 
 adiRouter.delete('/adi/meetings/:id', async (req, res) => {
   const meeting = await findMeeting(req.params.id, res)
   if (!meeting) return
+  await dropMeetingTasks(meeting)
   await meeting.deleteOne()
   res.json({ ok: true })
 })

@@ -3,6 +3,7 @@ import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
 import { formatDateTime } from '../../../lib/format'
 import type { Attempt, MyTask, Review, WorkResult, WorksheetView } from '../../../lib/types'
+import { HumanComments } from './HumanComments'
 
 // The check: the AI examiner reads the work criterion by criterion with quotes, says what to fix, and compares
 // versions. Good work gets a short defense. Yarin and Oren can be asked, and their decision always wins.
@@ -273,6 +274,7 @@ function HumanNote({ view }: { view: WorksheetView }) {
           {human.status === 'approved' ? 'אושר' : 'הערות'} של {human.by || 'ירין ואורן'}
         </b>
         {human.note && <p>{human.note}</p>}
+        <HumanComments comments={human.comments ?? []} />
         {human.at && <small>{formatDateTime(human.at)}</small>}
       </div>
     </div>

@@ -1030,3 +1030,94 @@
   color: var(--text-muted);
   font-size: 0.92rem;
 }
+
+/* ---------- Comments of Yarin and Oren's check (next to the answers) ---------- */
+
+.hc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hc {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-c);
+  border-inline-start: 3px solid var(--learn);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.hc.is-must {
+  border-inline-start-color: var(--gold);
+}
+
+.hc p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.hc p b {
+  color: var(--text-strong);
+}
+
+.hc__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.hc__tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.hc.is-must .hc__tag {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.hc__label {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.hc__quote {
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line-strong);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.hc__output {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--success-bg);
+}
+
+.practice__beside {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.worksheet__commented {
+  display: flex;
+  flex-direction: column;
+}
+
+.check__note .hc-list {
+  margin-bottom: 6px;
+}

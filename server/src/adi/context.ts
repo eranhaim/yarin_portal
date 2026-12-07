@@ -154,7 +154,7 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
       const lastHandIn = t.handIns[t.handIns.length - 1]
       const late = t.dueAt && t.status !== 'done' && t.dueAt.getTime() < now ? `, ${Math.floor((now - t.dueAt.getTime()) / DAY)} days late` : ''
       return [
-        `- "${t.title}"${t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
+        `- "${t.title}"${t.source === 'meeting' ? ' (a task from a meeting summary: the same task as in the meeting list)' : t.sourceTitle ? ` (from the check of "${t.sourceTitle}")` : ''}: ${STATE[t.status] ?? t.status}`,
         t.priority === 'high' ? ', high priority' : '',
         t.dueAt ? `, due ${day(t.dueAt)}${late}` : '',
         t.status === 'returned' && lastHandIn?.feedback ? `. Their note: "${lastHandIn.feedback.slice(0, 200)}"` : '',

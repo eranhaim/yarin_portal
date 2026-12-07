@@ -65,7 +65,9 @@ function signTexture(mission: CityMission, color: string): THREE.CanvasTexture {
 }
 
 const PANEL = new THREE.PlaneGeometry(3.6, 1.5)
-const BACK = new THREE.BoxGeometry(3.7, 1.6, 0.12)
+const BACK = new THREE.BoxGeometry(3.76, 1.66, 0.12)
+/** The edge around the sign of the current mission: gold that glows. */
+const FRAME = new THREE.MeshStandardMaterial({ color: '#f0b84a', emissive: '#f0a83a', emissiveIntensity: 2.2, roughness: 0.4, metalness: 0.3 })
 const POLE = new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8)
 
 function MissionSign({ mission, color, layout, onSelect }: { mission: CityMission; color: string; layout: CityLayout; onSelect: () => void }) {
@@ -101,7 +103,7 @@ function MissionSign({ mission, color, layout, onSelect }: { mission: CityMissio
           if (open) onSelect()
         }}
       >
-        <mesh geometry={BACK} material={m.metal} position={[0, 0, -0.07]} castShadow />
+        <mesh geometry={BACK} material={mission.state === 'current' ? FRAME : m.metal} position={[0, 0, -0.07]} castShadow />
         <mesh geometry={PANEL}>
           <meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={mission.state === 'current' ? 0.55 : 0.3} roughness={0.5} />
         </mesh>
@@ -123,7 +125,7 @@ const beamMaterial = () =>
     vertexShader:
       'varying vec2 v; varying float facing; void main() { v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); facing = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
     fragmentShader:
-      'varying vec2 v; varying float facing; uniform vec3 color; uniform float time; void main() { float fade = pow(1.0 - v.y, 2.2); float wave = 0.82 + 0.18 * sin(v.y * 16.0 - time * 3.0); gl_FragColor = vec4(color, fade * 0.24 * wave * facing * facing); }',
+      'varying vec2 v; varying float facing; uniform vec3 color; uniform float time; void main() { float fade = pow(1.0 - v.y, 1.8); float wave = 0.8 + 0.2 * sin(v.y * 22.0 - time * 3.0); float foot = 1.0 + 2.2 * pow(1.0 - v.y, 10.0); gl_FragColor = vec4(color * foot, fade * 0.36 * wave * facing * facing); }',
   })
 
 function routeTexture() {
@@ -188,31 +190,49 @@ function RouteLine({ layout, from, to }: { layout: CityLayout; from: number; to:
   return <mesh ref={ref} geometry={geometry} material={material} />
 }
 
-function CurrentMarker({ layout, at }: { layout: CityLayout; at: number }) {
+/** Above 1: the ring and the gem pass the bloom threshold and glow (on the tiers with postprocessing). */
+const RING = new THREE.Color('#ffc861').multiplyScalar(2.6)
+const GEM = new THREE.OctahedronGeometry(0.62, 0).scale(1, 1.45, 1)
+const gemMaterial = () => new THREE.MeshStandardMaterial({ color: '#ffcf6e', emissive: '#ffb23a', emissiveIntensity: 2.4, metalness: 0.6, roughness: 0.25, flatShading: true })
+
+function CurrentMarker({ layout, at, reducedMotion }: { layout: CityLayout; at: number; reducedMotion: boolean }) {
   const position = layout.point(at, ROAD.lane, 0.03)
   const material = useMemo(beamMaterial, [])
-  useEffect(() => () => material.dispose(), [material])
+  const gold = useMemo(gemMaterial, [])
+  useEffect(
+    () => () => {
+      material.dispose()
+      gold.dispose()
+    },
+    [material, gold],
+  )
   const ring = useRef<THREE.Mesh>(null)
   const beam = useRef<THREE.Mesh>(null)
+  const gem = useRef<THREE.Mesh>(null)
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime
+    const t = reducedMotion ? 0 : clock.elapsedTime
     if (ring.current) ring.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.05)
     const m = beam.current?.material as THREE.ShaderMaterial | undefined
     if (m?.uniforms.time) m.uniforms.time.value = t
+    if (gem.current) {
+      gem.current.position.y = 3.6 + Math.sin(t * 1.6) * 0.25
+      gem.current.rotation.y = t * 0.9
+    }
   })
   return (
     <group position={position}>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.9, 2.25, 48]} />
-        <meshBasicMaterial color="#ffc861" transparent opacity={0.95} depthWrite={false} />
+        <meshBasicMaterial color={RING} transparent opacity={0.95} depthWrite={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[1.9, 48]} />
-        <meshBasicMaterial color="#ffc861" transparent opacity={0.16} depthWrite={false} />
+        <meshBasicMaterial color="#ffc861" transparent opacity={0.2} depthWrite={false} />
       </mesh>
-      <mesh ref={beam} position={[0, 4, 0]} material={material}>
-        <cylinderGeometry args={[1.85, 1.95, 8, 40, 1, true]} />
+      <mesh ref={beam} position={[0, 6, 0]} material={material}>
+        <cylinderGeometry args={[1.85, 1.95, 12, 40, 1, true]} />
       </mesh>
+      <mesh ref={gem} geometry={GEM} material={gold} position={[0, 3.6, 0]} />
     </group>
   )
 }
@@ -340,9 +360,11 @@ type Props = {
   /** The built part of the avenue; signs outside it are never seen. */
   range: [number, number]
   onSelect: (mission: CityMission) => void
+  /** The marker stands still. */
+  reducedMotion?: boolean
 }
 
-export function Missions({ layout, districts, missions, playerAt, parkedAt, range, onSelect }: Props) {
+export function Missions({ layout, districts, missions, playerAt, parkedAt, range, onSelect, reducedMotion = false }: Props) {
   const target = layout.missionAt[playerAt] ?? layout.finishAt
   const closed = districts.find((d) => d.state === 'locked' && layout.spans[d.index]!.to > layout.spans[d.index]!.from)
   return (
@@ -355,7 +377,7 @@ export function Missions({ layout, districts, missions, playerAt, parkedAt, rang
         .map((mission) => (
         <MissionSign key={mission.id} mission={mission} color={districts[mission.chapterIndex]?.color ?? '#888888'} layout={layout} onSelect={() => onSelect(mission)} />
       ))}
-      <CurrentMarker layout={layout} at={target} />
+      <CurrentMarker layout={layout} at={target} reducedMotion={reducedMotion} />
       <RouteLine layout={layout} from={parkedAt + 3.4} to={target - 2.4} />
       {closed && <Gate layout={layout} at={layout.spans[closed.index]!.from + 4} district={closed} />}
       <Landmark layout={layout} at={20} text="המטה של ירין ואורן" />

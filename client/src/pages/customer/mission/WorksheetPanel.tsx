@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
-import type { Worksheet, WorksheetAnswers, WorksheetField, WorksheetValue, WorksheetView, WorkResult } from '../../../lib/types'
+import type { HumanComment, Worksheet, WorksheetAnswers, WorksheetField, WorksheetValue, WorksheetView, WorkResult } from '../../../lib/types'
+import { HumanComments } from './HumanComments'
 
 // The in-app work screen ("מסך עבודה"): the Word worksheet as a form. Answers save automatically.
 
@@ -14,11 +15,13 @@ type Props = {
   onWork: (result: WorkResult) => void
   /** Whether an AI check follows. */
   examiner: boolean
+  /** The comments of Yarin and Oren's check, shown next to their answers. */
+  comments?: HumanComment[]
 }
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
-export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examiner }: Props) {
+export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examiner, comments = [] }: Props) {
   const [answers, setAnswers] = useState<WorksheetAnswers>(view.answers)
   const [save, setSave] = useState<SaveState>('idle')
   const [busy, setBusy] = useState(false)
@@ -98,9 +101,17 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
             <span>{si + 1}</span> {section.title}
           </legend>
           {section.description && <p className="worksheet__desc">{section.description}</p>}
-          {section.fields.map((field) => (
-            <Field key={field.id} field={field} value={answers[field.id]} onChange={(v) => change(field.id, v)} />
-          ))}
+          {section.fields.map((field) => {
+            const notes = comments.filter((c) => c.fieldId === field.id)
+            const input = <Field key={field.id} field={field} value={answers[field.id]} onChange={(v) => change(field.id, v)} />
+            if (notes.length === 0) return input
+            return (
+              <div key={field.id} className="worksheet__commented">
+                {input}
+                <HumanComments comments={notes} labels={false} />
+              </div>
+            )
+          })}
         </fieldset>
       ))}
 
