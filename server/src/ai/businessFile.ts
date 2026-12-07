@@ -8,6 +8,7 @@ import type { CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, CoachMemory, Diagnosis, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
 import { HistoryItem } from '../models/HistoryItem.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
+import { privacySettings } from '../privacy.ts'
 
 // The "business file" (תיק העסק): everything the AI may know about one customer, in one text.
 // It comes from what the customer told us: the diagnosis, the monthly numbers, the worksheets, what the
@@ -17,20 +18,33 @@ const MAX = 14_000
 const shekels = (value: number | null) => (value === null ? 'unknown' : `₪${Math.round(value).toLocaleString('en-US')}`)
 const percent = (value: number | null) => (value === null ? 'unknown' : `${Math.round(value * 100)}%`)
 
-export async function businessFile(customer: CustomerDoc, options: { plan?: PlanDoc | null; persona?: CoachPersona; skipTaskId?: string } = {}): Promise<string> {
+export async function businessFile(
+  customer: CustomerDoc,
+  options: {
+    plan?: PlanDoc | null
+    persona?: CoachPersona
+    skipTaskId?: string
+    /** Only for texts that the team alone reads: then the internal notes may come in (when that is allowed). */
+    forTeam?: boolean
+  } = {},
+): Promise<string> {
   const plan = options.plan !== undefined ? options.plan : customer.planId ? await Plan.findById(customer.planId) : null
+  // What the AI may read (PDF task 67): the team turns sources off on the permissions page.
+  const { ai } = await privacySettings()
   const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
-    plan ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
-    CoachMemory.find({ customerId: customer._id, ...(options.persona ? { persona: options.persona } : {}) }),
+    plan && ai.works ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
+    ai.coachMemory ? CoachMemory.find({ customerId: customer._id, ...(options.persona ? { persona: options.persona } : {}) }) : [],
     crmMonths(customer._id),
-    FinanceSheet.findOne({ customerId: customer._id }),
-    CrmLead.aggregate<{ _id: string; n: number; value: number }>([
-      { $match: { customerId: customer._id, status: { $in: ['new', 'talking', 'meeting'] } } },
-      { $group: { _id: '$status', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
-    ]),
-    HistoryItem.find({ customerId: customer._id, aiUse: true }).sort({ at: -1, createdAt: -1 }).limit(16),
+    ai.finance ? FinanceSheet.findOne({ customerId: customer._id }) : null,
+    ai.crm
+      ? CrmLead.aggregate<{ _id: string; n: number; value: number }>([
+          { $match: { customerId: customer._id, status: { $in: ['new', 'talking', 'meeting'] } } },
+          { $group: { _id: '$status', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$value', 0] } } } },
+        ])
+      : [],
+    ai.history ? HistoryItem.find({ customerId: customer._id, aiUse: true }).sort({ at: -1, createdAt: -1 }).limit(16) : [],
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -130,6 +144,11 @@ export async function businessFile(customer: CustomerDoc, options: { plan?: Plan
     const open = memory.commitments.filter((c) => !c.doneAt).slice(-3)
     if (notes.length) parts.push(`## What the ${memory.persona} coach remembers\n${notes.join('\n')}`)
     if (open.length) parts.push(`## Open commitments (${memory.persona} coach)\n${open.map((c) => `- ${c.text} (from ${c.at?.toISOString().slice(0, 10) ?? ''})`).join('\n')}`)
+  }
+
+  // The team's internal notes: never in a text for a customer or for an AI that talks to customers.
+  if (options.forTeam && ai.teamNotes && customer.notes?.trim()) {
+    parts.push(`## Internal team notes (for Yarin and Oran only: never quote them, never pass them to the customer)\n${customer.notes.trim().slice(0, 1500)}`)
   }
 
   return parts.join('\n\n').slice(0, MAX)

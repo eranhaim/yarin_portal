@@ -17,8 +17,10 @@ import {
   type AdiTicketKind,
 } from '../models/Adi.ts'
 import { ActionLog, logAction } from '../models/ActionLog.ts'
+import { AutoDraft } from '../models/AutoDraft.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
 import { WhatsAppMessage } from '../models/WhatsApp.ts'
+import { holdForApproval, levelFor } from '../privacy.ts'
 import { chatIdOf, deleteNotification, downloadFile, receiveNotification, whatsappConfigured, type GreenNotification } from '../whatsapp/greenApi.ts'
 import { enqueue, israelTime, linkedChat, notifyAdmins, type WhatsAppSettings } from '../whatsapp/notify.ts'
 import { memoryText, transcript, writeReply, writeReport, writeScheduled, type AdiReply } from './brain.ts'
@@ -150,9 +152,18 @@ async function held(c: CustomerDoc, kind: AdiMessageKind, text?: string): Promis
 
 // ---------- Sending ----------
 
-async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text: string, options: { key?: string; reply?: boolean; by?: string } = {}): Promise<boolean> {
+/**
+ * Every message to a participant goes out here. Adi's own messages follow the automation level (PDF task 67): in the
+ * trial level they are only kept, in the approval level they wait for Yarin or Oran; then true means "handled", so
+ * that the caller marks the step as done and does not write it again. The team's own messages are never held.
+ */
+export async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text: string, options: { key?: string; reply?: boolean; by?: string } = {}): Promise<boolean> {
   if (await held(c, kind, text)) return false
   const key = options.key ?? `adi:${kind}:${c.id}:${Date.now()}`
+  if (kind !== 'team') {
+    const level = await levelFor(c._id)
+    if (level !== 'auto') return holdForApproval({ customerId: c._id, name: c.name, key, channel: 'adi', kind, text, reply: options.reply, level })
+  }
   const queued = await enqueue({ key, kind: 'adi', phone: c.phone, toName: c.name, customerId: c._id, text, reply: options.reply })
   if (!queued) return false
   await AdiMessage.create({ customerId: c._id, role: kind === 'team' ? 'team' : 'adi', kind, text, by: options.by ?? '', outboxKey: key })
@@ -460,6 +471,9 @@ export async function compose(c: CustomerDoc, thread: AdiThreadDoc | null, kind:
   }
 }
 
+/** The message with this key already went out, or it was kept for the team (trial or approval level). */
+const handled = async (key: string) => Boolean((await WhatsAppMessage.exists({ key })) || (await AutoDraft.exists({ key })))
+
 /** Not in the middle of a conversation, and not twice in a short time. */
 function calm(thread: AdiThreadDoc): boolean {
   if (thread.paused || thread.replyDue) return false
@@ -474,7 +488,7 @@ async function slots(s: AdiSettings, now: ReturnType<typeof israelTime>, people:
     if (!cfg.on || cfg.day !== now.weekday || now.minutes < start || now.minutes > start + 180) continue
     for (const c of people) {
       const key = `adi:${slot}:${c.id}:${now.date}`
-      if (await WhatsAppMessage.exists({ key })) continue
+      if (await handled(key)) continue
       const thread = await threadOf(c._id)
       // The weekly rhythm starts the day after Adi introduced herself.
       if (!thread.introducedAt || Date.now() - thread.introducedAt.getTime() < 20 * HOUR || !calm(thread)) continue
@@ -490,7 +504,7 @@ async function introductions(people: CustomerDoc[]): Promise<void> {
     const thread = await threadOf(c._id)
     if (thread.introducedAt || !calm(thread)) continue
     const key = `adi:intro:${c.id}`
-    if (await WhatsAppMessage.exists({ key })) continue
+    if (await handled(key)) continue
     const text = await welcomeText(c, null)
     if (await sendToCustomer(c, 'intro', text, { key })) {
       thread.introducedAt = new Date()

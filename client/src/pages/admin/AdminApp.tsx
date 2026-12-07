@@ -24,6 +24,7 @@ import { LeadsPage } from './LeadsPage'
 import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
+import { PrivacyPage } from './PrivacyPage'
 import { QualityPage } from './QualityPage'
 import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
@@ -144,6 +145,25 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const refTotal = refs.leads + refs.prizes
   const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
   const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
+  const [drafts, setDrafts] = useState(0)
+
+  // Automatic messages that wait for Yarin or Oran (PDF task 67): the badge on "הרשאות".
+  const loadDrafts = useCallback(() => {
+    if (document.visibilityState !== 'visible') return
+    api<{ pending: number }>('/admin/privacy/pending')
+      .then((res) => setDrafts(res.pending))
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    loadDrafts()
+    const timer = setInterval(loadDrafts, 60_000)
+    document.addEventListener('visibilitychange', loadDrafts)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', loadDrafts)
+    }
+  }, [loadDrafts])
 
   const loadChat = useCallback(() => {
     if (document.visibilityState !== 'visible') return
@@ -250,6 +270,10 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <NavLink to="/admin/log" className="adm-top__link">
               <Icon name="list" size={18} /> יומן פעולות
             </NavLink>
+            <NavLink to="/admin/privacy" className="adm-top__link adm-top__inbox" aria-label={drafts > 0 ? `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` : 'הרשאות ופרטיות'}>
+              <Icon name="lock" size={18} /> הרשאות
+              {drafts > 0 && <span className="adm-top__badge">{drafts > 99 ? '99+' : drafts}</span>}
+            </NavLink>
             <NavLink to="/admin/admins" className="adm-top__link">
               <Icon name="briefcase" size={18} /> מנהלים
             </NavLink>
@@ -311,6 +335,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="quality" element={<QualityPage />} />
             <Route path="log" element={<ActionLogPage />} />
+            <Route path="privacy" element={<PrivacyPage onChange={loadDrafts} />} />
             <Route path="adi" element={<AdiPage />} />
             <Route path="*" element={<Navigate to="customers" replace />} />
           </Routes>

@@ -310,7 +310,8 @@ How to write:
 export async function writeMeetingPrep(c: CustomerDoc, by: string, now = Date.now()): Promise<{ doc: MeetingPrepDoc; facts: PrepFacts }> {
   const facts = await prepFacts(c, now)
   const text = factsText(facts)
-  const file = await businessFile(c).catch(() => '')
+  // The preparation is for the team only: the internal notes may come in (when the permissions allow it).
+  const file = await businessFile(c, { forTeam: true }).catch(() => '')
   const out = await aiJson({
     schema: prepSchema,
     system: PREP_SYSTEM,

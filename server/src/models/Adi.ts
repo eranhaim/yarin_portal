@@ -66,6 +66,8 @@ const adiThreadSchema = new Schema(
     replyTries: { type: Number, default: 0 },
     /** An admin stopped Adi for this participant (she still records their messages). */
     paused: { type: Boolean, default: false },
+    /** The automation level for this customer only (PDF task 67); empty = the level of everyone. */
+    automation: { type: String, enum: ['', 'trial', 'approval', 'auto'], default: '' },
     /** The next meeting with Yarin or Oren (set by them; Adi prepares the participant the day before). */
     nextMeetingAt: { type: Date, default: null },
     nextMeetingWith: { type: String, enum: ['', 'yarin', 'oren', 'both'], default: '' },

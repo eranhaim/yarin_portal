@@ -2,8 +2,10 @@ import type { Types } from 'mongoose'
 import { aiEnabled, aiHealth } from '../ai/claude.ts'
 import { Customer, type CustomerDoc } from '../models/Customer.ts'
 import { BusinessReport, getSetting, Lead, putSetting, WorksheetResponse } from '../models/Game.ts'
+import { AutoDraft } from '../models/AutoDraft.ts'
 import { Plan } from '../models/Plan.ts'
 import { WhatsAppMessage, type WhatsAppKind } from '../models/WhatsApp.ts'
+import { holdForApproval, levelFor } from '../privacy.ts'
 import { chatIdOf, ownChat, sendText, WhatsAppError, whatsappConfigured } from './greenApi.ts'
 import { texts } from './texts.ts'
 
@@ -269,6 +271,16 @@ async function lastActivity(c: CustomerDoc): Promise<Date> {
 
 const customersToReach = async () => (await Customer.find({ active: true, planId: { $ne: null }, phone: { $nin: ['', null] }, whatsapp: { $ne: false } })).filter(reachable)
 
+/** The message with this key already went out, or it was kept for the team (the trial or approval level). */
+const sentOrKept = async (key: string) => Boolean((await WhatsAppMessage.exists({ key })) || (await AutoDraft.exists({ key })))
+
+/** A fixed automatic message to a customer goes out by the automation level of that customer (PDF task 67). */
+async function toCustomer(c: CustomerDoc, key: string, kind: 'reminder' | 'monthly', text: string, s: WhatsAppSettings): Promise<void> {
+  const level = await levelFor(c._id)
+  if (level !== 'auto') await holdForApproval({ customerId: c._id, name: c.name, key, channel: kind, text, level })
+  else await enqueue({ key, kind, phone: c.phone, toName: c.name, customerId: c._id, text }, s)
+}
+
 /** After 3 and after 7 quiet days: the next task. Never more than these two for one quiet period. */
 async function remind(s: WhatsAppSettings): Promise<void> {
   if (!s.kinds.reminder) return
@@ -282,12 +294,12 @@ async function remind(s: WhatsAppSettings): Promise<void> {
     const step = idle >= 7 ? 2 : idle >= 3 ? 1 : 0
     if (!step) continue
     const key = `reminder:${c.id}:${last.toISOString().slice(0, 10)}:${step}`
-    if (await WhatsAppMessage.exists({ key })) continue
+    if (await sentOrKept(key)) continue
     const plan = await Plan.findById(c.planId)
     if (!plan) continue
     const { focus } = await planView(c, plan)
     if (focus.kind === 'finished') continue
-    await enqueue({ key, kind: 'reminder', phone: c.phone, toName: c.name, customerId: c._id, text: texts.reminder(c.name, focus.title, focus.minutes, step === 2) }, s)
+    await toCustomer(c, key, 'reminder', texts.reminder(c.name, focus.title, focus.minutes, step === 2), s)
   }
 }
 
@@ -300,7 +312,9 @@ async function askForNumbers(s: WhatsAppSettings, now: ReturnType<typeof israelT
   const previous = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
   for (const c of await customersToReach()) {
     if (await BusinessReport.exists({ customerId: c._id, month: previous })) continue
-    await enqueue({ key: `monthly:${c.id}:${previous}`, kind: 'monthly', phone: c.phone, toName: c.name, customerId: c._id, text: texts.monthly(c.name, monthName(previous)) }, s)
+    const key = `monthly:${c.id}:${previous}`
+    if (await sentOrKept(key)) continue
+    await toCustomer(c, key, 'monthly', texts.monthly(c.name, monthName(previous)), s)
   }
 }
 

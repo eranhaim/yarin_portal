@@ -4,6 +4,9 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
 import type { AdiCustomerView, AdiLevel, AdiReport } from '../../lib/types'
 import { AdiBlocks, AdiMeetings } from './AdiMeetings'
+import { DraftCard } from './DraftCard'
+import { LEVEL_LABEL, LEVELS } from './privacyLabels'
+import './privacy.css'
 import { ago, LEVEL, OWNER, ReportCard, StatusChip, TICKET_KIND } from './adiParts'
 
 // Adi in the customer's card: status, the latest weekly report, the WhatsApp conversation, what she remembers,
@@ -117,6 +120,21 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
               </option>
             ))}
           </select>
+          <select
+            className="select"
+            value={thread?.automation ?? ''}
+            onChange={(e) => void patch({ automation: e.target.value })}
+            disabled={busy !== null}
+            aria-label="רמת האוטומציה ללקוח"
+            title="הודעות אוטומטיות ללקוח הזה: ניסיון (לא יוצאות), אישור אנושי (מחכות לכם) או אוטומטי"
+          >
+            <option value="">אוטומציה: כמו כולם</option>
+            {LEVELS.map((l) => (
+              <option key={l.key} value={l.key}>
+                אוטומציה: {LEVEL_LABEL[l.key]}
+              </option>
+            ))}
+          </select>
           <label className="toggle">
             <input type="checkbox" checked={Boolean(thread?.paused)} onChange={(e) => void patch({ paused: e.target.checked })} disabled={busy !== null} />
             השהיית עדי
@@ -186,6 +204,20 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
             </button>
           </form>
           <p className="adi-hint">אחרי הודעה שלכם עדי לא עונה ללקוח שלוש שעות, כדי לא להיכנס לשיחה שלכם.</p>
+
+          {data.drafts.length > 0 && (
+            <div className="adi-drafts">
+              <h3 className="adi-panel__sub">
+                הודעות שלא יצאו לבד{' '}
+                {data.drafts.some((d) => d.state === 'pending') && <span className="chip chip--warn">{data.drafts.filter((d) => d.state === 'pending').length} מחכות</span>}
+              </h3>
+              <ul className="prv-drafts prv-drafts--compact">
+                {data.drafts.map((d) => (
+                  <DraftCard key={d.id} draft={d} showCustomer={false} onDone={() => void load()} />
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <aside className="adi-panel__side">

@@ -1,0 +1,338 @@
+/* The permissions and privacy center (PDF task 67). */
+
+.prv {
+  display: grid;
+  gap: 20px;
+}
+
+.prv-pending .adm-card__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+/* ---------- Messages that wait (also in Adi's panel) ---------- */
+
+.prv-drafts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prv-draft {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 5px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.prv-draft--pending {
+  border-inline-start-color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.prv-draft--sent {
+  border-inline-start-color: var(--success);
+}
+
+.prv-draft--rejected {
+  border-inline-start-color: var(--danger);
+}
+
+.prv-draft__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.9rem;
+}
+
+.prv-draft__who {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.prv-draft__kind {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.prv-draft__head time {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.prv-draft__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.prv-drafts--compact .prv-draft:not(.prv-draft--pending) .prv-draft__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  color: var(--text-muted);
+}
+
+.prv-draft__by {
+  color: var(--text-muted);
+}
+
+.prv-draft__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- The automation level ---------- */
+
+.prv-levels {
+  display: grid;
+  gap: 10px;
+}
+
+.prv-level {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.prv-level:hover {
+  border-color: var(--ink-2);
+}
+
+.prv-level.is-on {
+  border-color: var(--ink);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
+}
+
+.prv-level input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prv-level:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.prv-level__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--paper-3);
+}
+
+.prv-level.is-on .prv-level__icon {
+  background: var(--gold);
+}
+
+.prv-level__body {
+  display: grid;
+  gap: 2px;
+}
+
+.prv-level__body span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* ---------- Stop switches and AI sources ---------- */
+
+.prv-switches,
+.prv-sources,
+.prv-people {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prv-switches li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.prv-switches li > span,
+.prv-sources .toggle > span {
+  display: grid;
+  gap: 2px;
+}
+
+.prv-switches small,
+.prv-sources small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.prv-switches .toggle {
+  flex-shrink: 0;
+  font-size: 0.88rem;
+}
+
+.prv-switches li.is-off,
+.prv-sources li.is-off {
+  background: var(--danger-bg);
+}
+
+.prv-sources {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.prv-sources li {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.prv-sources .toggle {
+  align-items: flex-start;
+}
+
+.prv-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* ---------- One customer ---------- */
+
+.prv-add {
+  max-width: 240px;
+}
+
+.prv-people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+}
+
+.prv-people__name {
+  flex: 1 1 160px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.prv-people .select {
+  width: auto;
+  min-width: 170px;
+}
+
+/* ---------- Who sees what ---------- */
+
+.prv-matrix-wrap {
+  overflow-x: auto;
+}
+
+.prv-matrix {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.prv-matrix th,
+.prv-matrix td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.prv-matrix thead th {
+  border-bottom: 2px solid var(--ink);
+  font-weight: 800;
+}
+
+.prv-matrix tbody th {
+  font-weight: 700;
+}
+
+.prv-cell svg {
+  vertical-align: -2px;
+}
+
+.prv-cell--yes svg {
+  color: var(--success);
+}
+
+.prv-cell--part svg {
+  color: var(--warning);
+}
+
+.prv-cell--no {
+  color: var(--text-muted);
+}
+
+.prv-cell--no svg {
+  color: var(--danger);
+}
+
+/* ---------- Adi's panel in the customer card ---------- */
+
+.adi-drafts {
+  margin-top: 18px;
+}
+
+@media (max-width: 560px) {
+  .prv-switches li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .prv-people .select {
+    flex: 1 1 100%;
+  }
+
+  .prv-draft__head time {
+    margin-inline-start: 0;
+  }
+}

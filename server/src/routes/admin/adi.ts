@@ -8,9 +8,12 @@ import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, MESSAGE_MODES, PROFILE, saveAdiS
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
 import { dropMeetingTasks, syncMeetingTasks, teamMarkedMeetingTask } from '../../meetingTasks.ts'
+import { logAction } from '../../models/ActionLog.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
+import { AutoDraft } from '../../models/AutoDraft.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
+import { draftView, LEVEL_HE } from '../../privacy.ts'
 import { whatsappConfigured } from '../../whatsapp/greenApi.ts'
 import { whatsappSettings } from '../../whatsapp/notify.ts'
 
@@ -174,13 +177,14 @@ adiRouter.put('/adi/settings', async (req, res) => {
 adiRouter.get('/adi/customers/:id', async (req, res) => {
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
-  const [thread, messages, reports, tickets, settings, meetings] = await Promise.all([
+  const [thread, messages, reports, tickets, settings, meetings, drafts] = await Promise.all([
     AdiThread.findOne({ customerId: customer._id }),
     AdiMessage.find({ customerId: customer._id }).sort({ at: -1 }).limit(150),
     AdiReport.find({ customerId: customer._id }).sort({ week: -1 }).limit(12),
     AdiTicket.find({ customerId: customer._id }).sort({ createdAt: -1 }).limit(30),
     adiSettings(),
     AdiMeeting.find({ customerId: customer._id }).sort({ at: -1 }).limit(30),
+    AutoDraft.find({ customerId: customer._id }).sort({ at: -1 }).limit(20),
   ])
   const keys = messages.flatMap((m) => (m.outboxKey ? [m.outboxKey] : []))
   const outbox = new Map((await WhatsAppMessage.find({ key: { $in: keys } }).select('key status sendAfter error')).map((m) => [m.key, m]))
@@ -193,6 +197,7 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
           statusAt: thread.statusAt,
           pinned: Boolean(thread.statusPinnedUntil && thread.statusPinnedUntil > new Date()),
           paused: thread.paused,
+          automation: thread.automation || '',
           introducedAt: thread.introducedAt,
           notes: thread.notes.map((n) => ({ id: n._id.toString(), text: n.text, at: n.at })),
           commitments: thread.commitments.map((c) => ({ id: c._id.toString(), text: c.text, at: c.at, due: c.due, doneAt: c.doneAt })),
@@ -209,6 +214,8 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
     }),
     reports: reports.map(reportView),
     tickets: tickets.map((t) => ticketView(t, customer.name)),
+    // Messages that waited for the team (PDF task 67): rehearsals, approvals, and what happened to them.
+    drafts: drafts.map((d) => draftView(d, customer.name)),
   })
 })
 
@@ -219,6 +226,8 @@ const fromLocal = (value: string) => israelAt(value.slice(0, 10), Number(value.s
 
 const threadPatch = z.object({
   paused: z.boolean().optional(),
+  /** This customer's own automation level (PDF task 67); '' follows the level of everyone. */
+  automation: z.enum(['', 'trial', 'approval', 'auto']).optional(),
   /** An admin's status holds for 7 days; null hands it back to Adi. */
   status: z.enum(ADI_LEVELS).nullable().optional(),
   statusReason: z.string().trim().max(400).optional(),
@@ -236,7 +245,17 @@ adiRouter.patch('/adi/customers/:id', async (req, res) => {
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
   const thread = (await AdiThread.findOneAndUpdate({ customerId: customer._id }, { $setOnInsert: { customerId: customer._id } }, { upsert: true, returnDocument: 'after' }))!
-  if (body.paused !== undefined) thread.paused = body.paused
+  // A stop or a level change for one customer goes into the action log (PDF task 67).
+  const changes: string[] = []
+  if (body.paused !== undefined && body.paused !== thread.paused) {
+    changes.push(body.paused ? 'עדי נעצרה ללקוח' : 'עדי חזרה לעבוד עם הלקוח')
+    thread.paused = body.paused
+  }
+  if (body.automation !== undefined && body.automation !== (thread.automation || '')) {
+    const label = (level: string) => (level ? LEVEL_HE[level as keyof typeof LEVEL_HE] : 'כמו כולם')
+    changes.push(`רמת האוטומציה ללקוח: ${label(thread.automation || '')} ← ${label(body.automation)}`)
+    thread.automation = body.automation
+  }
   if (body.status !== undefined) {
     if (body.status === null) thread.statusPinnedUntil = null
     else {
@@ -261,6 +280,10 @@ adiRouter.patch('/adi/customers/:id', async (req, res) => {
     thread.nextMeetingWith = body.nextMeeting?.with ?? ''
   }
   await thread.save()
+  if (changes.length) {
+    const admin = adminOf(res)
+    await logAction({ kind: 'privacy', actor: admin.name, actorId: admin.id, customerId: customer._id, to: customer.name, text: changes.join(' · '), result: 'done' })
+  }
   res.json({ ok: true })
 })
 

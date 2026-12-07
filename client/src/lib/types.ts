@@ -1148,6 +1148,8 @@ export type AdiCustomerView = {
     statusAt: string | null
     pinned: boolean
     paused: boolean
+    /** This customer's own automation level (PDF task 67); '' follows the level of everyone. */
+    automation: '' | AutomationLevel
     introducedAt: string | null
     notes: { id: string; text: string; at: string }[]
     commitments: { id: string; text: string; at: string; due: string | null; doneAt: string | null }[]
@@ -1160,6 +1162,38 @@ export type AdiCustomerView = {
   reports: AdiReport[]
   tickets: AdiTicket[]
   meetings: AdiMeeting[]
+  drafts: AutoDraftView[]
+}
+
+// ---------- Permissions and privacy (PDF task 67) ----------
+
+export type AutomationLevel = 'trial' | 'approval' | 'auto'
+export type AiSource = 'finance' | 'crm' | 'history' | 'works' | 'coachMemory' | 'teamNotes'
+export type DraftState = 'rehearsal' | 'pending' | 'sent' | 'rejected' | 'replaced'
+
+/** An automatic message that did not go out by itself: kept in the trial level, or waiting for approval. */
+export type AutoDraftView = {
+  id: string
+  customerId: string
+  customerName: string
+  channel: 'adi' | 'reminder' | 'monthly'
+  kind: string
+  text: string
+  state: DraftState
+  level: 'trial' | 'approval'
+  at: string
+  decidedBy: string
+  decidedAt: string | null
+  edited: boolean
+}
+
+export type PrivacyCenter = {
+  settings: { level: AutomationLevel; ai: Record<AiSource, boolean> }
+  automations: { all: boolean; adi: boolean; reminder: boolean; monthly: boolean; adiAudience: 'none' | 'selected' | 'all' }
+  overrides: { customerId: string; name: string; automation: '' | AutomationLevel; paused: boolean }[]
+  customers: { id: string; name: string }[]
+  pending: AutoDraftView[]
+  recent: AutoDraftView[]
 }
 
 export type AdiTestResult = {

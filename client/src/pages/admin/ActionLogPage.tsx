@@ -78,6 +78,8 @@ const KIND: Record<string, string> = {
   'log.calendarFeed': 'קישור ליומן (נוצר או בוטל)',
   'log.rewardDecision': 'החלטה על פרס (אישור, דחייה או מסירה)',
   'log.historyImport': 'ייבוא היסטוריה לתיק לקוח (או ביטול ייבוא)',
+  'log.autoDraft': 'הודעה אוטומטית שנעצרה (ניסיון או אישור אנושי)',
+  'log.privacy': 'שינוי בהרשאות ובפרטיות',
 }
 
 const GROUP_ICON: Record<Group, IconName> = { adi: 'sparkles', customers: 'send', team: 'bell', access: 'eye' }
