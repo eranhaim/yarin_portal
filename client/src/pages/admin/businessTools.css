@@ -1,0 +1,266 @@
+/* The customer's business tools on the admin customer page: read-only, light admin theme. */
+
+.biz-tools__sub {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.biz-tools__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 10px;
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+.biz-tools__title:first-of-type {
+  margin-top: 0;
+}
+
+.biz-tools__title .icon {
+  color: var(--text-muted);
+}
+
+.biz-tools__due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.biz-tools__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.biz-tools__stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.biz-tools__stage b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* The icon carries the stage's color; the label and the count stay in the text colors. */
+.biz-tools__stage .icon {
+  color: var(--text-muted);
+}
+
+.biz-tools__stage--won .icon {
+  color: var(--success);
+}
+
+.biz-tools__stage--lost .icon {
+  color: var(--danger);
+}
+
+.biz-tools__stage--meeting .icon {
+  color: var(--warning);
+}
+
+.biz-tools__wrap {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.biz-tools__table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.biz-tools__table th,
+.biz-tools__table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+
+.biz-tools__table thead th {
+  background: var(--paper-2);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* The line names stay in view while the months scroll. */
+.biz-tools__table th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: 130px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.biz-tools__table thead th:first-child {
+  background: var(--paper-2);
+  color: var(--text-muted);
+}
+
+.biz-tools__group th:first-child {
+  padding-top: 12px;
+  background: var(--paper);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.biz-tools__total th,
+.biz-tools__total td {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.biz-tools__total th:first-child {
+  background: var(--paper-2);
+}
+
+.biz-tools__total td {
+  background: var(--paper-2);
+}
+
+.biz-tools__profit th,
+.biz-tools__profit td {
+  border-bottom: 0;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.biz-tools__profit td.is-negative {
+  color: var(--danger);
+}
+
+.biz-tools__more {
+  margin-top: 10px;
+}
+
+/* The CRM's funnel and the reasons for no close. */
+.biz-tools__crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 14px 0 12px;
+}
+
+.biz-tools__box {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.biz-tools__mini {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.biz-tools__funnel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.biz-tools__funnel li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.biz-tools__funnel span,
+.biz-tools__funnel small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.biz-tools__funnel b {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.biz-tools__line {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.biz-tools__reasons {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.biz-tools__reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.biz-tools__reasons li:last-child {
+  border-bottom: 0;
+}
+
+.biz-tools__reasons b {
+  color: var(--ink);
+}
+
+.biz-tools__wrap--crm {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .biz-tools__table th,
+  .biz-tools__table td {
+    padding: 7px 9px;
+  }
+
+  .biz-tools__table th:first-child {
+    min-width: 104px;
+  }
+
+  .biz-tools__crm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .biz-tools__funnel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

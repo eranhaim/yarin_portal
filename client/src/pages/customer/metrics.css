@@ -539,6 +539,79 @@ a.road__task:hover {
   color: var(--text-muted);
 }
 
+/* The funnel's month: the last update, or the month that runs now as the CRM counts it. */
+.funnel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.funnel-head .panel__title {
+  margin: 0;
+}
+
+.funnel-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-c);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.funnel-switch button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.funnel-switch button:hover {
+  color: #fff;
+}
+
+.funnel-switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--m) 16%, transparent);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 40%, transparent);
+}
+
+.funnel-switch button:focus-visible {
+  outline: 2px solid var(--m);
+  outline-offset: 1px;
+}
+
+/* A number that the CRM counted: an icon and words, in the text color. */
+.from-crm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.funnel-live-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.funnel-live-note a,
+.metric .empty-note a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .insights {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -686,6 +759,51 @@ a.road__task:hover {
   color: var(--gold);
   font-size: 0.78rem;
   font-style: normal;
+}
+
+/* Income and expenses from the finance table: shown in the form, changed in the table. */
+.report__locked {
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.report__form .field__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.report__form .field__hint a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.report__src {
+  /* Keeps the hidden label inside the table's scroll box: outside it, the label widened the phone page. */
+  position: relative;
+  display: inline-flex;
+  margin-inline-start: 6px;
+  color: var(--text-muted);
+  vertical-align: -1px;
+}
+
+.report__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 2px 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.report__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 @media (max-width: 860px) {

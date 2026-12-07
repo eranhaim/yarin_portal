@@ -2,17 +2,24 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
+import { formatAmount } from '../../lib/business'
 import { currentMonth, formatShekels, monthLabel, monthShort, percent, RANKS } from '../../lib/game'
-import type { BusinessNumbers, BusinessSummary, GameSummary } from '../../lib/types'
+import type { BusinessNumbers, BusinessSummary, CrmMonth, GameSummary } from '../../lib/types'
+import { BusinessTabs } from './business/BusinessTabs'
 import { useCustomer } from './customerContext'
 import './metrics.css'
 
 // The second metric: how the business really performs. Leads, sales calls, customers, income and profit,
-// month by month against the starting point.
+// month by month against the starting point. Income and expenses can come from the finance table, and the funnel
+// from the CRM; a number that the customer types in the monthly update always wins.
+
+type FunnelKey = 'leads' | 'calls' | 'deals'
+const CRM_NAME = 'CRM ומכירות'
 
 export function BusinessPage() {
   const { game, applyGame, plan } = useCustomer()
   const [month, setMonth] = useState<string | null>(null)
+  const [liveFunnel, setLiveFunnel] = useState(false)
   if (!game) {
     return (
       <div className="page-loader">
@@ -22,9 +29,14 @@ export function BusinessPage() {
   }
   const { business } = game
   const { latest, baseline } = business
+  // The month that runs now, as the CRM counts it so far. It shows only when it is newer than the last update.
+  const liveMonth = Object.keys(business.crm).sort().at(-1) ?? null
+  const live = liveMonth && latest && liveMonth > latest.month ? { month: liveMonth, crm: business.crm[liveMonth]! } : null
+  const showLive = live !== null && liveFunnel
 
   return (
     <div className="metric metric--biz">
+      <BusinessTabs />
       <header className="metric__hero">
         <div className="metric__hero-text">
           <span className="gta-eyebrow">מדד העסק</span>
@@ -90,10 +102,22 @@ export function BusinessPage() {
               <RevenueChart business={business} />
             </section>
             <section className="panel">
-              <h2 className="panel__title">
-                <Icon name="route" size={18} /> המשפך
-              </h2>
-              <Funnel numbers={latest} />
+              <div className="funnel-head">
+                <h2 className="panel__title">
+                  <Icon name="route" size={18} /> המשפך
+                </h2>
+                {live && (
+                  <div className="funnel-switch" role="group" aria-label="החודש של המשפך">
+                    <button type="button" aria-pressed={!showLive} onClick={() => setLiveFunnel(false)}>
+                      {monthShort(latest.month)}
+                    </button>
+                    <button type="button" aria-pressed={showLive} onClick={() => setLiveFunnel(true)}>
+                      {monthShort(live.month)} עד היום
+                    </button>
+                  </div>
+                )}
+              </div>
+              {showLive ? <LiveFunnel month={live.month} crm={live.crm} /> : <Funnel numbers={latest} />}
             </section>
           </div>
 
@@ -151,28 +175,80 @@ function Stat({ label, value, base, show, note }: { label: string; value: number
   )
 }
 
-function Funnel({ numbers }: { numbers: BusinessNumbers }) {
-  const steps = [
-    { label: 'פניות', value: numbers.leads, rate: null as number | null },
-    { label: 'שיחות', value: numbers.calls, rate: numbers.leadToCall },
-    { label: 'לקוחות', value: numbers.deals, rate: numbers.callToDeal },
-  ]
+/** A small mark for a number that comes from the CRM: an icon and words, never color alone. */
+function FromCrm() {
+  return (
+    <span className="from-crm">
+      <Icon name="users" size={12} />
+      מ־{CRM_NAME}
+    </span>
+  )
+}
+
+type FunnelStep = { key: FunnelKey; label: string; value: number | null; rate: number | null }
+
+function FunnelSteps({ steps, fromCrm, foot }: { steps: FunnelStep[]; fromCrm: FunnelKey[]; foot: string | null }) {
   const top = Math.max(1, ...steps.map((s) => s.value ?? 0))
-  if (steps.every((s) => s.value === null)) return <p className="empty-note">הוסיפו פניות, שיחות ולקוחות חדשים לעדכון החודשי.</p>
   return (
     <ol className="funnel">
       {steps.map((s) => (
-        <li key={s.label}>
+        <li key={s.key}>
           <span className="funnel__label">{s.label}</span>
           <span className="funnel__bar">
             <i style={{ width: `${Math.max(4, ((s.value ?? 0) / top) * 100)}%` }} />
           </span>
           <b>{s.value ?? '—'}</b>
-          <small>{s.rate === null ? '' : `${percent(s.rate)} מהשלב הקודם`}</small>
+          <small>
+            {s.rate === null ? '' : `${percent(s.rate)} מהשלב הקודם`}
+            {s.rate !== null && fromCrm.includes(s.key) && ' · '}
+            {fromCrm.includes(s.key) && <FromCrm />}
+          </small>
         </li>
       ))}
-      {numbers.averageDeal !== null && <li className="funnel__note">עסקה ממוצעת: {formatShekels(numbers.averageDeal)}</li>}
+      {foot && <li className="funnel__note">{foot}</li>}
     </ol>
+  )
+}
+
+function Funnel({ numbers }: { numbers: BusinessNumbers }) {
+  if (numbers.leads === null && numbers.calls === null && numbers.deals === null) {
+    return (
+      <p className="empty-note">
+        הוסיפו פניות, שיחות ולקוחות חדשים לעדכון החודשי, או נהלו אותם ב־<Link to="/business/crm">{CRM_NAME}</Link> והם ייספרו כאן לבד.
+      </p>
+    )
+  }
+  return (
+    <FunnelSteps
+      steps={[
+        { key: 'leads', label: 'פניות', value: numbers.leads, rate: null },
+        { key: 'calls', label: 'שיחות', value: numbers.calls, rate: numbers.leadToCall },
+        { key: 'deals', label: 'לקוחות', value: numbers.deals, rate: numbers.callToDeal },
+      ]}
+      fromCrm={numbers.fromCrm}
+      foot={numbers.averageDeal === null ? null : `עסקה ממוצעת: ${formatShekels(numbers.averageDeal)}`}
+    />
+  )
+}
+
+/** The month that runs now, from the CRM alone: it is not in the monthly update yet. */
+function LiveFunnel({ month, crm }: { month: string; crm: CrmMonth }) {
+  const ratio = (from: number, to: number) => (from > 0 ? to / from : null)
+  return (
+    <>
+      <FunnelSteps
+        steps={[
+          { key: 'leads', label: 'פניות', value: crm.leads, rate: null },
+          { key: 'calls', label: 'שיחות', value: crm.calls, rate: ratio(crm.leads, crm.calls) },
+          { key: 'deals', label: 'לקוחות', value: crm.deals, rate: ratio(crm.calls, crm.deals) },
+        ]}
+        fromCrm={['leads', 'calls', 'deals']}
+        foot={crm.value > 0 ? `נסגרו עסקאות בשווי ${formatShekels(crm.value)}` : null}
+      />
+      <p className="funnel-live-note">
+        ספירה של {monthLabel(month)} עד היום, מ־<Link to="/business/crm">{CRM_NAME}</Link>. כשתעדכנו את החודש, המספרים האלה ייכנסו אליו לבד.
+      </p>
+    </>
   )
 }
 
@@ -255,13 +331,29 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
   const [month, setMonth] = useState(startMonth)
   const valuesOf = (key: string): Record<FieldKey, string> => {
     const existing = business.history.find((h) => h.month === key)
-    const text = (v: number | null | undefined) => (v == null ? '' : String(v))
-    return { revenue: text(existing?.revenue), expenses: text(existing?.expenses), leads: text(existing?.leads), calls: text(existing?.calls), deals: text(existing?.deals) }
+    // A funnel number that the CRM filled in stays empty here: empty keeps it coming from the CRM.
+    const text = (field: FieldKey, v: number | null | undefined) => (v == null || existing?.fromCrm.includes(field as FunnelKey) ? '' : String(v))
+    return {
+      revenue: text('revenue', existing?.revenue),
+      expenses: text('expenses', existing?.expenses),
+      leads: text('leads', existing?.leads),
+      calls: text('calls', existing?.calls),
+      deals: text('deals', existing?.deals),
+    }
   }
   const [values, setValues] = useState(() => valuesOf(startMonth))
   const [note, setNote] = useState(() => business.history.find((h) => h.month === startMonth)?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const current = business.history.find((h) => h.month === month)
+  /** Income and expenses that the finance table writes: shown here, changed there. */
+  const fromSheet = (key: FieldKey) => (key === 'revenue' || key === 'expenses') && (current?.sheet.includes(key) ?? false)
+  /** What the CRM counted in the month: the number that an empty funnel field uses. */
+  const crmCount = (key: FieldKey): number | null => {
+    if (key === 'revenue' || key === 'expenses') return null
+    const counted = business.crm[month] ?? current?.crm
+    return counted ? counted[key] : null
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -312,15 +404,44 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
               }}
             />
           </label>
-          {FIELDS.map((f) => (
-            <label key={f.key} className="field">
-              <span className="field__label">
-                {f.label} {f.unit && `(${f.unit})`}
-                {f.help && <small>{f.help}</small>}
-              </span>
-              <input className="input" inputMode="numeric" value={values[f.key]} required={f.key === 'revenue'} onChange={(e) => setValues({ ...values, [f.key]: e.target.value.replace(/[^\d]/g, '') })} />
-            </label>
-          ))}
+          {FIELDS.map((f) => {
+            const locked = fromSheet(f.key)
+            const counted = crmCount(f.key)
+            const hint = `report-${f.key}-hint`
+            return (
+              <label key={f.key} className="field">
+                <span className="field__label">
+                  {f.label} {f.unit && `(${f.unit})`}
+                  {f.help && <small>{f.help}</small>}
+                </span>
+                {locked ? (
+                  <>
+                    <input className="input report__locked" readOnly value={formatAmount(current?.[f.key] ?? 0)} aria-describedby={hint} />
+                    <span className="field__hint" id={hint}>
+                      <Icon name="wallet" size={13} /> מתעדכן ב<Link to="/business/money">טבלת הכספים</Link>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      value={values[f.key]}
+                      placeholder={counted === null ? undefined : String(counted)}
+                      required={f.key === 'revenue'}
+                      aria-describedby={counted === null ? undefined : hint}
+                      onChange={(e) => setValues({ ...values, [f.key]: e.target.value.replace(/[^\d]/g, '') })}
+                    />
+                    {counted !== null && (
+                      <span className="field__hint" id={hint}>
+                        <Icon name="users" size={13} /> ריק = {counted} מ־{CRM_NAME}
+                      </span>
+                    )}
+                  </>
+                )}
+              </label>
+            )
+          })}
           <label className="field report__note">
             <span className="field__label">מה קרה החודש? (לא חובה)</span>
             <textarea className="textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -369,11 +490,20 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
                   <td>
                     {monthLabel(h.month)} {h.baseline && <em>נקודת ההתחלה</em>}
                   </td>
-                  <td>{formatShekels(h.revenue)}</td>
-                  <td>{h.profit === null ? '—' : formatShekels(h.profit)}</td>
-                  <td>{h.leads ?? '—'}</td>
-                  <td>{h.calls ?? '—'}</td>
-                  <td>{h.deals ?? '—'}</td>
+                  <td>
+                    {formatShekels(h.revenue)}
+                    {h.sheet.includes('revenue') && <SourceMark icon="wallet" label="מטבלת הכספים" />}
+                  </td>
+                  <td>
+                    {h.profit === null ? '—' : formatShekels(h.profit)}
+                    {h.profit !== null && h.sheet.includes('expenses') && <SourceMark icon="wallet" label="ההוצאות מטבלת הכספים" />}
+                  </td>
+                  {(['leads', 'calls', 'deals'] as const).map((key) => (
+                    <td key={key}>
+                      {h[key] ?? '—'}
+                      {h.fromCrm.includes(key) && <SourceMark icon="users" label={`מ־${CRM_NAME}`} />}
+                    </td>
+                  ))}
                   <td>
                     <button type="button" className="icon-btn" aria-label={`עריכת ${monthLabel(h.month)}`} onClick={() => onEdit(h.month)}>
                       <Icon name="edit" size={16} />
@@ -383,8 +513,29 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
               ))}
             </tbody>
           </table>
+          {business.history.some((h) => h.sheet.length > 0 || h.fromCrm.length > 0) && (
+            <p className="report__legend">
+              <span>
+                <Icon name="wallet" size={13} /> מטבלת הכספים
+              </span>
+              <span>
+                <Icon name="users" size={13} /> מ־{CRM_NAME}
+              </span>
+              <span>מספר שתכתבו בעדכון החודשי מחליף את מה שנספר שם.</span>
+            </p>
+          )}
         </div>
       )}
     </section>
+  )
+}
+
+/** Where a number in the history came from: an icon, with its words for screen readers and on hover. */
+function SourceMark({ icon, label }: { icon: 'wallet' | 'users'; label: string }) {
+  return (
+    <span className="report__src" title={label}>
+      <Icon name={icon} size={12} />
+      <span className="visually-hidden">{label}</span>
+    </span>
   )
 }
