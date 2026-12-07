@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES } from '../../lib/business'
+import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES } from '../../lib/business'
 import { formatDate } from '../../lib/format'
-import { formatShekels, monthLabel, monthShort } from '../../lib/game'
+import { formatShekels, monthLabel, monthShort, percent } from '../../lib/game'
 import type { AdminBusinessTools, FinanceLine } from '../../lib/types'
 import './businessTools.css'
 
-// The customer's business tools, for Yarin and Oren, read-only: the finance table as the customer keeps it,
+// The customer's business tools, for Yarin and Oran, read-only: the finance table as the customer keeps it,
 // and a summary of the CRM. Only counts and money: the names and phone numbers of the leads stay the customer's.
 
 /** The months the table shows at first: the last half year. */
 const SHOWN_MONTHS = 6
 
 const money = (value: number | null | undefined) => (value == null ? '—' : formatShekels(value))
+
+/** On a narrow screen the newest months are in view first (RTL: the end of the scroll is on the left). */
+function useNewestInView(count: number) {
+  const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    wrap.current?.scrollTo({ left: -wrap.current.scrollWidth })
+  }, [count])
+  return wrap
+}
 
 export function BusinessToolsPanel({ customerId }: { customerId: string }) {
   const [data, setData] = useState<AdminBusinessTools | null>(null)
@@ -35,7 +44,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
       <div className="adm-card__head">
         <div>
           <h2>כלי העסק</h2>
-          <p className="biz-tools__sub">טבלת הכספים ולקוחות ופניות, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
+          <p className="biz-tools__sub">ה־CRM וטבלת הכספים, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
         </div>
       </div>
 
@@ -53,7 +62,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
       {data && (
         <>
           <h3 className="biz-tools__title">
-            <Icon name="users" size={17} /> לקוחות ופניות
+            <Icon name="users" size={17} /> CRM ומכירות
           </h3>
           {data.crm.total === 0 ? (
             <p className="empty-note">הלקוח עוד לא הוסיף פניות.</p>
@@ -98,6 +107,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
                   </li>
                 ))}
               </ul>
+              <CrmDetails crm={data.crm} />
             </>
           )}
 
@@ -129,11 +139,7 @@ function FinanceTable({ lines, months, totals }: TableProps) {
     const t = totals[month]
     return t && t.income !== null && t.expenses !== null ? t.income - t.expenses : null
   }
-  // On a narrow screen the newest months are in view first (RTL: the end of the scroll is on the left).
-  const wrap = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    wrap.current?.scrollTo({ left: -wrap.current.scrollWidth })
-  }, [months.length])
+  const wrap = useNewestInView(months.length)
   const rows = (group: FinanceLine[]) =>
     group.map((line) => (
       <tr key={line.id}>
@@ -196,5 +202,94 @@ function FinanceTable({ lines, months, totals }: TableProps) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** The CRM's funnel (all the time), the reasons for no close, and the numbers of the last months. */
+function CrmDetails({ crm }: { crm: AdminBusinessTools['crm'] }) {
+  const wrap = useNewestInView(crm.months.length)
+  const f = crm.funnel
+  const steps = [
+    { label: 'פניות', n: f.leads, of: null },
+    { label: 'דיברו איתם', n: f.talked, of: f.leads },
+    { label: 'פגישה / הצעה', n: f.meeting, of: f.talked },
+    { label: 'נסגרו', n: f.won, of: f.meeting },
+  ]
+  const reasons = CRM_LOST_REASONS.filter((r) => crm.lostReasons[r]).sort((a, b) => crm.lostReasons[b]! - crm.lostReasons[a]!)
+  const unknown = crm.byStatus.lost - reasons.reduce((sum, r) => sum + crm.lostReasons[r]!, 0)
+  const rows: { label: string; value: (m: AdminBusinessTools['crm']['months'][number]) => string }[] = [
+    { label: 'פניות', value: (m) => m.leads.toLocaleString('he-IL') },
+    { label: 'פגישות והצעות', value: (m) => m.calls.toLocaleString('he-IL') },
+    { label: 'עסקאות', value: (m) => m.deals.toLocaleString('he-IL') },
+    { label: 'מחזור', value: (m) => (m.value ? formatShekels(m.value) : '—') },
+    { label: 'נגבה', value: (m) => (m.collected ? formatShekels(m.collected) : '—') },
+  ]
+
+  return (
+    <>
+      <div className="biz-tools__crm-grid">
+        <div className="biz-tools__box">
+          <h4 className="biz-tools__mini">מפנייה לעסקה, מאז ההתחלה</h4>
+          <ol className="biz-tools__funnel">
+            {steps.map((s) => (
+              <li key={s.label}>
+                <span>{s.label}</span>
+                <b>{s.n.toLocaleString('he-IL')}</b>
+                <small>{s.of === null ? ' ' : `${percent(s.of > 0 ? s.n / s.of : null)} מהשלב הקודם`}</small>
+              </li>
+            ))}
+          </ol>
+          <p className="biz-tools__line">
+            נסגרו {percent(f.leads > 0 ? f.won / f.leads : null)} מכל הפניות · נגבו בסך הכול {formatShekels(crm.collected)}
+          </p>
+        </div>
+        <div className="biz-tools__box">
+          <h4 className="biz-tools__mini">למה לא נסגר</h4>
+          {crm.byStatus.lost === 0 ? (
+            <p className="empty-note">אין פניות שלא נסגרו.</p>
+          ) : (
+            <ul className="biz-tools__reasons">
+              {reasons.map((r) => (
+                <li key={r}>
+                  <span>{CRM_LOST_REASON_LABEL[r]}</span>
+                  <b>{crm.lostReasons[r]!.toLocaleString('he-IL')}</b>
+                </li>
+              ))}
+              {unknown > 0 && (
+                <li>
+                  <span>לא ידוע</span>
+                  <b>{unknown.toLocaleString('he-IL')}</b>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="biz-tools__wrap biz-tools__wrap--crm" ref={wrap}>
+        <table className="biz-tools__table">
+          <thead>
+            <tr>
+              <th scope="col">לפי חודש</th>
+              {crm.months.map((m) => (
+                <th key={m.month} scope="col">
+                  {monthShort(m.month)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                {crm.months.map((m) => (
+                  <td key={m.month}>{r.value(m)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

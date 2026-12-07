@@ -3,7 +3,19 @@ import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { israelDay, stepDays } from '../../game/crm.ts'
 import { parseBody } from '../../http.ts'
-import { CRM_SOURCES, CRM_STATUSES, CrmLead, MAX_CRM_LEADS, toCrmLeadView, type CrmLeadDoc, type CrmStatus } from '../../models/Business.ts'
+import {
+  CRM_LOG_KINDS,
+  CRM_LOST_REASONS,
+  CRM_SOURCES,
+  CRM_STATUSES,
+  CrmLead,
+  MAX_CRM_LEADS,
+  MAX_CRM_LOG,
+  MAX_CRM_PAYMENTS,
+  toCrmLeadView,
+  type CrmLeadDoc,
+  type CrmStatus,
+} from '../../models/Business.ts'
 import { customerOf } from './shared.ts'
 
 // The customer's CRM: the people who asked about their business, from the first message to a closed deal.
@@ -27,6 +39,7 @@ const fields = {
   followUpOn: z.string().regex(DAY, 'תאריך לא תקין').nullable(),
   notes: z.string().trim().max(2000, 'עד 2000 תווים'),
   receivedOn: z.string().regex(DAY, 'תאריך לא תקין'),
+  lostReason: z.enum(CRM_LOST_REASONS).nullable(),
 }
 
 const createSchema = z.object({
@@ -39,6 +52,7 @@ const createSchema = z.object({
   followUpOn: fields.followUpOn.default(null),
   notes: fields.notes.default(''),
   receivedOn: fields.receivedOn.optional(),
+  lostReason: fields.lostReason.default(null),
 })
 
 const updateSchema = z
@@ -79,7 +93,14 @@ crmRouter.post('/crm', async (req, res) => {
   const receivedOn = body.receivedOn ?? israelDay()
   // A lead added after the fact (already in a meeting, already closed) reached its steps on the day it came in.
   const steps = stepDays({ status: 'new', receivedOn, meetingOn: null, wonOn: null, lostOn: null }, body.status, receivedOn)
-  const lead = await CrmLead.create({ ...body, ...steps, receivedOn, customerId: customer._id, rank: await topRank(customer._id, body.status) })
+  const lead = await CrmLead.create({
+    ...body,
+    ...steps,
+    receivedOn,
+    lostReason: body.status === 'lost' ? body.lostReason : null,
+    customerId: customer._id,
+    rank: await topRank(customer._id, body.status),
+  })
   res.status(201).json({ lead: toCrmLeadView(lead), funnel: true })
 })
 
@@ -96,6 +117,8 @@ crmRouter.patch('/crm/:id', async (req, res) => {
     lead.set(stepDays({ status: lead.status as CrmStatus, receivedOn: lead.receivedOn, meetingOn: lead.meetingOn ?? null, wonOn: lead.wonOn ?? null, lostOn: lead.lostOn ?? null }, status, israelDay()))
     lead.status = status
   }
+  // A reason for no close belongs to a lost lead only.
+  if (lead.status !== 'lost') lead.lostReason = null
   // A step cannot come before the lead came in (when the day it came in moves later).
   for (const key of ['meetingOn', 'wonOn', 'lostOn'] as const) {
     const day = lead[key]
@@ -105,6 +128,95 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   await lead.save()
   const changed = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value]) !== before
   res.json({ lead: toCrmLeadView(lead), funnel: changed })
+})
+
+// ---------- The log: calls, meetings, messages ----------
+
+const logSchema = z.object({
+  kind: z.enum(CRM_LOG_KINDS),
+  on: z.string().regex(DAY, 'תאריך לא תקין'),
+  note: z.string().trim().max(300, 'עד 300 תווים').default(''),
+})
+
+/** A call moves a new lead to "talking"; a meeting moves a new or talking lead to "meeting". Never backwards. */
+const STEP_OF_LOG: Record<(typeof CRM_LOG_KINDS)[number], CrmStatus | null> = { call: 'talking', meeting: 'meeting', message: null }
+const ORDER: CrmStatus[] = ['new', 'talking', 'meeting']
+
+crmRouter.post('/crm/:id/log', async (req, res) => {
+  const body = parseBody(logSchema, req, res)
+  if (!body) return
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  if (body.on > israelDay()) {
+    res.status(400).json({ error: 'אפשר לרשום רק מה שכבר קרה', fields: { on: 'אפשר לרשום רק מה שכבר קרה' } })
+    return
+  }
+  if (lead.log.length >= MAX_CRM_LOG) lead.log.shift()
+  lead.log.push(body)
+  const step = STEP_OF_LOG[body.kind]
+  const from = lead.status as CrmStatus
+  let moved: CrmStatus | null = null
+  if (step && ORDER.includes(from) && ORDER.indexOf(step) > ORDER.indexOf(from)) {
+    // The step's day is the day of the call or meeting (not before the lead came in).
+    const day = body.on < lead.receivedOn ? lead.receivedOn : body.on
+    lead.set(stepDays({ status: from, receivedOn: lead.receivedOn, meetingOn: lead.meetingOn ?? null, wonOn: lead.wonOn ?? null, lostOn: lead.lostOn ?? null }, step, day))
+    lead.status = step
+    lead.rank = await topRank(lead.customerId, step)
+    moved = step
+  }
+  await lead.save()
+  res.status(201).json({ lead: toCrmLeadView(lead), funnel: moved === 'meeting', moved })
+})
+
+crmRouter.delete('/crm/:id/log/:entry', async (req, res) => {
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  const entry = lead.log.id(String(req.params.entry))
+  if (!entry) {
+    res.status(404).json({ error: 'הרישום לא נמצא' })
+    return
+  }
+  entry.deleteOne()
+  await lead.save()
+  res.json({ lead: toCrmLeadView(lead), funnel: false })
+})
+
+// ---------- Payments: the money that came in for a deal ----------
+
+const paymentSchema = z.object({
+  on: z.string().regex(DAY, 'תאריך לא תקין'),
+  amount: z.number().min(1, 'סכום של שקל לפחות').max(100_000_000, 'הסכום גבוה מדי'),
+})
+
+crmRouter.post('/crm/:id/payments', async (req, res) => {
+  const body = parseBody(paymentSchema, req, res)
+  if (!body) return
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  if (lead.payments.length >= MAX_CRM_PAYMENTS) {
+    res.status(400).json({ error: `אפשר לרשום עד ${MAX_CRM_PAYMENTS} תשלומים לפנייה` })
+    return
+  }
+  if (body.on > israelDay()) {
+    res.status(400).json({ error: 'אפשר לרשום רק כסף שכבר נכנס', fields: { on: 'אפשר לרשום רק כסף שכבר נכנס' } })
+    return
+  }
+  lead.payments.push(body)
+  await lead.save()
+  res.status(201).json({ lead: toCrmLeadView(lead), funnel: false })
+})
+
+crmRouter.delete('/crm/:id/payments/:payment', async (req, res) => {
+  const lead = await findLead(String(req.params.id), res)
+  if (!lead) return
+  const payment = lead.payments.id(String(req.params.payment))
+  if (!payment) {
+    res.status(404).json({ error: 'התשלום לא נמצא' })
+    return
+  }
+  payment.deleteOne()
+  await lead.save()
+  res.json({ lead: toCrmLeadView(lead), funnel: false })
 })
 
 crmRouter.delete('/crm/:id', async (req, res) => {

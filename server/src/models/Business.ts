@@ -44,6 +44,26 @@ export type CrmSource = (typeof CRM_SOURCES)[number]
 export const CRM_STATUSES = ['new', 'talking', 'meeting', 'won', 'lost'] as const
 export type CrmStatus = (typeof CRM_STATUSES)[number]
 export const MAX_CRM_LEADS = 3000
+/** Why a lead did not close. */
+export const CRM_LOST_REASONS = ['price', 'timing', 'no-answer', 'not-fit', 'competitor', 'other'] as const
+export type CrmLostReason = (typeof CRM_LOST_REASONS)[number]
+/** The kinds of contact in a lead's log: a call, a meeting, a message. */
+export const CRM_LOG_KINDS = ['call', 'meeting', 'message'] as const
+export type CrmLogKind = (typeof CRM_LOG_KINDS)[number]
+export const MAX_CRM_LOG = 200
+export const MAX_CRM_PAYMENTS = 60
+
+const crmLogSchema = new Schema({
+  kind: { type: String, enum: CRM_LOG_KINDS, required: true },
+  on: { type: String, required: true, match: DAY },
+  note: { type: String, trim: true, maxlength: 300, default: '' },
+})
+
+/** Money that came in for the deal. Collections stay apart from the deal value (turnover) and from income. */
+const crmPaymentSchema = new Schema({
+  on: { type: String, required: true, match: DAY },
+  amount: { type: Number, required: true, min: 1, max: 100_000_000 },
+})
 
 const crmLeadSchema = new Schema(
   {
@@ -65,6 +85,11 @@ const crmLeadSchema = new Schema(
     meetingOn: { type: String, match: DAY, default: null },
     wonOn: { type: String, match: DAY, default: null },
     lostOn: { type: String, match: DAY, default: null },
+    /** Why it did not close (for a lost lead). */
+    lostReason: { type: String, enum: [...CRM_LOST_REASONS, null], default: null },
+    /** Calls, meetings and messages, as the customer logs them. */
+    log: { type: [crmLogSchema], default: [] },
+    payments: { type: [crmPaymentSchema], default: [] },
     /** The order inside a board column (lower comes first). */
     rank: { type: Number, default: 0 },
     /**
@@ -83,6 +108,12 @@ export type CrmLeadDoc = HydratedDocument<InferSchemaType<typeof crmLeadSchema>>
 export const CrmLead = model('CrmLead', crmLeadSchema)
 
 export function toCrmLeadView(lead: CrmLeadDoc) {
+  // The newest first; on the same day, the one logged last.
+  const log = lead.log
+    .map((entry, i) => ({ id: String(entry._id), kind: entry.kind as CrmLogKind, on: entry.on, note: entry.note, i }))
+    .sort((a, b) => b.on.localeCompare(a.on) || b.i - a.i)
+    .map(({ i: _i, ...entry }) => entry)
+  const payments = lead.payments.map((p) => ({ id: String(p._id), on: p.on, amount: p.amount })).sort((a, b) => b.on.localeCompare(a.on))
   return {
     id: lead.id as string,
     name: lead.name,
@@ -97,6 +128,11 @@ export function toCrmLeadView(lead: CrmLeadDoc) {
     meetingOn: lead.meetingOn ?? null,
     wonOn: lead.wonOn ?? null,
     lostOn: lead.lostOn ?? null,
+    lostReason: (lead.lostReason ?? null) as CrmLostReason | null,
+    log,
+    lastContactOn: log[0]?.on ?? null,
+    payments,
+    collected: payments.reduce((sum, p) => sum + p.amount, 0),
     rank: lead.rank,
     fromOutside: Boolean(lead.externalId),
     createdAt: lead.createdAt,

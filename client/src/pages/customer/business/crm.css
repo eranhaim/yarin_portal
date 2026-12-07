@@ -1028,6 +1028,395 @@ th[aria-sort] .crm-sort {
   color: var(--danger);
 }
 
+/* ---------- The lead card: the lost reason, the log and the payments ---------- */
+
+.crm-dialog__reason {
+  max-width: 320px;
+}
+
+.crm-dialog__activity {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.crm-dialog__later {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.crm-act {
+  padding: 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.crm-act__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.crm-act__title svg {
+  color: var(--biz);
+}
+
+.crm-act__title small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.crm-act__form {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+}
+
+.crm-act__form--log {
+  grid-template-columns: auto 150px minmax(0, 1fr) auto;
+}
+
+.crm-act__form--pay {
+  grid-template-columns: 140px 150px auto auto;
+  justify-content: start;
+}
+
+.crm-act__kinds {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.crm-act__kind {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crm-act__kind input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.crm-act__kind:hover {
+  color: #fff;
+}
+
+.crm-act__kind.is-on {
+  background: var(--panel-3);
+  color: #fff;
+}
+
+.crm-act__kind.is-on svg {
+  color: var(--biz);
+}
+
+.crm-act__kind:has(input:focus-visible) {
+  outline: 2px solid var(--learn);
+  outline-offset: 1px;
+}
+
+.crm-act__go {
+  white-space: nowrap;
+}
+
+.crm-act .field__error {
+  margin: 8px 0 0;
+}
+
+.crm-act__hint {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.crm-act__sum {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.crm-act__sum b {
+  color: #fff;
+}
+
+.crm-act__list {
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-act__item {
+  display: grid;
+  grid-template-columns: 18px auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line-c);
+  font-size: 0.88rem;
+}
+
+.crm-act__item > svg {
+  color: var(--text-muted);
+}
+
+.crm-act__item b {
+  color: #fff;
+}
+
+.crm-act__day {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.crm-act__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+.crm-act__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crm-act__remove:hover {
+  color: #fff;
+}
+
+.crm-act__remove.is-confirm {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.crm-table__paid {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* ---------- What works: the funnel, the sources, the reasons and the months ---------- */
+
+.crm-numbers__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.crm-numbers__head .panel__title {
+  margin-bottom: 4px;
+}
+
+.crm-numbers__head p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.crm-numbers__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.crm-numbers__wide {
+  grid-column: 1 / -1;
+}
+
+.crm-numbers__block {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.crm-numbers__sub {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.crm-numbers__note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.crm-numbers__note a {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crm-funnel,
+.crm-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-funnel li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.crm-reasons li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+}
+
+.crm-funnel__label,
+.crm-reasons__label {
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.crm-funnel__bar {
+  height: 16px;
+}
+
+.crm-funnel__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--biz-mark);
+}
+
+.crm-reasons .crm-funnel__bar i {
+  background: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+
+.crm-funnel b,
+.crm-reasons b {
+  color: #fff;
+  font-weight: 800;
+  text-align: end;
+}
+
+.crm-funnel small {
+  grid-column: 2 / -1;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.crm-numbers__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line-c);
+  list-style: none;
+}
+
+.crm-numbers__facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.crm-numbers__facts small,
+.crm-numbers__facts span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.crm-numbers__facts b {
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+/* The scroll box is positioned, so nothing inside it can widen the page. */
+.crm-numbers__wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.crm-mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.crm-mini th,
+.crm-mini td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-c);
+  text-align: start;
+}
+
+.crm-mini thead th {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.crm-mini tbody th {
+  color: #fff;
+  font-weight: 700;
+}
+
+.crm-mini td {
+  color: var(--text);
+}
+
+.crm-mini tbody tr:last-child th,
+.crm-mini tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 /* ---------- Tablet and phone ---------- */
 
 @media (max-width: 1100px) {
@@ -1148,6 +1537,70 @@ th[aria-sort] .crm-sort {
 
   .crm-dialog__grid {
     grid-template-columns: 1fr;
+  }
+
+  .crm-act {
+    padding: 12px;
+  }
+
+  .crm-act__form--log {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .crm-act__form--log .crm-act__kinds,
+  .crm-act__form--log .crm-act__note-input {
+    grid-column: 1 / -1;
+  }
+
+  .crm-act__form--log .crm-act__kinds {
+    justify-self: start;
+  }
+
+  .crm-act__form--pay {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .crm-act__form--pay .crm-act__go {
+    grid-column: 1 / -1;
+  }
+
+  .crm-act__form--pay .crm-quick-days__btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .crm-act__item {
+    grid-template-columns: 18px auto minmax(0, 1fr) auto;
+  }
+
+  .crm-act__text {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+
+  .crm-act__text:empty {
+    display: none;
+  }
+
+  .crm-numbers {
+    margin-inline: -6px;
+    padding: 14px 12px;
+  }
+
+  .crm-numbers__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .crm-numbers__block {
+    padding: 12px;
+  }
+
+  .crm-funnel li {
+    grid-template-columns: 84px minmax(0, 1fr) 36px;
+  }
+
+  .crm-reasons li {
+    grid-template-columns: 104px minmax(0, 1fr) 28px;
   }
 
   .cx .modal .input,

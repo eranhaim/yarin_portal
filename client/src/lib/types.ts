@@ -369,8 +369,8 @@ export type BusinessNumbers = {
   crm: CrmMonth | null
 }
 
-/** The CRM's numbers of one month: new leads, meetings and offers, closed deals and their value. */
-export type CrmMonth = { leads: number; calls: number; deals: number; value: number }
+/** The CRM's numbers of one month: new leads, meetings and offers, closed deals and their value (turnover), and the money that came in. */
+export type CrmMonth = { leads: number; calls: number; deals: number; value: number; collected: number }
 
 export type BusinessSummary = {
   latest: BusinessNumbers | null
@@ -931,12 +931,25 @@ export type CrmLead = {
   meetingOn: string | null
   wonOn: string | null
   lostOn: string | null
+  /** Why a lost lead did not close. */
+  lostReason: CrmLostReason | null
+  /** Calls, meetings and messages, newest first. */
+  log: CrmLogEntry[]
+  lastContactOn: string | null
+  /** The money that came in for the deal, newest first. */
+  payments: CrmPayment[]
+  collected: number
   rank: number
   /** Came from an outside tool (ManyChat). */
   fromOutside: boolean
   createdAt: string
   updatedAt: string
 }
+
+export type CrmLostReason = 'price' | 'timing' | 'no-answer' | 'not-fit' | 'competitor' | 'other'
+export type CrmLogKind = 'call' | 'meeting' | 'message'
+export type CrmLogEntry = { id: string; kind: CrmLogKind; on: string; note: string }
+export type CrmPayment = { id: string; on: string; amount: number }
 
 /** What the admins see of a customer's business tools (no lead names or phones). */
 export type AdminBusinessTools = {
@@ -949,5 +962,11 @@ export type AdminBusinessTools = {
     wonThisMonth: { count: number; value: number }
     followUpsDue: number
     lastActivityAt: string | null
+    collected: number
+    /** All the time: leads → talked → meeting or offer → closed. */
+    funnel: { leads: number; talked: number; meeting: number; won: number }
+    lostReasons: Partial<Record<CrmLostReason, number>>
+    /** The CRM's last 6 months, oldest first. */
+    months: ({ month: string } & CrmMonth)[]
   }
 }

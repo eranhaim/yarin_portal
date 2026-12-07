@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { CrmLead, CrmSource, CrmStatus, FinanceLine } from './types'
+import type { CrmLead, CrmLogKind, CrmLostReason, CrmSource, CrmStatus, FinanceLine } from './types'
 
 // Helpers of the customer's business tools: the finance table and the CRM.
 
@@ -189,6 +189,32 @@ export const CRM_STATUS_ICON: Record<CrmStatus, IconName> = {
   meeting: 'briefcase',
   won: 'check',
   lost: 'x',
+}
+
+export const CRM_LOST_REASONS: CrmLostReason[] = ['price', 'timing', 'no-answer', 'not-fit', 'competitor', 'other']
+
+/** Why a lead did not close. */
+export const CRM_LOST_REASON_LABEL: Record<CrmLostReason, string> = {
+  price: 'המחיר',
+  timing: 'לא הזמן המתאים',
+  'no-answer': 'הפסיקו לענות',
+  'not-fit': 'לא מתאים להם',
+  competitor: 'הלכו למישהו אחר',
+  other: 'סיבה אחרת',
+}
+
+export const CRM_LOG_KINDS: CrmLogKind[] = ['call', 'meeting', 'message']
+
+export const CRM_LOG_LABEL: Record<CrmLogKind, string> = {
+  call: 'שיחה',
+  meeting: 'פגישה',
+  message: 'הודעה',
+}
+
+export const CRM_LOG_ICON: Record<CrmLogKind, IconName> = {
+  call: 'phone',
+  meeting: 'briefcase',
+  message: 'chat',
 }
 
 /** Whole days from one "YYYY-MM-DD" to another (negative when `to` is earlier). */

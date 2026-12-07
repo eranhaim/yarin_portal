@@ -2,10 +2,24 @@ import { useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { Modal } from '../../../components/Modal'
 import { ApiError, errorMessage } from '../../../lib/api'
-import { CRM_SOURCE_LABEL, CRM_SOURCES, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, dayLabel, formatAmount, israelDay, parseAmount } from '../../../lib/business'
-import type { CrmLead, CrmSource, CrmStatus } from '../../../lib/types'
+import {
+  CRM_LOST_REASON_LABEL,
+  CRM_LOST_REASONS,
+  CRM_SOURCE_LABEL,
+  CRM_SOURCES,
+  CRM_STATUS_ICON,
+  CRM_STATUS_LABEL,
+  CRM_STATUSES,
+  dayLabel,
+  formatAmount,
+  israelDay,
+  parseAmount,
+} from '../../../lib/business'
+import type { CrmLead, CrmLostReason, CrmSource, CrmStatus } from '../../../lib/types'
+import { CrmLog, CrmPayments, type SendActivity } from './CrmActivity'
 
-// The full card of a lead: every field, the days of its steps, and delete. It also adds a new lead with all details.
+// The full card of a lead: every field, the log of calls and meetings, the money that came in, the days of its steps,
+// and delete. It also adds a new lead with all details.
 
 export type LeadFields = {
   name: string
@@ -17,9 +31,10 @@ export type LeadFields = {
   followUpOn: string | null
   notes: string
   receivedOn: string
+  lostReason: CrmLostReason | null
 }
 
-type Draft = Omit<LeadFields, 'value' | 'followUpOn'> & { value: string; followUpOn: string }
+type Draft = Omit<LeadFields, 'value' | 'followUpOn' | 'lostReason'> & { value: string; followUpOn: string; lostReason: CrmLostReason | '' }
 
 type Props = {
   /** The lead to change; null adds a new one. */
@@ -29,6 +44,8 @@ type Props = {
   /** Sends the fields (only the changed ones for a lead that exists). Throws an ApiError when the server says no. */
   onSave: (fields: Partial<LeadFields>) => Promise<void>
   onDelete: () => Promise<void>
+  /** Saves an entry of the log or a payment at once (a lead that exists). */
+  send: SendActivity
 }
 
 const draftOf = (lead: CrmLead | null, today: string): Draft => ({
@@ -41,6 +58,7 @@ const draftOf = (lead: CrmLead | null, today: string): Draft => ({
   followUpOn: lead?.followUpOn ?? '',
   notes: lead?.notes ?? '',
   receivedOn: lead?.receivedOn ?? today,
+  lostReason: lead?.lostReason ?? '',
 })
 
 const QUICK_DAYS: { label: string; days: number }[] = [
@@ -49,8 +67,14 @@ const QUICK_DAYS: { label: string; days: number }[] = [
   { label: 'בשבוע הבא', days: 7 },
 ]
 
-export function CrmDialog({ lead, today, onClose, onSave, onDelete }: Props) {
+export function CrmDialog({ lead, today, onClose, onSave, onDelete, send }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(lead, today))
+  const [seen, setSeen] = useState(lead?.status)
+  if (lead && lead.status !== seen) {
+    // A call or a meeting in the log moved the lead: the stage on the card follows, unless it was changed here.
+    setSeen(lead.status)
+    if (draft.status === seen) setDraft((d) => ({ ...d, status: lead.status }))
+  }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -83,6 +107,7 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete }: Props) {
       followUpOn: draft.followUpOn || null,
       notes: draft.notes.trim(),
       receivedOn: draft.receivedOn,
+      lostReason: draft.status === 'lost' ? draft.lostReason || null : null,
     }
     // A lead that exists sends only what changed.
     const changes = lead
@@ -232,6 +257,21 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete }: Props) {
           </div>
         </fieldset>
 
+        {draft.status === 'lost' && (
+          <label className="field crm-dialog__reason">
+            <span className="field__label">למה זה לא נסגר?</span>
+            <select className="select" value={draft.lostReason} onChange={(e) => set('lostReason', e.target.value as CrmLostReason | '')}>
+              <option value="">לא ידוע</option>
+              {CRM_LOST_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {CRM_LOST_REASON_LABEL[r]}
+                </option>
+              ))}
+            </select>
+            <span className="field__hint">כשיש כמה פניות, תראו מה הסיבה שחוזרת הכי הרבה.</span>
+          </label>
+        )}
+
         <div className="crm-dialog__grid">
           <div className="field">
             <label className="field__label" htmlFor="crm-follow">
@@ -278,6 +318,18 @@ export function CrmDialog({ lead, today, onClose, onSave, onDelete }: Props) {
           </p>
         )}
       </form>
+
+      {lead ? (
+        <div className="crm-dialog__activity">
+          <CrmLog lead={lead} today={today} send={send} />
+          {(lead.status === 'won' || draft.status === 'won' || lead.payments.length > 0) && <CrmPayments lead={lead} today={today} send={send} />}
+        </div>
+      ) : (
+        <p className="crm-act__hint crm-dialog__later">
+          <Icon name="phone" size={15} />
+          אחרי ההוספה אפשר לרשום כאן שיחות, פגישות וכסף שנכנס.
+        </p>
+      )}
     </Modal>
   )
 }

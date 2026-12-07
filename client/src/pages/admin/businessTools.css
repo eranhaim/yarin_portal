@@ -158,6 +158,94 @@
   margin-top: 10px;
 }
 
+/* The CRM's funnel and the reasons for no close. */
+.biz-tools__crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 14px 0 12px;
+}
+
+.biz-tools__box {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.biz-tools__mini {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.biz-tools__funnel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.biz-tools__funnel li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.biz-tools__funnel span,
+.biz-tools__funnel small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.biz-tools__funnel b {
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.biz-tools__line {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.biz-tools__reasons {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.biz-tools__reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.biz-tools__reasons li:last-child {
+  border-bottom: 0;
+}
+
+.biz-tools__reasons b {
+  color: var(--ink);
+}
+
+.biz-tools__wrap--crm {
+  margin-bottom: 4px;
+}
+
 @media (max-width: 640px) {
   .biz-tools__table th,
   .biz-tools__table td {
@@ -166,5 +254,13 @@
 
   .biz-tools__table th:first-child {
     min-width: 104px;
+  }
+
+  .biz-tools__crm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .biz-tools__funnel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

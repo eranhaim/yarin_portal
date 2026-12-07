@@ -14,7 +14,7 @@ import './metrics.css'
 // from the CRM; a number that the customer types in the monthly update always wins.
 
 type FunnelKey = 'leads' | 'calls' | 'deals'
-const CRM_NAME = 'לקוחות ופניות'
+const CRM_NAME = 'CRM ומכירות'
 
 export function BusinessPage() {
   const { game, applyGame, plan } = useCustomer()
@@ -180,7 +180,7 @@ function FromCrm() {
   return (
     <span className="from-crm">
       <Icon name="users" size={12} />
-      מ{CRM_NAME}
+      מ־{CRM_NAME}
     </span>
   )
 }
@@ -214,7 +214,7 @@ function Funnel({ numbers }: { numbers: BusinessNumbers }) {
   if (numbers.leads === null && numbers.calls === null && numbers.deals === null) {
     return (
       <p className="empty-note">
-        הוסיפו פניות, שיחות ולקוחות חדשים לעדכון החודשי, או נהלו אותם ב<Link to="/business/crm">{CRM_NAME}</Link> והם ייספרו כאן לבד.
+        הוסיפו פניות, שיחות ולקוחות חדשים לעדכון החודשי, או נהלו אותם ב־<Link to="/business/crm">{CRM_NAME}</Link> והם ייספרו כאן לבד.
       </p>
     )
   }
@@ -246,7 +246,7 @@ function LiveFunnel({ month, crm }: { month: string; crm: CrmMonth }) {
         foot={crm.value > 0 ? `נסגרו עסקאות בשווי ${formatShekels(crm.value)}` : null}
       />
       <p className="funnel-live-note">
-        ספירה של {monthLabel(month)} עד היום, מ<Link to="/business/crm">{CRM_NAME}</Link>. כשתעדכנו את החודש, המספרים האלה ייכנסו אליו לבד.
+        ספירה של {monthLabel(month)} עד היום, מ־<Link to="/business/crm">{CRM_NAME}</Link>. כשתעדכנו את החודש, המספרים האלה ייכנסו אליו לבד.
       </p>
     </>
   )
@@ -434,7 +434,7 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
                     />
                     {counted !== null && (
                       <span className="field__hint" id={hint}>
-                        <Icon name="users" size={13} /> ריק = {counted} מ{CRM_NAME}
+                        <Icon name="users" size={13} /> ריק = {counted} מ־{CRM_NAME}
                       </span>
                     )}
                   </>
@@ -501,7 +501,7 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
                   {(['leads', 'calls', 'deals'] as const).map((key) => (
                     <td key={key}>
                       {h[key] ?? '—'}
-                      {h.fromCrm.includes(key) && <SourceMark icon="users" label={`מ${CRM_NAME}`} />}
+                      {h.fromCrm.includes(key) && <SourceMark icon="users" label={`מ־${CRM_NAME}`} />}
                     </td>
                   ))}
                   <td>
@@ -519,7 +519,7 @@ function ReportForm({ business, month: startMonth, open, onDone, onSaved, onEdit
                 <Icon name="wallet" size={13} /> מטבלת הכספים
               </span>
               <span>
-                <Icon name="users" size={13} /> מ{CRM_NAME}
+                <Icon name="users" size={13} /> מ־{CRM_NAME}
               </span>
               <span>מספר שתכתבו בעדכון החודשי מחליף את מה שנספר שם.</span>
             </p>

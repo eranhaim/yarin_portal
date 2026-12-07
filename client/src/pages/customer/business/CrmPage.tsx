@@ -2,13 +2,29 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
-import { CRM_OPEN, CRM_SOURCE_LABEL, CRM_SOURCES, CRM_STATUS_LABEL, CRM_STATUSES, dayLabel, daysBetween, downloadCsv, isDue, israelDay, matchesSearch, parseAmount } from '../../../lib/business'
+import {
+  CRM_LOST_REASON_LABEL,
+  CRM_OPEN,
+  CRM_SOURCE_LABEL,
+  CRM_SOURCES,
+  CRM_STATUS_LABEL,
+  CRM_STATUSES,
+  dayLabel,
+  daysBetween,
+  downloadCsv,
+  isDue,
+  israelDay,
+  matchesSearch,
+  parseAmount,
+} from '../../../lib/business'
 import { formatShekels, monthLabel } from '../../../lib/game'
 import type { CrmLead, CrmSource, CrmStatus } from '../../../lib/types'
 import { useCustomer } from '../customerContext'
 import { BusinessTabs } from './BusinessTabs'
+import type { SendActivity } from './CrmActivity'
 import { CrmBoard } from './CrmBoard'
 import { CrmDialog, type LeadFields } from './CrmDialog'
+import { CrmNumbers } from './CrmNumbers'
 import { FollowUp, PhoneActions, PhoneText, StageSelect, StatusTag } from './CrmParts'
 import './crm.css'
 
@@ -18,7 +34,7 @@ import './crm.css'
 
 type View = 'table' | 'board'
 type StatusFilter = 'open' | 'all' | CrmStatus
-type SortKey = 'received' | 'name' | 'value' | 'follow'
+type SortKey = 'received' | 'name' | 'value' | 'follow' | 'contact'
 type Toast = { text: string; action?: { label: string; run: () => void } }
 /** `funnel` says that the numbers of the business metric changed. */
 type LeadResponse = { lead: CrmLead; funnel: boolean }
@@ -125,10 +141,10 @@ export function CrmPage() {
   // The changes of one lead go to the server one after another, so an undo never overtakes the change it undoes.
   // Only the answer to the last change of a lead is put on the screen.
   const queue = useRef(new Map<string, { chain: Promise<unknown>; last: number }>())
-  function send(id: string, body: Record<string, unknown>) {
+  function send(id: string, body: Record<string, unknown> | undefined, path = '', method: 'PATCH' | 'POST' | 'DELETE' = 'PATCH') {
     const entry = queue.current.get(id) ?? { chain: Promise.resolve(), last: 0 }
     const n = entry.last + 1
-    const request = entry.chain.catch(() => undefined).then(() => api<LeadResponse>(`/me/crm/${id}`, { method: 'PATCH', body }))
+    const request = entry.chain.catch(() => undefined).then(() => api<LeadResponse>(`/me/crm/${id}${path}`, { method, body }))
     queue.current.set(id, { chain: request, last: n })
     return { request, isLast: () => queue.current.get(id)?.last === n }
   }
@@ -160,15 +176,28 @@ export function CrmPage() {
 
   function move(lead: CrmLead, status: CrmStatus, toTop = false) {
     if (status === lead.status) return
-    const moved = { ...lead, status }
+    const moved = { ...lead, status, lostReason: null }
+    const open = () => setDialog({ id: lead.id })
     void quick(
       lead,
       { status, ...(toTop ? { toTop } : {}) },
       status === 'won' && lead.value === null
-        ? { text: `${lead.name} נסגר/ה. כמה שווה העסקה?`, action: { label: 'הוספת סכום', run: () => setDialog({ id: lead.id }) } }
-        : { text: `השלב של ${lead.name}: ${CRM_STATUS_LABEL[status]}`, action: { label: 'ביטול', run: () => void quick(moved, { status: lead.status }) } },
+        ? { text: `${lead.name} נסגר/ה. כמה שווה העסקה?`, action: { label: 'הוספת סכום', run: open } }
+        : status === 'lost'
+          ? { text: `${lead.name} לא נסגר/ה. מה הסיבה?`, action: { label: 'בחירת סיבה', run: open } }
+          : { text: `השלב של ${lead.name}: ${CRM_STATUS_LABEL[status]}`, action: { label: 'ביטול', run: () => void quick(moved, { status: lead.status }) } },
     )
   }
+
+  /** The log and the payments of a lead: they go in the lead's line, and the lead on the screen is the answer. */
+  const activity =
+    (lead: CrmLead): SendActivity =>
+    async (path, method, body) => {
+      const { request, isLast } = send(lead.id, body, path, method)
+      const res = await request
+      if (isLast()) replace(res.lead)
+      if (res.funnel) funnelChanged()
+    }
 
   function followUp(lead: CrmLead, day: string | null) {
     const moved = { ...lead, followUpOn: day }
@@ -266,6 +295,9 @@ export function CrmPage() {
           // Leads with no day always go last.
           if (!a.followUpOn || !b.followUpOn) return (a.followUpOn ? 0 : 1) - (b.followUpOn ? 0 : 1)
           return a.followUpOn.localeCompare(b.followUpOn)
+        case 'contact':
+          if (!a.lastContactOn || !b.lastContactOn) return (a.lastContactOn ? 0 : 1) - (b.lastContactOn ? 0 : 1)
+          return a.lastContactOn.localeCompare(b.lastContactOn)
         case 'received':
           return a.receivedOn.localeCompare(b.receivedOn) || a.createdAt.localeCompare(b.createdAt)
       }
@@ -273,6 +305,7 @@ export function CrmPage() {
     return rows.sort((a, b) => {
       const order = by(a, b)
       if (key === 'follow' && (!a.followUpOn || !b.followUpOn)) return order
+      if (key === 'contact' && (!a.lastContactOn || !b.lastContactOn)) return order
       return order * dir
     })
   }, [searched, statusFilter, sort])
@@ -312,14 +345,29 @@ export function CrmPage() {
   const openPriced = open.filter((l) => l.value !== null).length
   const wonNow = leads.filter((l) => l.status === 'won' && l.wonOn?.startsWith(month))
   const wonValue = wonNow.reduce((sum, l) => sum + (l.value ?? 0), 0)
+  const collectedNow = leads.reduce((sum, l) => sum + l.payments.filter((p) => p.on.startsWith(month)).reduce((a, p) => a + p.amount, 0), 0)
   const late = due.filter((l) => l.followUpOn! < today).length
   const upcoming = leads.filter((l) => l.followUpOn && l.followUpOn > today).sort((a, b) => a.followUpOn!.localeCompare(b.followUpOn!))[0]
 
-  const sortBy = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' || key === 'follow' ? 1 : -1 }))
+  const sortBy = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'name' || key === 'follow' || key === 'contact' ? 1 : -1 }))
   function exportCsv() {
     downloadCsv(`leads-${today}.csv`, [
-      ['שם', 'טלפון', 'מאיפה הגיעו', 'מה רוצים', 'שווי', 'שלב', 'מתי לחזור', 'הגיעה ב', 'הערות'],
-      ...listed.map((l) => [l.name, l.phone, CRM_SOURCE_LABEL[l.source], l.want, l.value, CRM_STATUS_LABEL[l.status], l.followUpOn, l.receivedOn, l.notes]),
+      ['שם', 'טלפון', 'מאיפה הגיעו', 'מה רוצים', 'שווי', 'נגבה', 'שלב', 'למה לא נסגר', 'מתי לחזור', 'קשר אחרון', 'הגיעה ב', 'נסגרה ב', 'הערות'],
+      ...listed.map((l) => [
+        l.name,
+        l.phone,
+        CRM_SOURCE_LABEL[l.source],
+        l.want,
+        l.value,
+        l.collected || null,
+        CRM_STATUS_LABEL[l.status],
+        l.lostReason ? CRM_LOST_REASON_LABEL[l.lostReason] : null,
+        l.followUpOn,
+        l.lastContactOn,
+        l.receivedOn,
+        l.wonOn,
+        l.notes,
+      ]),
     ])
   }
 
@@ -336,7 +384,7 @@ export function CrmPage() {
 
       <header className="tool-head">
         <div className="tool-head__text">
-          <span className="gta-eyebrow">לקוחות ופניות</span>
+          <span className="gta-eyebrow">CRM ומכירות</span>
           <h1 className="gta-title">כל פנייה, עד שהיא נסגרת</h1>
           <p>רשמו כל מי שפנה אליכם, קבעו מתי לחזור אליו והזיזו אותו בשלבים. המספרים של כל חודש נכנסים לבד למדד העסק.</p>
         </div>
@@ -362,7 +410,10 @@ export function CrmPage() {
         <li>
           <small>נסגרו ב{monthName}</small>
           <b>{wonNow.length}</b>
-          <span>{wonNow.length ? `בשווי ${formatShekels(wonValue)}` : 'עוד אין עסקאות החודש'}</span>
+          <span>
+            {wonNow.length ? `בשווי ${formatShekels(wonValue)}` : 'עוד אין עסקאות החודש'}
+            {collectedNow > 0 && ` · נגבו ${formatShekels(collectedNow)}`}
+          </span>
         </li>
         <li>
           <small>לחזור היום</small>
@@ -575,6 +626,8 @@ export function CrmPage() {
                         <span>{CRM_SOURCE_LABEL[lead.source]}</span>
                         <span>הגיעה ב־{dayLabel(lead.receivedOn)}</span>
                         {lead.followUpOn && <FollowUp day={lead.followUpOn} today={today} />}
+                        {lead.lastContactOn && <span>קשר אחרון: {lead.lastContactOn === today ? 'היום' : dayLabel(lead.lastContactOn)}</span>}
+                        {lead.collected > 0 && <span>נגבו {formatShekels(lead.collected)}</span>}
                       </span>
                     </button>
                     <div className="crm-card__actions">
@@ -597,6 +650,7 @@ export function CrmPage() {
                         שווי
                       </SortHead>
                       <SortHead sort={sort} onSort={sortBy} k="follow">לחזור</SortHead>
+                      <SortHead sort={sort} onSort={sortBy} k="contact">קשר אחרון</SortHead>
                       <SortHead sort={sort} onSort={sortBy} k="received">הגיעה</SortHead>
                       <th scope="col">
                         <span className="visually-hidden">פעולות</span>
@@ -622,10 +676,14 @@ export function CrmPage() {
                         <td>
                           <StageSelect lead={lead} onMove={(s) => move(lead, s)} />
                         </td>
-                        <td className="crm-table__num">{lead.value === null ? <span className="crm-none">—</span> : formatShekels(lead.value)}</td>
+                        <td className="crm-table__num">
+                          {lead.value === null ? <span className="crm-none">—</span> : formatShekels(lead.value)}
+                          {lead.collected > 0 && <span className="crm-table__paid">נגבו {formatShekels(lead.collected)}</span>}
+                        </td>
                         <td>
                           <FollowUp day={lead.followUpOn} today={today} />
                         </td>
+                        <td className="crm-table__muted">{lead.lastContactOn ? (lead.lastContactOn === today ? 'היום' : dayLabel(lead.lastContactOn)) : <span className="crm-none">—</span>}</td>
                         <td className="crm-table__muted">{dayLabel(lead.receivedOn)}</td>
                         <td className="crm-table__end">
                           <button type="button" className="icon-btn" onClick={() => openRow(lead)} aria-label={`כל הפרטים של ${lead.name}`} title="כל הפרטים">
@@ -648,6 +706,8 @@ export function CrmPage() {
         )}
       </section>
 
+      {leads.length > 0 && <CrmNumbers leads={leads} today={today} />}
+
       <p className="tool-note">
         <Icon name="layers" size={18} />
         <span>
@@ -664,6 +724,7 @@ export function CrmPage() {
           onClose={() => setDialog(null)}
           onSave={(fields) => saveDialog(dialogLead, fields)}
           onDelete={() => removeLead(dialogLead!)}
+          send={dialogLead ? activity(dialogLead) : async () => undefined}
         />
       )}
 
