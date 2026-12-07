@@ -1,6 +1,8 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mongoose'
 import type { Quiz, Worksheet } from '../game/content.ts'
 import type { SkillKey } from '../game/rules.ts'
+import { guessDocSlot } from '../docs/slots.ts'
+import { isDocSlot, type DocSlotKey } from './BusinessDoc.ts'
 
 // A plan is a template: chapters that hold tasks.
 // Each customer who gets the plan has their own task progress (see Customer.taskProgress), and sees
@@ -39,6 +41,8 @@ const taskSchema = new Schema({
   // Who the task is for. Empty = everyone.
   tracks: { type: [String], default: [] },
   stages: { type: [String], default: [] },
+  // The slot of "מסמכי העסק" where the work of this lesson goes (see docs/slots.ts). null = by the title.
+  docSlot: { type: String, default: null },
 })
 
 const chapterSchema = new Schema({
@@ -158,10 +162,14 @@ export function toTaskView(task: TaskDoc) {
     minutes: task.minutes ?? null,
     tracks: task.tracks ?? [],
     stages: task.stages ?? [],
+    docSlot: docSlotOf(task),
   }
 }
 
 export type TaskView = ReturnType<typeof toTaskView>
+
+/** The slot of "מסמכי העסק" for the lesson's work: the stored one, or a guess from the title. */
+export const docSlotOf = (task: { title: string; docSlot?: string | null }): DocSlotKey => (isDocSlot(task.docSlot) ? task.docSlot : guessDocSlot(task.title))
 
 export function toPlanView(plan: PlanDoc) {
   return {

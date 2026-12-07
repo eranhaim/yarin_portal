@@ -1,5 +1,7 @@
 import { Customer } from './models/Customer.ts'
 import { getSetting, putSetting, XpEvent } from './models/Game.ts'
+import { Plan } from './models/Plan.ts'
+import { guessDocSlot } from './docs/slots.ts'
 import { linkRecentMeetings } from './meetingTasks.ts'
 import { HOST_DEFAULTS } from './routes/public.ts'
 
@@ -20,5 +22,20 @@ export async function migrate(): Promise<void> {
     const created = await linkRecentMeetings()
     await putSetting('migration:meeting-follow-tasks', true)
     if (created) console.log(`Linked ${created} meeting tasks to follow-up tasks`)
+  }
+  // "מסמכי העסק" (2026-12-07): every lesson gets its slot, guessed from its title, once. Yarin changes it in the
+  // plan editor. Only tasks without a slot change.
+  if (!(await getSetting('migration:doc-slots', false))) {
+    let set = 0
+    for (const plan of await Plan.find()) {
+      for (const task of plan.chapters.flatMap((c) => c.tasks)) {
+        if (task.docSlot) continue
+        task.docSlot = guessDocSlot(task.title)
+        set++
+      }
+      if (plan.isModified()) await plan.save({ timestamps: false })
+    }
+    await putSetting('migration:doc-slots', true)
+    if (set) console.log(`Set the document slot of ${set} lessons`)
   }
 }

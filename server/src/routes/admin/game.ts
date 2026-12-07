@@ -31,6 +31,7 @@ import {
   RewardDelivery,
   WorksheetResponse,
 } from '../../models/Game.ts'
+import { DOC_SLOT_KEYS } from '../../models/BusinessDoc.ts'
 import { FILE_RULES, HAND_INS, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } from '../../models/Plan.ts'
 import { hostLooks } from '../public.ts'
 import { lookFromPhoto } from '../me/profile.ts'
@@ -222,11 +223,12 @@ type ContentPatch = {
   minutes?: number | null
   tracks?: string[]
   stages?: string[]
+  docSlot?: string
 }
 
 const contentView = (task: TaskDoc) => {
-  const { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages } = toTaskView(task)
-  return { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages }
+  const { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot } = toTaskView(task)
+  return { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot }
 }
 
 /**
@@ -287,6 +289,7 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
       minutes: z.number().int().min(1).max(600).nullable().optional(),
       tracks: z.array(z.enum(TRACK_KEYS)).optional(),
       stages: z.array(z.enum(STAGE_KEYS)).optional(),
+      docSlot: z.enum(DOC_SLOT_KEYS).optional(),
     }),
     req,
     res,
@@ -310,6 +313,7 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
     minutes: body.minutes,
     tracks: body.tracks,
     stages: body.stages,
+    docSlot: body.docSlot,
   })
   res.json({ content: saved })
 })

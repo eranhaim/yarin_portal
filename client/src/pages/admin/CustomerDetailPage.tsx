@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
+import { BusinessDocs } from '../../components/docs/BusinessDocs'
+import { adminDocLink } from '../../components/docs/links'
 import { FileBadge } from '../../components/FileList'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
@@ -381,6 +383,11 @@ function CustomerDetail({ id }: { id: string }) {
           <section className="adm-card" id="follow">
             <h2>משימות המשך</h2>
             <FollowTasksPanel customerId={customer.id} />
+          </section>
+
+          <section className="adm-card" id="docs">
+            <h2>מסמכי העסק</h2>
+            <BusinessDocs listPath={`/admin/customers/${customer.id}/business-docs`} docPath="/admin/business-docs" viewer="team" sourceLink={adminDocLink} />
           </section>
 
           <AdiCustomerPanel customerId={customer.id} name={customer.name} />
