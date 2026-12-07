@@ -126,6 +126,8 @@ const adiMessageSchema = new Schema(
     at: { type: Date, default: () => new Date() },
     waId: { type: String, default: '' },
     outboxKey: { type: String, default: '' },
+    /** The titles of the approved knowledge items that Adi's answer relied on (PDF task 58). */
+    knowledge: { type: [{ type: String, maxlength: 200 }], default: [] },
   },
   { timestamps: true },
 )

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import type { AdiLevel, AdiMessageMode, AdiNewMessage, AdiOverview, AdiOwner, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTicket } from '../../lib/types'
+import { CATEGORY } from '../../lib/knowledge'
+import type { AdiLevel, AdiMessageMode, AdiNewMessage, AdiOverview, AdiOwner, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTestSource, AdiTicket } from '../../lib/types'
 import { ago, BLOCK_REASON, DAYS, LEVEL, OWNER, StatusChip, TICKET_KIND, TicketHandoff, WITH } from './adiParts'
+import { RuleForm } from './KnowledgeParts'
 
 // Adi: in five minutes every morning Yarin and Oren know what happens with every participant.
 
@@ -14,7 +16,9 @@ const ORDER: AdiLevel[] = ['red', 'orange', 'yellow', 'green']
 export function AdiPage() {
   const [data, setData] = useState<AdiOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('today')
+  // The brain page links to "?tab=test&knowledge=draft": try the new knowledge before it is published.
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'test' ? 'test' : 'today')
 
   const load = async () => {
     try {
@@ -80,7 +84,7 @@ export function AdiPage() {
       ) : tab === 'today' ? (
         <Today data={data} onChange={() => void load()} />
       ) : tab === 'test' ? (
-        <TestChat customers={data.customers} />
+        <TestChat customers={data.customers} ai={data.ai} draftFirst={params.get('knowledge') === 'draft'} />
       ) : (
         <SettingsForm data={data} onSaved={(settings) => setData({ ...data, settings })} />
       )}
@@ -208,32 +212,59 @@ const PREVIEWS: { kind: 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noRep
   { kind: 'followTask', label: 'משימת המשך באיחור או בתיקון' },
 ]
 
-function TestChat({ customers }: { customers: AdiRow[] }) {
+type TestMessage = { role: 'customer' | 'adi'; text: string; sources?: AdiTestSource[] }
+
+function TestChat({ customers, ai, draftFirst }: { customers: AdiRow[]; ai: boolean; draftFirst: boolean }) {
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? '')
-  const [messages, setMessages] = useState<{ role: 'customer' | 'adi'; text: string }[]>([])
+  const [messages, setMessages] = useState<TestMessage[]>([])
   const [draft, setDraft] = useState('')
   const [result, setResult] = useState<AdiTestResult | null>(null)
   const [preview, setPreview] = useState<{ label: string; text: string } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // PDF task 59: the test chat can answer with the knowledge that is not published yet.
+  const [knowledge, setKnowledge] = useState<'live' | 'draft'>(draftFirst ? 'draft' : 'live')
+  // PDF task 56: a correction of one of Adi's answers becomes an approved rule.
+  const [fixing, setFixing] = useState<number | null>(null)
+  const [saved, setSaved] = useState<{ title: string; at: number } | null>(null)
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!draft.trim() || !customerId) return
-    const next = [...messages, { role: 'customer' as const, text: draft.trim() }]
+  const ask = async (next: TestMessage[], which = knowledge) => {
     setMessages(next)
-    setDraft('')
     setBusy('chat')
     setError(null)
     try {
-      const res = await api<{ result: AdiTestResult }>('/admin/adi/test', { body: { customerId, messages: next.slice(-40) } })
+      const res = await api<{ result: AdiTestResult; sources: AdiTestSource[] }>('/admin/adi/test', {
+        body: { customerId, knowledge: which, messages: next.slice(-40).map(({ role, text }) => ({ role, text })) },
+      })
       setResult(res.result)
-      if (res.result.reply.trim()) setMessages([...next, { role: 'adi', text: res.result.reply.trim() }])
+      if (res.result.reply.trim()) setMessages([...next, { role: 'adi', text: res.result.reply.trim(), sources: res.sources }])
     } catch (err) {
       setError(errorMessage(err))
     } finally {
       setBusy(null)
     }
+  }
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!draft.trim() || !customerId || busy) return
+    setDraft('')
+    setSaved(null)
+    await ask([...messages, { role: 'customer' as const, text: draft.trim() }])
+  }
+
+  /** After a correction: Adi answers the same message again, with the new (draft) knowledge. */
+  const retry = async (at: number) => {
+    setKnowledge('draft')
+    setSaved(null)
+    await ask(messages.slice(0, at), 'draft')
+  }
+
+  const reset = () => {
+    setMessages([])
+    setResult(null)
+    setFixing(null)
+    setSaved(null)
   }
 
   const showPreview = async (kind: (typeof PREVIEWS)[number]['kind'], label: string) => {
@@ -249,19 +280,31 @@ function TestChat({ customers }: { customers: AdiRow[] }) {
     }
   }
 
+  // What the participant wrote before the answer that is corrected (the situation of the rule).
+  const situationOf = (at: number) => {
+    const before = messages.slice(0, at)
+    const lastAdi = before.map((m) => m.role).lastIndexOf('adi')
+    return before
+      .slice(lastAdi + 1)
+      .map((m) => m.text)
+      .join('\n')
+  }
+  const last = messages.length - 1
+  const sources = (messages[last]?.role === 'adi' && messages[last].sources) || []
+
   return (
     <div className="adi-test">
       <section className="adm-card adi-test__chat">
         <div className="adm-card__head">
           <h2>שיחת ניסיון</h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => (setMessages([]), setResult(null))} disabled={messages.length === 0}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={reset} disabled={messages.length === 0}>
             <Icon name="refresh" size={15} /> שיחה חדשה
           </button>
         </div>
         <p className="adi-hint">כתבו כאילו אתם הלקוח. עדי עונה כאן בלבד: שום דבר לא נשלח בוואטסאפ ושום דבר לא נשמר. היא רואה את הנתונים האמיתיים של הלקוח שבחרתם.</p>
         <label className="field">
           <span className="field__label">הלקוח</span>
-          <select className="select" value={customerId} onChange={(e) => (setCustomerId(e.target.value), setMessages([]), setResult(null), setPreview(null))}>
+          <select className="select" value={customerId} onChange={(e) => (setCustomerId(e.target.value), reset(), setPreview(null))}>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -269,19 +312,82 @@ function TestChat({ customers }: { customers: AdiRow[] }) {
             ))}
           </select>
         </label>
+        <div className="adi-knowledge-switch">
+          <div className="adm-content__audience" role="group" aria-label="עם איזה ידע עדי עונה">
+            <span>עדי עונה עם</span>
+            <button type="button" aria-pressed={knowledge === 'live'} onClick={() => setKnowledge('live')}>
+              הידע שבאוויר
+            </button>
+            <button type="button" aria-pressed={knowledge === 'draft'} onClick={() => setKnowledge('draft')}>
+              הידע החדש
+            </button>
+          </div>
+          <small className="adi-hint">
+            {knowledge === 'draft' ? (
+              <>
+                כולל כללים ותיקונים שעוד לא פורסמו. אחרי תשובה אחת אפשר לפרסם אותם ב<Link to="/admin/brain">דף המוח</Link>.
+              </>
+            ) : (
+              'בדיוק כמו שהלקוחות פוגשים אותה עכשיו.'
+            )}
+          </small>
+        </div>
         <div className="adi-chat" aria-live="polite">
           {messages.length === 0 && <p className="empty-note">למשל: „היי עדי, השבוע היה קשה, לא הספקתי כלום”.</p>}
-          {messages.map((m, i) => (
-            <p key={i} className={`adi-bubble adi-bubble--${m.role === 'adi' ? 'adi' : 'customer'}`}>
-              {m.text}
-            </p>
-          ))}
+          {messages.map((m, i) =>
+            m.role === 'customer' ? (
+              <p key={i} className="adi-bubble adi-bubble--customer">
+                {m.text}
+              </p>
+            ) : (
+              <div key={i} className="adi-msg adi-msg--adi">
+                <p className="adi-bubble adi-bubble--adi">{m.text}</p>
+                <small>
+                  {m.sources?.length ? `נשענה על: ${m.sources.map((s) => s.title).join(' · ')} · ` : ''}
+                  <button type="button" className="adi-fix" onClick={() => (setFixing(fixing === i ? null : i), setSaved(null))} disabled={busy !== null}>
+                    לתקן את התשובה
+                  </button>
+                </small>
+              </div>
+            ),
+          )}
           {busy === 'chat' && (
             <p className="adi-bubble adi-bubble--adi adi-bubble--typing">
               <span className="spinner" /> עדי כותבת…
             </p>
           )}
         </div>
+        {fixing !== null && messages[fixing] && (
+          <div className="adi-fixing">
+            <h3>מה עדי הייתה צריכה לענות?</h3>
+            <p className="adi-hint">התיקון הופך לכלל כללי בטיוטה של עדי, לכל משתתף במצב דומה. הוא מגיע ללקוחות רק אחרי פרסום בדף המוח.</p>
+            <RuleForm
+              key={fixing}
+              situation={situationOf(fixing)}
+              answer={messages[fixing].text}
+              audience="adi"
+              ai={ai}
+              onSaved={(item) => {
+                setSaved({ title: item.title, at: fixing })
+                setFixing(null)
+              }}
+              onCancel={() => setFixing(null)}
+            />
+          </div>
+        )}
+        {saved && (
+          <div className="alert alert--info adi-saved">
+            <span>
+              <Icon name="check" size={16} /> „{saved.title}” נשמר בטיוטה של עדי.
+            </span>
+            {saved.at === last && messages[saved.at]?.role === 'adi' && (
+              <button type="button" className="btn btn--sm btn--primary" disabled={busy !== null} onClick={() => void retry(saved.at)}>
+                <Icon name="refresh" size={15} /> לנסות שוב עם הידע החדש
+              </button>
+            )}
+            <Link to="/admin/brain">לפרסום בדף המוח</Link>
+          </div>
+        )}
         {error && <div className="alert alert--error">{error}</div>}
         <form className="adi-send" onSubmit={send}>
           <textarea className="textarea" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="ההודעה של הלקוח…" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), void send(e))} />
@@ -298,6 +404,18 @@ function TestChat({ customers }: { customers: AdiRow[] }) {
             <p>
               <StatusChip level={result.status.level} small /> {result.status.reason}
             </p>
+            {sources.length > 0 && (
+              <>
+                <h3>הידע שעדי נשענה עליו</h3>
+                <ul className="adi-list">
+                  {sources.map((s) => (
+                    <li key={s.id}>
+                      <b>{CATEGORY[s.category].label}:</b> {s.title}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {result.alerts.length > 0 && (
               <>
                 <h3>הייתה מעבירה אליכם</h3>

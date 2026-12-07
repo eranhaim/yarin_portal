@@ -940,12 +940,23 @@ export type LabBot = {
 
 // ---------- The brain (material from Yarin and Oren) ----------
 
+/** PDF task 57: knowledge, a work method, a procedure (a service rule), or the criteria for good work. */
+export type KnowledgeCategory = 'knowledge' | 'method' | 'procedure' | 'criteria'
+/** Who learns the item: the AI coaches, Adi, or both. */
+export type KnowledgeAudience = 'coaches' | 'adi' | 'both'
+
+export type BrainVersionMeta = { index: number; title: string; category: KnowledgeCategory; at: string; by: string; why: string; words: number }
+export type BrainVersion = { index: number; title: string; category: KnowledgeCategory; audience: KnowledgeAudience; personas: CoachPersona[]; method: string; at: string; by: string; why: string }
+
 export type BrainItem = {
   id: string
   title: string
+  category: KnowledgeCategory
+  audience: KnowledgeAudience
   /** Empty = all coaches. */
   personas: CoachPersona[]
-  source: 'text' | 'file' | 'voice'
+  /** feedback = a rule that the team wrote or approved from a correction (PDF tasks 56, 58). */
+  source: 'text' | 'file' | 'voice' | 'feedback'
   fileName: string
   status: 'uploading' | 'processing' | 'ready' | 'failed'
   progress: number
@@ -955,12 +966,28 @@ export type BrainItem = {
   raw: string
   by: string
   createdAt: string
+  updatedAt: string
+  /** Earlier versions, newest first (PDF task 58). */
+  versions: BrainVersionMeta[]
 }
 export type BrainCoach = { key: CoachPersona; title: string; released: boolean; waiting: boolean; running: boolean }
+
+export type AdiReleaseMeta = { number: number; at: string; by: string; note: string; count: number; size: number }
+/** Adi's approved knowledge: what customers meet now, and what changed since (PDF task 59). */
+export type AdiKnowledgeStatus = {
+  max: number
+  live: (AdiReleaseMeta & { items: { id: string; title: string; category: KnowledgeCategory }[] }) | null
+  draft: { count: number; size: number; added: string[]; changed: string[]; removed: string[]; published: boolean; tested: boolean; testedAt: string | null }
+  history: AdiReleaseMeta[]
+}
+/** The AI's proposal for a rule from a correction; nothing is saved before the team approves it. */
+export type FeedbackRuleDraft = { title: string; text: string; category: KnowledgeCategory; personal: string[] }
+
 export type Brain = {
   enabled: boolean
   speech: 'api' | 'local' | 'off'
   size: { lessons: number; lessonWords: number; items: number; itemWords: number }
+  adi: AdiKnowledgeStatus
   items: BrainItem[]
   coaches: BrainCoach[]
 }
@@ -1141,6 +1168,8 @@ export type AdiMessageView = {
   by: string
   at: string
   delivery: { status: 'queued' | 'sent' | 'failed'; sendAfter: string; error: string } | null
+  /** The titles of the approved knowledge that the message relied on (PDF task 58). */
+  knowledge: string[]
 }
 
 export type AdiCustomerView = {
@@ -1209,7 +1238,9 @@ export type AdiTestResult = {
   blocker: string
   achievement: string
   stop: boolean
+  used: number[]
 }
+export type AdiTestSource = { id: string; title: string; category: KnowledgeCategory }
 
 // ---------- The community (chat rooms per plan) ----------
 

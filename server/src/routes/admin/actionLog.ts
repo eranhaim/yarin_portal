@@ -111,7 +111,7 @@ function actionFilter(group: Group | undefined, result: Result | undefined, cust
   if (group === 'customers') return null
   if (group === 'access') filter.kind = { $in: ['viewAsCustomer', 'calendarFeed'] }
   if (group === 'adi') filter.kind = { $in: ['adiHeld', 'autoDraft'] }
-  if (group === 'team') filter.kind = { $in: ['teamAlert', 'rewardDecision', 'historyImport', 'privacy'] }
+  if (group === 'team') filter.kind = { $in: ['teamAlert', 'rewardDecision', 'historyImport', 'privacy', 'knowledge'] }
   if (result) filter.result = result
   if (customer) filter.customerId = customer
   return filter

@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
+import { markTested } from '../../ai/adiKnowledge.ts'
 import { aiWorks, sendAiError } from '../../ai/claude.ts'
 import { lastActivity } from '../../adi/context.ts'
 import { buildReport, compose, followTaskCheck, inAudience, israelAt, meetingValues, overdueValues, sendFromTeam, testReply } from '../../adi/engine.ts'
@@ -213,7 +214,7 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
     meetings: meetings.map(meetingView),
     messages: messages.reverse().map((m) => {
       const out = m.outboxKey ? outbox.get(m.outboxKey) : undefined
-      return { id: m.id as string, role: m.role, kind: m.kind, text: m.text, media: m.media, by: m.by, at: m.at, delivery: out ? { status: out.status, sendAfter: out.sendAfter, error: out.error } : null }
+      return { id: m.id as string, role: m.role, kind: m.kind, text: m.text, media: m.media, by: m.by, at: m.at, knowledge: [...m.knowledge], delivery: out ? { status: out.status, sendAfter: out.sendAfter, error: out.error } : null }
     }),
     reports: reports.map(reportView),
     tickets: tickets.map((t) => ticketView(t, customer.name)),
@@ -491,6 +492,8 @@ adiRouter.post('/adi/test', async (req, res) => {
     z.object({
       customerId: z.string().refine(isValidObjectId, 'בחרו לקוח'),
       messages: z.array(z.object({ role: z.enum(['customer', 'adi']), text: z.string().trim().min(1).max(3000) })).min(1).max(40),
+      /** draft: the knowledge in the brain now, not yet published to customers (PDF task 59). */
+      knowledge: z.enum(['live', 'draft']).default('live'),
     }),
     req,
     res,
@@ -499,7 +502,10 @@ adiRouter.post('/adi/test', async (req, res) => {
   const customer = await findCustomer(body.customerId, res)
   if (!customer) return
   try {
-    res.json({ result: await testReply(customer, body.messages) })
+    const { out, sources, hash } = await testReply(customer, body.messages, body.knowledge)
+    // A draft that Adi answered with may be published (the team saw how she uses it).
+    if (body.knowledge === 'draft') await markTested(hash, adminOf(res).name)
+    res.json({ result: out, sources, knowledge: body.knowledge })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }

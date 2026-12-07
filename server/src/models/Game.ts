@@ -376,11 +376,36 @@ export const CoachMemory = model('CoachMemory', coachMemorySchema)
 
 // ---------- The brain: material from Yarin and Oren that the coaches learn ----------
 
-export const KNOWLEDGE_SOURCES = ['text', 'file', 'voice'] as const
+/** feedback: a correction or professional feedback of Yarin or Oran, written as a general rule (PDF task 58). */
+export const KNOWLEDGE_SOURCES = ['text', 'file', 'voice', 'feedback'] as const
+/** PDF task 57: knowledge, work methods, procedures (service rules), and criteria (how to know it is good). */
+export const KNOWLEDGE_CATEGORIES = ['knowledge', 'method', 'procedure', 'criteria'] as const
+export type KnowledgeCategory = (typeof KNOWLEDGE_CATEGORIES)[number]
+/** Who learns it: the coaches, Adi (only after a release, see ai/adiKnowledge.ts), or both. */
+export const KNOWLEDGE_AUDIENCES = ['coaches', 'adi', 'both'] as const
+export type KnowledgeAudience = (typeof KNOWLEDGE_AUDIENCES)[number]
+
+/** An earlier state of an item, kept on each change so that the team can go back to it (PDF task 58). */
+const knowledgeVersionSchema = new Schema(
+  {
+    title: { type: String, default: '', maxlength: 200 },
+    method: { type: String, default: '', maxlength: 30_000 },
+    category: { type: String, enum: KNOWLEDGE_CATEGORIES, default: 'knowledge' },
+    audience: { type: String, enum: KNOWLEDGE_AUDIENCES, default: 'coaches' },
+    personas: { type: [{ type: String, enum: COACH_PERSONAS }], default: [] },
+    at: { type: Date, default: () => new Date() },
+    /** Who made the change that replaced this state, and what it was. */
+    by: { type: String, default: '', maxlength: 120 },
+    why: { type: String, default: '', maxlength: 120 },
+  },
+  { _id: false },
+)
 
 const knowledgeItemSchema = new Schema(
   {
     title: { type: String, required: true, maxlength: 200 },
+    category: { type: String, enum: KNOWLEDGE_CATEGORIES, default: 'knowledge' },
+    audience: { type: String, enum: KNOWLEDGE_AUDIENCES, default: 'coaches' },
     /** The coaches that learn it; empty = all of them. */
     personas: { type: [{ type: String, enum: COACH_PERSONAS }], default: [] },
     source: { type: String, enum: KNOWLEDGE_SOURCES, required: true },
@@ -397,10 +422,13 @@ const knowledgeItemSchema = new Schema(
     error: { type: String, default: '' },
     enabled: { type: Boolean, default: true },
     by: { type: String, default: '', maxlength: 120 },
+    /** The earlier states, oldest first (at most MAX_KNOWLEDGE_VERSIONS). */
+    versions: { type: [knowledgeVersionSchema], default: [] },
   },
   { timestamps: true },
 )
 knowledgeItemSchema.index({ createdAt: -1 })
+export const MAX_KNOWLEDGE_VERSIONS = 15
 
 export type KnowledgeItemDoc = HydratedDocument<InferSchemaType<typeof knowledgeItemSchema>>
 export const KnowledgeItem = model('KnowledgeItem', knowledgeItemSchema)

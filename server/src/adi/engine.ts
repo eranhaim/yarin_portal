@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose'
+import { adiKnowledge, knowledgeText, usedItems, type AdiKnowledgeItem } from '../ai/adiKnowledge.ts'
 import { aiWorks } from '../ai/claude.ts'
 import { voiceText } from '../ai/media.ts'
 import { env } from '../env.ts'
@@ -159,7 +160,7 @@ async function held(c: CustomerDoc, kind: AdiMessageKind, text?: string): Promis
  * trial level they are only kept, in the approval level they wait for Yarin or Oran; then true means "handled", so
  * that the caller marks the step as done and does not write it again. The team's own messages are never held.
  */
-export async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text: string, options: { key?: string; reply?: boolean; by?: string } = {}): Promise<boolean> {
+export async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text: string, options: { key?: string; reply?: boolean; by?: string; knowledge?: string[] } = {}): Promise<boolean> {
   if (await held(c, kind, text)) return false
   const key = options.key ?? `adi:${kind}:${c.id}:${Date.now()}`
   if (kind !== 'team') {
@@ -168,7 +169,7 @@ export async function sendToCustomer(c: CustomerDoc, kind: AdiMessageKind, text:
   }
   const queued = await enqueue({ key, kind: 'adi', phone: c.phone, toName: c.name, customerId: c._id, text, reply: options.reply })
   if (!queued) return false
-  await AdiMessage.create({ customerId: c._id, role: kind === 'team' ? 'team' : 'adi', kind, text, by: options.by ?? '', outboxKey: key })
+  await AdiMessage.create({ customerId: c._id, role: kind === 'team' ? 'team' : 'adi', kind, text, by: options.by ?? '', outboxKey: key, knowledge: options.knowledge ?? [] })
   return true
 }
 
@@ -323,7 +324,10 @@ export function startInbox(): void {
 
 // ---------- Answers ----------
 
-type Context = { program: string; facts: string; memory: string; conversation: string; now: string; tickets: AdiTicketDoc[]; meetings: AdiMeetingDoc[] }
+type Context = { program: string; knowledge: AdiKnowledgeItem[]; facts: string; memory: string; conversation: string; now: string; tickets: AdiTicketDoc[]; meetings: AdiMeetingDoc[] }
+
+/** The program, and after it the approved knowledge that Adi may use (PDF tasks 56–59). */
+const withKnowledge = (program: string, items: AdiKnowledgeItem[]) => [program, knowledgeText(items)].filter(Boolean).join('\n\n')
 type Said = Pick<InstanceType<typeof AdiMessage>, 'role' | 'text' | 'media' | 'at' | 'by'>
 
 const OWNER_NAME = { yarin: 'Yarin', oren: 'Oren', both: 'Yarin and Oren' } as const
@@ -346,8 +350,9 @@ async function factsFor(c: CustomerDoc, thread: AdiThreadDoc | null, meetings: A
 
 async function contextFor(c: CustomerDoc, thread: AdiThreadDoc | null, s: AdiSettings, options: { days?: number; newSince?: Date | null } = {}): Promise<Context> {
   const plan = await planOfCustomer(c)
-  const [program, tickets, recent, meetings] = await Promise.all([
+  const [program, knowledge, tickets, recent, meetings] = await Promise.all([
     programOverview(plan),
+    adiKnowledge('live'),
     AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20),
     AdiMessage.find({ customerId: c._id, ...(options.days ? { at: { $gte: new Date(Date.now() - options.days * DAY) } } : {}) })
       .sort({ at: -1 })
@@ -357,7 +362,7 @@ async function contextFor(c: CustomerDoc, thread: AdiThreadDoc | null, s: AdiSet
   const messages = recent.reverse()
   const said = messages.filter((m) => m.role === 'customer' && (!options.newSince || m.at > options.newSince)).slice(-8).map((m) => m.text).join('\n')
   const facts = await factsFor(c, thread, meetings, said, s)
-  return { program, facts, tickets, meetings, memory: memoryText(thread, tickets), conversation: transcript(messages, options.newSince), now: nowLine() }
+  return { program: withKnowledge(program, knowledge.items), knowledge: knowledge.items, facts, tickets, meetings, memory: memoryText(thread, tickets), conversation: transcript(messages, options.newSince), now: nowLine() }
 }
 
 /** Applies what Adi learned from an answer: memory, commitments, meeting tasks, stuck tasks, numbers, status and alerts. */
@@ -435,7 +440,9 @@ async function answer(c: CustomerDoc, thread: AdiThreadDoc, s: AdiSettings): Pro
   await apply(c, thread, ctx, out, s)
   // A safety cap: an automatic reply on the other side must never start an endless exchange.
   const today = await AdiMessage.countDocuments({ customerId: c._id, role: 'adi', kind: 'reply', at: { $gte: new Date(Date.now() - DAY) } })
-  if (out.reply.trim() && !teamActive && !thread.paused && today < 30) await sendToCustomer(c, 'reply', out.reply.trim(), { reply: true })
+  // The admins see which approved knowledge the answer relied on (PDF task 58).
+  const knowledge = usedItems(ctx.knowledge, out.used).map((item) => item.title)
+  if (out.reply.trim() && !teamActive && !thread.paused && today < 30) await sendToCustomer(c, 'reply', out.reply.trim(), { reply: true, knowledge })
 }
 
 async function answerDue(s: AdiSettings): Promise<void> {
@@ -861,22 +868,28 @@ export async function adiTick(w: WhatsAppSettings): Promise<void> {
 // ---------- For the admin page ----------
 
 /** Adi's answer to a conversation that an admin writes in the test page. Nothing is saved or sent. */
-export async function testReply(c: CustomerDoc, messages: { role: 'customer' | 'adi'; text: string }[]): Promise<AdiReply> {
+export async function testReply(
+  c: CustomerDoc,
+  messages: { role: 'customer' | 'adi'; text: string }[],
+  which: 'live' | 'draft' = 'live',
+): Promise<{ out: AdiReply; sources: ReturnType<typeof usedItems>; hash: string }> {
   const thread = await AdiThread.findOne({ customerId: c._id })
   const plan = await planOfCustomer(c)
-  const [tickets, meetings, s] = await Promise.all([AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20), recentMeetings(c), adiSettings()])
+  // The test chat may try the knowledge that is not published yet (PDF task 59).
+  const [tickets, meetings, s, knowledge] = await Promise.all([AdiTicket.find({ customerId: c._id }).sort({ createdAt: -1 }).limit(20), recentMeetings(c), adiSettings(), adiKnowledge(which)])
   const now = Date.now()
   const lastOurs = messages.map((m) => m.role).lastIndexOf('adi')
   const items: Said[] = messages.map((m, i) => ({ role: m.role, text: m.text, media: '', by: '', at: new Date(now - (messages.length - i) * MINUTE) }))
   const conversation = transcript(items, lastOurs >= 0 ? items[lastOurs]!.at : new Date(0))
   const said = messages.slice(lastOurs + 1).map((m) => m.text).join('\n')
-  return writeReply({
+  const out = await writeReply({
     settings: s,
-    program: await programOverview(plan),
+    program: withKnowledge(await programOverview(plan), knowledge.items),
     facts: await factsFor(c, thread, meetings, said, s),
     memory: memoryText(thread, tickets),
     conversation,
     now: nowLine(),
     teamActive: false,
   })
+  return { out, sources: usedItems(knowledge.items, out.used), hash: knowledge.hash }
 }

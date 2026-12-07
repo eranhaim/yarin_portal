@@ -3,12 +3,16 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import type { Brain, BrainCoach, BrainItem, CoachPersona } from '../../lib/types'
+import { AUDIENCE, CATEGORIES, CATEGORY } from '../../lib/knowledge'
+import type { Brain, BrainCoach, BrainItem, BrainVersion, CoachPersona, KnowledgeAudience, KnowledgeCategory } from '../../lib/types'
 import { contentTypeOf, putFile } from '../../lib/upload'
 import { canRecord, clock, useRecorder } from '../../lib/voice'
+import { AdiKnowledgeCard, AudiencePicker, CategoryPicker, GateNote, RuleForm } from './KnowledgeParts'
 
-// The brain: everything the coaches know. Yarin and Oren add text, documents and recordings; the AI turns them into
-// teaching notes that can be edited. New knowledge reaches customers after the coaches pass their tests with it.
+// The brain: everything the coaches and Adi know. Yarin and Oren add text, documents, recordings and corrections; the
+// AI turns them into teaching notes that can be edited. Each item has a kind (knowledge, work method, procedure,
+// criteria) and keeps its earlier versions. New knowledge reaches customers only after a check: the coaches pass
+// their tests with it, and Adi's knowledge is published after a try in her test chat (PDF tasks 56–59).
 
 const ACCEPT = 'application/pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,image/*,audio/*,video/*'
 
@@ -16,6 +20,8 @@ export function BrainPage() {
   const [brain, setBrain] = useState<Brain | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [testing, setTesting] = useState(false)
+  const [kind, setKind] = useState<KnowledgeCategory | 'all'>('all')
+  const [who, setWho] = useState<KnowledgeAudience | 'all'>('all')
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +44,10 @@ export function BrainPage() {
   }, [busy, load])
 
   const waiting = brain?.coaches.filter((c) => (c.waiting || !c.released) && !c.running) ?? []
+  // "Adi" shows what Adi learns (adi and both); "the coaches" shows what they learn (coaches and both).
+  const forWho = (item: BrainItem) => who === 'all' || item.audience === who || (item.audience === 'both' && who !== 'both')
+  const shown = brain?.items.filter((i) => forWho(i) && (kind === 'all' || i.category === kind)) ?? []
+  const count = (c: KnowledgeCategory | 'all') => brain?.items.filter((i) => forWho(i) && (c === 'all' || i.category === c)).length ?? 0
 
   const test = async () => {
     setTesting(true)
@@ -57,7 +67,7 @@ export function BrainPage() {
       <header className="adm-page__head">
         <div>
           <h1>המוח</h1>
-          <p>כל מה שהמאמנים יודעים. הוסיפו טקסט, מסמכים, מצגות או הקלטות שבהן אתם מסבירים, והם ילמדו את השיטה שלכם, במילים שלכם.</p>
+          <p>כל מה שהמאמנים ועדי יודעים. הוסיפו טקסט, מסמכים, מצגות, הקלטות שבהן אתם מסבירים, או תיקון לתשובה, והם ילמדו את השיטה שלכם, במילים שלכם.</p>
         </div>
       </header>
 
@@ -109,6 +119,8 @@ export function BrainPage() {
             </div>
           )}
 
+          <AdiKnowledgeCard adi={brain.adi} onChanged={load} />
+
           <AddKnowledge brain={brain} onAdded={load} />
 
           {brain.items.length === 0 ? (
@@ -118,11 +130,32 @@ export function BrainPage() {
               <p>המאמנים כבר יודעים את מה שנלמד בשיעורים. כאן מוסיפים את כל השאר: התסריטים, ההוקים, הסיפורים והכללים שלכם.</p>
             </div>
           ) : (
-            <div className="adm-brain__list">
-              {brain.items.map((item) => (
-                <ItemCard key={item.id} item={item} coaches={brain.coaches} onChanged={load} />
-              ))}
-            </div>
+            <>
+              <div className="adm-brain__filters">
+                <div className="adm-brain__ways" role="group" aria-label="סינון לפי סוג">
+                  {(['all', ...CATEGORIES] as const).map((c) => (
+                    <button key={c} type="button" aria-pressed={kind === c} onClick={() => setKind(c)}>
+                      {c === 'all' ? 'הכול' : CATEGORY[c].label} <small>{count(c)}</small>
+                    </button>
+                  ))}
+                </div>
+                <select className="select" value={who} onChange={(e) => setWho(e.target.value as KnowledgeAudience | 'all')} aria-label="סינון לפי מי לומד">
+                  <option value="all">כל הלומדים</option>
+                  <option value="coaches">מה שהמאמנים לומדים</option>
+                  <option value="adi">מה שעדי לומדת</option>
+                  <option value="both">רק משותף לשניהם</option>
+                </select>
+              </div>
+              {shown.length === 0 ? (
+                <p className="empty-note">אין פריטים מהסוג הזה.</p>
+              ) : (
+                <div className="adm-brain__list">
+                  {shown.map((item) => (
+                    <ItemCard key={item.id} item={item} coaches={brain.coaches} onChanged={load} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -133,7 +166,7 @@ export function BrainPage() {
 function CoachPicker({ coaches, value, onChange, disabled }: { coaches: BrainCoach[]; value: CoachPersona[]; onChange: (value: CoachPersona[]) => void; disabled?: boolean }) {
   return (
     <div className="adm-content__audience">
-      <span>מי לומד?</span>
+      <span>אילו מאמנים?</span>
       {coaches.map((c) => (
         <button key={c.key} type="button" aria-pressed={value.includes(c.key)} disabled={disabled} onClick={() => onChange(value.includes(c.key) ? value.filter((v) => v !== c.key) : [...value, c.key])}>
           {c.title}
@@ -144,11 +177,12 @@ function CoachPicker({ coaches, value, onChange, disabled }: { coaches: BrainCoa
   )
 }
 
-type Way = 'text' | 'file' | 'voice'
-const WAYS: { key: Way; label: string; icon: 'edit' | 'upload' | 'mic' }[] = [
+type Way = 'text' | 'file' | 'voice' | 'rule'
+const WAYS: { key: Way; label: string; icon: 'edit' | 'upload' | 'mic' | 'check' }[] = [
   { key: 'text', label: 'טקסט', icon: 'edit' },
   { key: 'file', label: 'קבצים והקלטות', icon: 'upload' },
   { key: 'voice', label: 'מקליטים הסבר', icon: 'mic' },
+  { key: 'rule', label: 'מתיקון או משוב', icon: 'check' },
 ]
 
 function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise<void> }) {
@@ -156,6 +190,10 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
   const [title, setTitle] = useState('')
   const [text, setText] = useState('')
   const [personas, setPersonas] = useState<CoachPersona[]>([])
+  const [category, setCategory] = useState<KnowledgeCategory>('knowledge')
+  const [audience, setAudience] = useState<KnowledgeAudience>('coaches')
+  const [ruleKey, setRuleKey] = useState(0)
+  const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const recorder = useRecorder()
@@ -166,7 +204,7 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
     setBusy('שומרים…')
     setError(null)
     try {
-      await api('/admin/brain/text', { body: { title, text, personas } })
+      await api('/admin/brain/text', { body: { title, text, personas, category, audience } })
       setTitle('')
       setText('')
       await onAdded()
@@ -183,7 +221,7 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
       for (const file of files) {
         setBusy(`מעלים את ${file.name}…`)
         const place = await api<{ item: BrainItem; upload: { url: string; headers: Record<string, string> } }>('/admin/brain/files', {
-          body: { title: files.length === 1 ? title : '', name: file.name, contentType: contentTypeOf(file), size: file.size, voice, personas },
+          body: { title: files.length === 1 ? title : '', name: file.name, contentType: contentTypeOf(file), size: file.size, voice, personas, category, audience },
         })
         await putFile(place.upload.url, file, place.upload.headers, (p) => setBusy(`מעלים את ${file.name}: ${Math.round(p * 100)}%`))
         await api(`/admin/brain/${place.item.id}/learn`, { method: 'POST' })
@@ -206,17 +244,42 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
     <section className="adm-card adm-brain__add">
       <div className="adm-brain__ways" role="tablist" aria-label="איך מוסיפים ידע">
         {WAYS.map((w) => (
-          <button key={w.key} type="button" role="tab" aria-selected={way === w.key} disabled={recorder.state !== 'idle'} onClick={() => setWay(w.key)}>
+          <button key={w.key} type="button" role="tab" aria-selected={way === w.key} disabled={recorder.state !== 'idle'} onClick={() => (setWay(w.key), setSaved(null))}>
             <Icon name={w.icon} size={17} /> {w.label}
           </button>
         ))}
       </div>
 
-      <label className="field">
-        <span className="field__label">כותרת (לא חובה)</span>
-        <input className="input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="למשל: 30 ההוקים שהכי עבדו לנו" />
-      </label>
-      <CoachPicker coaches={brain.coaches} value={personas} onChange={setPersonas} disabled={busy !== null} />
+      {way === 'rule' ? (
+        <>
+          <p className="adm-brain__note">תיקון לתשובה של עדי או של מאמן, או משוב מקצועי, הופך לכלל כללי שאפשר להשתמש בו שוב עם כל משתתף. פרטים של לקוח לא נכנסים לכלל.</p>
+          {saved && (
+            <div className="alert alert--info">
+              <Icon name="check" size={16} /> „{saved}” נשמר.
+            </div>
+          )}
+          <RuleForm
+            key={ruleKey}
+            ai={brain.enabled}
+            onSaved={(item) => {
+              setSaved(item.title)
+              setRuleKey((k) => k + 1)
+              void onAdded()
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <label className="field">
+            <span className="field__label">כותרת (לא חובה)</span>
+            <input className="input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="למשל: 30 ההוקים שהכי עבדו לנו" />
+          </label>
+          <CategoryPicker value={category} onChange={setCategory} disabled={busy !== null} />
+          <AudiencePicker value={audience} onChange={setAudience} disabled={busy !== null} />
+          {audience !== 'adi' && <CoachPicker coaches={brain.coaches} value={personas} onChange={setPersonas} disabled={busy !== null} />}
+          <GateNote audience={audience} />
+        </>
+      )}
 
       {way === 'text' && (
         <form onSubmit={(e) => void addText(e)}>
@@ -292,8 +355,8 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
         </div>
       )}
 
-      {way !== 'text' && brain.speech === 'local' && <small className="adm-brain__note">הקלטות מפוענחות בשרת, וזה לוקח בערך פי ארבעה מאורך ההקלטה. אפשר לסגור את הדף, הלמידה ממשיכה.</small>}
-      {way !== 'text' && brain.speech === 'off' && <small className="adm-brain__note">זיהוי הדיבור לא פעיל בשרת, לכן הקלטות לא יילמדו. מסמכים ותמונות כן.</small>}
+      {(way === 'file' || way === 'voice') && brain.speech === 'local' && <small className="adm-brain__note">הקלטות מפוענחות בשרת, וזה לוקח בערך פי ארבעה מאורך ההקלטה. אפשר לסגור את הדף, הלמידה ממשיכה.</small>}
+      {(way === 'file' || way === 'voice') && brain.speech === 'off' && <small className="adm-brain__note">זיהוי הדיבור לא פעיל בשרת, לכן הקלטות לא יילמדו. מסמכים ותמונות כן.</small>}
       {(error ?? recorder.error) && (
         <div className="alert alert--error" role="alert">
           <Icon name="alert" size={18} /> {error ?? recorder.error}
@@ -322,8 +385,9 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
       setBusy(false)
     }
   }
-  const patch = (body: Partial<Pick<BrainItem, 'title' | 'personas' | 'method' | 'enabled'>>) => act(() => api(`/admin/brain/${item.id}`, { method: 'PATCH', body }))
+  const patch = (body: Partial<Pick<BrainItem, 'title' | 'personas' | 'category' | 'audience' | 'method' | 'enabled'>>) => act(() => api(`/admin/brain/${item.id}`, { method: 'PATCH', body }))
   const words = item.method.split(/\s+/).filter(Boolean).length
+  const rule = item.source === 'feedback'
 
   return (
     <article className={`adm-card adm-brain__item${item.enabled ? '' : ' is-off'}`}>
@@ -331,8 +395,12 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
         <div>
           <h2>{item.title}</h2>
           <p>
-            <Icon name={item.source === 'text' ? 'edit' : item.source === 'voice' ? 'mic' : 'file'} size={14} /> {item.fileName || 'טקסט'} · {item.by} · {formatDateTime(item.createdAt)}
+            <Icon name={rule ? 'check' : item.source === 'text' ? 'edit' : item.source === 'voice' ? 'mic' : 'file'} size={14} /> {rule ? 'כלל מתיקון' : item.fileName || 'טקסט'} · {item.by} · {formatDateTime(item.createdAt)}
             {item.status === 'ready' && ` · ${words.toLocaleString('he-IL')} מילים`}
+          </p>
+          <p className="adm-brain__tags">
+            <span className={`adm-brain__tag is-${item.category}`}>{CATEGORY[item.category].label}</span>
+            <span className="adm-brain__tag">{AUDIENCE[item.audience]}</span>
           </p>
         </div>
         <span className={`chip chip--${item.status === 'ready' ? (item.enabled ? 'success' : 'warn') : item.status === 'failed' ? 'danger' : 'brand'}`}>
@@ -343,10 +411,17 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
       {item.status === 'failed' && <div className="alert alert--error">{item.error}</div>}
       {item.status === 'ready' && (
         <>
-          <CoachPicker coaches={coaches} value={item.personas} onChange={(personas) => void patch({ personas })} disabled={busy} />
+          <details className="adm-brain__notes">
+            <summary>סוג ומי לומד</summary>
+            <div className="adm-brain__props">
+              <CategoryPicker value={item.category} onChange={(category) => void patch({ category })} disabled={busy} />
+              <AudiencePicker value={item.audience} onChange={(audience) => void patch({ audience })} disabled={busy} />
+              {item.audience !== 'adi' && <CoachPicker coaches={coaches} value={item.personas} onChange={(personas) => void patch({ personas })} disabled={busy} />}
+            </div>
+          </details>
           {draft === null ? (
             <details className="adm-brain__notes">
-              <summary>מה המאמנים למדו מזה</summary>
+              <summary>{rule ? 'הכלל' : 'מה נלמד מזה'}</summary>
               <pre>{item.method}</pre>
               {item.raw && (
                 <details>
@@ -358,6 +433,7 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
           ) : (
             <textarea className="textarea" rows={14} value={draft} onChange={(e) => setDraft(e.target.value)} />
           )}
+          {item.versions.length > 0 && <Versions item={item} onChanged={onChanged} />}
         </>
       )}
       {error && <div className="alert alert--error">{error}</div>}
@@ -384,17 +460,83 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
                 </button>
               </>
             )}
-            {item.status !== 'processing' && (
+            {item.status !== 'processing' && !rule && (
               <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => void act(() => api(`/admin/brain/${item.id}/learn`, { method: 'POST' }))}>
                 <Icon name="refresh" size={15} /> לימוד מחדש
               </button>
             )}
-            <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => window.confirm('למחוק את הפריט מהמוח?') && void act(() => api(`/admin/brain/${item.id}`, { method: 'DELETE' }))}>
+            <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => window.confirm('למחוק את הפריט מהמוח? מחיקה היא סופית, עם כל הגרסאות.') && void act(() => api(`/admin/brain/${item.id}`, { method: 'DELETE' }))}>
               <Icon name="trash" size={15} /> מחיקה
             </button>
           </>
         )}
       </div>
     </article>
+  )
+}
+
+/** The earlier versions of one item, and the way back to one of them (PDF task 58). */
+function Versions({ item, onChanged }: { item: BrainItem; onChanged: () => Promise<void> }) {
+  const [full, setFull] = useState<BrainVersion[] | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = async () => {
+    if (full) return
+    try {
+      setFull((await api<{ versions: BrainVersion[] }>(`/admin/brain/${item.id}/versions`)).versions)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  const restore = async (index: number) => {
+    if (!window.confirm('להחזיר את הגרסה הזו? הגרסה של עכשיו נשמרת ברשימה, כך ששום דבר לא הולך לאיבוד.')) return
+    setBusy(index)
+    setError(null)
+    try {
+      await api(`/admin/brain/${item.id}/versions/${index}/restore`, { method: 'POST' })
+      setFull(null)
+      setOpen(null)
+      await onChanged()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <details className="adm-brain__notes" onToggle={(e) => e.currentTarget.open && void load()}>
+      <summary>גרסאות קודמות ({item.versions.length})</summary>
+      <ul className="adm-versions">
+        {item.versions.map((v) => {
+          const text = full?.find((f) => f.index === v.index)
+          return (
+            <li key={v.index}>
+              <span>
+                <b>{formatDateTime(v.at)}</b> · {v.by || 'המערכת'} · {v.why} · {CATEGORY[v.category].label} · {v.words.toLocaleString('he-IL')} מילים
+              </span>
+              <span className="adm-versions__actions">
+                <button type="button" className="btn btn--sm btn--ghost" disabled={!text} onClick={() => setOpen(open === v.index ? null : v.index)}>
+                  <Icon name="eye" size={14} /> {open === v.index ? 'הסתרה' : 'הצגה'}
+                </button>
+                <button type="button" className="btn btn--sm btn--ghost" disabled={busy !== null} onClick={() => void restore(v.index)}>
+                  {busy === v.index ? <span className="spinner" /> : <Icon name="refresh" size={14} />} חזרה לגרסה הזו
+                </button>
+              </span>
+              {open === v.index && text && (
+                <pre>
+                  {text.title !== item.title && `${text.title}\n\n`}
+                  {text.method}
+                </pre>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {error && <div className="alert alert--error">{error}</div>}
+    </details>
   )
 }

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { COACH_PERSONAS, KnowledgeItem, type CoachPersona } from '../models/Game.ts'
 import { aiJson, AiError, type AiContent } from './claude.ts'
 import { kindOf, readFiles } from './files.ts'
-import { forgetKnowledge } from './knowledge.ts'
+import { forgetKnowledge, keepVersion } from './knowledge.ts'
 import { PROGRAM } from './prompts.ts'
 import { forgetReleases } from './release.ts'
 
@@ -73,6 +73,8 @@ export async function learn(id: string): Promise<void> {
       first ??= out
       notes.push(out.notes)
     }
+    // Learning again replaces the notes; the earlier ones stay as a version (PDF task 58).
+    keepVersion(item, '', 'לימוד מחדש מהמקור')
     item.method = notes.join('\n\n').slice(0, MAX_NOTES)
     // A title that only came from the file name or the first words gives way to a real one.
     if (item.title === item.fileName || (item.source === 'text' && item.raw.startsWith(item.title))) item.title = first!.title.slice(0, 200) || item.title

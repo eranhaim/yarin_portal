@@ -196,6 +196,7 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
                   {m.delivery?.status === 'queued' && ` · ממתינה (יוצאת ${formatDateTime(m.delivery.sendAfter)})`}
                   {m.delivery?.status === 'failed' && ` · לא נשלחה: ${m.delivery.error}`}
                 </small>
+                {m.knowledge.length > 0 && <small className="adi-msg__knowledge">נשענה על: {m.knowledge.join(' · ')}</small>}
               </div>
             ))}
           </div>

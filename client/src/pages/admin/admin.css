@@ -6512,3 +6512,283 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ---------- Approved knowledge: kinds, versions, rules from corrections, Adi's releases (PDF tasks 56–59) ---------- */
+
+.adm-brain__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.adm-brain__filters .select {
+  width: auto;
+  min-width: 190px;
+}
+
+.adm-brain__ways [aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.adm-brain__ways small {
+  margin-inline-start: 2px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.adm-brain__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.adm-brain__tag {
+  padding: 1px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.adm-brain__tag.is-method {
+  background: #e3ecfb;
+}
+
+.adm-brain__tag.is-procedure {
+  background: #fff3d6;
+}
+
+.adm-brain__tag.is-criteria {
+  background: #e4f5ea;
+}
+
+.adm-brain__props {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+
+.adm-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-versions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.adm-versions__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.adm-versions li pre {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+
+.adm-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-rule .textarea {
+  width: 100%;
+}
+
+.adm-rule__quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-inline-start: 4px solid #25a35a;
+  border-radius: 10px;
+  background: #d9fdd3;
+  white-space: pre-wrap;
+}
+
+.adm-rule__quote small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.adm-adik {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.adm-adik h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-adik .adm-card__head {
+  margin: 0;
+}
+
+.adm-adik__live {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.adm-adik__ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #17814c;
+  font-weight: 700;
+}
+
+.adm-adik__changes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-adik__changes b {
+  display: inline-block;
+  width: 1.2em;
+  text-align: center;
+}
+
+.adm-adik__changes .is-add b {
+  color: #17814c;
+}
+
+.adm-adik__changes .is-change b {
+  color: #a86500;
+}
+
+.adm-adik__changes .is-remove {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.adm-adik__size {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-adik__track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.adm-adik__size i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #25a35a;
+}
+
+.adm-adik__size i.is-full {
+  background: #b3261e;
+}
+
+.adm-adik__size small {
+  color: var(--text-muted);
+}
+
+.adm-adik__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-adik__gate > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.adm-adik__gate .input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.adi-knowledge-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.adi-fix {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f5fbf;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.adi-fix:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.adi-fixing {
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.adi-fixing h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.adi-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.adi-saved > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.adi-msg .adi-msg__knowledge {
+  max-width: 88%;
+  color: #3b6d4f;
+}
