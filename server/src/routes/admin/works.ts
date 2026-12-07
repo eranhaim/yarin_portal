@@ -7,7 +7,7 @@ import { sendAiError } from '../../ai/claude.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { checkAsText, draftReview } from '../../ai/reviewDraft.ts'
 import { changesAsText, checkBefore, checkHistory, compareAnswers, MAX_CHECKS, type CheckEntry, type FieldChange } from '../../game/compare.ts'
-import { answersAsText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
+import { answersAsText, fieldAnswerText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { checkStateOf, finalScoreOf, passScoreOf, versionOf } from '../../game/flow.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
@@ -111,7 +111,8 @@ worksRouter.get('/works/:id', async (req, res) => {
       ...item,
       description: task?.description ?? '',
       rubric: task?.rubric ?? [],
-      fields: task ? [...fieldsOf(task)].map(([id, label]) => ({ id, label })) : [],
+      // Each answer of the newest version: Yarin marks a sentence in one and comments on it (his chat, 7 Dec).
+      fields: task ? answerFields(task, response.answers) : [],
       chapterId: chapter?._id.toString() ?? null,
       // A draft belongs to one version: a newer version needs a new draft.
       draft,
@@ -272,6 +273,13 @@ async function workSummary(response: WorksheetResponseDoc, task: TaskDoc, custom
 function fieldsOf(task: TaskDoc): Map<string, string> {
   const ws = task.worksheet as Worksheet | null | undefined
   return new Map((ws?.sections ?? []).flatMap((s) => s.fields.map((f) => [f.id, f.label] as const)))
+}
+
+/** The worksheet's questions with the customer's answers, in the order of the worksheet. */
+function answerFields(task: TaskDoc, answers: unknown): { id: string; label: string; section: string; answer: string }[] {
+  const ws = task.worksheet as Worksheet | null | undefined
+  const values = (answers ?? {}) as WorksheetAnswers
+  return (ws?.sections ?? []).flatMap((s) => s.fields.map((f) => ({ id: f.id, label: f.label, section: s.title, answer: fieldAnswerText(f, values[f.id]) })))
 }
 
 const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)

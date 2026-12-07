@@ -9,7 +9,8 @@ import { formatBytes, formatDateTime } from '../../lib/format'
 import type { CheckState, WorkDetail, WorkItem, WorkRecommend } from '../../lib/types'
 import { FollowTasksPanel } from './FollowTasks'
 import { useInbox } from './inbox'
-import { CheckComposer, composerOf, decisionExtras, emptyComposer, type Composer } from './ReviewDraft'
+import { CheckComposer, composerOf, decisionExtras, emptyComposer, newComment, type Composer } from './ReviewDraft'
+import { AnswerSheet, MAX_COMMENTS, QuotePicker } from './AnswerSheet'
 import { ReviewView } from './ReviewView'
 import { CheckHistory, VersionCompare } from './WorkCompare'
 import { WorkSummary } from './WorkSummary'
@@ -215,6 +216,22 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
     }
   }
 
+  // A comment on a question or on marked words in it (Yarin's chat, 7 Dec): it joins the comment list below, which
+  // opens on it so Yarin writes what to fix.
+  const full = check.comments.length >= MAX_COMMENTS
+  const openComment = (index: number) =>
+    window.setTimeout(() => {
+      const item = document.getElementById(`adm-comment-${index}`)
+      item?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      item?.querySelector('textarea')?.focus({ preventScroll: true })
+    }, 60)
+  const addComment = (fieldId: string, quote: string) => {
+    if (!work || full) return
+    const label = work.fields.find((f) => f.id === fieldId)?.label ?? ''
+    setCheck((c) => ({ ...c, comments: [...c.comments, { ...newComment(), fieldId, label, quote }] }))
+    openComment(check.comments.length)
+  }
+
   const shownText = work ? (work.attempts.find((a) => a.number === version)?.text ?? work.text) : ''
   const compare = work?.compare ?? null
   const showChanges = compare !== null && tab === 'changes'
@@ -294,7 +311,15 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
                 <Icon name="users" size={17} /> הלקוח ביקש: {work.human.request}
               </div>
             )}
-            {showChanges ? <VersionCompare compare={compare} /> : <pre className="adm-worksheets__answers">{shownText || 'אין מסך עבודה.'}</pre>}
+            <QuotePicker onPick={addComment} full={full}>
+              {showChanges ? (
+                <VersionCompare compare={compare} />
+              ) : version === null && work.fields.some((f) => f.answer) ? (
+                <AnswerSheet fields={work.fields} comments={check.comments} onComment={addComment} onOpen={openComment} full={full} />
+              ) : (
+                <pre className="adm-worksheets__answers">{shownText || 'אין מסך עבודה.'}</pre>
+              )}
+            </QuotePicker>
             {work.files.length > 0 && (
               <ul className="adm-subs">
                 {work.files.map((f) => (

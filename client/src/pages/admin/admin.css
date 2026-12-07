@@ -5172,6 +5172,150 @@
   font-style: italic;
 }
 
+.adm-comment__quoted {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.adm-comment__quoted .adm-comment__quote {
+  flex: 1;
+}
+
+/* ---------- A comment on a question or on a sentence (Yarin's chat, 7 Dec) ---------- */
+
+.adm-quote {
+  position: relative;
+}
+
+.adm-quote__btn {
+  position: absolute;
+  z-index: 5;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+  white-space: nowrap;
+}
+
+.adm-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 560px;
+  padding: 2px;
+  overflow: auto;
+}
+
+.adm-sheet__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.adm-sheet__section {
+  margin: 6px 0 8px;
+  font-size: 0.95rem;
+}
+
+.adm-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+}
+
+.adm-answer.has-notes {
+  border-inline-start: 3px solid var(--gold-dark);
+}
+
+.adm-answer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-answer__head h5 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.adm-answer__head .btn {
+  flex-shrink: 0;
+}
+
+.adm-answer__text {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-answer__text mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--gold) 38%, transparent);
+  color: inherit;
+}
+
+.adm-answer__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-style: italic;
+}
+
+.adm-answer__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-answer__note {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.adm-answer__note:hover {
+  border-color: var(--border-strong);
+}
+
+.adm-answer__note b {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+
+.adm-answer__note.is-must b {
+  color: var(--gold-dark);
+}
+
+.adm-answer__note span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .adm-comment__field {
   display: flex;
   flex-direction: column;

@@ -43,7 +43,7 @@ function fromDraft(draft: ReviewDraft): Composer {
 /** Yarin's points for the draft, typed or spoken (PDF task 44). */
 const POINTS_MAX = 6000
 
-const newComment = (): HumanComment => ({ fieldId: '', label: '', quote: '', problem: '', why: '', fix: '', output: '', level: 'must' })
+export const newComment = (): HumanComment => ({ fieldId: '', label: '', quote: '', problem: '', why: '', fix: '', output: '', level: 'must' })
 
 const FIX_STATUS = {
   fixed: { label: 'תוקן', tone: 'success' },
@@ -146,7 +146,7 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
 
       <ol className="adm-comments">
         {value.comments.map((c, i) => (
-          <li key={i} className={`adm-comment is-${c.level}`}>
+          <li key={i} id={`adm-comment-${i}`} className={`adm-comment is-${c.level}`}>
             <div className="adm-comment__head">
               <select className="select" value={c.fieldId} onChange={(e) => setComment(i, { fieldId: e.target.value, label: work.fields.find((f) => f.id === e.target.value)?.label ?? '' })} aria-label="על איזו תשובה">
                 <option value="">כל העבודה</option>
@@ -167,7 +167,14 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
                 <Icon name="trash" size={16} />
               </button>
             </div>
-            {c.quote && <blockquote className="adm-comment__quote">„{c.quote}”</blockquote>}
+            {c.quote && (
+              <div className="adm-comment__quoted">
+                <blockquote className="adm-comment__quote">„{c.quote}”</blockquote>
+                <button type="button" className="icon-btn" onClick={() => setComment(i, { quote: '' })} aria-label="להסיר את הציטוט" title="להסיר את הציטוט (ההערה תהיה על כל התשובה)">
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            )}
             <label className="adm-comment__field">
               <span>מה חסר או לא נכון</span>
               <textarea className="textarea" rows={2} maxLength={1200} value={c.problem} onChange={(e) => setComment(i, { problem: e.target.value })} />

@@ -735,8 +735,8 @@ export type ReviewExample = { id: string; source: 'pasted' | 'sent'; taskTitle: 
 export type WorkDetail = WorkItem & {
   description: string
   rubric: string[]
-  /** The worksheet's answers that a comment can point at. */
-  fields: { id: string; label: string }[]
+  /** The worksheet's answers of the newest version, one by one; a comment points at one of them. */
+  fields: WorkField[]
   draft: ReviewDraft | null
   text: string
   review: Review | null
@@ -752,6 +752,8 @@ export type WorkDetail = WorkItem & {
 
 /** The top of a work, read in 10 seconds (Yarin, 7 Dec). */
 export type WorkRecommend = 'approve' | 'return' | 'note' | 'meeting'
+/** One question of a work with the customer's answer ('' = not filled in). */
+export type WorkField = { id: string; label: string; section: string; answer: string }
 export type WorkSummaryItem = { text: string; note: string }
 export type WorkTimelineEvent = { at: string; kind: 'submitted' | 'check' | 'whatsapp' | 'seen' | 'task' | 'accepted' | 'request'; text: string; by: string; tone: 'info' | 'success' | 'warn' | 'danger' | 'neutral' }
 export type WorkSummary = {

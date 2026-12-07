@@ -105,7 +105,7 @@ export function VersionCompare({ compare }: { compare: WorkCompare }) {
                 </span>
                 <span className={`chip chip--${FIELD_STATUS[f.status].tone}`}>{FIELD_STATUS[f.status].label}</span>
               </p>
-              <DiffView before={f.before} after={f.after} />
+              <DiffView before={f.before} after={f.after} fieldId={f.fieldId} />
               {byField.has(f.fieldId) && (
                 <div className="adm-diff__asked">
                   <h5>מה ביקשתם בבדיקה הקודמת</h5>
@@ -124,7 +124,7 @@ export function VersionCompare({ compare }: { compare: WorkCompare }) {
             {same.map((f) => (
               <li key={f.fieldId}>
                 <b>{f.label}</b>
-                <p>{f.after}</p>
+                <p data-quote-field={f.fieldId}>{f.after}</p>
               </li>
             ))}
           </ul>
@@ -150,9 +150,15 @@ export function VersionCompare({ compare }: { compare: WorkCompare }) {
 }
 
 /** One answer before and now: deleted words struck out, new words marked. */
-function DiffView({ before, after }: { before: string; after: string }) {
+function DiffView({ before, after, fieldId }: { before: string; after: string; fieldId: string }) {
   const parts = useMemo(() => (before && after ? wordDiff(before, after) : null), [before, after])
-  if (!before) return <div className="adm-diff__text is-after">{after}</div>
+  // The new text can be quoted in a comment (AnswerSheet's QuotePicker).
+  if (!before)
+    return (
+      <div className="adm-diff__text is-after">
+        <span data-quote-field={fieldId}>{after}</span>
+      </div>
+    )
   if (!after) return <div className="adm-diff__text is-before">{before}</div>
   return (
     <div className="adm-diff__pair">
@@ -162,7 +168,7 @@ function DiffView({ before, after }: { before: string; after: string }) {
       </div>
       <div className="adm-diff__text is-after">
         <span className="adm-diff__tag">עכשיו</span>
-        {parts ? parts.map((p, i) => (p.kind === 'add' ? <ins key={i}>{p.text}</ins> : p.kind === 'same' ? <span key={i}>{p.text}</span> : null)) : after}
+        <span data-quote-field={fieldId}>{parts ? parts.map((p, i) => (p.kind === 'add' ? <ins key={i}>{p.text}</ins> : p.kind === 'same' ? <span key={i}>{p.text}</span> : null)) : after}</span>
       </div>
     </div>
   )
