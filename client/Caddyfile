@@ -12,7 +12,24 @@
 }
 
 :80 {
-	encode zstd gzip
+	# The usual text types, plus the 3D models and the sky picture: they are binary, but still shrink by about a
+	# quarter (the 3D compression is made to be zipped again).
+	encode {
+		zstd
+		gzip
+		match {
+			header Content-Type text/*
+			header Content-Type application/json*
+			header Content-Type application/javascript*
+			header Content-Type application/xml*
+			header Content-Type application/wasm*
+			header Content-Type image/svg+xml*
+			header Content-Type font/*
+			header Content-Type model/gltf-binary*
+			header Content-Type image/vnd.radiance*
+			header Content-Type application/octet-stream*
+		}
+	}
 
 	handle /api/* {
 		reverse_proxy api:4100
@@ -28,9 +45,10 @@
 	# Built files have a content hash in their name, so they can be cached for a long time.
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
-	# The 3D people and cars are loaded with a version in the address (?v=...), so they can be kept for a month.
+	# The 3D people and cars are always loaded with a version in the address (?v=..., see MODELS_VERSION), so a
+	# browser can keep them without asking again.
 	@models path /people/* /car/*
-	header @models Cache-Control "public, max-age=2592000"
+	header @models Cache-Control "public, max-age=31536000, immutable"
 	@pages not path /assets/* /api/* /people/* /car/*
 	header @pages Cache-Control "no-cache"
 
