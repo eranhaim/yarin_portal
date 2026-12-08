@@ -145,7 +145,7 @@ export async function linkedChat(): Promise<string | null> {
   return ownChatCache.chat
 }
 
-const ERRORS: Record<WhatsAppError['kind'], string> = {
+export const ERRORS: Record<WhatsAppError['kind'], string> = {
   quota: 'המכסה של התוכנית ב-Green API נגמרה (בתוכנית החינמית: 3 צ׳אטים בחודש)',
   auth: 'המזהה או הטוקן של Green API לא נכונים',
   offline: 'חשבון הוואטסאפ לא מחובר ל-Green API',

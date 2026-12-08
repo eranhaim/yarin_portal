@@ -126,6 +126,8 @@ export const ADI_MESSAGE_KINDS = [
   'prep',
   'overdue',
   'followTask',
+  // A message from Yarin or Oran to all the participants (role team), sent by Adi.
+  'broadcast',
 ] as const
 export type AdiMessageKind = (typeof ADI_MESSAGE_KINDS)[number]
 

@@ -10,7 +10,7 @@ import { model, Schema, type HydratedDocument, type InferSchemaType, type Types 
 // and Adi's knowledge releases; Adi's brief to the team before a customer meeting and the links to Google Calendar
 // (Yarin, 7 Dec). Adi's messages and the WhatsApp queue keep their own records; the log reads them too.
 
-export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed', 'rewardDecision', 'historyImport', 'autoDraft', 'privacy', 'knowledge', 'meetingBrief', 'googleCalendar'] as const
+export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed', 'rewardDecision', 'historyImport', 'autoDraft', 'privacy', 'knowledge', 'meetingBrief', 'googleCalendar', 'broadcast'] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 export const ACTION_RESULTS = ['done', 'queued', 'rehearsal', 'skipped', 'failed'] as const
 export type ActionResult = (typeof ACTION_RESULTS)[number]

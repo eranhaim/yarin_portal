@@ -1591,3 +1591,42 @@ export type ProgressExtras = {
   practice: { week: number; lastScore: number | null; lastAt: string | null }
   notes: number
 }
+
+// ---------- A message to all the participants (sent by Adi on WhatsApp) ----------
+
+export type BroadcastStatus = 'sending' | 'paused' | 'done' | 'stopped' | 'failed'
+export type BroadcastRecipientStatus = 'queued' | 'sending' | 'sent' | 'skipped' | 'failed'
+
+export type BroadcastWindow = { open: boolean; reason: 'quiet' | 'late' | null; opensAt: string | null; endsAt: string }
+
+/** Who gets the message now (never a phone number), who does not and why, and whether it can go out. */
+export type BroadcastAudience = {
+  configured: boolean
+  /** Adi's WhatsApp messages to customers are on. */
+  sendOn: boolean
+  /** Adi's updates to the team are on (the test send uses them). */
+  testOn: boolean
+  /** Another message to everyone is being sent. */
+  busy: boolean
+  recipients: { id: string; name: string }[]
+  excluded: { id: string; name: string; reason: string }[]
+  inactive: number
+  window: BroadcastWindow
+  hours: string
+  perMessageMs: number
+  max: number
+  placeholders: string[]
+}
+
+export type BroadcastView = {
+  id: string
+  text: string
+  by: string
+  status: BroadcastStatus
+  holdUntil: string | null
+  note: string
+  createdAt: string
+  finishedAt: string | null
+  counts: { total: number; sent: number; failed: number; skipped: number; queued: number }
+  recipients: { customerId: string; name: string; status: BroadcastRecipientStatus; reason: string; at: string | null }[]
+}
