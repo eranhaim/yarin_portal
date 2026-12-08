@@ -645,6 +645,25 @@ function SettingsForm({ data, onSaved }: { data: AdiOverview; onSaved: (s: AdiSe
           </label>
         </div>
         <p className="adi-hint">שאלה או בעיה בתשלום: עדי לא מבטיחה הסדר ולא משנה תנאים. היא אומרת ללקוח שהיא מעבירה את זה, ושולחת התראה למי שמוגדר כאן.</p>
+        <div className="adi-brief">
+          <label className="toggle">
+            <input type="checkbox" checked={draft.brief.on} onChange={(e) => setDraft({ ...draft, brief: { ...draft.brief, on: e.target.checked } })} />
+            <span>
+              תדריך לפני פגישה עם לקוח
+              <small>עדי שולחת בוואטסאפ למי שנפגש עם הלקוח: במה הוא נתקע, הפערים בעסק, מה סוכם בפגישה הקודמת ומה יצא מזה. רק לצוות, אף פעם לא ללקוח.</small>
+            </span>
+          </label>
+          <label className="field">
+            <span className="field__label">כמה זמן לפני הפגישה</span>
+            <select className="select" value={draft.brief.minutes} disabled={!draft.brief.on} onChange={(e) => setDraft({ ...draft, brief: { ...draft.brief, minutes: Number(e.target.value) } })}>
+              {[15, 30, 45, 60].map((m) => (
+                <option key={m} value={m}>
+                  {m === 60 ? 'שעה לפני' : `${m} דקות לפני`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </section>
 
       <section className="adm-card">

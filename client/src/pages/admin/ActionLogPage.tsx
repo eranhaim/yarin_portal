@@ -77,6 +77,8 @@ const KIND: Record<string, string> = {
   'log.viewAsCustomer': 'צפייה בפורטל כלקוח',
   'log.adiHeld': 'עדי עיכבה הודעה (מניעת כפילות)',
   'log.calendarFeed': 'קישור ליומן (נוצר או בוטל)',
+  'log.meetingBrief': 'תדריך של עדי לפני פגישה',
+  'log.googleCalendar': 'חיבור ליומן גוגל',
   'log.rewardDecision': 'החלטה על פרס (אישור, דחייה או מסירה)',
   'log.historyImport': 'ייבוא היסטוריה לתיק לקוח (או ביטול ייבוא)',
   'log.autoDraft': 'הודעה אוטומטית שנעצרה (ניסיון או אישור אנושי)',

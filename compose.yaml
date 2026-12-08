@@ -42,6 +42,9 @@ services:
       GREEN_API_URL: ${GREEN_API_URL:-}
       # The site's address, for the links in the messages.
       APP_URL: ${APP_URL:-}
+      # Google Calendar for the admins (the same Google Cloud app as SOON). Without both, the link is off.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Yarin's and Oren's own voices for the coaches (ElevenLabs). Without the key the device voice reads.
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_YARIN: ${ELEVENLABS_VOICE_YARIN:-}

@@ -1,54 +1,58 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import FullCalendar, { type CalendarRef, type DateSelectInfo, type DatesSetInfo, type EventClickInfo, type EventDropInfo, type EventInput } from '@fullcalendar/react'
+import dayGridPlugin from '@fullcalendar/react/daygrid'
+import interactionPlugin from '@fullcalendar/react/interaction'
+import listPlugin from '@fullcalendar/react/list'
+import heLocale from '@fullcalendar/react/locales/he'
+import '@fullcalendar/react/skeleton.css'
+import formaTheme from '@fullcalendar/react/themes/forma'
+import '@fullcalendar/react/themes/forma/theme.css'
+import timeGridPlugin from '@fullcalendar/react/timegrid'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { addDays, dayKey, googleSubscribeLink, weekStart, webcalOf, ZONE } from '../../lib/calendar'
-import { LOCALE } from '../../lib/format'
+import { addDays, dayKey, weekStart, ZONE } from '../../lib/calendar'
+import { israelDay, israelInput } from '../../lib/format'
+import { MeetingPanel, NewMeetingPanel, TaskPanel } from './CalendarPanel'
+import { GoogleBox, SyncBox } from './CalendarSync'
+import { COLORS, dateTime, MEETING_MINUTES, shows, WHO_LABEL, WITH_HE, type CalendarData, type Due, type Meeting, type Who } from './calendarData'
 import './calendar.css'
 
-// The team calendar (PDF task 49): the meetings with the customers, the team tasks by due date, the meetings that
-// passed without a summary, and the calendar links that keep Google, Apple or Outlook in sync.
+// The team calendar (PDF task 49; Yarin, 7 Dec: "an easier time preparing for personal meetings"). A real calendar
+// (FullCalendar: month, week, day and list) with the meetings with the customers and the team tasks by due date. A
+// click on a meeting opens its preparation and Adi's brief; a drag moves it; a click on a free hour sets a new one.
+// The meetings also go to each admin's Google Calendar, and to the calendar links.
 
-type With = 'yarin' | 'oren' | 'both'
-type Who = 'all' | 'yarin' | 'oren'
-type Meeting = { customerId: string; customerName: string; at: string; with: With; prepReady: boolean }
-type Due = { id: string; customerId: string; customerName: string; title: string; dueAt: string; owner: With; status: string }
-type Missing = { customerId: string; customerName: string; at: string; with: With }
-type CalendarData = { from: string; days: number; meetings: Meeting[]; due: Due[]; missing: Missing[] }
-type Feed = { id: string; who: Who; label: string; createdBy: string; createdAt: string; lastUsedAt: string | null; uses: number }
+/** The summary under the title (stats, meetings without a summary, the default panel): from today, 5 weeks ahead. */
+const SUMMARY_DAYS = 35
+const DAY_MS = 86_400_000
+const PLUGINS = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, formaTheme]
+const TOOLBAR = { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek' }
+const narrowScreen = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches
 
-const WEEKS = 5
-const WITH_HE: Record<With, string> = { yarin: 'ירין', oren: 'אורן', both: 'ירין ואורן' }
-const WHO_LABEL: Record<Who, string> = { all: 'כל הפגישות', yarin: 'ירין', oren: 'אורן' }
-const DAY_LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
-
-const clock = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: ZONE })
-const longDay = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' })
-const shortDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'numeric', timeZone: ZONE })
-const dateTime = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: ZONE })
-const noon = (key: string) => new Date(`${key}T12:00:00Z`)
-const firstName = (name: string) => name.split(/\s+/)[0] ?? name
-const shows = (who: Who, w: With) => who === 'all' || w === who || w === 'both'
-
-function dayTitle(key: string, today: string): string {
-  if (key === today) return `היום · ${longDay.format(noon(key))}`
-  if (key === addDays(today, 1)) return `מחר · ${longDay.format(noon(key))}`
-  return longDay.format(noon(key))
-}
+type Selected = { kind: 'meeting'; customerId: string } | { kind: 'task'; id: string } | { kind: 'new'; at: string }
+type Range = { from: string; days: number }
 
 export function CalendarPage() {
-  // The page's clock: fixed when the page opens, and again with each refresh.
+  // The page's clock: fixed when the page opens, and again with each refresh or change.
   const [now, setNow] = useState(() => Date.now())
   const today = dayKey(new Date(now))
-  const [start, setStart] = useState(() => weekStart(today))
   const [who, setWho] = useState<Who>('all')
+  const [range, setRange] = useState<Range | null>(null)
   const [data, setData] = useState<CalendarData | null>(null)
+  const [summary, setSummary] = useState<CalendarData | null>(null)
+  const [selected, setSelected] = useState<Selected | null>(null)
+  const [closed, setClosed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const calendar = useRef<CalendarRef>(null)
+  const panel = useRef<HTMLElement>(null)
+  const [initialView] = useState(() => (narrowScreen() ? 'listWeek' : 'timeGridWeek'))
 
+  // The dates the calendar shows.
   useEffect(() => {
+    if (!range) return
     let alive = true
-    api<CalendarData>(`/admin/calendar?from=${start}&days=${WEEKS * 7}`)
+    api<CalendarData>(`/admin/calendar?from=${range.from}&days=${range.days}`)
       .then((res) => {
         if (!alive) return
         setData(res)
@@ -58,40 +62,133 @@ export function CalendarPage() {
     return () => {
       alive = false
     }
-  }, [start, now])
+  }, [range, now])
 
-  const days = useMemo(() => Array.from({ length: WEEKS * 7 }, (_, i) => addDays(start, i)), [start])
-
-  const byDay = useMemo(() => {
-    const map = new Map<string, { meetings: Meeting[]; due: Due[] }>()
-    const slot = (key: string) => {
-      let s = map.get(key)
-      if (!s) {
-        s = { meetings: [], due: [] }
-        map.set(key, s)
-      }
-      return s
+  // The weeks ahead, for the numbers, the meetings without a summary and the next meeting.
+  useEffect(() => {
+    let alive = true
+    api<CalendarData>(`/admin/calendar?from=${today}&days=${SUMMARY_DAYS}`)
+      .then((res) => alive && setSummary(res))
+      .catch((err) => alive && setError(errorMessage(err)))
+    return () => {
+      alive = false
     }
-    for (const m of data?.meetings ?? []) if (shows(who, m.with)) slot(dayKey(m.at)).meetings.push(m)
-    for (const t of data?.due ?? []) if (shows(who, t.owner)) slot(dayKey(t.dueAt)).due.push(t)
-    return map
-  }, [data, who])
+  }, [today, now])
 
-  // The list under the grid: from today (or from the first day shown, when it is later).
-  const agenda = days.filter((k) => k >= today && ((byDay.get(k)?.meetings.length ?? 0) > 0 || (byDay.get(k)?.due.length ?? 0) > 0))
-  const missing = (data?.missing ?? []).filter((m) => shows(who, m.with))
-  const upcoming = (data?.meetings ?? []).filter((m) => shows(who, m.with) && new Date(m.at).getTime() >= now)
+  const refresh = useCallback(() => setNow(Date.now()), [])
+
+  const onDates = useCallback((info: DatesSetInfo) => {
+    const from = israelDay(info.start.toISOString())
+    const days = Math.min(120, Math.max(1, Math.round((info.end.getTime() - info.start.getTime()) / DAY_MS)))
+    setRange((r) => (r && r.from === from && r.days === days ? r : { from, days }))
+  }, [])
+
+  const events = useMemo<EventInput[]>(() => {
+    if (!data) return []
+    const meetings = data.meetings
+      .filter((m) => shows(who, m.with))
+      .map((m): EventInput => {
+        const start = new Date(m.at)
+        return {
+          id: `m:${m.customerId}`,
+          title: `${m.customerName}${m.with === 'both' ? '' : ` · ${WITH_HE[m.with]}`}`,
+          start,
+          end: new Date(start.getTime() + MEETING_MINUTES * 60_000),
+          ...COLORS[m.with],
+          startEditable: start.getTime() > now,
+          durationEditable: false,
+          extendedProps: { kind: 'meeting', meeting: m },
+        }
+      })
+    const tasks = data.due
+      .filter((t) => shows(who, t.owner))
+      .map(
+        (t): EventInput => ({
+          id: `t:${t.id}`,
+          title: `✓ ${t.title} · ${t.customerName}`,
+          start: israelDay(t.dueAt),
+          allDay: true,
+          editable: false,
+          ...COLORS.task,
+          extendedProps: { kind: 'task', task: t },
+        }),
+      )
+    return [...meetings, ...tasks]
+  }, [data, who, now])
+
+  const findMeeting = (customerId: string): Meeting | null =>
+    data?.meetings.find((m) => m.customerId === customerId) ?? summary?.meetings.find((m) => m.customerId === customerId) ?? null
+  const findTask = (id: string): Due | null => data?.due.find((t) => t.id === id) ?? summary?.due.find((t) => t.id === id) ?? null
+
+  const upcoming = (summary?.meetings ?? []).filter((m) => shows(who, m.with) && new Date(m.at).getTime() >= now)
+  const missing = (summary?.missing ?? []).filter((m) => shows(who, m.with))
   const thisWeek = upcoming.filter((m) => dayKey(m.at) < addDays(weekStart(today), 7)).length
-  const lastDay = days.at(-1) ?? start
-  const title =
-    monthName.format(noon(start)) === monthName.format(noon(lastDay)) ? monthName.format(noon(start)) : `${monthName.format(noon(start))} – ${monthName.format(noon(lastDay))}`
+
+  // The panel: what was clicked, else the next meeting (the one to prepare for).
+  const shown: Selected | null = selected ?? (!closed && upcoming[0] ? { kind: 'meeting', customerId: upcoming[0].customerId } : null)
+  const shownMeeting = shown?.kind === 'meeting' ? findMeeting(shown.customerId) : null
+  const shownTask = shown?.kind === 'task' ? findTask(shown.id) : null
+
+  const open = (next: Selected) => {
+    setSelected(next)
+    setClosed(false)
+    // On a narrow screen the panel is under the calendar: bring it into view.
+    if (window.matchMedia('(max-width: 1100px)').matches) requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const close = () => {
+    setSelected(null)
+    setClosed(true)
+  }
+  const changed = (customerId: string | null) => {
+    if (customerId) open({ kind: 'meeting', customerId })
+    else close()
+    refresh()
+  }
+
+  const onClick = (info: EventClickInfo) => {
+    info.jsEvent.preventDefault()
+    const props = info.event.extendedProps as { kind: string; meeting?: Meeting; task?: Due }
+    if (props.kind === 'meeting' && props.meeting) open({ kind: 'meeting', customerId: props.meeting.customerId })
+    else if (props.kind === 'task' && props.task) open({ kind: 'task', id: props.task.id })
+  }
+
+  const onSelect = (info: DateSelectInfo) => {
+    calendar.current?.getApi().unselect()
+    const day = israelDay(info.start.toISOString())
+    // A whole day (the month view): 10:00 that day, or the next round hour when today is already past 10:00.
+    let at = info.allDay ? `${day}T10:00` : israelInput(info.start.toISOString())
+    if (info.allDay && day === today && new Date(`${day}T10:00:00`).getTime() < Date.now()) {
+      const hour = new Date(Math.ceil((Date.now() + 1) / 3_600_000) * 3_600_000)
+      at = israelInput(hour.toISOString())
+    }
+    open({ kind: 'new', at })
+  }
+
+  const onDrop = async (info: EventDropInfo) => {
+    const meeting = (info.event.extendedProps as { meeting?: Meeting }).meeting
+    const start = info.event.start
+    if (!meeting || !start || start.getTime() <= Date.now()) return info.revert()
+    if (!window.confirm(`להעביר את הפגישה עם ${meeting.customerName} ל-${dateTime.format(start)}?`)) return info.revert()
+    try {
+      await api(`/admin/adi/customers/${meeting.customerId}`, { method: 'PATCH', body: { nextMeeting: { at: israelInput(start.toISOString()), with: meeting.with } } })
+      changed(meeting.customerId)
+    } catch (err) {
+      info.revert()
+      setError(errorMessage(err))
+    }
+  }
+
+  const newMeeting = () => {
+    const hour = new Date(Math.ceil((Date.now() + 3_600_000) / 3_600_000) * 3_600_000)
+    open({ kind: 'new', at: israelInput(hour.toISOString()) })
+  }
 
   return (
     <div className="adm-page acal">
       <header className="adm-page__head">
         <div>
           <h1>יומן פגישות</h1>
-          <p>כל הפגישות עם הלקוחות, משימות הצוות לפי תאריך, ופגישות שעברו ועוד אין להן סיכום. אפשר לחבר את היומן ל-Google, לאפל או לאאוטלוק, והוא יתעדכן לבד.</p>
+          <p>הפגישות עם הלקוחות ומשימות הצוות לפי תאריך. לחיצה על פגישה פותחת את ההכנה ואת התדריך של עדי; גרירה מזיזה אותה; לחיצה על שעה פנויה קובעת פגישה חדשה.</p>
         </div>
         <div className="adm-page__actions">
           <div className="adm-filter" role="radiogroup" aria-label="של מי הפגישות">
@@ -101,8 +198,11 @@ export function CalendarPage() {
               </button>
             ))}
           </div>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setNow(Date.now())}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={refresh}>
             <Icon name="refresh" size={15} /> רענון
+          </button>
+          <button type="button" className="btn btn--primary btn--sm" onClick={newMeeting}>
+            <Icon name="plus" size={15} /> פגישה חדשה
           </button>
         </div>
       </header>
@@ -114,7 +214,7 @@ export function CalendarPage() {
           <b>{thisWeek}</b> {thisWeek === 1 ? 'פגישה השבוע' : 'פגישות השבוע'}
         </span>
         <span className="acal-stat">
-          <b>{upcoming.length}</b> {upcoming.length === 1 ? 'פגישה קבועה' : 'פגישות קבועות'} ב-{WEEKS} השבועות
+          <b>{upcoming.length}</b> {upcoming.length === 1 ? 'פגישה קבועה' : 'פגישות קבועות'} ב-5 השבועות הקרובים
         </span>
         <span className={`acal-stat${missing.length > 0 ? ' acal-stat--warn' : ''}`}>
           <b>{missing.length}</b> בלי סיכום
@@ -146,252 +246,74 @@ export function CalendarPage() {
         </section>
       )}
 
-      <section className="adm-card acal-month">
-        <div className="adm-card__head">
-          <h2>{title}</h2>
-          <div className="acal-nav">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStart((s) => addDays(s, -7 * WEEKS))} aria-label="השבועות הקודמים">
-              <Icon name="chevronLeft" size={16} />
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStart(weekStart(today))} disabled={start === weekStart(today)}>
-              היום
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setStart((s) => addDays(s, 7 * WEEKS))} aria-label="השבועות הבאים">
-              <Icon name="chevronRight" size={16} />
-            </button>
+      <div className="acal-layout">
+        <section className="adm-card acal-cal" aria-label="לוח הפגישות">
+          <div className="acal-legend" aria-hidden="true">
+            <span className="acal-key acal-key--yarin">ירין</span>
+            <span className="acal-key acal-key--oren">אורן</span>
+            <span className="acal-key acal-key--both">ירין ואורן</span>
+            <span className="acal-key acal-key--task">משימת צוות</span>
           </div>
-        </div>
-        <div className="acal-legend" aria-hidden="true">
-          <span className="acal-key acal-key--yarin">ירין</span>
-          <span className="acal-key acal-key--oren">אורן</span>
-          <span className="acal-key acal-key--both">ירין ואורן</span>
-          <span className="acal-key acal-key--task">משימת צוות</span>
-        </div>
-        <div className="acal-grid" role="grid" aria-label="לוח הפגישות">
-          {DAY_LETTERS.map((d) => (
-            <div key={d} className="acal-grid__head" role="columnheader">
-              {d}
+          <FullCalendar
+            ref={calendar}
+            plugins={PLUGINS}
+            locale={heLocale}
+            direction="rtl"
+            timeZone={ZONE}
+            firstDay={0}
+            initialView={initialView}
+            headerToolbar={TOOLBAR}
+            height="auto"
+            slotMinTime="07:00:00"
+            slotMaxTime="22:00:00"
+            scrollTime="08:00:00"
+            allDayText="משימות"
+            nowIndicator
+            selectable
+            selectMirror
+            editable
+            eventDurationEditable={false}
+            dayMaxEvents={3}
+            events={events}
+            eventAllow={(span) => !span.allDay && span.start.getTime() > Date.now()}
+            selectAllow={(span) => span.end.getTime() > Date.now()}
+            datesSet={onDates}
+            eventClick={onClick}
+            select={onSelect}
+            eventDrop={(info) => void onDrop(info)}
+            // v7 class names are hashed: these stable names are for the site's CSS and the tests.
+            className="acal-fc"
+            viewClass={(info) => `acal-view acal-view--${info.view.type}`}
+            toolbarClass="acal-toolbar"
+            eventClass="acal-ev"
+            listItemEventClass="acal-ev"
+            slotLaneClass={(info) => (info.isPast ? 'acal-slot' : 'acal-slot acal-slot--future')}
+          />
+          {data && events.length === 0 && <p className="adm-muted acal-empty">אין פגישות או משימות צוות בתאריכים האלה. לחצו על שעה פנויה כדי לקבוע פגישה.</p>}
+        </section>
+
+        <aside className="adm-card acal-panel" ref={panel} aria-live="polite">
+          {shown?.kind === 'new' ? (
+            <NewMeetingPanel at={shown.at} now={now} onDone={(id) => changed(id)} onClose={close} />
+          ) : shownMeeting ? (
+            <MeetingPanel meeting={shownMeeting} now={now} onChanged={changed} onClose={close} />
+          ) : shownTask ? (
+            <TaskPanel task={shownTask} onClose={close} />
+          ) : (
+            <div className="acal-panel__body acal-panel__empty">
+              <Icon name="calendar" size={28} />
+              <p>{summary ? 'אין פגישה קבועה בשבועות הקרובים.' : 'טוען...'}</p>
+              <p className="adm-muted">לחצו על פגישה ביומן כדי לראות את ההכנה ואת התדריך של עדי, או על שעה פנויה כדי לקבוע פגישה.</p>
+              <button type="button" className="btn btn--primary btn--sm" onClick={newMeeting}>
+                <Icon name="plus" size={14} /> פגישה חדשה
+              </button>
             </div>
-          ))}
-          {days.map((key) => {
-            const slot = byDay.get(key)
-            const items = [...(slot?.meetings ?? []).map((m) => ({ kind: 'm' as const, m })), ...(slot?.due ?? []).map((t) => ({ kind: 't' as const, t }))]
-            const day = Number(key.slice(8, 10))
-            return (
-              <div
-                key={key}
-                role="gridcell"
-                className={`acal-day${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}${key.slice(5, 7) !== (days[14] ?? key).slice(5, 7) ? ' is-other' : ''}`}
-                aria-label={`${longDay.format(noon(key))}: ${items.length === 0 ? 'אין' : `${items.length} פריטים`}`}
-              >
-                <span className="acal-day__num">{day === 1 ? `${day}.${Number(key.slice(5, 7))}` : day}</span>
-                {items.slice(0, 3).map((it) =>
-                  it.kind === 'm' ? (
-                    <Link
-                      key={`m-${it.m.customerId}`}
-                      to={`/admin/customers/${it.m.customerId}`}
-                      className={`acal-ev acal-ev--${it.m.with}`}
-                      title={`${clock.format(new Date(it.m.at))} · ${it.m.customerName} · עם ${WITH_HE[it.m.with]}`}
-                    >
-                      <b>{clock.format(new Date(it.m.at))}</b> {firstName(it.m.customerName)}
-                    </Link>
-                  ) : (
-                    <Link key={`t-${it.t.id}`} to={`/admin/customers/${it.t.customerId}#team`} className="acal-ev acal-ev--task" title={`${it.t.title} · ${it.t.customerName}`}>
-                      <Icon name="check" size={11} /> {it.t.title}
-                    </Link>
-                  ),
-                )}
-                {items.length > 3 && <span className="acal-more">ועוד {items.length - 3}</span>}
-              </div>
-            )
-          })}
-        </div>
-      </section>
+          )}
+        </aside>
+      </div>
 
-      <section className="adm-card acal-agenda">
-        <h2>מה בהמשך</h2>
-        {!data ? (
-          <span className="spinner" />
-        ) : agenda.length === 0 ? (
-          <p className="adm-muted">אין פגישות או משימות צוות בתאריכים האלה. פגישה נקבעת בכרטיס הלקוח (בחלק של עדי) או עם סיכום הפגישה.</p>
-        ) : (
-          agenda.map((key) => {
-            const slot = byDay.get(key)!
-            return (
-              <div key={key} className="acal-agenda__day">
-                <h3>{dayTitle(key, today)}</h3>
-                <ul>
-                  {slot.meetings.map((m) => (
-                    <li key={`m-${m.customerId}`} className="acal-row">
-                      <span className={`acal-row__time acal-row__time--${m.with}`}>{clock.format(new Date(m.at))}</span>
-                      <span className="acal-row__main">
-                        <Link to={`/admin/customers/${m.customerId}`}>
-                          <b>{m.customerName}</b>
-                        </Link>
-                        <small>פגישת ליווי עם {WITH_HE[m.with]}</small>
-                      </span>
-                      <Link to={`/admin/customers/${m.customerId}/prep`} className={`chip ${m.prepReady ? 'chip--success' : ''}`}>
-                        <Icon name={m.prepReady ? 'check' : 'file'} size={12} /> {m.prepReady ? 'דוח ההכנה מוכן' : 'הכנה לפגישה'}
-                      </Link>
-                    </li>
-                  ))}
-                  {slot.due.map((t) => (
-                    <li key={`t-${t.id}`} className="acal-row">
-                      <span className="acal-row__time acal-row__time--task">
-                        <Icon name="check" size={14} />
-                      </span>
-                      <span className="acal-row__main">
-                        <b>{t.title}</b>
-                        <small>
-                          משימת צוות של {WITH_HE[t.owner]} ·{' '}
-                          <Link to={`/admin/customers/${t.customerId}#team`}>{t.customerName}</Link>
-                          {t.status === 'doing' ? ' · בעבודה' : ''}
-                        </small>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })
-        )}
-      </section>
-
+      <GoogleBox />
       <SyncBox />
     </div>
-  )
-}
-
-/** The calendar links for Google, Apple and Outlook. */
-function SyncBox() {
-  const [feeds, setFeeds] = useState<Feed[] | null>(null)
-  const [who, setWho] = useState<Who>('all')
-  const [made, setMade] = useState<{ url: string; label: string } | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(() => {
-    api<{ feeds: Feed[] }>('/admin/calendar/feeds')
-      .then((res) => setFeeds(res.feeds))
-      .catch((err) => setError(errorMessage(err)))
-  }, [])
-
-  useEffect(() => {
-    load()
-  }, [load])
-
-  const create = async () => {
-    setBusy('new')
-    setError(null)
-    setCopied(false)
-    try {
-      const res = await api<{ feed: Feed; url: string }>('/admin/calendar/feeds', { body: { who } })
-      setMade({ url: res.url, label: res.feed.label })
-      load()
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const remove = async (feed: Feed) => {
-    if (!window.confirm(`לבטל את הקישור "${feed.label}"? יומן שמחובר אליו יפסיק להתעדכן.`)) return
-    setBusy(feed.id)
-    try {
-      await api(`/admin/calendar/feeds/${feed.id}`, { method: 'DELETE' })
-      load()
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const copy = async () => {
-    if (!made) return
-    try {
-      await navigator.clipboard.writeText(made.url)
-      setCopied(true)
-    } catch {
-      setError('ההעתקה לא הצליחה. סמנו את הקישור והעתיקו אותו ידנית.')
-    }
-  }
-
-  return (
-    <section className="adm-card acal-sync">
-      <div className="adm-card__head">
-        <div>
-          <h2>
-            <Icon name="calendar" size={18} /> חיבור ליומן שלכם
-          </h2>
-          <p>קישור פרטי שהיומן קורא כל כמה שעות: הפגישות, ההכנה לכל פגישה ומשימות הצוות עם תאריך. כל מי שיש לו את הקישור רואה את שמות הלקוחות, אז אל תשתפו אותו.</p>
-        </div>
-      </div>
-
-      <div className="acal-sync__new">
-        <label className="field">
-          <span className="field__label">מה היומן יראה</span>
-          <select className="select" value={who} onChange={(e) => setWho(e.target.value as Who)}>
-            <option value="all">כל הפגישות</option>
-            <option value="yarin">הפגישות של ירין (וגם של שניכם)</option>
-            <option value="oren">הפגישות של אורן (וגם של שניכם)</option>
-          </select>
-        </label>
-        <button type="button" className="btn btn--primary" onClick={() => void create()} disabled={busy !== null}>
-          <Icon name="plus" size={15} /> יצירת קישור
-        </button>
-      </div>
-
-      {made && (
-        <div className="acal-sync__made" role="status">
-          <p>
-            <b>הקישור מוכן: {made.label}.</b> הוא מוצג רק עכשיו. שמרו אותו ביומן, ואם הוא אבד, צרו קישור חדש ובטלו את הישן.
-          </p>
-          <div className="acal-sync__url">
-            <input className="input" readOnly value={made.url} dir="ltr" onFocus={(e) => e.currentTarget.select()} aria-label="הקישור ליומן" />
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void copy()}>
-              <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'הועתק' : 'העתקה'}
-            </button>
-          </div>
-          <div className="acal-sync__apps">
-            <a className="btn btn--sm" href={googleSubscribeLink(made.url)} target="_blank" rel="noreferrer">
-              <Icon name="external" size={14} /> הוספה ל-Google Calendar
-            </a>
-            <a className="btn btn--sm" href={webcalOf(made.url)}>
-              <Icon name="calendar" size={14} /> פתיחה ביומן של אפל או אאוטלוק
-            </a>
-          </div>
-          <ol className="acal-sync__steps">
-            <li>ב-Google Calendar במחשב: ״יומנים אחרים״ ← ״+״ ← ״מכתובת URL״, והדביקו את הקישור.</li>
-            <li>באייפון: הגדרות ← יומן ← חשבונות ← הוספת חשבון ← אחר ← ״הוספת יומן מנוי״.</li>
-            <li>Google מעדכן יומן מקישור פעם בכמה שעות. שינוי של פגישה יופיע שם באיחור קצר.</li>
-          </ol>
-        </div>
-      )}
-
-      {error && <div className="alert alert--error">{error}</div>}
-
-      {feeds && feeds.length > 0 && (
-        <ul className="acal-feeds">
-          {feeds.map((f) => (
-            <li key={f.id}>
-              <span>
-                <b>{f.label}</b>
-                <small>
-                  נוצר ב-{shortDate.format(new Date(f.createdAt))}
-                  {f.createdBy ? ` על ידי ${f.createdBy}` : ''} ·{' '}
-                  {f.lastUsedAt ? `היומן קרא אותו לאחרונה ב-${dateTime.format(new Date(f.lastUsedAt))}` : 'עוד לא חובר ליומן'}
-                </small>
-              </span>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => void remove(f)} disabled={busy !== null}>
-                <Icon name="trash" size={14} /> ביטול
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   )
 }

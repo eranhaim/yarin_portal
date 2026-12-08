@@ -200,6 +200,7 @@ export async function prepFacts(c: CustomerDoc, now = Date.now()) {
     nextMeeting: next ? { at: next, with: WITH[thread?.nextMeetingWith ?? ''] ?? 'ירין ואורן' } : null,
     lastMeeting,
     tiles: tiles.slice(0, 6),
+    crm: crmCycle,
     improved,
     blocking,
     risk: { level: status.level as RiskLevel, reasons: status.reasons },
@@ -282,10 +283,34 @@ export function factsText(f: PrepFacts): string {
   return lines.join('\n')
 }
 
+/**
+ * The gaps in the business by rules on the data, for the brief before a meeting when the AI has not read the cycle
+ * (no AI on the server, or the reading failed). Short Hebrew lines, the most important first.
+ */
+export function ruleGaps(f: PrepFacts): string[] {
+  const gaps: string[] = []
+  if (f.where?.bottleneck) gaps.push(`צוואר הבקבוק לפי האבחון: ${f.where.bottleneck}.`)
+  const days = f.period.days
+  if (!f.crm.leads) gaps.push(`אין פניות חדשות ב-CRM ב-${days} הימים האחרונים (או שלא נרשמו).`)
+  else if (!f.crm.calls) gaps.push(`${f.crm.leads} פניות חדשות, אבל אף שיחת מכירה לא נרשמה.`)
+  else if (!f.crm.deals) gaps.push(`${f.crm.calls} שיחות מכירה בלי אף סגירה.`)
+  if (!f.money) gaps.push('אין דיווח הכנסות לחודש האחרון: חסר המספר הבסיסי להחלטות.')
+  else if (f.money.prevRevenue !== null && f.money.revenue < f.money.prevRevenue) {
+    gaps.push(`ההכנסה ירדה: ${shekels(f.money.prevRevenue)} ← ${shekels(f.money.revenue)}.`)
+  }
+  if (f.lastMeeting?.problem) gaps.push(`הבעיה מהפגישה הקודמת: ${quote(f.lastMeeting.problem, 160)}`)
+  return gaps.slice(0, 4)
+}
+
 const prepSchema = z.object({
   headline: z.string().describe('One sentence in Hebrew: where this participant stands at the end of the cycle, with the most important number or fact.'),
   improved: z.array(z.string()).describe('2-4 short lines in Hebrew: what really moved since the last meeting, with numbers and task names. Only from the facts.'),
   blocking: z.array(z.string()).describe('1-3 short lines in Hebrew: what still blocks the business itself (not only the app), the most important first.'),
+  gaps: z
+    .array(z.string())
+    .describe(
+      '1-3 short lines in Hebrew: the main gaps in the business itself (offer, price, leads, sales calls, content, follow-up, numbers), each with the number that shows it or the data that is missing. The most important first. Not tasks in the app.',
+    ),
   decisions: z.array(z.string()).describe('2-4 decisions Yarin and Oran should make with the participant in this meeting, each a short Hebrew line that starts with a verb noun (אישור…, בחירת…, קביעת…).'),
   agenda: z
     .array(z.object({ minutes: z.number().describe('Whole minutes, 3-15.'), topic: z.string().describe('The topic in Hebrew, short.') }))
@@ -327,6 +352,7 @@ export async function writeMeetingPrep(c: CustomerDoc, by: string, now = Date.no
     headline: out.headline,
     improved: out.improved.slice(0, 5),
     blocking: out.blocking.slice(0, 4),
+    gaps: out.gaps.slice(0, 4),
     decisions: out.decisions.slice(0, 5),
     agenda: out.agenda.slice(0, 6).map((a) => ({ minutes: Math.max(1, Math.min(30, Math.round(a.minutes))), topic: a.topic })),
     ask: out.ask.slice(0, 5),
@@ -350,6 +376,7 @@ export function prepView(doc: MeetingPrepDoc | null) {
     headline: doc.headline,
     improved: doc.improved,
     blocking: doc.blocking,
+    gaps: doc.gaps ?? [],
     decisions: doc.decisions,
     agenda: doc.agenda.map((a) => ({ minutes: a.minutes ?? 0, topic: a.topic ?? '' })),
     ask: doc.ask,

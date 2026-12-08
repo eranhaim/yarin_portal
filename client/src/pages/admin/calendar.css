@@ -1,4 +1,29 @@
-/* The team calendar (PDF task 49). Colors: Yarin = gold, Oran = blue, both = green, a team task = gray outline. */
+/* The team calendar (PDF task 49; Yarin, 7 Dec). FullCalendar with the "forma" theme in the site's colours.
+   Colours: Yarin = gold, Oran = blue, both = green, a team task = light gray (the same values as COLORS in calendarData.ts). */
+
+/* The forma theme reads these. Its own palette file is not loaded: the values here are the site's tokens. */
+:root {
+  --fc-forma-primary: #18202b;
+  --fc-forma-primary-over: #0d131b;
+  --fc-forma-primary-down: #000000;
+  --fc-forma-primary-foreground: #ffffff;
+  --fc-forma-event: #2b5fa8;
+  --fc-forma-event-contrast: #ffffff;
+  --fc-forma-background-event: rgba(43, 95, 168, 0.12);
+  --fc-forma-highlight: rgba(240, 184, 74, 0.35);
+  --fc-forma-background: #ffffff;
+  --fc-forma-faint: #00000008;
+  --fc-forma-muted: #00000012;
+  --fc-forma-strong: #0000001f;
+  --fc-forma-stronger: #00000029;
+  --fc-forma-strongest: #00000033;
+  --fc-forma-foreground: #18202b;
+  --fc-forma-faint-foreground: #9ca3af;
+  --fc-forma-muted-foreground: #647285;
+  --fc-forma-border: #dde4ec;
+  --fc-forma-muted-border: #e3e9f0;
+  --fc-forma-strong-border: #c3cdd9;
+}
 
 .acal-stats {
   display: flex;
@@ -64,18 +89,39 @@
   background: var(--warning-bg);
 }
 
-/* ---------- The month grid ---------- */
+/* ---------- The calendar and the panel beside it ---------- */
 
-.acal-nav {
-  display: flex;
-  gap: 6px;
+.acal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 16px;
+}
+
+.acal-cal {
+  min-width: 0;
+  font-family: inherit;
+}
+
+.acal-fc {
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.acal-ev {
+  cursor: pointer;
+}
+
+.acal-empty {
+  margin: 12px 0 0;
+  text-align: center;
 }
 
 .acal-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  margin: -6px 0 12px;
+  margin: 0 0 12px;
   color: var(--text-muted);
   font-size: 0.85rem;
 }
@@ -86,8 +132,10 @@
   gap: 6px;
 }
 
-.acal-key::before {
+.acal-key::before,
+.acal-dot {
   content: '';
+  flex: none;
   width: 12px;
   height: 12px;
   border-radius: 3px;
@@ -95,193 +143,213 @@
 }
 
 .acal-key--yarin,
-.acal-ev--yarin,
-.acal-row__time--yarin {
-  --acal-c: var(--gold);
-  --acal-bg: #fdf1d8;
+.acal-dot--yarin {
+  --acal-c: #f0b84a;
 }
 
 .acal-key--oren,
-.acal-ev--oren,
-.acal-row__time--oren {
-  --acal-c: var(--info);
-  --acal-bg: var(--info-bg);
+.acal-dot--oren {
+  --acal-c: #2b5fa8;
 }
 
 .acal-key--both,
-.acal-ev--both,
-.acal-row__time--both {
-  --acal-c: var(--success);
-  --acal-bg: var(--success-bg);
+.acal-dot--both {
+  --acal-c: #257a41;
 }
 
-.acal-key--task::before {
-  border: 1.5px dashed var(--text-muted);
-  background: #fff;
+.acal-key--task,
+.acal-dot--task {
+  --acal-c: #e3e9f0;
 }
 
-.acal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  overflow: hidden;
+.acal-key--task::before,
+.acal-dot--task {
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--border);
 }
 
-.acal-grid__head {
-  padding: 6px 4px;
-  background: var(--paper-2, #f7f8fa);
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.acal-day {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.acal-panel {
+  position: sticky;
+  top: 16px;
   min-width: 0;
-  min-height: 96px;
-  padding: 5px;
-  background: #fff;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 
-.acal-day.is-other {
-  background: #fafbfc;
-}
-
-.acal-day.is-past {
-  opacity: 0.62;
-}
-
-.acal-day__num {
-  align-self: flex-start;
-  min-width: 24px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.acal-day.is-today {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.acal-day.is-today .acal-day__num {
-  background: var(--ink);
-  color: #fff;
-}
-
-.acal-ev {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  padding: 2px 6px;
-  border-inline-start: 4px solid var(--acal-c, var(--border-strong));
-  border-radius: 4px;
-  background: var(--acal-bg, #f1f3f6);
-  color: var(--ink);
-  font-size: 0.78rem;
-  line-height: 1.35;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.acal-ev b {
-  font-variant-numeric: tabular-nums;
-}
-
-.acal-ev:hover {
-  filter: brightness(0.96);
-}
-
-.acal-ev--task {
-  border: 1.5px dashed var(--text-muted);
-  background: #fff;
-  color: var(--text);
-}
-
-.acal-ev--task svg {
-  flex: none;
-}
-
-.acal-more {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-}
-
-/* ---------- The list ---------- */
-
-.acal-agenda__day + .acal-agenda__day {
-  margin-top: 16px;
-}
-
-.acal-agenda__day h3 {
-  margin-bottom: 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  font-size: 1rem;
-}
-
-.acal-agenda__day ul {
+.acal-panel__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.acal-row {
-  display: flex;
-  align-items: center;
   gap: 12px;
 }
 
-.acal-row__time {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 64px;
-  padding: 6px 0;
-  border-inline-start: 4px solid var(--acal-c, var(--border-strong));
-  border-radius: var(--radius-sm);
-  background: var(--acal-bg, #f1f3f6);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.acal-row__time--task {
-  border: 1.5px dashed var(--text-muted);
-  background: #fff;
+.acal-panel__empty {
+  align-items: center;
+  padding: 12px 0;
   color: var(--text-muted);
+  text-align: center;
 }
 
-.acal-row__main {
+.acal-panel__empty p {
+  margin: 0;
+}
+
+.acal-panel__head {
   display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.acal-panel__head .acal-dot {
+  margin-top: 6px;
+}
+
+.acal-panel__head > div {
   flex: 1;
-  flex-direction: column;
   min-width: 0;
 }
 
-.acal-row__main a {
+.acal-panel__head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.acal-panel__head h2 a {
   color: var(--ink);
 }
 
-.acal-row__main small {
+.acal-panel__head p {
+  margin: 2px 0 0;
   color: var(--text-muted);
+  font-size: 0.88rem;
 }
 
-.acal-row .chip {
+.acal-panel__close {
   flex: none;
-  text-decoration: none;
+  padding-inline: 6px;
+}
+
+.acal-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acal-panel__actions--end {
+  justify-content: flex-end;
+}
+
+.acal-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.acal-panel__form h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.acal-panel__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.acal-panel__fields .input,
+.acal-panel__fields .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.acal-panel__customers {
+  width: 100%;
+  min-height: 160px;
+}
+
+.acal-panel__tip {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+/* Adi's message before the meeting. */
+.acal-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #f7f9fb;
+}
+
+.acal-brief h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.acal-brief__status {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.acal-brief__text {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #e7f6dd;
+  color: #111b21;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.acal-brief__text p {
+  min-height: 0.6em;
+  margin: 0;
+}
+
+/* ---------- Google Calendar ---------- */
+
+.acal-google h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acal-google > .alert {
+  margin-bottom: 12px;
+}
+
+.acal-google__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.acal-google__row > p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.acal-google__row .field {
+  flex: 0 1 320px;
+}
+
+.acal-google__on {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.acal-google__on p {
+  margin: 0;
 }
 
 /* ---------- The calendar links ---------- */
@@ -372,39 +440,28 @@
   margin-top: 12px;
 }
 
+@media (max-width: 1100px) {
+  .acal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acal-panel {
+    position: static;
+    max-height: none;
+  }
+}
+
 @media (max-width: 720px) {
-  .acal-day {
-    min-height: 58px;
-    padding: 3px;
+  .acal-fc {
+    font-size: 0.82rem;
   }
 
-  /* On a phone the grid shows dots; the list under it has the details. */
-  .acal-ev {
-    height: 8px;
-    padding: 0;
-    border-inline-start-width: 0;
-    background: var(--acal-c, var(--border-strong));
-    font-size: 0;
-  }
-
-  .acal-ev--task {
-    border-width: 1px;
-    background: #fff;
-  }
-
-  .acal-ev svg {
-    display: none;
-  }
-
-  .acal-more {
-    font-size: 0.65rem;
-  }
-
-  .acal-row {
+  .acal-toolbar {
     flex-wrap: wrap;
+    gap: 8px;
   }
 
-  .acal-row .chip {
-    margin-inline-start: 76px;
+  .acal-panel__fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

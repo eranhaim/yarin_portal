@@ -400,6 +400,30 @@
   line-height: 1.5;
 }
 
+/* The gaps in the business (Adi's brief before the meeting sends them too). */
+.mpr__gaps h3 {
+  margin: 0 0 6px;
+}
+
+.mpr__gaps ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mpr__gaps li {
+  padding: 7px 10px;
+  border-inline-start: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .mpr__ai-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

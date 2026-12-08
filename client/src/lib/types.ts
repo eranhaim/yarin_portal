@@ -1139,6 +1139,8 @@ export type AdiSettings = {
   prepTime: string
   modes: Record<AdiNewMessage, AdiMessageMode>
   paymentsOwner: AdiOwner
+  /** The brief to the team before a customer meeting: on, and how many minutes before. */
+  brief: { on: boolean; minutes: number }
   templates: Record<AdiTemplate, string>
 }
 

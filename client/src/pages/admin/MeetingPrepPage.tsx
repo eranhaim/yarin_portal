@@ -59,6 +59,8 @@ type AiPrep = {
   decisions: string[]
   agenda: { minutes: number; topic: string }[]
   ask: string[]
+  /** The main gaps in the business itself (Adi's brief before the meeting sends them too). */
+  gaps?: string[]
   focus: string
   facts: string
   by: string
@@ -295,6 +297,16 @@ export function MeetingPrepPage() {
               <div className="mpr__focus">
                 <small>המיקוד המומלץ לשבועיים הבאים</small>
                 <b>{ai.focus}</b>
+              </div>
+            )}
+            {(ai.gaps?.length ?? 0) > 0 && (
+              <div className="mpr__gaps">
+                <h3>פערים בעסק</h3>
+                <ul>
+                  {ai.gaps?.map((g, i) => (
+                    <li key={i}>{g}</li>
+                  ))}
+                </ul>
               </div>
             )}
             <div className="mpr__ai-grid">

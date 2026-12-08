@@ -35,6 +35,12 @@ export type AdiSettings = {
   modes: Record<NewMessage, MessageMode>
   /** Who handles payment questions and problems. */
   paymentsOwner: 'yarin' | 'oren' | 'both'
+  /**
+   * The brief before a meeting (Yarin, 7 Dec): this many minutes before a customer meeting, Adi sends the team member
+   * of the meeting what the customer struggles with and the gaps in the business. It goes only to the team, never to
+   * the customer, so it starts on.
+   */
+  brief: { on: boolean; minutes: number }
   templates: Record<AdiTemplate, string>
 }
 
@@ -175,6 +181,7 @@ export const DEFAULT_ADI: AdiSettings = {
   prepTime: '12:00',
   modes: { prep: 'team', overdue: 'team', followTask: 'team' },
   paymentsOwner: 'both',
+  brief: { on: true, minutes: 30 },
   templates: TEMPLATES,
 }
 
@@ -189,6 +196,7 @@ export async function adiSettings(): Promise<AdiSettings> {
     slots: { ...DEFAULT_ADI.slots, ...saved.slots },
     report: { ...DEFAULT_ADI.report, ...saved.report },
     modes: { ...DEFAULT_ADI.modes, ...saved.modes },
+    brief: { ...DEFAULT_ADI.brief, ...saved.brief },
     templates: { ...DEFAULT_ADI.templates, ...saved.templates },
   }
   cache = { at: Date.now(), value }

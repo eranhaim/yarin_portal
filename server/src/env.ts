@@ -47,6 +47,11 @@ const schema = z.object({
   // The site's public address, for the links in messages (for example https://app.example.com).
   APP_URL: optional(z.url()),
 
+  // Google sign-in for Google Calendar (the same Google Cloud app as the SOON project). The admins' link to Google
+  // Calendar stays off until both are set. The app's redirect address is <APP_URL>/api/google-calendar/callback.
+  GOOGLE_CLIENT_ID: optional(z.string()),
+  GOOGLE_CLIENT_SECRET: optional(z.string()),
+
   // Yarin's and Oren's own voices (ElevenLabs instant clones): the coaches speak in them. Off until the key is set;
   // then the device's Hebrew voice reads instead. The admin page "קולות" can replace the two clones.
   ELEVENLABS_API_KEY: optional(z.string()),

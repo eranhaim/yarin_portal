@@ -3686,6 +3686,23 @@
   margin-top: 14px;
 }
 
+/* The brief before a customer meeting: on or off, and how many minutes before. */
+.adi-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  align-items: end;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 720px) {
+  .adi-brief {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .adi-template {
   font-size: 0.95rem;
   line-height: 1.55;

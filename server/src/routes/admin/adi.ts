@@ -13,6 +13,7 @@ import { logAction } from '../../models/ActionLog.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
 import { AutoDraft } from '../../models/AutoDraft.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
+import { requestGoogleSync } from '../../googleCalendar.ts'
 import { FollowTask } from '../../models/FollowTask.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { draftView, LEVEL_HE } from '../../privacy.ts'
@@ -163,6 +164,8 @@ const settingsBody = z.object({
   prepTime: time,
   modes: z.object({ prep: z.enum(MESSAGE_MODES), overdue: z.enum(MESSAGE_MODES), followTask: z.enum(MESSAGE_MODES) }),
   paymentsOwner: z.enum(['yarin', 'oren', 'both']),
+  // A page from before the brief sends no value: the brief stays as it was saved.
+  brief: z.object({ on: z.boolean(), minutes: z.number().int().min(10).max(120) }).optional(),
   templates: z.object(Object.fromEntries(ADI_TEMPLATES.map((k) => [k, z.string().trim().min(10, 'הטקסט קצר מדי').max(3000)])) as Record<(typeof ADI_TEMPLATES)[number], z.ZodString>),
 })
 
@@ -173,7 +176,7 @@ adiRouter.put('/adi/settings', async (req, res) => {
     res.status(400).json({ error: 'בהודעת הפתיחה חייב להופיע {סיסמה}', fields: { welcome: 'חייב להופיע {סיסמה}' } })
     return
   }
-  await saveAdiSettings(body as AdiSettings)
+  await saveAdiSettings({ ...body, brief: body.brief ?? (await adiSettings()).brief } as AdiSettings)
   res.json({ settings: await adiSettings() })
 })
 
@@ -285,6 +288,7 @@ adiRouter.patch('/adi/customers/:id', async (req, res) => {
     thread.nextMeetingWith = body.nextMeeting?.with ?? ''
   }
   await thread.save()
+  if (body.nextMeeting !== undefined) requestGoogleSync()
   if (changes.length) {
     const admin = adminOf(res)
     await logAction({ kind: 'privacy', actor: admin.name, actorId: admin.id, customerId: customer._id, to: customer.name, text: changes.join(' · '), result: 'done' })
@@ -345,6 +349,7 @@ async function saveMeeting(meeting: AdiMeetingDoc, body: z.infer<typeof meetingB
       { $set: { nextMeetingAt: body.nextMeeting ? fromLocal(body.nextMeeting.at) : null, nextMeetingWith: body.nextMeeting?.with ?? '' }, $setOnInsert: { customerId } },
       { upsert: true },
     )
+    requestGoogleSync()
   }
 }
 

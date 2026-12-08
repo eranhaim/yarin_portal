@@ -14,6 +14,8 @@ const meetingPrepSchema = new Schema(
     headline: { type: String, default: '' },
     improved: { type: [String], default: [] },
     blocking: { type: [String], default: [] },
+    /** The main gaps in the business itself (the brief before a meeting sends them to the team). */
+    gaps: { type: [String], default: [] },
     decisions: { type: [String], default: [] },
     agenda: { type: [new Schema({ minutes: Number, topic: String }, { _id: false })], default: [] },
     ask: { type: [String], default: [] },

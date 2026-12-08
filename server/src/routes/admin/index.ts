@@ -27,6 +27,7 @@ import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
 import { brainRouter } from './brain.ts'
 import { calendarRouter } from './calendar.ts'
+import { googleCalendarRouter } from './googleCalendar.ts'
 import { coachUpdatesRouter } from './coachUpdates.ts'
 import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
@@ -112,6 +113,7 @@ adminRouter.use(customerStatusRouter)
 adminRouter.use(coachUpdatesRouter)
 adminRouter.use(meetingPrepRouter)
 adminRouter.use(calendarRouter)
+adminRouter.use(googleCalendarRouter)
 adminRouter.use(controlRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)
