@@ -5,13 +5,12 @@ import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import { COACH_META, COACH_TITLES } from '../../lib/game'
-import type { CoachInfo, CoachModeInfo, CoachPersona, CoachSession, CoachSessionItem } from '../../lib/types'
+import type { CoachInfo, CoachModeInfo, CoachPersona, CoachSession, CoachSessionItem, Option } from '../../lib/types'
 import './coach.css'
 
 // The training room: three coaches. Each one shows the progress by skill area, what it remembers, the open
 // commitments, and the ways to train. A coach that did not pass its quality tests is closed.
 
-type Option = { key: string; label: string }
 type CoachData = { coaches: CoachInfo[]; scenarios: Option[]; difficulties: Option[]; sessions: CoachSessionItem[] }
 
 export function CoachesPage() {
@@ -30,7 +29,7 @@ export function CoachesPage() {
 
   useEffect(load, [load])
 
-  const start = async (persona: CoachPersona, mode: CoachModeInfo, scenario?: string, difficulty?: string) => {
+  const start = async (persona: CoachPersona, mode: CoachModeInfo, scenario?: string, difficulty?: string, focus?: string) => {
     if (mode.roleplay && !scenario) {
       setSetup({ persona, mode })
       return
@@ -38,7 +37,7 @@ export function CoachesPage() {
     setBusy(`${persona}:${mode.key}`)
     setError(null)
     try {
-      const res = await api<{ session: CoachSession }>('/me/coach', { body: { persona, mode: mode.key, scenario, difficulty } })
+      const res = await api<{ session: CoachSession }>('/me/coach', { body: { persona, mode: mode.key, scenario, difficulty, focus } })
       navigate(`/coach/${res.session.id}`)
     } catch (err) {
       setError(errorMessage(err))
@@ -87,9 +86,10 @@ export function CoachesPage() {
       {setup && (
         <SimulationSetup
           data={data}
+          mode={setup.mode}
           busy={busy !== null}
           onClose={() => setSetup(null)}
-          onStart={(scenario, difficulty) => void start(setup.persona, setup.mode, scenario, difficulty)}
+          onStart={(scenario, difficulty, focus) => void start(setup.persona, setup.mode, scenario, difficulty, focus)}
         />
       )}
 
@@ -210,6 +210,22 @@ function CoachCard({ coach, busy, onStart, onChanged }: { coach: CoachInfo; busy
         </div>
       )}
 
+      {coach.tracks?.map((t) => (
+        <div key={t.key} className="coach-card__progress coach-card__track">
+          <small>{t.label}</small>
+          <ul>
+            {t.dimensions.map((d) => (
+              <li key={d.key}>
+                <span>{d.label}</span>
+                <i style={{ '--p': `${d.score ?? 0}%` } as CSSProperties} />
+                <b>{d.score ?? '—'}</b>
+              </li>
+            ))}
+          </ul>
+          {t.scores.length > 1 && <Trend scores={t.scores.map((s) => s.score)} />}
+        </div>
+      ))}
+
       {coach.blockers.length > 0 && (
         <div className="coach-card__blockers">
           <small>מה עצר אתכם בשיחות האחרונות</small>
@@ -279,16 +295,31 @@ function Trend({ scores }: { scores: number[] }) {
   )
 }
 
-function SimulationSetup({ data, busy, onClose, onStart }: { data: CoachData; busy: boolean; onClose: () => void; onStart: (scenario: string, difficulty: string) => void }) {
-  const [scenario, setScenario] = useState(data.scenarios[0]!.key)
+function SimulationSetup({
+  data,
+  mode,
+  busy,
+  onClose,
+  onStart,
+}: {
+  data: CoachData
+  mode: CoachModeInfo
+  busy: boolean
+  onClose: () => void
+  onStart: (scenario: string, difficulty: string, focus: string) => void
+}) {
+  // The DM simulation has its own situations (by the heat of the lead); the sales call uses the general list.
+  const scenarios = mode.scenarios?.length ? mode.scenarios : data.scenarios
+  const [scenario, setScenario] = useState(scenarios[0]!.key)
   const [difficulty, setDifficulty] = useState(data.difficulties[1]?.key ?? data.difficulties[0]!.key)
+  const [focus, setFocus] = useState(mode.focuses?.[0]?.key ?? 'all')
   // On the body: the page moves in with a transform, and a fixed box inside it would sit in the page, not on the screen.
   return createPortal(
     <div className="setup" role="dialog" aria-modal="true" aria-label="הגדרת הסימולציה" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="setup__card">
-        <h2>באיזה מצב מתאמנים?</h2>
+        <h2>{mode.label}: באיזה מצב מתאמנים?</h2>
         <div className="setup__options" role="radiogroup" aria-label="המצב">
-          {data.scenarios.map((s) => (
+          {scenarios.map((s) => (
             <button key={s.key} type="button" role="radio" aria-checked={scenario === s.key} onClick={() => setScenario(s.key)}>
               {s.label}
             </button>
@@ -302,8 +333,20 @@ function SimulationSetup({ data, busy, onClose, onStart }: { data: CoachData; bu
             </button>
           ))}
         </div>
+        {mode.focuses && mode.focuses.length > 1 && (
+          <>
+            <h3>על מה מתמקדים?</h3>
+            <div className="setup__options" role="radiogroup" aria-label="המיקוד">
+              {mode.focuses.map((f) => (
+                <button key={f.key} type="button" role="radio" aria-checked={focus === f.key} onClick={() => setFocus(f.key)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="setup__actions">
-          <button type="button" className="btn btn--game btn--lg" disabled={busy} onClick={() => onStart(scenario, difficulty)}>
+          <button type="button" className="btn btn--game btn--lg" disabled={busy} onClick={() => onStart(scenario, difficulty, focus)}>
             {busy ? <span className="spinner" /> : <Icon name="play" size={18} />} {busy ? 'הלקוח מתכונן…' : 'מתחילים'}
           </button>
           <button type="button" className="btn btn--ghost-light" disabled={busy} onClick={onClose}>

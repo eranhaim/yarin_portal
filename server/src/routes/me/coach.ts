@@ -4,18 +4,34 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { AiError, aiWorks, sendAiError, useAiQuota, type AiContent } from '../../ai/claude.ts'
-import { BLOCKERS, COACHES, DIFFICULTIES, dimensionsOf, modeOf, SCENARIOS, sessionScore, type BlockerKey } from '../../ai/coaches.ts'
+import {
+  BLOCKERS,
+  COACHES,
+  DIFFICULTIES,
+  dimensionsOf,
+  dmText,
+  focusOf,
+  modeOf,
+  SCENARIOS,
+  scenariosOf,
+  sessionScore,
+  type BlockerKey,
+  type DmAnalysis,
+  type ScenarioDef,
+} from '../../ai/coaches.ts'
 import { kindOf, readFiles, type WorkFile } from '../../ai/files.ts'
 import { voiceText } from '../../ai/media.ts'
 import { approvedMethod, botReleased } from '../../ai/release.ts'
-import { castClient, coachReply, evaluateSession, transcriptOf, type CoachTurn, type Scenario } from '../../ai/sessions.ts'
+import { castClient, coachReply, dmReply, evaluateSession, transcriptOf, type CoachTurn, type Scenario } from '../../ai/sessions.ts'
 import { speechEta, speechMode } from '../../ai/speech.ts'
 import { isViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
+import { israelDay } from '../../game/crm.ts'
 import { dayKey, XP } from '../../game/rules.ts'
 import { award } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { AdiTicket } from '../../models/Adi.ts'
+import { CrmLead, MAX_CRM_LOG } from '../../models/Business.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, MAX_FOLLOW_TASKS } from '../../models/FollowTask.ts'
 import { COACH_PERSONAS, CoachMemory, CoachSession, WorksheetResponse, type CoachPersona, type CoachSessionDoc } from '../../models/Game.ts'
@@ -44,7 +60,7 @@ const PENDING_LIMIT_MS = 4 * 60 * 60_000
 
 const isPending = (session: CoachSessionDoc) => Boolean(session.pending?.since && Date.now() - session.pending.since.getTime() < PENDING_LIMIT_MS)
 
-type StoredScenario = Scenario & { label: string; difficultyLabel: string }
+type StoredScenario = Scenario & { label: string; difficultyLabel: string; focusLabel?: string }
 
 function sessionView(session: CoachSessionDoc, saved: number[] = []) {
   const scenario = session.scenario as StoredScenario | null
@@ -54,8 +70,17 @@ function sessionView(session: CoachSessionDoc, saved: number[] = []) {
     mode: session.mode || COACHES[session.persona].modes[0]!.key,
     title: session.title,
     // The client's hidden details show only after the session is scored.
-    scenario: scenario ? { label: scenario.label, difficulty: scenario.difficultyLabel, clientName: scenario.card.name, card: session.evaluation ? scenario.card : null } : null,
-    messages: session.messages.map((m) => ({ role: m.role, text: m.text, at: m.at, attachments: m.attachments.map((a) => ({ id: a.id ?? '', name: a.name ?? '' })) })),
+    scenario: scenario
+      ? { label: scenario.label, difficulty: scenario.difficultyLabel, focus: scenario.focusLabel ?? null, clientName: scenario.card.name, card: session.evaluation ? scenario.card : null }
+      : null,
+    messages: session.messages.map((m) => ({
+      role: m.role,
+      text: m.text,
+      at: m.at,
+      attachments: m.attachments.map((a) => ({ id: a.id ?? '', name: a.name ?? '' })),
+      dm: (m.dm as DmAnalysis | undefined) ?? null,
+      crm: m.crm?.leadId ? { leadId: m.crm.leadId.toString(), name: m.crm.name ?? '', at: m.crm.at } : null,
+    })),
     scored: dimensionsOf(session.persona, session.mode).length > 0,
     pending: isPending(session) ? { since: session.pending!.since, progress: session.pending!.progress, eta: session.pending!.eta } : null,
     failed: session.failed || null,
@@ -113,6 +138,14 @@ const chatItem = (s: CoachSessionDoc) => ({
   updatedAt: s.updatedAt,
 })
 
+/** The average of each area over some scored sessions (null = no score in it yet). */
+const averagesOf = (dimensions: { key: string; label: string }[], sessions: CoachSessionDoc[]) =>
+  dimensions.map((d) => {
+    const values = sessions.flatMap((s) => s.evaluation!.dimensions.filter((x) => x.key === d.key && (x.score ?? -1) >= 0).map((x) => x.score!))
+    return { key: d.key, label: d.label, score: values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null }
+  })
+const trendOf = (sessions: CoachSessionDoc[]) => sessions.slice(-12).map((s) => ({ id: s.id as string, score: s.evaluation!.score!, at: s.evaluation!.at ?? s.updatedAt }))
+
 coachRouter.get('/coach', async (_req, res) => {
   const customer = customerOf(res)
   const [all, memories] = await Promise.all([
@@ -126,7 +159,8 @@ coachRouter.get('/coach', async (_req, res) => {
       const coach = COACHES[persona]
       const own = sessions.filter((s) => s.persona === persona)
       const scored = own.filter((s) => typeof s.evaluation?.score === 'number').reverse()
-      const recent = scored.slice(-5)
+      // A mode with its own areas (the DM simulation) has its own track, apart from the coach's main progress.
+      const main = scored.filter((s) => !modeOf(persona, s.mode).dimensions)
       const memory = memories.find((m) => m.persona === persona)
       return {
         persona,
@@ -141,13 +175,16 @@ coachRouter.get('/coach', async (_req, res) => {
           needsWork: Boolean(m.needsWork),
           scored: dimensionsOf(persona, m.key).length > 0,
           more: Boolean(m.more),
+          ...(m.roleplay ? { scenarios: scenariosOf(persona, m.key).map((s) => ({ key: s.key, label: s.label })) } : {}),
+          ...(m.focuses ? { focuses: m.focuses.map((f) => ({ key: f.key, label: f.label })) } : {}),
         })),
         sessions: own.length,
         last: own[0] ? chatItem(own[0]) : null,
-        scores: scored.slice(-12).map((s) => ({ id: s.id as string, score: s.evaluation!.score!, at: s.evaluation!.at ?? s.updatedAt })),
-        dimensions: coach.dimensions.map((d) => {
-          const values = recent.flatMap((s) => s.evaluation!.dimensions.filter((x) => x.key === d.key && (x.score ?? -1) >= 0).map((x) => x.score!))
-          return { key: d.key, label: d.label, score: values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null }
+        scores: trendOf(main),
+        dimensions: averagesOf(coach.dimensions, main.slice(-5)),
+        tracks: coach.modes.flatMap((m) => {
+          const done = m.dimensions ? scored.filter((s) => s.mode === m.key) : []
+          return m.dimensions && done.length ? [{ key: m.key, label: m.label, scores: trendOf(done), dimensions: averagesOf(m.dimensions, done.slice(-5)) }] : []
         }),
         notes: (memory?.notes ?? []).map((n) => ({ id: n._id.toString(), text: n.text ?? '', at: n.at })),
         commitments: (memory?.commitments ?? []).slice(-10).map((c) => ({ id: c._id.toString(), text: c.text ?? '', at: c.at, done: Boolean(c.doneAt) })),
@@ -211,7 +248,16 @@ const startBody = z.object({
   mode: z.string().max(40).default(''),
   scenario: z.string().max(40).default('dm'),
   difficulty: z.string().max(40).default('medium'),
+  /** A practice of one part of the talk (for example only the questions), or 'all'. */
+  focus: z.string().max(40).default('all'),
 })
+
+/** In a DM simulation where the seller writes first, the chat opens with a note of the app and not with the lead's words. */
+function stageNote(s: ScenarioDef, name: string): string {
+  return s.key === 'cold'
+    ? `(${name} לא מכיר/ה אתכם, ועוד לא היה ביניכם קשר. כתבו את ההודעה הראשונה.)`
+    : `(${name} הגיב/ה לסטורי שלכם ועוד לא כתב/ה לכם. כתבו את ההודעה הראשונה.)`
+}
 
 coachRouter.post('/coach', async (req, res) => {
   const body = parseBody(startBody, req, res)
@@ -227,12 +273,15 @@ coachRouter.post('/coach', async (req, res) => {
     if (mode.roleplay) {
       // The simulated client gets a full, hidden identity and opens the conversation.
       await useAiQuota(customer._id)
-      const s = SCENARIOS.find((x) => x.key === body.scenario) ?? SCENARIOS[0]
+      const list = scenariosOf(body.persona, mode.key)
+      const s = list.find((x) => x.key === body.scenario) ?? list[0]!
       const d = DIFFICULTIES.find((x) => x.key === body.difficulty) ?? DIFFICULTIES[1]
-      const card = await castClient({ scenario: s.key, difficulty: d.key, business: await businessFile(customer, { persona: body.persona }) })
-      scenario = { key: s.key, difficulty: d.key, card, label: s.label, difficultyLabel: d.label }
-      opener = card.first
-      title = `${mode.label}: ${s.label}`
+      const found = focusOf(body.persona, mode.key, body.focus)
+      const focus = found?.dimensions.length ? found : null
+      const card = await castClient({ persona: body.persona, mode: mode.key, scenario: s.key, difficulty: d.key, business: await businessFile(customer, { persona: body.persona }) })
+      scenario = { key: s.key, difficulty: d.key, card, label: s.label, difficultyLabel: d.label, ...(focus ? { focus: focus.key, focusLabel: focus.label } : {}) }
+      opener = s.writesFirst ? stageNote(s, card.name) : card.first
+      title = `${mode.label}: ${s.label}${focus ? ` · ${focus.label}` : ''}`
     } else {
       // Opening a coach again does not pile up empty chats: an empty chat of the same kind from the last week opens again.
       const empty = await CoachSession.findOne({
@@ -466,7 +515,17 @@ async function answer(customer: CustomerDoc, sessionId: string, files: (WorkFile
     history = [earlier[0]!, { role: 'user', content: '(חלק מוקדם של השיחה לא מוצג כאן. ממשיכים מאיפה שעצרנו.)' }, ...earlier.slice(from)]
   }
   const [method, business] = await Promise.all([scenario ? '' : approvedMethod(persona), businessFile(customer, { persona })])
-  const reply = await coachReply({ persona, mode: session.mode, scenario, method, business, history: [...history, { role: 'user', content }] })
+  const turns: CoachTurn[] = [...history, { role: 'user', content }]
+  // The DM coach answers with a structured analysis (stage, heat, the five questions, the next message); the text is its rendering.
+  let analysis: DmAnalysis | null = null
+  let reply: string
+  if (modeOf(persona, session.mode).dm) {
+    const a = await dmReply({ method, business, history: turns })
+    analysis = a.analyzed ? a : null
+    reply = dmText(a).trim() || 'לא הצלחתי לקרוא את השיחה. הדביקו אותה שוב כטקסט, או צרפו צילום מסך ברור.'
+  } else {
+    reply = await coachReply({ persona, mode: session.mode, scenario, method, business, history: turns })
+  }
   if (opened) {
     for (const file of last.attachments) {
       const text = opened.transcripts[file.name ?? '']
@@ -474,7 +533,7 @@ async function answer(customer: CustomerDoc, sessionId: string, files: (WorkFile
     }
     session.markModified('messages')
   }
-  session.messages.push({ role: 'assistant', text: reply, attachments: [], at: new Date() })
+  session.messages.push({ role: 'assistant', text: reply.slice(0, 12_000), attachments: [], at: new Date(), ...(analysis ? { dm: analysis } : {}) })
   session.pending = null
   session.failed = ''
   await session.save()
@@ -747,6 +806,47 @@ coachRouter.post('/coach/:id/handoff', async (req, res) => {
   session.handoff = { ticketId: ticket._id, at: new Date() }
   await session.save()
   res.status(201).json({ session: await viewOf(session) })
+})
+
+/**
+ * The DM coach: keeps the analysis of a DM (by its place in the session) in the log of a lead in the CRM, which the
+ * customer picks. The heat goes on the lead only when it has none; the stage does not change (a message moves nothing).
+ */
+coachRouter.post('/coach/:id/messages/:index/crm', async (req, res) => {
+  const body = parseBody(z.object({ leadId: z.string().refine(isValidObjectId, 'הליד לא נמצא') }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const session = await findSession(customer, req.params.id, res)
+  if (!session) return
+  const index = Number(req.params.index)
+  const message = Number.isInteger(index) && index >= 0 ? session.messages[index] : undefined
+  const analysis = message?.dm as DmAnalysis | undefined
+  if (!message || message.role !== 'assistant' || session.persona !== 'sales' || !analysis?.analyzed) {
+    res.status(404).json({ error: 'אין כאן ניתוח לשמור' })
+    return
+  }
+  const lead = await CrmLead.findOne({ _id: body.leadId, customerId: customer._id })
+  if (!lead) {
+    res.status(404).json({ error: 'הליד לא נמצא' })
+    return
+  }
+  // Saving to the same lead again changes nothing.
+  if (message.crm?.leadId?.toString() !== lead.id) {
+    const note = `מאמן DM: ${analysis.summary} | הצעד הבא: ${analysis.nextAction}`
+      .replace(/\s+/g, ' ')
+      // A phone number does not go into the log, also when the model copied one.
+      .replace(/\+?\d[\d\s-]{7,}\d/g, '[מספר]')
+      .trim()
+      .slice(0, 300)
+    if (lead.log.length >= MAX_CRM_LOG) lead.log.shift()
+    lead.log.push({ kind: 'message', on: israelDay(), note })
+    if (!lead.heat && analysis.heat >= 1 && analysis.heat <= 4) lead.heat = analysis.heat
+    await lead.save()
+    message.crm = { leadId: lead._id, name: lead.name, at: new Date() }
+    session.markModified('messages')
+    await session.save()
+  }
+  res.json({ session: await viewOf(session) })
 })
 
 /** Keeps one answer of the coach (by its place in the session) in the notebook. Keeping it again changes nothing. */

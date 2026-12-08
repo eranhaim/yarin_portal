@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
 import { COACH_META, COACH_TITLES, missionLabel } from '../../lib/game'
-import type { CoachAttachment, CoachEvaluation, CoachSession, CoachWork } from '../../lib/types'
+import type { CoachAttachment, CoachEvaluation, CoachMessage, CoachSession, CoachWork, CrmLead, DmAnalysis, DmQuestionKey } from '../../lib/types'
 import { contentTypeOf, putFile } from '../../lib/upload'
 import { canRecord, canSpeak, clock, primeAudio, recordingSeconds, speakAnswer, stopSpeaking, useDictation, useHebrewVoice, useRecorder } from '../../lib/voice'
 import './coach.css'
@@ -139,6 +139,8 @@ function CoachChat({ id }: { id: string }) {
 
   const meta = COACH_META[session.persona]
   const roleplay = session.scenario !== null
+  const dmSim = session.persona === 'sales' && session.mode === 'dmsim'
+  const dmCoach = session.persona === 'sales' && session.mode === 'dm'
   const cloned = session.speaker !== null
   // Yarin's and Oren's voices play by default; the device's own voice only when asked.
   const aloud = voicePref ? voicePref === 'on' : cloned
@@ -321,13 +323,29 @@ function CoachChat({ id }: { id: string }) {
         </button>
       </header>
 
-      {roleplay && session.messages.length <= 1 && <p className="coach-chat__hint">אתם מדברים עם לקוח. נהלו את השיחה כמו באמת: שאלו, הקשיבו, והציעו צעד הבא. בסוף מקבלים ניתוח.</p>}
+      {roleplay && session.messages.length <= 1 && (
+        <p className="coach-chat__hint">
+          {dmSim
+            ? `סימולציה של שיחה בדיירקט באינסטגרם. כתבו קצר, כמו בהודעות: לפי ללל, עם שאלות הקסם, ובסוף הציעו שיחת התאמה למי שמתאים/ה. בסוף מקבלים ציון.`
+            : 'אתם מדברים עם לקוח. נהלו את השיחה כמו באמת: שאלו, הקשיבו, והציעו צעד הבא. בסוף מקבלים ניתוח.'}
+          {session.scenario?.focus && ` המיקוד באימון הזה: ${session.scenario.focus}.`}
+        </p>
+      )}
+      {dmCoach && session.messages.length <= 1 && (
+        <p className="coach-chat__hint">הדביקו שיחה מהדיירקט, או צרפו צילום מסך. המאמן יגיד איפה השיחה עומדת, מה חסר, ויציע את ההודעה הבאה לפי ללל.</p>
+      )}
 
       <div className="chat chat--coach" aria-live="polite">
-        {session.messages.map((m, i) => (
-          <div key={i} className={`chat__msg chat__msg--${m.role}`}>
+        {session.messages.map((m, i) =>
+          // A DM simulation where the participant writes first opens with a note of the app, not with words of the lead.
+          dmSim && i === 0 && /^\(.*\)$/s.test(m.text.trim()) ? (
+            <p key={i} className="chat__stage">
+              {m.text.trim().slice(1, -1)}
+            </p>
+          ) : (
+          <div key={i} className={`chat__msg chat__msg--${m.role}${m.dm ? ' chat__msg--dm' : ''}`}>
             {m.role === 'assistant' && <span className="chat__who">{session.scenario?.clientName ?? COACH_TITLES[session.persona]}</span>}
-            <Rich text={m.text} />
+            {m.dm ? <DmCard dm={m.dm} session={session.id} at={i} crm={m.crm ?? null} onSaved={setSession} onError={setError} /> : <Rich text={m.text} />}
             {m.role === 'assistant' && !roleplay && i > 0 && (
               <MessageTools text={m.text} voice={voice} session={session.id} at={i} cloned={cloned} saved={session.saved.includes(i)} onSaved={setSession} onError={setError} />
             )}
@@ -341,7 +359,8 @@ function CoachChat({ id }: { id: string }) {
               </div>
             )}
           </div>
-        ))}
+          ),
+        )}
         {session.pending && <Listening pending={session.pending} />}
         {busy === 'send' && (
           <div className="chat__msg chat__msg--assistant chat__typing" aria-label="כותבים">
@@ -603,6 +622,191 @@ function MessageTools({ text, voice, session, at, cloned, saved, onSaved, onErro
           {saving ? <span className="spinner" /> : <Icon name="pin" size={14} />} שמירה במחברת
         </button>
       )}
+    </div>
+  )
+}
+
+const DM_QUESTIONS: Record<DmQuestionKey, string> = { challenge: 'האתגר המרכזי', goal: 'היעד והחלום', current: 'המצב עכשיו', readiness: 'מוכנות להתחיל', investment: 'פתיחות להשקעה' }
+const DM_SIGN = { known: '✓', partial: '~', missing: '✗' } as const
+const DM_STATUS = { known: 'ידוע', partial: 'ידוע בחלקו', missing: 'חסר' } as const
+const DM_FIT = { fit: 'נראה מתאים/ה', unfit: 'כרגע לא מתאים/ה', unknown: 'עוד לא ברור אם מתאים/ה' } as const
+
+/** The DM coach (Yarin, 7 Dec): the analysis of a DM with a lead, and the next message by ללל. The participant sends it, not the app. */
+function DmCard({ dm, session, at, crm, onSaved, onError }: { dm: DmAnalysis; session: string; at: number; crm: CoachMessage['crm']; onSaved: (s: CoachSession) => void; onError: (message: string) => void }) {
+  const [copied, setCopied] = useState(false)
+  const reply = [dm.approve, dm.value, dm.ask].filter(Boolean).join(' ')
+  const copy = () => {
+    navigator.clipboard
+      .writeText(reply)
+      .then(() => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1600)
+      })
+      .catch(() => undefined)
+  }
+  return (
+    <div className="dm-card">
+      {dm.note && <p className="dm-card__note">{dm.note}</p>}
+      <div className="dm-card__stage">
+        <span>
+          <small>אבחון</small> {dm.stage}
+        </span>
+        {dm.heat >= 1 && dm.heat <= 4 && (
+          <b className={`dm-heat dm-heat--${dm.heat}`} title={dm.heatWhy}>
+            חום {dm.heat}
+          </b>
+        )}
+        <em>{DM_FIT[dm.fit]}</em>
+      </div>
+      {dm.heatWhy && dm.heat >= 1 && <p className="dm-card__why">{dm.heatWhy}</p>}
+      {dm.known.length > 0 && (
+        <div className="dm-card__known">
+          <small>מה ידוע</small>
+          <ul>
+            {dm.known.map((k, i) => (
+              <li key={i}>{k}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="dm-card__questions">
+        <small>חמש שאלות הקסם</small>
+        <ul>
+          {dm.questions.map((q) => (
+            <li key={q.key} className={`is-${q.status}`} title={q.note || DM_STATUS[q.status]}>
+              <i aria-hidden="true">{DM_SIGN[q.status]}</i> {DM_QUESTIONS[q.key]}
+              <span className="visually-hidden"> ({DM_STATUS[q.status]})</span>
+              {q.note && <em>{q.note}</em>}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="dm-card__next">
+        <Icon name="target" size={15} /> <small>הצעד הבא</small> {dm.nextAction}
+      </p>
+      {reply && (
+        <div className="dm-card__reply">
+          <small>תגובה מוצעת לפי ללל</small>
+          <p>
+            {dm.approve && <span className="ll-approve">{dm.approve}</span>} {dm.value && <span className="ll-value">{dm.value}</span>} {dm.ask && <span className="ll-ask">{dm.ask}</span>}
+          </p>
+          <div className="dm-card__legend" aria-hidden="true">
+            <span className="ll-approve">לאשר</span> ← <span className="ll-value">להוסיף ערך</span> ← <span className="ll-ask">לשאול</span>
+          </div>
+          <button type="button" className="btn btn--sm btn--game" onClick={copy}>
+            <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'הועתק' : 'העתקת התגובה'}
+          </button>
+          <p className="dm-card__auto">הצעה אוטומטית של המאמן. אתם מאשרים, משנים לפי הצורך ושולחים בעצמכם.</p>
+        </div>
+      )}
+      {dm.why && (
+        <p className="dm-card__why">
+          <small>למה</small> {dm.why}
+        </p>
+      )}
+      {(dm.good.length > 0 || dm.fix.length > 0) && (
+        <div className="dm-card__feedback">
+          {dm.good.length > 0 && (
+            <div className="is-good">
+              <small>מה עבד</small>
+              <ul>
+                {dm.good.map((g, i) => (
+                  <li key={i}>{g}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {dm.fix.length > 0 && (
+            <div className="is-fix">
+              <small>מה לשנות</small>
+              <ul>
+                {dm.fix.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      <CrmSave dm={dm} session={session} at={at} crm={crm} onSaved={onSaved} onError={onError} />
+    </div>
+  )
+}
+
+/** Keep the analysis in the lead's card in the CRM: a short note in its log, and the heat if the card has none. */
+function CrmSave({ dm, session, at, crm, onSaved, onError }: { dm: DmAnalysis; session: string; at: number; crm: CoachMessage['crm']; onSaved: (s: CoachSession) => void; onError: (message: string) => void }) {
+  const [leads, setLeads] = useState<CrmLead[] | null>(null)
+  const [pick, setPick] = useState('')
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  if (crm) {
+    return (
+      <p className="dm-card__saved">
+        <Icon name="check" size={14} /> נשמר בכרטיס של <bdi>{crm.name}</bdi>.{' '}
+        <Link to="/business/crm">ל־CRM</Link>
+      </p>
+    )
+  }
+  const open = async () => {
+    try {
+      const res = await api<{ leads: CrmLead[] }>('/me/crm')
+      setLeads(res.leads.filter((l) => !['won', 'lost', 'unfit'].includes(l.status)))
+    } catch (err) {
+      onError(errorMessage(err))
+    }
+  }
+  const save = async (leadId: string) => {
+    const res = await api<{ session: CoachSession }>(`/me/coach/${session}/messages/${at}/crm`, { body: { leadId } })
+    onSaved(res.session)
+  }
+  const keep = async () => {
+    setSaving(true)
+    try {
+      if (pick) await save(pick)
+      else {
+        const clean = name.trim()
+        if (!clean) throw new Error('כתבו את שם הליד, או בחרו ליד מהרשימה.')
+        const same = leads?.find((l) => l.name.trim() === clean)
+        if (same) {
+          await save(same.id)
+          return
+        }
+        const res = await api<{ lead: CrmLead }>('/me/crm', { body: { name: clean, source: 'instagram', status: 'talking', heat: dm.heat >= 1 && dm.heat <= 4 ? dm.heat : null } })
+        await save(res.lead.id)
+      }
+    } catch (err) {
+      onError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+  if (!leads) {
+    return (
+      <button type="button" className="btn btn--sm btn--ghost-light dm-card__crm" onClick={() => void open()}>
+        <Icon name="users" size={14} /> שמירה בכרטיס הליד ב־CRM
+      </button>
+    )
+  }
+  return (
+    <div className="dm-card__crm-form">
+      <label>
+        <small>לאיזה ליד?</small>
+        <select className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <option value="">ליד חדש</option>
+          {leads.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!pick && <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="שם הליד" aria-label="שם הליד" />}
+      <button type="button" className="btn btn--sm btn--game" disabled={saving} onClick={() => void keep()}>
+        {saving ? <span className="spinner" /> : <Icon name="check" size={14} />} שמירה
+      </button>
+      <button type="button" className="btn btn--sm btn--ghost-light" disabled={saving} onClick={() => setLeads(null)}>
+        ביטול
+      </button>
     </div>
   )
 }

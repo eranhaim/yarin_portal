@@ -1108,3 +1108,282 @@
     height: 15px;
   }
 }
+
+/* The DM progress track (the DM simulation), under the main progress of the sales coach. */
+.coach-card__track {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-c);
+}
+
+.coach-card__track > small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* A DM simulation that the participant opens: the note of the app, not a bubble of the lead. */
+.chat__stage {
+  align-self: center;
+  max-width: 520px;
+  padding: 6px 14px;
+  border: 1px dashed var(--line-c);
+  border-radius: 99px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+/* The DM coach (Yarin, 7 Dec): the analysis card. */
+.chat__msg--dm {
+  max-width: min(720px, 94%);
+}
+
+.dm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dm-card small {
+  display: inline-block;
+  margin-inline-end: 6px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.dm-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dm-card__note {
+  font-weight: 600;
+}
+
+.dm-card__stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.dm-card__stage > span {
+  flex: 1 1 260px;
+}
+
+.dm-card__stage em {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-style: normal;
+}
+
+.dm-heat {
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+/* Heat 1 is the hottest (the lead wrote first); 4 is a cold approach. */
+.dm-heat--1 {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.dm-heat--2 {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.dm-heat--3 {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.dm-heat--4 {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.dm-card__why {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.dm-card__known ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.dm-card__known li {
+  padding: 2px 9px;
+  border: 1px solid var(--line-c);
+  border-radius: 99px;
+  font-size: 0.85rem;
+}
+
+.dm-card__questions ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.dm-card__questions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 0.9rem;
+}
+
+.dm-card__questions li i {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.dm-card__questions li em {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-style: normal;
+}
+
+.dm-card__questions .is-known i {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.dm-card__questions .is-partial i {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.dm-card__questions .is-missing i {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.dm-card__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.dm-card__next svg {
+  color: var(--gold);
+}
+
+.dm-card__reply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 7%, transparent);
+}
+
+.dm-card__reply > p {
+  font-size: 1rem;
+}
+
+/* The three parts of ללל, each with its own underline (the color is not the only sign: the legend names them in order). */
+.ll-approve,
+.ll-value,
+.ll-ask {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.ll-approve {
+  text-decoration-color: #7fe3a8;
+}
+
+.ll-value {
+  text-decoration-color: #a5cbf8;
+}
+
+.ll-ask {
+  text-decoration-color: #f5cc7c;
+}
+
+.dm-card__legend {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.dm-card__auto {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.dm-card__feedback {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.dm-card__feedback > div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.dm-card__feedback .is-good {
+  background: var(--success-bg);
+}
+
+.dm-card__feedback .is-fix {
+  background: var(--warning-bg);
+}
+
+.dm-card__feedback li + li {
+  margin-top: 4px;
+}
+
+.dm-card__crm {
+  align-self: flex-start;
+}
+
+.dm-card__crm-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.dm-card__crm-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dm-card__crm-form .input {
+  min-width: 160px;
+  padding: 6px 10px;
+}
+
+.dm-card__saved {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success);
+  font-size: 0.86rem;
+}
+
+.dm-card__saved a {
+  color: var(--gold);
+}

@@ -552,7 +552,21 @@ export type GameSummary = {
 
 export type CoachPersona = 'sales' | 'scripts' | 'mental'
 /** more: shown under "עוד אפשרויות" on the coach card. */
-export type CoachModeInfo = { key: string; label: string; description: string; roleplay: boolean; needsWork: boolean; scored: boolean; more: boolean }
+/** A choice in a list: a key for the server and a label for the customer. */
+export type Option = { key: string; label: string }
+export type CoachModeInfo = {
+  key: string
+  label: string
+  description: string
+  roleplay: boolean
+  needsWork: boolean
+  scored: boolean
+  more: boolean
+  /** Role plays: the situations of this mode (for example the DM heat levels). */
+  scenarios?: Option[]
+  /** Role plays: a practice of one part of the talk. */
+  focuses?: Option[]
+}
 export type CoachDimension = { key: string; label: string; score: number; evidence: string; better: string }
 export type CoachEvaluation = {
   score: number | null
@@ -565,14 +579,40 @@ export type CoachEvaluation = {
   blocker?: string
   at: string
 }
-export type CoachMessage = ChatTurn & { attachments: { id: string; name: string }[] }
+export type DmQuestionKey = 'challenge' | 'goal' | 'current' | 'readiness' | 'investment'
+/** The DM coach: the analysis of a DM with a lead, and the next message by ללל. */
+export type DmAnalysis = {
+  note: string
+  analyzed: boolean
+  stage: string
+  /** 1-4 by the method; 0 = it does not show. */
+  heat: number
+  heatWhy: string
+  known: string[]
+  questions: { key: DmQuestionKey; status: 'known' | 'partial' | 'missing'; note: string }[]
+  fit: 'unknown' | 'fit' | 'unfit'
+  nextAction: string
+  approve: string
+  value: string
+  ask: string
+  why: string
+  good: string[]
+  fix: string[]
+  summary: string
+}
+export type CoachMessage = ChatTurn & {
+  attachments: { id: string; name: string }[]
+  dm?: DmAnalysis | null
+  /** The lead in the CRM that this DM analysis was saved to. */
+  crm?: { leadId: string; name: string; at: string } | null
+}
 export type ClientCard = { name: string; situation: string; goal: string; hidden: string; budget: string; trigger: string }
 export type CoachSession = {
   id: string
   persona: CoachPersona
   mode: string
   title: string
-  scenario: { label: string; difficulty: string; clientName: string; card: ClientCard | null } | null
+  scenario: { label: string; difficulty: string; focus?: string | null; clientName: string; card: ClientCard | null } | null
   messages: CoachMessage[]
   /** Whether the session ends with a score. */
   scored: boolean
@@ -602,6 +642,8 @@ export type CoachInfo = {
   last: CoachSessionItem | null
   scores: { id: string; score: number; at: string }[]
   dimensions: { key: string; label: string; score: number | null }[]
+  /** Modes with their own areas (the DM simulation): their own progress, apart from the main one. */
+  tracks?: { key: string; label: string; scores: { id: string; score: number; at: string }[]; dimensions: { key: string; label: string; score: number | null }[] }[]
   notes: { id: string; text: string; at: string }[]
   commitments: { id: string; text: string; at: string; done: boolean }[]
   /** The mental coach: what blocked the customer in the last talks, the most frequent first. */

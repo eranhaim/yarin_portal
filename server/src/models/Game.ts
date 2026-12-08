@@ -345,6 +345,13 @@ const coachMessageSchema = new Schema(
     text: { type: String, required: true, maxlength: 12_000 },
     attachments: { type: [attachmentSchema], default: [] },
     at: { type: Date, default: () => new Date() },
+    /** The DM coach: the structured analysis behind the text (see dmSchema in ai/coaches.ts). */
+    dm: { type: Schema.Types.Mixed, default: undefined },
+    /** The DM coach: the lead in the CRM that this analysis was saved to. */
+    crm: {
+      type: new Schema({ leadId: { type: Schema.Types.ObjectId }, name: { type: String, maxlength: 120 }, at: Date }, { _id: false }),
+      default: undefined,
+    },
   },
   { _id: false },
 )

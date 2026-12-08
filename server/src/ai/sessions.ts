@@ -4,13 +4,17 @@ import { aiJson, aiText, type AiContent, type AiMessage, type SystemPart } from 
 import {
   coachBase,
   coachSession,
+  dmSchema,
   evaluationSchema,
   evaluationSystem,
+  focusOf,
   SCENARIO_SYSTEM,
   scenarioSchema,
-  SCENARIOS,
+  scenariosOf,
   DIFFICULTIES,
   type ClientCard,
+  type DmAnalysis,
+  type SessionScenario,
 } from './coaches.ts'
 import { REVIEW_REPLY_SYSTEM, REVIEW_SYSTEM, reviewReplySchema, reviewSchema } from './prompts.ts'
 import { DEFAULT_PASS_SCORE, type HandIn } from '../models/Plan.ts'
@@ -108,15 +112,17 @@ function startWithUser(messages: AiMessage[]): AiMessage[] {
 
 // ---------- The coaches ----------
 
-export type Scenario = { key: string; difficulty: string; card: ClientCard }
+export type Scenario = SessionScenario
 
-export function castClient(input: { scenario: string; difficulty: string; business: string }): Promise<ClientCard> {
-  const s = SCENARIOS.find((x) => x.key === input.scenario) ?? SCENARIOS[0]
+export function castClient(input: { persona: CoachPersona; mode: string; scenario: string; difficulty: string; business: string }): Promise<ClientCard> {
+  const list = scenariosOf(input.persona, input.mode)
+  const s = list.find((x) => x.key === input.scenario) ?? list[0]!
   const d = DIFFICULTIES.find((x) => x.key === input.difficulty) ?? DIFFICULTIES[1]
+  const where = input.mode === 'dmsim' ? '\nThe talk happens in Instagram direct messages; "first" is their first DM.' : ''
   return aiJson({
     schema: scenarioSchema,
     system: SCENARIO_SYSTEM,
-    messages: [{ role: 'user', content: `Scenario: ${s.brief}\nDifficulty: ${d.brief}\n\nThe participant's business:\n${input.business || '(unknown: choose a common small service business)'}` }],
+    messages: [{ role: 'user', content: `Scenario: ${s.brief}${where}\nDifficulty: ${d.brief}\n\nThe participant's business:\n${input.business || '(unknown: choose a common small service business)'}` }],
     effort: 'low',
     maxTokens: 3000,
   })
@@ -143,13 +149,39 @@ export function coachReply(input: {
   return aiText({ system, messages: startWithUser(input.history), effort: roleplay ? 'low' : 'medium', maxTokens: 8000 })
 }
 
+/** The DM coach (Yarin, 7 Dec): a structured analysis of a real DM conversation, with the next message by ללל. */
+export async function dmReply(input: { method: string; business: string; history: CoachTurn[] }): Promise<DmAnalysis> {
+  const a = await aiJson({
+    schema: dmSchema,
+    system: [
+      { text: coachBase('sales', input.method), cache: true },
+      { text: coachSession('sales', 'dm', null) },
+      { text: `# What you know about this participant and their business\n${input.business}` },
+    ],
+    messages: startWithUser(input.history),
+    effort: 'medium',
+    maxTokens: 8000,
+  })
+  // The model keeps to the shape; the heat and the order of the five questions are made sure here.
+  const order = ['challenge', 'goal', 'current', 'readiness', 'investment'] as const
+  return {
+    ...a,
+    heat: [1, 2, 3, 4].includes(Math.round(a.heat)) ? Math.round(a.heat) : 0,
+    questions: order.map((key) => a.questions.find((q) => q.key === key) ?? { key, status: 'missing' as const, note: '' }),
+    known: a.known.slice(0, 6),
+    good: a.good.slice(0, 2),
+    fix: a.fix.slice(0, 2),
+    summary: a.summary.slice(0, 220),
+  }
+}
+
 export type Evaluation = z.infer<typeof evaluationSchema>
 
 export function evaluateSession(input: { persona: CoachPersona; mode: string; scenario: Scenario | null; business: string; transcript: string; work?: AiContent }): Promise<Evaluation> {
   const card = input.scenario ? `The simulated client (the participant did not see this):\n${JSON.stringify(input.scenario.card)}\n\n` : ''
   return aiJson({
     schema: evaluationSchema,
-    system: evaluationSystem(input.persona, input.mode),
+    system: evaluationSystem(input.persona, input.mode, focusOf(input.persona, input.mode, input.scenario?.focus)),
     messages: [
       {
         role: 'user',
