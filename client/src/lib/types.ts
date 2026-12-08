@@ -868,6 +868,39 @@ export type FollowTask = {
 }
 /** In the admin queue: with the customer. */
 export type FollowTaskItem = FollowTask & { customer: { id: string; name: string; company: string; avatarUrl: string | null } }
+
+/** An open lesson of the customer's current level, with what is missing in it (top of the admin customer page). */
+export type BlockerTask = {
+  id: string
+  title: string
+  mustPass: boolean
+  started: boolean
+  dueAt: string | null
+  steps: { key: StepKey; state: 'done' | 'current' | 'todo'; note: string }[]
+  /** Every step is done, but the lesson is not marked as done yet. */
+  complete: boolean
+  check: CheckState
+  files: number
+  work: {
+    id: string
+    version: number
+    submittedAt: string
+    score: number | null
+    passScore: number
+    human: HumanCheck['status']
+    request: string
+    /** The check step waits for a person's approval (or the examiner's pass). */
+    toApprove: boolean
+  } | null
+}
+/** What holds the customer at the current level: its open lessons and its open required follow-up tasks. */
+export type CustomerBlockers = {
+  level: { index: number; total: number; title: string | null; finished: boolean }
+  chapter: { id: string; title: string; completed: number; total: number } | null
+  next: { id: string; title: string; state: ChapterState; opened: boolean } | null
+  holds: FollowTask[]
+  tasks: BlockerTask[]
+}
 /** The next meeting with Yarin and Oren ("with" is already in Hebrew: "ירין", "אורן" or "ירין ואורן"). */
 export type NextMeeting = { at: string; with: string }
 /** A past meeting, as the customer sees it ("הליווי האישי שלי"). */

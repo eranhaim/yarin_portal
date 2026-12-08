@@ -116,7 +116,7 @@ function uploadsOf(files: { fileName: string; contentType: string; createdAt: Da
 }
 
 /** What is known about the customer's work on every task (the input of the task flow). */
-async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
+export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
   const taskFilter = only ? { taskId: only } : {}
   const [assets, submissions, responses, quizBest, watches, diagnosisDone, examinerOn, fallbackWay] = await Promise.all([
     Asset.find({ planId: plan._id, status: 'ready', ...taskFilter }).sort({ order: 1, createdAt: 1 }),

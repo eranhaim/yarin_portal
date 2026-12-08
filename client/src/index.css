@@ -811,6 +811,11 @@ textarea {
   color: var(--info);
 }
 
+.alert--success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
 .page-loader {
   display: grid;
   place-items: center;

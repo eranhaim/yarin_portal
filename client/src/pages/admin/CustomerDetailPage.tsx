@@ -21,6 +21,7 @@ import {
 } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
+import { BlockersPanel } from './BlockersPanel'
 import { BusinessToolsPanel } from './BusinessToolsPanel'
 import { CustomerGamePanel } from './CustomerGamePanel'
 import { CustomerStatusPanel } from './CustomerStatusPanel'
@@ -29,6 +30,44 @@ import { HistoryPanel } from './HistoryPanel'
 import { TeamTasksPanel } from './TeamTasksPanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
+
+// The page in tabs (8 Dec): what holds the customer stays on top, and the rest is one tab at a time.
+type TabKey = 'overview' | 'plan' | 'follow' | 'docs' | 'adi' | 'tools'
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'overview', label: 'תמונת מצב' },
+  { key: 'plan', label: 'תוכנית ומשימות' },
+  { key: 'follow', label: 'משימות המשך' },
+  { key: 'docs', label: 'מסמכים ומחברת' },
+  { key: 'adi', label: 'עדי והיסטוריה' },
+  { key: 'tools', label: 'כלים ומשחק' },
+]
+
+/** The tab of each section that a link can point at ("#follow", "#adi", ...). */
+const TAB_OF: Record<string, TabKey> = {
+  overview: 'overview',
+  team: 'overview',
+  plan: 'plan',
+  tasks: 'plan',
+  follow: 'follow',
+  docs: 'docs',
+  notebook: 'docs',
+  adi: 'adi',
+  history: 'adi',
+  tools: 'tools',
+  game: 'tools',
+}
+
+/** Scrolls to a section when it is drawn (a tab loads its data first). */
+function scrollToSection(id: string) {
+  let tries = 0
+  const tick = () => {
+    const el = document.getElementById(id)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    else if (tries++ < 25) setTimeout(tick, 120)
+  }
+  requestAnimationFrame(tick)
+}
 
 export function CustomerDetailPage() {
   const { id } = useParams()
@@ -47,7 +86,17 @@ function CustomerDetail({ id }: { id: string }) {
   const [editOpen, setEditOpen] = useState(false)
   const [openChapter, setOpenChapter] = useState<string | null>(null)
   const [submissions, setSubmissions] = useState<Submission[]>([])
+  /** Goes up when something is approved at the top, so the follow-up tasks load again. */
+  const [followVersion, setFollowVersion] = useState(0)
+  const [tab, setTab] = useState<TabKey>(() => TAB_OF[window.location.hash.slice(1)] ?? 'overview')
+  /** The tabs that were opened: they stay drawn (hidden), so their data and open forms stay. */
+  const [visited, setVisited] = useState<ReadonlySet<TabKey>>(() => new Set([TAB_OF[window.location.hash.slice(1)] ?? 'overview']))
   const inbox = useInbox()
+
+  const showTab = useCallback((key: TabKey) => {
+    setTab(key)
+    setVisited((v) => (v.has(key) ? v : new Set([...v, key])))
+  }, [])
 
   const submissionsByTask = useMemo(() => {
     const map = new Map<string, Submission[]>()
@@ -81,15 +130,22 @@ function CustomerDetail({ id }: { id: string }) {
       .catch((err) => setError(errorMessage(err)))
   }, [id, loadProgress])
 
-  // A link with "#follow" or "#tasks" (from the control center) opens the page at that card, once it is drawn.
-  // (Adi's card scrolls to "#adi" by itself when its data arrives.)
+  // A link with "#follow", "#tasks", "#adi" ... (from the control center, or inside the page) opens its tab and
+  // scrolls to the card, once it is drawn.
   const loaded = Boolean(customer)
   useEffect(() => {
-    const hash = window.location.hash.slice(1)
-    if (!loaded || !['follow', 'tasks', 'team'].includes(hash)) return
-    const timer = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500)
-    return () => clearTimeout(timer)
-  }, [loaded])
+    if (!loaded) return
+    const go = () => {
+      const id = window.location.hash.slice(1)
+      const key = TAB_OF[id]
+      if (!key) return
+      showTab(key)
+      scrollToSection(id)
+    }
+    go()
+    window.addEventListener('hashchange', go)
+    return () => window.removeEventListener('hashchange', go)
+  }, [loaded, showTab])
 
   const assignPlan = async (planId: string) => {
     if (!customer) return
@@ -283,247 +339,303 @@ function CustomerDetail({ id }: { id: string }) {
           </div>
         </aside>
 
+        {progress && (
+          <div className="adm-detail__blockers">
+            <BlockersPanel
+              customerId={customer.id}
+              version={progress}
+              filesOf={(taskId) => submissionsByTask.get(taskId) ?? []}
+              onChanged={() => {
+                setFollowVersion((n) => n + 1)
+                void loadProgress()
+              }}
+            />
+          </div>
+        )}
+
         <div className="adm-detail__main">
-          <CustomerStatusPanel
-            customerId={customer.id}
-            name={customer.name}
-            gender={customer.gender}
-            version={progress}
-            onOpenChapter={(chapterId) => {
-              setOpenChapter(chapterId)
-              requestAnimationFrame(() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-            }}
-            onSynced={() => {
-              setSynced((n) => n + 1)
-              void loadProgress()
-            }}
-          />
-
-          <TeamTasksPanel key={`team-${synced}`} customerId={customer.id} name={customer.name} />
-
-          <section className="adm-card">
-            <div className="adm-card__head">
-              <div>
-                <h2>תוכנית</h2>
-                <p>השלבים והמשימות שהלקוח עובר באפליקציה.</p>
-              </div>
-              <select
-                className="select adm-plan-select"
-                value={customer.plan?.id ?? ''}
-                onChange={(e) => void assignPlan(e.target.value)}
-                aria-label="התוכנית המשויכת"
+          <div className="adm-tabs adm-detail__tabs" role="tablist" aria-label="אזורים בכרטיס הלקוח">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={`tab-${t.key}`}
+                aria-selected={tab === t.key}
+                aria-controls={`panel-${t.key}`}
+                className="adm-tab"
+                onClick={() => showTab(t.key)}
               >
-                <option value="">ללא תוכנית</option>
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {customer.plan && progress ? (
-              <div className="adm-stats">
-                <div>
-                  <span>מיקום</span>
-                  <strong>
-                    <LevelBadge level={progress.level} />
-                  </strong>
-                  {progress.level.title && !progress.level.finished && <small>{progress.level.title}</small>}
-                </div>
-                <div>
-                  <span>בוצעו</span>
-                  <strong>
-                    {progress.summary.completed}/{progress.summary.total}
-                  </strong>
-                  <small>משימות</small>
-                </div>
-                <div>
-                  <span>בתהליך</span>
-                  <strong>{progress.summary.started}</strong>
-                  <small>משימות</small>
-                </div>
-                <div>
-                  <span>הגשות</span>
-                  <strong>{submissions.length}</strong>
-                  <small>{unseenIds.length > 0 ? `${unseenIds.length} חדשות` : 'קבצים'}</small>
-                </div>
-                <div>
-                  <span>שויכה ב-</span>
-                  <strong>{formatDate(progress.assignedAt)}</strong>
-                </div>
-              </div>
-            ) : (
-              <p className="empty-note">לא שויכה תוכנית. בחרו תוכנית למעלה.</p>
-            )}
-          </section>
-
-          {progress && (
-            <section className="adm-card" id="tasks">
-              <div className="adm-card__head">
-                <div>
-                  <h2>משימות והגשות</h2>
-                  <p>אפשר לשנות את הסטטוס של כל משימה, ולהוריד את הקבצים שהלקוח הגיש.</p>
-                </div>
-                {unseenIds.length > 0 && (
-                  <button type="button" className="btn btn--sm" onClick={() => void markSeen(unseenIds)}>
-                    <Icon name="check" size={15} /> סימון ההגשות כנקראו
-                  </button>
+                {t.label}
+                {t.key === 'plan' && unseenIds.length > 0 && (
+                  <span className="adm-tab__count" title="קבצים חדשים שעוד לא נפתחו">
+                    {unseenIds.length}
+                  </span>
                 )}
-              </div>
-              <div className="adm-chapters">
-                {progress.chapters.map((chapter, i) => {
-                  const open = openChapter === chapter.id
-                  const chapterFiles = chapter.tasks.reduce((sum, t) => sum + (submissionsByTask.get(t.id)?.length ?? 0), 0)
-                  return (
-                    <div key={chapter.id} className={`adm-chapter adm-chapter--${chapter.state}`} style={{ '--group': groupColor(i) } as CSSProperties}>
-                      <button
-                        type="button"
-                        className="adm-chapter__head"
-                        onClick={() => setOpenChapter(open ? null : chapter.id)}
-                        aria-expanded={open}
-                      >
-                        <span className="adm-chapter__num">{chapter.state === 'completed' ? <Icon name="check" size={14} /> : i + 1}</span>
-                        <span className="adm-chapter__title">{chapter.title}</span>
-                        {chapterFiles > 0 && (
-                          <span className="adm-chapter__files" title="קבצים שהוגשו">
-                            <Icon name="clip" size={14} /> {chapterFiles}
-                          </span>
-                        )}
-                        {chapter.opened && chapter.state !== 'locked' && <span className="chip chip--brand">נפתח ידנית</span>}
-                        {(chapter.held?.length ?? 0) > 0 && (
-                          <span className="chip chip--warn" title={`ממתין למשימת חובה: ${chapter.held!.join(', ')}`}>
-                            <Icon name="lock" size={12} /> ממתין למשימת חובה
-                          </span>
-                        )}
-                        <span className="adm-chapter__count">
-                          {chapter.completedCount}/{chapter.countedTotal ?? chapter.tasks.length}
-                        </span>
-                        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
-                      </button>
-                      {open && (
-                        <ul className="adm-chapter__tasks">
-                          {(chapter.state === 'locked' || chapter.opened) && (
-                            <li className="adm-chapter__lock">
-                              <Icon name="lock" size={15} />
-                              <span>
-                                {chapter.state === 'locked'
-                                  ? 'השלב נעול ללקוח עד שיסיים את השלב שלפניו.'
-                                  : 'פתחתם את השלב ידנית, לפני שהלקוח סיים את השלב שלפניו.'}
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn--sm btn--outline"
-                                disabled={busyTask === chapter.id}
-                                onClick={() => setChapterOpen(chapter.id, chapter.state === 'locked')}
-                              >
-                                {chapter.state === 'locked' ? 'פתיחה ידנית' : 'ביטול הפתיחה'}
-                              </button>
-                            </li>
-                          )}
-                          {(chapter.held?.length ?? 0) > 0 && (
-                            <li className="adm-chapter__lock">
-                              <Icon name="lock" size={15} />
-                              <span>
-                                השלב הבא נפתח רק אחרי שתאשרו: <b>{chapter.held!.join(', ')}</b>
-                              </span>
-                            </li>
-                          )}
-                          {chapter.tasks.length === 0 && <li className="adm-muted">אין משימות בשלב הזה.</li>}
-                          {chapter.tasks.map((task) => {
-                            const due = dueInfo(task.dueAt, task.completed)
-                            const files = submissionsByTask.get(task.id) ?? []
-                            return (
-                              <li key={task.id}>
-                                <div className={`adm-task-row${task.skipped ? ' is-skipped' : ''}`}>
-                                  <div>
-                                    <span className="adm-task-row__title">{task.title}</span>
-                                    {task.skipped ? (
-                                      <span className="chip">לא נדרש ללקוח</span>
-                                    ) : (
-                                      due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>
-                                    )}
-                                  </div>
-                                  <div className="adm-task-row__actions">
-                                    {!task.skipped && (
-                                      <TaskStatusControl
-                                        size="sm"
-                                        value={taskStatus(task)}
-                                        disabled={busyTask === task.id}
-                                        onChange={(s) => void setStatus(task.id, s)}
-                                      />
-                                    )}
-                                    <button
-                                      type="button"
-                                      className="btn btn--sm btn--ghost"
-                                      disabled={busyTask === task.id}
-                                      onClick={() => setSkipped(task.id, !task.skipped)}
-                                      title={task.skipped ? 'השיעור יחזור להיספר בהתקדמות' : 'השיעור לא ייספר בהתקדמות ולא יעכב את השלב הבא'}
-                                    >
-                                      {task.skipped ? 'להחזיר' : 'לא רלוונטי'}
-                                    </button>
-                                  </div>
-                                </div>
-                                {files.length > 0 && (
-                                  <ul className="adm-subs">
-                                    {files.map((s) => (
-                                      <li key={s.id} className={`adm-subs__item${s.seenAt ? '' : ' is-new'}`}>
-                                        <FileBadge fileName={s.fileName} />
-                                        <span className="adm-subs__text">
-                                          <bdi>{s.fileName}</bdi>
-                                          <small>
-                                            {formatDateTime(s.createdAt)} · <span className="ltr">{formatBytes(s.size)}</span>
-                                            {!s.seenAt && <span className="chip chip--warn">חדש</span>}
-                                          </small>
-                                          {s.note && <span className="adm-subs__note">„{s.note}”</span>}
-                                        </span>
-                                        {s.downloadUrl && (
-                                          <a
-                                            className="btn btn--sm"
-                                            href={s.downloadUrl}
-                                            onClick={() => !s.seenAt && void markSeen([s.id])}
-                                          >
-                                            <Icon name="download" size={15} /> הורדה
-                                          </a>
-                                        )}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
+              </button>
+            ))}
+          </div>
+
+          {visited.has('overview') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={tab !== 'overview'}>
+              <CustomerStatusPanel
+                customerId={customer.id}
+                name={customer.name}
+                gender={customer.gender}
+                version={progress}
+                onOpenChapter={(chapterId) => {
+                  setOpenChapter(chapterId)
+                  showTab('plan')
+                  scrollToSection('tasks')
+                }}
+                onSynced={() => {
+                  setSynced((n) => n + 1)
+                  void loadProgress()
+                }}
+              />
+
+              <TeamTasksPanel key={`team-${synced}`} customerId={customer.id} name={customer.name} />
+            </div>
           )}
+          {visited.has('plan') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden={tab !== 'plan'}>
+              <section className="adm-card">
+                <div className="adm-card__head">
+                  <div>
+                    <h2>תוכנית</h2>
+                    <p>השלבים והמשימות שהלקוח עובר באפליקציה.</p>
+                  </div>
+                  <select
+                    className="select adm-plan-select"
+                    value={customer.plan?.id ?? ''}
+                    onChange={(e) => void assignPlan(e.target.value)}
+                    aria-label="התוכנית המשויכת"
+                  >
+                    <option value="">ללא תוכנית</option>
+                    {plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-          <section className="adm-card" id="follow">
-            <h2>משימות המשך</h2>
-            <FollowTasksPanel key={`follow-${synced}`} customerId={customer.id} />
-          </section>
+                {customer.plan && progress ? (
+                  <div className="adm-stats">
+                    <div>
+                      <span>מיקום</span>
+                      <strong>
+                        <LevelBadge level={progress.level} />
+                      </strong>
+                      {progress.level.title && !progress.level.finished && <small>{progress.level.title}</small>}
+                    </div>
+                    <div>
+                      <span>בוצעו</span>
+                      <strong>
+                        {progress.summary.completed}/{progress.summary.total}
+                      </strong>
+                      <small>משימות</small>
+                    </div>
+                    <div>
+                      <span>בתהליך</span>
+                      <strong>{progress.summary.started}</strong>
+                      <small>משימות</small>
+                    </div>
+                    <div>
+                      <span>הגשות</span>
+                      <strong>{submissions.length}</strong>
+                      <small>{unseenIds.length > 0 ? `${unseenIds.length} חדשות` : 'קבצים'}</small>
+                    </div>
+                    <div>
+                      <span>שויכה ב-</span>
+                      <strong>{formatDate(progress.assignedAt)}</strong>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="empty-note">לא שויכה תוכנית. בחרו תוכנית למעלה.</p>
+                )}
+              </section>
 
-          <section className="adm-card" id="docs">
-            <h2>מסמכי העסק</h2>
-            <BusinessDocs listPath={`/admin/customers/${customer.id}/business-docs`} docPath="/admin/business-docs" viewer="team" sourceLink={adminDocLink} />
-          </section>
+              {progress && (
+                <section className="adm-card" id="tasks">
+                  <div className="adm-card__head">
+                    <div>
+                      <h2>משימות והגשות</h2>
+                      <p>אפשר לשנות את הסטטוס של כל משימה, ולהוריד את הקבצים שהלקוח הגיש.</p>
+                    </div>
+                    {unseenIds.length > 0 && (
+                      <button type="button" className="btn btn--sm" onClick={() => void markSeen(unseenIds)}>
+                        <Icon name="check" size={15} /> סימון ההגשות כנקראו
+                      </button>
+                    )}
+                  </div>
+                  <div className="adm-chapters">
+                    {progress.chapters.map((chapter, i) => {
+                      const open = openChapter === chapter.id
+                      const chapterFiles = chapter.tasks.reduce((sum, t) => sum + (submissionsByTask.get(t.id)?.length ?? 0), 0)
+                      return (
+                        <div key={chapter.id} className={`adm-chapter adm-chapter--${chapter.state}`} style={{ '--group': groupColor(i) } as CSSProperties}>
+                          <button
+                            type="button"
+                            className="adm-chapter__head"
+                            onClick={() => setOpenChapter(open ? null : chapter.id)}
+                            aria-expanded={open}
+                          >
+                            <span className="adm-chapter__num">{chapter.state === 'completed' ? <Icon name="check" size={14} /> : i + 1}</span>
+                            <span className="adm-chapter__title">{chapter.title}</span>
+                            {chapterFiles > 0 && (
+                              <span className="adm-chapter__files" title="קבצים שהוגשו">
+                                <Icon name="clip" size={14} /> {chapterFiles}
+                              </span>
+                            )}
+                            {chapter.opened && chapter.state !== 'locked' && <span className="chip chip--brand">נפתח ידנית</span>}
+                            {(chapter.held?.length ?? 0) > 0 && (
+                              <span className="chip chip--warn" title={`ממתין למשימת חובה: ${chapter.held!.join(', ')}`}>
+                                <Icon name="lock" size={12} /> ממתין למשימת חובה
+                              </span>
+                            )}
+                            <span className="adm-chapter__count">
+                              {chapter.completedCount}/{chapter.countedTotal ?? chapter.tasks.length}
+                            </span>
+                            <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
+                          </button>
+                          {open && (
+                            <ul className="adm-chapter__tasks">
+                              {(chapter.state === 'locked' || chapter.opened) && (
+                                <li className="adm-chapter__lock">
+                                  <Icon name="lock" size={15} />
+                                  <span>
+                                    {chapter.state === 'locked'
+                                      ? 'השלב נעול ללקוח עד שיסיים את השלב שלפניו.'
+                                      : 'פתחתם את השלב ידנית, לפני שהלקוח סיים את השלב שלפניו.'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn btn--sm btn--outline"
+                                    disabled={busyTask === chapter.id}
+                                    onClick={() => setChapterOpen(chapter.id, chapter.state === 'locked')}
+                                  >
+                                    {chapter.state === 'locked' ? 'פתיחה ידנית' : 'ביטול הפתיחה'}
+                                  </button>
+                                </li>
+                              )}
+                              {(chapter.held?.length ?? 0) > 0 && (
+                                <li className="adm-chapter__lock">
+                                  <Icon name="lock" size={15} />
+                                  <span>
+                                    השלב הבא נפתח רק אחרי שתאשרו: <b>{chapter.held!.join(', ')}</b>
+                                  </span>
+                                </li>
+                              )}
+                              {chapter.tasks.length === 0 && <li className="adm-muted">אין משימות בשלב הזה.</li>}
+                              {chapter.tasks.map((task) => {
+                                const due = dueInfo(task.dueAt, task.completed)
+                                const files = submissionsByTask.get(task.id) ?? []
+                                return (
+                                  <li key={task.id}>
+                                    <div className={`adm-task-row${task.skipped ? ' is-skipped' : ''}`}>
+                                      <div>
+                                        <span className="adm-task-row__title">{task.title}</span>
+                                        {task.skipped ? (
+                                          <span className="chip">לא נדרש ללקוח</span>
+                                        ) : (
+                                          due && <span className={`adm-due adm-due--${due.tone}`}>{due.label}</span>
+                                        )}
+                                      </div>
+                                      <div className="adm-task-row__actions">
+                                        {!task.skipped && (
+                                          <TaskStatusControl
+                                            size="sm"
+                                            value={taskStatus(task)}
+                                            disabled={busyTask === task.id}
+                                            onChange={(s) => void setStatus(task.id, s)}
+                                          />
+                                        )}
+                                        <button
+                                          type="button"
+                                          className="btn btn--sm btn--ghost"
+                                          disabled={busyTask === task.id}
+                                          onClick={() => setSkipped(task.id, !task.skipped)}
+                                          title={task.skipped ? 'השיעור יחזור להיספר בהתקדמות' : 'השיעור לא ייספר בהתקדמות ולא יעכב את השלב הבא'}
+                                        >
+                                          {task.skipped ? 'להחזיר' : 'לא רלוונטי'}
+                                        </button>
+                                      </div>
+                                    </div>
+                                    {files.length > 0 && (
+                                      <ul className="adm-subs">
+                                        {files.map((s) => (
+                                          <li key={s.id} className={`adm-subs__item${s.seenAt ? '' : ' is-new'}`}>
+                                            <FileBadge fileName={s.fileName} />
+                                            <span className="adm-subs__text">
+                                              <bdi>{s.fileName}</bdi>
+                                              <small>
+                                                {formatDateTime(s.createdAt)} · <span className="ltr">{formatBytes(s.size)}</span>
+                                                {!s.seenAt && <span className="chip chip--warn">חדש</span>}
+                                              </small>
+                                              {s.note && <span className="adm-subs__note">„{s.note}”</span>}
+                                            </span>
+                                            {s.downloadUrl && (
+                                              <a
+                                                className="btn btn--sm"
+                                                href={s.downloadUrl}
+                                                onClick={() => !s.seenAt && void markSeen([s.id])}
+                                              >
+                                                <Icon name="download" size={15} /> הורדה
+                                              </a>
+                                            )}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+          {visited.has('follow') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-follow" aria-labelledby="tab-follow" hidden={tab !== 'follow'}>
+              <section className="adm-card" id="follow">
+                <h2>משימות המשך</h2>
+                <FollowTasksPanel key={`follow-${synced}-${followVersion}`} customerId={customer.id} />
+              </section>
+            </div>
+          )}
+          {visited.has('docs') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" hidden={tab !== 'docs'}>
+              <section className="adm-card" id="docs">
+                <h2>מסמכי העסק</h2>
+                <BusinessDocs listPath={`/admin/customers/${customer.id}/business-docs`} docPath="/admin/business-docs" viewer="team" sourceLink={adminDocLink} />
+              </section>
 
-          <section className="adm-card" id="notebook">
-            <h2>המחברת של הלקוח</h2>
-            <Notebook path={`/admin/customers/${customer.id}/notebook`} viewer="team" sourceLink={adminNotebookLink} />
-          </section>
+              <section className="adm-card" id="notebook">
+                <h2>המחברת של הלקוח</h2>
+                <Notebook path={`/admin/customers/${customer.id}/notebook`} viewer="team" sourceLink={adminNotebookLink} />
+              </section>
+            </div>
+          )}
+          {visited.has('adi') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-adi" aria-labelledby="tab-adi" hidden={tab !== 'adi'}>
+              <HistoryPanel customerId={customer.id} name={customer.name} />
 
-          <HistoryPanel customerId={customer.id} name={customer.name} />
+              <AdiCustomerPanel key={`adi-${synced}`} customerId={customer.id} name={customer.name} />
+            </div>
+          )}
+          {visited.has('tools') && (
+            <div className="adm-detail__panel" role="tabpanel" id="panel-tools" aria-labelledby="tab-tools" hidden={tab !== 'tools'}>
+              <BusinessToolsPanel customerId={customer.id} />
 
-          <AdiCustomerPanel key={`adi-${synced}`} customerId={customer.id} name={customer.name} />
-
-          <BusinessToolsPanel customerId={customer.id} />
-
-          <CustomerGamePanel customerId={customer.id} taskTitles={taskTitles} onRouteChange={() => void loadProgress()} />
+              <CustomerGamePanel customerId={customer.id} taskTitles={taskTitles} onRouteChange={() => void loadProgress()} />
+            </div>
+          )}
         </div>
       </div>
 

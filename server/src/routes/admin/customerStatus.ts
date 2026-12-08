@@ -340,7 +340,7 @@ export async function customerStatus(c: CustomerDoc, now = Date.now()) {
       owner: asOwner(t.owner),
     })
   }
-  if (unseenFiles) teamTodo.push({ kind: 'files', title: unseenFiles === 1 ? 'קובץ חדש שעוד לא נפתח' : `${unseenFiles} קבצים חדשים שעוד לא נפתחו`, detail: 'ברשימת המשימות וההגשות למטה', tone: 'info', link: '#tasks' })
+  if (unseenFiles) teamTodo.push({ kind: 'files', title: unseenFiles === 1 ? 'קובץ חדש שעוד לא נפתח' : `${unseenFiles} קבצים חדשים שעוד לא נפתחו`, detail: 'בלשונית „תוכנית ומשימות”', tone: 'info', link: '#tasks' })
   const next = thread?.nextMeetingAt && thread.nextMeetingAt.getTime() > now - 2 * 3_600_000 ? thread.nextMeetingAt : null
   if (next) {
     teamTodo.push({ kind: 'meeting', title: `פגישה עם ${WITH[thread?.nextMeetingWith ?? ''] ?? 'ירין ואורן'}`, detail: `${dayMonth(next)} בשעה ${clock(next)}`, tone: 'info', link: '#adi', at: next, owner: asOwner(thread?.nextMeetingWith) })

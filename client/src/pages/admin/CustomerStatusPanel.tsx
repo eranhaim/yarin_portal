@@ -426,12 +426,19 @@ function Items({ items, numbered, empty }: { items: Item[]; numbered?: boolean; 
   )
 }
 
+/** The customer page shows its sections in tabs: a hash change opens the
+ *  tab of the section and scrolls to it, also when the hash is the same. */
+function openSection(id: string) {
+  if (window.location.hash === `#${id}`) window.dispatchEvent(new HashChangeEvent('hashchange'))
+  else window.location.hash = id
+}
+
 function ItemTitle({ item }: { item: Item }) {
   if (!item.link) return <b>{item.title}</b>
   if (item.link.startsWith('#')) {
     const id = item.link.slice(1)
     return (
-      <button type="button" className="cst__link" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+      <button type="button" className="cst__link" onClick={() => openSection(id)}>
         {item.title}
       </button>
     )
