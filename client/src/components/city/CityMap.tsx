@@ -5,6 +5,7 @@ import { Icon } from '../Icon'
 import { SceneBoundary } from '../mascot/Mascot'
 import { prefersReducedMotion, supportsWebGL } from '../mascot/webgl'
 import { streetPeople, warmStreet } from './assets'
+import { carTier, CARS, missionsToNextCar } from './cars'
 import { FullMap, MiniMap } from './GpsMap'
 import type { CityDistrict, CityMission, Quality } from './types'
 import './CityMap.css'
@@ -30,6 +31,17 @@ type Props = {
 }
 
 const QUALITY_KEY = 'yp:city-quality'
+const CAR_KEY = 'yp:car-tier'
+
+/** The car the customer saw last time on this device (-1: none yet). */
+function seenCar(): number {
+  try {
+    const saved = Number(localStorage.getItem(CAR_KEY))
+    return localStorage.getItem(CAR_KEY) === null || !Number.isFinite(saved) ? -1 : saved
+  } catch {
+    return -1
+  }
+}
 
 /** A first guess; the scene lowers it when the picture is slow, and the visit remembers. */
 function startQuality(): Quality {
@@ -96,6 +108,21 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
   }, [plan, position])
 
   const zones = plan.zones
+  const done = missions.filter((m) => m.state === 'done').length
+  const tier = carTier(done, missions.length)
+  const toNext = missionsToNextCar(done, missions.length)
+  // A better car than last time: say so once (not on the first visit, when every car is new).
+  const [newCar] = useState(() => {
+    const seen = seenCar()
+    return seen >= 0 && tier > seen
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(CAR_KEY, String(tier))
+    } catch {
+      // Storage can be blocked.
+    }
+  }, [tier])
   const closeMap = useCallback(() => setMapOpen(false), [])
   const focusTitle = missionLabel(plan.focus.title, 1).label
 
@@ -160,6 +187,14 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
           <MiniMap districts={districts} missions={missions} zones={zones} playerAt={position} onOpen={() => setMapOpen(true)} />
           <p className="city__hint">
             <Icon name="compass" size={14} /> גררו כדי להסתכל מסביב
+          </p>
+          <p className={`city__car${newCar ? ' is-new' : ''}`}>
+            <Icon name="car" size={15} />
+            <span>
+              {newCar && <b className="city__car-new">רכב חדש! </b>}
+              הרכב שלך: <b>{CARS[tier]!.name}</b>
+              {toNext !== null && <small>עוד {toNext === 1 ? 'משימה אחת' : `${toNext} משימות`} לרכב הבא</small>}
+            </span>
           </p>
         </>
       )}

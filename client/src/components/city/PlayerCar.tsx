@@ -2,11 +2,15 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAR_URL } from './assets'
+import { makeCar } from './carModels'
+import { DREAM_CAR } from './cars'
 
-// The player's car: a detailed concept car (public/car/car.glb, see public/car/LICENSE.md). The scene moves it along
-// the avenue; the wheels turn and steer, the body leans, and the brake lights glow when it stops.
+// The player's car grows with the plan (cars.ts): an old family sedan at the start, a hatchback, a new sedan (all three
+// built in carModels.ts), and for the last part of the plan a detailed concept car (public/car/car.glb, see
+// public/car/LICENSE.md). The scene moves it along the avenue; the wheels turn and steer, the body leans, and the brake
+// lights glow when it stops.
 
 export type CarState = { distance: number; offset: number; speed: number; steer: number; braking: boolean }
 
@@ -45,9 +49,7 @@ type CarRig = { car: THREE.Group; body: THREE.Group; wheels: Wheel[]; radius: nu
  * Turns the model so that it drives toward -Z with its wheels on y = 0, the origin halfway between the axles,
  * and puts every wheel on its own pivots (steering, then spinning).
  */
-function buildCar(gltf: GLTF): CarRig {
-  // A copy: the wheels move to their own pivots, and the cached model must stay whole.
-  const model = gltf.scene.clone(true)
+function buildCar(model: THREE.Object3D): CarRig {
   const at = (name: string) => {
     const node = model.getObjectByName(name)
     return node ? new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3()) : null
@@ -138,11 +140,30 @@ function buildCar(gltf: GLTF): CarRig {
   }
 }
 
-type Props = { state: RefObject<CarState>; root: RefObject<THREE.Group | null> }
+type Props = { state: RefObject<CarState>; root: RefObject<THREE.Group | null>; tier: number }
 
-export function PlayerCar({ state, root }: Props) {
+export function PlayerCar({ tier, ...props }: Props) {
+  return tier >= DREAM_CAR ? <DreamCar {...props} /> : <BuiltCar {...props} tier={tier} />
+}
+
+function DreamCar(props: Omit<Props, 'tier'>) {
   const gltf = useLoader(GLTFLoader, CAR_URL, withMeshopt)
-  const rig = useMemo(() => buildCar(gltf), [gltf])
+  // A copy: the wheels move to their own pivots, and the cached model must stay whole.
+  const rig = useMemo(() => buildCar(gltf.scene.clone(true)), [gltf])
+  return <Drive rig={rig} {...props} />
+}
+
+function BuiltCar({ tier, ...props }: Props) {
+  const rig = useMemo(() => {
+    const made = makeCar(tier)
+    const rig = buildCar(made.model)
+    const free = rig.dispose
+    return { ...rig, dispose: () => (free(), made.dispose()) }
+  }, [tier])
+  return <Drive rig={rig} {...props} />
+}
+
+function Drive({ rig, state, root }: Omit<Props, 'tier'> & { rig: CarRig }) {
   const spin = useRef(0)
   useEffect(() => rig.dispose, [rig])
 

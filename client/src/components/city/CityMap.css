@@ -80,6 +80,57 @@
   transition: opacity 0.55s ease 0.95s;
 }
 
+/* The customer's car: it gets better along the plan (cars.ts). */
+.city__car {
+  position: absolute;
+  z-index: 2;
+  bottom: 44px;
+  left: 252px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: rgba(11, 14, 19, 0.62);
+  color: #fff;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.city__car span {
+  display: flex;
+  flex-direction: column;
+}
+
+.city__car small {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.92em;
+}
+
+.city__car.is-new {
+  box-shadow: 0 0 0 2px #f0b84a;
+  animation: city-car-new 1.2s ease 3;
+}
+
+.city__car-new {
+  color: #f0b84a;
+}
+
+@keyframes city-car-new {
+  50% {
+    box-shadow: 0 0 0 5px rgba(240, 184, 74, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city__car.is-new {
+    animation: none;
+  }
+}
+
 .city__hint {
   position: absolute;
   z-index: 2;
@@ -1660,6 +1711,15 @@
 
   .city__hint {
     display: none;
+  }
+
+  .city__car {
+    top: 228px;
+    bottom: auto;
+    left: 10px;
+    max-width: 200px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
   }
 
   .gpsx__label {

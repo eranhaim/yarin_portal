@@ -211,10 +211,13 @@ function paving() {
   return canvasTexture(canvas, true)
 }
 
-/** Number of shop bays in one tile of the shop texture. */
-export const SHOP_BAYS = 4
+/** Number of shop bays in one tile of the shop texture: one bay per kind of shop (SHOP_KINDS in buildings.ts, same order). */
+export const SHOP_BAYS = 6
 
-/** Shop windows: four bays of 5.5 m (a cafe, books, clothes, flowers), each with glass, a frame and a room behind it. */
+/**
+ * Shop windows: six bays of 5.5 m (a cafe, books, clothes, flowers, a bakery, a photo studio), each with glass, a frame
+ * and a room behind it. The sign over a bay names a shop of the same kind (buildings.ts).
+ */
 function shopFront() {
   const H = 512
   const W = 512 * SHOP_BAYS
@@ -237,6 +240,8 @@ function shopFront() {
     { wall: ['#5b5348', '#36312b'], floor: '#2c2722' },
     { wall: ['#b9b2a6', '#857e73'], floor: '#6d665c' },
     { wall: ['#55634f', '#343d31'], floor: '#2b2f28' },
+    { wall: ['#c9a77a', '#8a6a48'], floor: '#4d3b2b' },
+    { wall: ['#e4e1db', '#aaa59c'], floor: '#4a4744' },
   ]
 
   /** What stands in the room. x, y, w, h: the glass of one pane. */
@@ -307,6 +312,99 @@ function shopFront() {
       ctx.fillStyle = '#d9cfbd'
       ctx.fillRect(x + w * 0.14, y + h * 0.69, w * 0.14, h * 0.05)
       ctx.fillRect(x + w * 0.34, y + h * 0.7, w * 0.16, h * 0.04)
+    } else if (kind === 4) {
+      // A bakery: bread on shelves, and a glass counter with cakes.
+      for (let k = 0; k < 3; k++) {
+        const base = y + 92 + k * 58
+        ctx.fillStyle = '#6b4a2e'
+        ctx.fillRect(x + 10, base, w - 20, 7)
+        for (let tx = x + 26; tx < x + w - 22; tx += 30 + random() * 10) {
+          ctx.fillStyle = pick(['#c98b45', '#b5733a', '#d9a566', '#9c5f2d'])
+          ctx.beginPath()
+          ctx.ellipse(tx, base - 10, 13 + random() * 4, 9, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = 'rgba(255,236,200,0.45)'
+          ctx.fillRect(tx - 6, base - 14, 12, 2)
+        }
+      }
+      const top = y + h * 0.6
+      ctx.fillStyle = '#efe6d6'
+      ctx.fillRect(x, top + 30, w, h * 0.4)
+      ctx.fillStyle = 'rgba(214,232,240,0.55)'
+      ctx.fillRect(x + 6, top, w - 12, 30)
+      for (let tx = x + 30; tx < x + w - 24; tx += 52) {
+        ctx.fillStyle = '#f7f1e6'
+        ctx.fillRect(tx - 20, top + 24, 40, 4)
+        ctx.fillStyle = pick(['#f2d7de', '#6b3a26', '#f4e3b5', '#d9475a'])
+        ctx.fillRect(tx - 15, top + 8, 30, 16)
+        ctx.fillStyle = pick(['#ffffff', '#c8324a', '#f0c24b'])
+        ctx.beginPath()
+        ctx.arc(tx, top + 6, 4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    } else if (kind === 5) {
+      // A photo studio: framed pictures on the wall, a camera on a tripod and a soft light.
+      const scenes = [
+        ['#7fb3d9', '#d7e8f2', '#5f8a4c'],
+        ['#f2a65a', '#f6d39a', '#3f4f63'],
+        ['#2d3e5c', '#7a8fb5', '#c9d3e3'],
+        ['#9fcfc4', '#e8f1ea', '#c98d5c'],
+      ]
+      for (let k = 0; k < 4; k++) {
+        const fw = 64 + random() * 18
+        const fh = 46 + random() * 16
+        const fx = x + 14 + (k % 2) * (w * 0.5) + random() * 14
+        const fy = y + 62 + Math.floor(k / 2) * 92 + random() * 10
+        ctx.fillStyle = '#1c1a18'
+        ctx.fillRect(fx - 4, fy - 4, fw + 8, fh + 8)
+        const [skyTop, skyLow, land] = scenes[(k + Math.floor(random() * 4)) % scenes.length]!
+        const g = ctx.createLinearGradient(0, fy, 0, fy + fh)
+        g.addColorStop(0, skyTop!)
+        g.addColorStop(1, skyLow!)
+        ctx.fillStyle = g
+        ctx.fillRect(fx, fy, fw, fh)
+        ctx.fillStyle = land!
+        ctx.beginPath()
+        ctx.moveTo(fx, fy + fh)
+        ctx.lineTo(fx, fy + fh * 0.7)
+        ctx.quadraticCurveTo(fx + fw * 0.45, fy + fh * 0.4, fx + fw, fy + fh * 0.72)
+        ctx.lineTo(fx + fw, fy + fh)
+        ctx.fill()
+      }
+      // The tripod and the camera.
+      const cx = x + w * 0.34
+      const top = y + h * 0.62
+      ctx.strokeStyle = '#151515'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(cx, top)
+      ctx.lineTo(cx - 22, y + h * 0.96)
+      ctx.moveTo(cx, top)
+      ctx.lineTo(cx + 22, y + h * 0.96)
+      ctx.moveTo(cx, top)
+      ctx.lineTo(cx, y + h * 0.96)
+      ctx.stroke()
+      ctx.fillStyle = '#1b1b1d'
+      ctx.fillRect(cx - 17, top - 22, 34, 22)
+      ctx.fillStyle = '#3a3d42'
+      ctx.beginPath()
+      ctx.arc(cx + 2, top - 11, 8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#9fb6c9'
+      ctx.beginPath()
+      ctx.arc(cx + 2, top - 11, 4, 0, Math.PI * 2)
+      ctx.fill()
+      // A soft box on a stand.
+      const lx = x + w * 0.78
+      ctx.fillStyle = '#151515'
+      ctx.fillRect(lx - 1.5, y + h * 0.5, 3, h * 0.46)
+      ctx.fillStyle = '#fbf8f0'
+      ctx.beginPath()
+      ctx.moveTo(lx - 26, y + h * 0.36)
+      ctx.lineTo(lx + 26, y + h * 0.36)
+      ctx.lineTo(lx + 16, y + h * 0.52)
+      ctx.lineTo(lx - 16, y + h * 0.52)
+      ctx.fill()
     } else {
       // Flowers in buckets on three steps.
       for (let k = 0; k < 3; k++) {
@@ -403,7 +501,7 @@ function shopFront() {
     ctx.strokeStyle = '#2b2f33'
     ctx.lineWidth = 7
     ctx.strokeRect(x, y, w, h)
-    if (kind !== 2) {
+    if (kind !== 2 && kind !== 5) {
       ctx.fillStyle = '#2b2f33'
       ctx.fillRect(x + w / 2 - 3, y, 6, h)
     }

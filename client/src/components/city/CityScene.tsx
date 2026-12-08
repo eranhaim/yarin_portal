@@ -11,6 +11,7 @@ import { Person } from '../person/Person'
 import { CAR_URL, SKY_URL, streetPeople, TRAFFIC_CAR_URL } from './assets'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
 import { Missions } from './Missions'
+import { carTier, DREAM_CAR } from './cars'
 import { PlayerCar, withMeshopt, type CarState } from './PlayerCar'
 import { Birds } from './Birds'
 import { StreetLife, Traffic } from './Props'
@@ -487,15 +488,13 @@ function Prepare({ quality, onDone }: { quality: Quality; onDone: (quality: Qual
 
 /** Waits for all the files of the street at once. Nothing below is built before they are all here: a part that
  * waits for its file makes React build the parts before it again, and the files came one after the other. */
-function Assets({ people, children }: { people: [string, string]; children: ReactNode }) {
-  const models = [CAR_URL, TRAFFIC_CAR_URL, ...people]
+function Assets({ people, dream, children }: { people: [string, string]; dream: boolean; children: ReactNode }) {
+  // The concept car is a file only for the last part of the plan; the cars before it are built in code.
+  const models = dream ? [CAR_URL, TRAFFIC_CAR_URL, ...people] : [TRAFFIC_CAR_URL, ...people]
   useLoader.preload(HDRLoader, SKY_URL)
   for (const url of models) useLoader.preload(GLTFLoader, url, withMeshopt)
   useLoader(HDRLoader, SKY_URL)
-  useLoader(GLTFLoader, CAR_URL, withMeshopt)
-  useLoader(GLTFLoader, TRAFFIC_CAR_URL, withMeshopt)
-  useLoader(GLTFLoader, people[0], withMeshopt)
-  useLoader(GLTFLoader, people[1], withMeshopt)
+  useLoader(GLTFLoader, models, withMeshopt)
   return children
 }
 
@@ -527,6 +526,7 @@ const DPR: Record<Quality, [number, number]> = { high: [1, 1.5], medium: [1, 1.1
 function World(props: CitySceneProps & { onPrepared: (quality: Quality) => void }) {
   const { districts, missions, playerAt, driveFrom, playerLook, hosts, reducedMotion, quality } = props
   const layout = useMemo(() => layoutCity(districts, missions), [districts, missions])
+  const tier = carTier(missions.filter((m) => m.state === 'done').length, missions.length)
   const car = useRef<THREE.Group>(null)
   const parkedAt = parkingFor(layout, playerAt)
   const from = Math.min(parkedAt, parkingFor(layout, driveFrom))
@@ -559,7 +559,7 @@ function World(props: CitySceneProps & { onPrepared: (quality: Quality) => void 
       <TrafficLights layout={layout} range={propRange} signals={signals} />
       <Traffic layout={layout} range={carRange} signals={signals} density={quality === 'high' ? 1 : quality === 'medium' ? 0.8 : 0.55} />
       <Missions layout={layout} districts={districts} missions={missions} playerAt={playerAt} parkedAt={parkedAt} range={range} onSelect={props.onSelectMission} reducedMotion={reducedMotion} />
-      <PlayerCar state={state} root={car} />
+      <PlayerCar state={state} root={car} tier={tier} />
       <>
         {/* One of the hosts waits at the mission; the player stands by the car until they drive. Real sizes. Both
             load before the street opens: a model that loads later would hide the whole city meanwhile. */}
@@ -587,6 +587,7 @@ export default function CityScene(props: CitySceneProps) {
   const low = props.quality === 'low'
   const [prepared, setPrepared] = useState<Quality | null>(null)
   const people = streetPeople(props.playerLook, props.hosts, props.playerAt)
+  const dreamCar = carTier(props.missions.filter((m) => m.state === 'done').length, props.missions.length) >= DREAM_CAR
   return (
     <Canvas
       frameloop={props.paused || prepared !== props.quality ? 'never' : 'always'}
@@ -598,7 +599,7 @@ export default function CityScene(props: CitySceneProps) {
       gl={{ antialias: low, powerPreference: 'high-performance', toneMapping: low ? THREE.NeutralToneMapping : THREE.NoToneMapping, toneMappingExposure: 1 }}
     >
       <Suspense fallback={null}>
-        <Assets people={people}>
+        <Assets people={people} dream={dreamCar}>
           <World {...props} onPrepared={setPrepared} />
         </Assets>
       </Suspense>

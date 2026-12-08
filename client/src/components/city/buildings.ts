@@ -233,18 +233,24 @@ export function buildChunk(list: Building[], seed: number): BuildingMeshes {
     }
 
     if (b.shop) {
+      // One shop per bay of 5.5 m along the street (the piers, the windows and the signs use the same bays).
+      const bays = Math.max(2, Math.round(b.width / 5.5))
+      const bay = b.width / bays
       const front0 = new THREE.BoxGeometry(b.depth - 0.7, base, b.width - 0.5)
       const uv = front0.attributes.uv as THREE.BufferAttribute
+      const firsts: number[] = []
       for (let face = 0; face < 6; face++) {
-        const bayCount = Math.max(1, Math.round((face < 2 ? b.width : b.depth) / 5.5))
+        const bayCount = face < 2 ? bays : Math.max(1, Math.round(b.depth / 5.5))
         // Every building starts at another shop, so the row does not repeat.
         const first = Math.floor(random() * SHOP_BAYS)
+        firsts.push(first)
         for (let i = face * 4; i < face * 4 + 4; i++) uv.setX(i, (uv.getX(i) * bayCount + first) / SHOP_BAYS)
       }
       shops.push(placed(front0, b, base / 2))
+      // The kind of shop in bay i (counted from the sign's start, like the signs below). The street face is +x on the
+      // left side (its u runs with the bays) and -x on the right side (its u runs against them).
+      const kindOf = (i: number) => (b.side === -1 ? firsts[0]! + i : firsts[1]! + bays - 1 - i) % SHOP_BAYS
       // Piers between the shops, a sign band, and awnings over some of them.
-      const bays = Math.max(2, Math.round(b.width / 5.5))
-      const bay = b.width / bays
       const front = b.center.clone().addScaledVector(toStreet, b.depth / 2)
       for (let i = 0; i <= bays; i++) {
         const p = front.clone().addScaledVector(f, -b.width / 2 + i * bay)
@@ -269,7 +275,9 @@ export function buildChunk(list: Building[], seed: number): BuildingMeshes {
         }
         if (random() > 0.35) {
           const p = middle.clone().addScaledVector(toStreet, 0.2)
-          signs.push({ position: p.setY(base - 0.42), angle: b.angle + (b.side === 1 ? -Math.PI / 2 : Math.PI / 2), cell: Math.floor(random() * 16) })
+          // The sign names a shop of the kind in the window under it.
+          const names = SHOP_CELLS[kindOf(i)]!
+          signs.push({ position: p.setY(base - 0.42), angle: b.angle + (b.side === 1 ? -Math.PI / 2 : Math.PI / 2), cell: names[Math.floor(random() * names.length)]! })
         }
       }
     }
@@ -284,8 +292,22 @@ export function buildChunk(list: Building[], seed: number): BuildingMeshes {
   }
 }
 
-/** Names of the shops (invented). */
-export const SHOP_NAMES = ['קפה השדרה', 'מאפייה', 'ספרים', 'פרחים', 'אופטיקה', 'גלידה', 'סטודיו', 'יין וגבינות', 'מספרה', 'אופניים', 'גלריה', 'בית קפה', 'עיצוב', 'צילום', 'משרדים', 'שוק איכרים']
+/**
+ * Names of the shops (invented), by the kind of window under the sign: the same order as the bays of the shop texture
+ * (shopFront in materials.ts). At most 16 names in all: the sign atlas has 16 cells.
+ */
+const SHOP_KINDS: readonly (readonly string[])[] = [
+  ['קפה השדרה', 'בית קפה', 'אספרסו בר'],
+  ['ספרים', 'חנות ספרים', 'ספרי השדרה'],
+  ['אופנה', 'בוטיק', 'בגדים'],
+  ['פרחים', 'משתלה'],
+  ['מאפייה', 'קונדיטוריה'],
+  ['צילום', 'גלריה', 'סטודיו לצילום'],
+]
+export const SHOP_NAMES = SHOP_KINDS.flat()
+/** The atlas cells of the names of each kind. */
+const SHOP_CELLS = SHOP_KINDS.map((names) => names.map((name) => SHOP_NAMES.indexOf(name)))
+if (SHOP_KINDS.length !== SHOP_BAYS || SHOP_NAMES.length > 16) throw new Error('shop names do not match the shop bays')
 
 export function signAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
