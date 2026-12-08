@@ -75,7 +75,7 @@ function actionRow(a: ActionLogDoc): Row {
   return {
     id: `log:${a.id as string}`,
     at: a.at,
-    group: a.kind === 'viewAsCustomer' || a.kind === 'calendarFeed' ? 'access' : a.kind === 'adiHeld' || a.kind === 'autoDraft' ? 'adi' : 'team',
+    group: a.kind === 'viewAsCustomer' || a.kind === 'calendarFeed' ? 'access' : a.kind === 'adiHeld' || a.kind === 'autoDraft' || a.kind === 'broadcast' ? 'adi' : 'team',
     kind: `log.${a.kind}`,
     to: a.to,
     customerId: a.customerId?.toString() ?? null,
@@ -110,7 +110,7 @@ function actionFilter(group: Group | undefined, result: Result | undefined, cust
   const filter: Filter = {}
   if (group === 'customers') return null
   if (group === 'access') filter.kind = { $in: ['viewAsCustomer', 'calendarFeed'] }
-  if (group === 'adi') filter.kind = { $in: ['adiHeld', 'autoDraft'] }
+  if (group === 'adi') filter.kind = { $in: ['adiHeld', 'autoDraft', 'broadcast'] }
   if (group === 'team') filter.kind = { $in: ['teamAlert', 'rewardDecision', 'historyImport', 'privacy', 'knowledge'] }
   if (result) filter.result = result
   if (customer) filter.customerId = customer

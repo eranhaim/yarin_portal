@@ -11,6 +11,7 @@ import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
 import { AlertsBell } from './AlertsBell'
+import { BroadcastFab } from './BroadcastFab'
 import { CalendarPage } from './CalendarPage'
 import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
@@ -341,6 +342,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
           </Routes>
         </InboxContext.Provider>
       </main>
+      <BroadcastFab />
     </div>
   )
 }

@@ -191,7 +191,7 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
                   {m.text}
                 </p>
                 <small>
-                  {m.role === 'team' ? `${m.by || 'הצוות'} · ` : m.role === 'adi' && KIND_LABEL[m.kind] ? `${KIND_LABEL[m.kind]} · ` : ''}
+                  {m.role === 'team' ? `${m.kind === 'broadcast' ? 'הודעה לכל המשתתפים · ' : ''}${m.by || 'הצוות'} · ` : m.role === 'adi' && KIND_LABEL[m.kind] ? `${KIND_LABEL[m.kind]} · ` : ''}
                   {formatDateTime(m.at)}
                   {m.delivery?.status === 'queued' && ` · ממתינה (יוצאת ${formatDateTime(m.delivery.sendAfter)})`}
                   {m.delivery?.status === 'failed' && ` · לא נשלחה: ${m.delivery.error}`}

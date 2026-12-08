@@ -9,7 +9,7 @@ import { model, Schema, type HydratedDocument, type InferSchemaType, type Types 
 // and the approved knowledge (tasks 56–59): rules saved from feedback, items brought back to an earlier version,
 // and Adi's knowledge releases. Adi's messages and the WhatsApp queue keep their own records; the log reads them too.
 
-export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed', 'rewardDecision', 'historyImport', 'autoDraft', 'privacy', 'knowledge'] as const
+export const ACTION_KINDS = ['teamAlert', 'viewAsCustomer', 'adiHeld', 'calendarFeed', 'rewardDecision', 'historyImport', 'autoDraft', 'privacy', 'knowledge', 'broadcast'] as const
 export type ActionKind = (typeof ACTION_KINDS)[number]
 export const ACTION_RESULTS = ['done', 'queued', 'rehearsal', 'skipped', 'failed'] as const
 export type ActionResult = (typeof ACTION_RESULTS)[number]

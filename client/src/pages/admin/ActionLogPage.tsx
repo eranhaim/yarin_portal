@@ -62,6 +62,7 @@ const KIND: Record<string, string> = {
   'adi.intro': 'עדי · היכרות',
   'adi.team': 'הודעה מהצוות (דרך עדי)',
   'adi.rehearsal': 'עדי · חזרה: ההודעה הגיעה רק לצוות',
+  'adi.broadcast': 'הודעה לכל המשתתפים (דרך עדי)',
   adi: 'עדי',
   'wa.welcome': 'הודעת פתיחה עם פרטי כניסה',
   'wa.decision': 'התשובה שלכם על עבודה',
@@ -82,6 +83,7 @@ const KIND: Record<string, string> = {
   'log.autoDraft': 'הודעה אוטומטית שנעצרה (ניסיון או אישור אנושי)',
   'log.privacy': 'שינוי בהרשאות ובפרטיות',
   'log.knowledge': 'ידע מאושר (כלל מתיקון, חזרה לגרסה, פרסום לעדי)',
+  'log.broadcast': 'הודעה לכל המשתתפים (נוצרה, הסתיימה, נעצרה או דילגה על משתתף)',
 }
 
 const GROUP_ICON: Record<Group, IconName> = { adi: 'sparkles', customers: 'send', team: 'bell', access: 'eye' }

@@ -179,11 +179,12 @@ export function memoryText(thread: AdiThreadDoc | null, tickets: AdiTicketDoc[])
 
 const ROLE_LABEL = { customer: 'Participant', adi: 'Adi (you)', team: 'Team' } as const
 
-export function transcript(messages: Pick<AdiMessageDoc, 'role' | 'text' | 'media' | 'at' | 'by'>[], newSince?: Date | null): string {
+export function transcript(messages: (Pick<AdiMessageDoc, 'role' | 'text' | 'media' | 'at' | 'by'> & { kind?: string })[], newSince?: Date | null): string {
   if (messages.length === 0) return '(no messages yet)'
   return messages
     .map((m) => {
-      const who = m.role === 'team' ? `${m.by || 'Yarin or Oren'} (team, wrote themselves)` : ROLE_LABEL[m.role as keyof typeof ROLE_LABEL]
+      const team = m.kind === 'broadcast' ? 'team, one message to all the participants, sent from your number' : 'team, wrote themselves'
+      const who = m.role === 'team' ? `${m.by || 'Yarin or Oren'} (${team})` : ROLE_LABEL[m.role as keyof typeof ROLE_LABEL]
       const media = m.media === 'voice' ? ' [voice message, as heard]' : m.media === 'image' ? ' [picture; caption]' : m.media ? ` [${m.media}]` : ''
       const fresh = newSince && m.role === 'customer' && m.at > newSince ? ' (NEW)' : ''
       return `[${shortDate(m.at)}] ${who}${media}${fresh}: ${m.text || '(no text)'}`

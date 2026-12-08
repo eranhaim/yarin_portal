@@ -14,6 +14,7 @@ import { actionLogRouter } from './actionLog.ts'
 import { adiRouter } from './adi.ts'
 import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
+import { broadcastsRouter } from './broadcasts.ts'
 import { adminBusinessRouter } from './business.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
@@ -132,6 +133,7 @@ adminRouter.use(voicesRouter)
 adminRouter.use(dictationRouter)
 adminRouter.use(meetingDraftRouter)
 adminRouter.use(adiRouter)
+adminRouter.use(broadcastsRouter)
 adminRouter.use(adminChatRouter)
 adminRouter.use(adminBusinessRouter)
 adminRouter.use(qualityRouter)

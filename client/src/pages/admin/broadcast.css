@@ -1,0 +1,368 @@
+/* ---------- A message to all the participants: the button on every admin page, and its dialog ---------- */
+
+/* The bottom corner at the end of the line (left in Hebrew). The save bar is in the middle, so they do not meet
+   on a computer; on a phone, or when the save bar shows, the button moves up above it. */
+.bc-fab {
+  position: fixed;
+  left: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    bottom 0.2s ease;
+}
+
+.bc-fab:hover {
+  transform: translateY(-2px);
+}
+
+.bc-fab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus), var(--shadow-md);
+}
+
+.adm:has(.adm-savebar) .bc-fab {
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 640px) {
+  .bc-fab {
+    left: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media print {
+  .bc-fab {
+    display: none;
+  }
+}
+
+.bc {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bc-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bc-section__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bc-step {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.78rem;
+}
+
+.bc-text {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.bc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bc-count {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-count.is-over {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.bc-chip {
+  cursor: pointer;
+}
+
+.bc-chip:hover {
+  background: var(--paper-3);
+}
+
+.bc-chip:focus-visible,
+.bc-person__x:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.bc-small {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.bc-warn {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.bc-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.bc-inline .select {
+  width: auto;
+  min-width: 150px;
+  max-width: 240px;
+  height: 34px;
+}
+
+/* The preview looks like the participant's WhatsApp. */
+.bc-phone {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: #ece5dd;
+}
+
+.bc-bubble {
+  max-width: 92%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bc-phone__from {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.bc-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 170px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bc-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 3px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--paper-2);
+  font-size: 0.85rem;
+}
+
+.bc-person__x {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.bc-person__x:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.bc-details summary {
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  overflow-y: auto;
+  font-size: 0.86rem;
+}
+
+.bc-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bc-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.bc-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bc-item__stop {
+  margin-inline-start: auto;
+}
+
+.bc-item__counts {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.bc-bad {
+  color: var(--danger);
+}
+
+.bc-item__text {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bc-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.bc-dot--sent {
+  background: var(--success);
+}
+
+.bc-dot--failed {
+  background: var(--danger);
+}
+
+.bc-dot--skipped {
+  background: var(--warning);
+}
+
+.bc-dot--sending {
+  background: var(--info);
+}
+
+.bc-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.bc-footer__why {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.bc-footer__row,
+.bc-confirm__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.bc-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.bc-confirm__label {
+  font-weight: 600;
+}
+
+.bc-confirm__input {
+  width: 110px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  direction: ltr;
+}
+
+@media (max-width: 600px) {
+  .bc-footer__row .btn,
+  .bc-confirm__row .btn {
+    flex: 1 1 auto;
+  }
+
+  .bc-inline .select {
+    min-width: 0;
+    max-width: 60vw;
+  }
+}

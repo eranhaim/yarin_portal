@@ -1,5 +1,6 @@
 import { env, isProduction } from './env.ts'
 import { app } from './app.ts'
+import { resumeBroadcasts } from './broadcast.ts'
 import { startCaretaker } from './ai/caretaker.ts'
 import { startChatSweep } from './chat/sweep.ts'
 import { closeStaleRuns } from './ai/lab/run.ts'
@@ -19,6 +20,8 @@ warmUpSpeech()
 if (isProduction) startCaretaker()
 // WhatsApp messages go out only from the server (a developer's computer with test data sends nothing).
 if (isProduction) startWhatsApp()
+// A message to all the participants that was being sent when the server stopped goes on (never twice to anyone).
+if (isProduction) await resumeBroadcasts().catch((err) => console.error('Broadcasts not resumed', err instanceof Error ? err.message : err))
 // Chat files that went up for a message that never went out. The bucket is shared with developers' computers.
 if (isProduction) startChatSweep()
 
