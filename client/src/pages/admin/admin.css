@@ -8006,6 +8006,29 @@
   color: var(--success);
 }
 
+.adm-way__note.is-error {
+  color: var(--danger);
+}
+
+/* The cost limits of the customers' boost analysis (Yarin, 7 Dec). */
+.adm-boost-limits__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.adm-boost-limits__row label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.adm-boost-limits__row .input {
+  width: 110px;
+}
+
 /* ---------- The summary at the top of a work (Yarin, 7 Dec) ---------- */
 
 .adm-work__links {

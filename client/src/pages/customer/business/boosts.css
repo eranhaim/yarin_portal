@@ -1,0 +1,550 @@
+/* The boost analysis (Yarin, 7 Dec): the summary tiles, the table of boosts, the quick check and the check every two
+   weeks. Green, gold and red mark the cost of a follower against the team's limits; text keeps the text colors. */
+
+.boosts {
+  --tier-good: var(--biz);
+  --tier-fair: var(--gold);
+  --tier-high: #ff8f86;
+  display: grid;
+  /* minmax(0, …): the wide table scrolls inside its panel, it does not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.boosts__loading {
+  color: var(--text-muted);
+}
+
+.boosts__head h1 {
+  margin: 2px 0 4px;
+  font-size: 1.6rem;
+}
+
+.boosts__head p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.boosts__kicker {
+  color: var(--gold) !important;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.boosts__due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border: 1px solid rgba(240, 184, 74, 0.4);
+  border-radius: 14px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.boosts__due span {
+  flex: 1 1 240px;
+}
+
+/* ---------- The summary ---------- */
+
+.boosts__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.boosts__tile {
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: var(--panel-2);
+}
+
+.boosts__tile small {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.boosts__tile strong {
+  color: #fff;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.boosts__tile span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.boosts__tile.is-good {
+  box-shadow: inset 0 3px 0 var(--tier-good);
+}
+
+.boosts__tile.is-fair {
+  box-shadow: inset 0 3px 0 var(--tier-fair);
+}
+
+.boosts__tile.is-high {
+  box-shadow: inset 0 3px 0 var(--tier-high);
+}
+
+/* ---------- The table ---------- */
+
+.boosts__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.boosts__bar .panel__title {
+  margin: 0;
+}
+
+.boosts__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.boosts__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.boosts__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.boosts__chip b {
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.boosts__chip.is-on {
+  border-color: var(--biz);
+  background: rgba(95, 202, 146, 0.12);
+  color: #fff;
+}
+
+.boosts__month {
+  width: auto;
+  min-height: 34px;
+  padding-block: 4px;
+}
+
+.boosts__empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 26px 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.boosts__empty p {
+  max-width: 420px;
+  margin: 0;
+}
+
+.boosts__none {
+  color: var(--text-muted);
+}
+
+/* position: the hidden labels in the table stay inside the scroll box, so they do not widen the page on a phone. */
+.boosts__scroll {
+  position: relative;
+  overflow-x: auto;
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+
+.boosts__table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.boosts__table th,
+.boosts__table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line-c);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.boosts__table thead th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.boosts__table .is-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.boosts__table tbody th {
+  font-weight: 600;
+}
+
+.boosts__name a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.boosts__name a:hover {
+  color: var(--biz);
+  text-decoration: underline;
+}
+
+.boosts__table tbody th small {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boosts__row.is-stopped th,
+.boosts__row.is-stopped td:not(.boosts__actions) {
+  opacity: 0.6;
+}
+
+.boosts__days {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.boosts__missing {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.boosts__cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* A small mark of the limit's color: the color carries the tier, the text stays readable. */
+.boosts__cost::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.boosts__cost.is-good::before {
+  background: var(--tier-good);
+}
+
+.boosts__cost.is-fair::before {
+  background: var(--tier-fair);
+}
+
+.boosts__cost.is-high::before {
+  background: var(--tier-high);
+}
+
+.boosts__status {
+  min-height: 30px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-3);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.boosts__status.is-active {
+  border-color: rgba(95, 202, 146, 0.55);
+}
+
+.boosts__status.is-test {
+  border-color: rgba(106, 170, 244, 0.6);
+}
+
+.boosts__status.is-check {
+  border-color: rgba(240, 184, 74, 0.7);
+}
+
+.boosts__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.boosts__editing td {
+  padding: 0;
+}
+
+.boosts__limits {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* ---------- The form ---------- */
+
+.boosts__form {
+  margin: 4px 0 14px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel-2);
+}
+
+.boosts__form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.boosts__wide {
+  grid-column: span 2;
+}
+
+.boosts__form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 14px;
+}
+
+.boosts__preview {
+  flex: 1 1 220px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.boosts__preview b {
+  color: #fff;
+}
+
+.boosts__preview.is-good b {
+  color: var(--tier-good);
+}
+
+.boosts__preview.is-fair b {
+  color: var(--tier-fair);
+}
+
+.boosts__preview.is-high b {
+  color: var(--tier-high);
+}
+
+/* ---------- The quick check and the checks every two weeks ---------- */
+
+.boosts__lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.boosts__lower .panel__title {
+  margin: 0 0 4px;
+}
+
+.boosts__sub {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.boosts__check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.boosts__result {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: var(--panel-3);
+}
+
+.boosts__result small,
+.boosts__result span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.boosts__result strong {
+  color: #fff;
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.boosts__result.is-good strong {
+  color: var(--tier-good);
+}
+
+.boosts__result.is-fair strong {
+  color: var(--tier-fair);
+}
+
+.boosts__result.is-high strong {
+  color: var(--tier-high);
+}
+
+.boosts__reviews.is-due {
+  border-color: rgba(240, 184, 74, 0.45);
+}
+
+.boosts__review-form {
+  display: grid;
+  gap: 10px;
+}
+
+.boosts__review-form textarea {
+  resize: vertical;
+}
+
+.boosts__review-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.boosts__review-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.boosts__review-day .input {
+  width: auto;
+}
+
+.boosts__review-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boosts__review-list li {
+  padding: 10px 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.boosts__review-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.boosts__review-list p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+.boosts__review-list p span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.boosts__rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.boosts__toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 50;
+  padding: 10px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-3);
+  color: #fff;
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.7);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 900px) {
+  .boosts__lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .boosts__form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .boosts__tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .boosts__tile {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+  }
+
+  .boosts__tile span {
+    grid-column: 1 / -1;
+  }
+
+  .boosts__form-grid,
+  .boosts__check-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .boosts__wide {
+    grid-column: auto;
+  }
+}

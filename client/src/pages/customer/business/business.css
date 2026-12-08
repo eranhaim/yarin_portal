@@ -52,7 +52,7 @@
     width: 100%;
   }
 
-  /* Five tools fit a 390px phone: the icon above a short label. */
+  /* Six tools fit a 390px phone: the icon above a short label. */
   .biz-tabs__tab {
     flex: 1 1 0;
     flex-direction: column;

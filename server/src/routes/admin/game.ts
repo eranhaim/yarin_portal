@@ -36,6 +36,7 @@ import {
   type LeadStatus,
 } from '../../models/Game.ts'
 import { Admin } from '../../models/Admin.ts'
+import { BOOST_LIMITS_KEY, boostLimits, MAX_BOOST_LIMIT } from '../../models/Boost.ts'
 import { DOC_SLOT_KEYS } from '../../models/BusinessDoc.ts'
 import { FILE_RULES, HAND_INS, Plan, PRACTICE_KINDS, toTaskView, type TaskDoc } from '../../models/Plan.ts'
 import { hostLooks } from '../public.ts'
@@ -251,7 +252,19 @@ adminGameRouter.get('/tracks', (_req, res) => {
 // ---------- Settings: the hosts' characters ----------
 
 adminGameRouter.get('/settings', async (_req, res) => {
-  res.json({ hosts: await hostLooks(), workWay: await defaultWorkWay() })
+  res.json({ hosts: await hostLooks(), workWay: await defaultWorkWay(), boostLimits: await boostLimits() })
+})
+
+/**
+ * The cost limits of the boost analysis (Yarin, 7 Dec: "the cost limits are set from the admin, by our method"): up to
+ * `good` ₪ a follower is good, up to `fair` is fair, above it is expensive. For every customer at once.
+ */
+adminGameRouter.put('/settings/boost-limits', async (req, res) => {
+  const money = z.number().positive('יותר מאפס').max(MAX_BOOST_LIMIT, `עד ${MAX_BOOST_LIMIT} ₪`)
+  const body = parseBody(z.object({ good: money, fair: money }).refine((b) => b.fair >= b.good, { message: 'הגבול של "סביר" לא יכול להיות נמוך מהגבול של "טוב"', path: ['fair'] }), req, res)
+  if (!body) return
+  await putSetting(BOOST_LIMITS_KEY, { good: Math.round(body.good * 100) / 100, fair: Math.round(body.fair * 100) / 100 })
+  res.json({ boostLimits: await boostLimits() })
 })
 
 /**

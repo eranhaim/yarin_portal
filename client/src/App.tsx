@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
+import { BoostsPage } from './pages/customer/business/BoostsPage'
 import { ContentPage } from './pages/customer/business/ContentPage'
 import { CrmPage } from './pages/customer/business/CrmPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/business/money" element={<FinancePage />} />
         <Route path="/business/crm" element={<CrmPage />} />
         <Route path="/business/content" element={<ContentPage />} />
+        <Route path="/business/boosts" element={<BoostsPage />} />
         <Route path="/business/docs" element={<DocsPage area="business" />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />

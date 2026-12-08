@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { boostsRouter } from './boosts.ts'
 import { businessRouter } from './business.ts'
 import { calendarRouter } from './calendar.ts'
 import { chatRouter } from './chat.ts'
@@ -32,6 +33,7 @@ meRouter.use(businessRouter)
 meRouter.use(financeRouter)
 meRouter.use(crmRouter)
 meRouter.use(contentRouter)
+meRouter.use(boostsRouter)
 meRouter.use(coachRouter)
 meRouter.use(profileRouter)
 meRouter.use(chatRouter)

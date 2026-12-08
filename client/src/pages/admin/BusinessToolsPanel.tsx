@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
-import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, dayLabel, totalsOf } from '../../lib/business'
+import { BOOST_STATUS_LABEL, perFollower, TIER_LABEL, tierOf } from '../../lib/boosts'
+import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_STATUS_ICON, CRM_STATUS_LABEL, CRM_STATUSES, dayLabel, israelDay, totalsOf } from '../../lib/business'
 import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, leadsText, shortCount } from '../../lib/content'
 import { formatDate } from '../../lib/format'
 import { formatShekels, monthLabel, monthShort, percent } from '../../lib/game'
@@ -46,7 +47,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
       <div className="adm-card__head">
         <div>
           <h2>כלי העסק</h2>
-          <p className="biz-tools__sub">ה־CRM, טבלת הכספים וניהול התוכן, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
+          <p className="biz-tools__sub">ה־CRM, טבלת הכספים, ניהול התוכן והבוסטים, כמו שהלקוח מנהל אותם. לקריאה בלבד.</p>
         </div>
       </div>
 
@@ -134,9 +135,59 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
             <Icon name="calendar" size={17} /> ניהול תוכן
           </h3>
           {data.content.total === 0 && data.content.hooks === 0 ? <p className="empty-note">הלקוח עוד לא הוסיף רעיונות לתוכן.</p> : <ContentDetails content={data.content} />}
+
+          <h3 className="biz-tools__title">
+            <Icon name="megaphone" size={17} /> בוסטים
+          </h3>
+          {data.boosts.count === 0 ? <p className="empty-note">הלקוח עוד לא רשם בוסטים.</p> : <BoostsDetails boosts={data.boosts} />}
         </>
       )}
     </section>
+  )
+}
+
+/** The customer's paid boosts in short: the money, the followers, the cost of a follower against the team's limits,
+ *  and the check every two weeks. Only the numbers: the team changes no budget from here. */
+function BoostsDetails({ boosts }: { boosts: AdminBusinessTools['boosts'] }) {
+  const tier = tierOf(boosts.average, boosts.limits)
+  const due = boosts.nextReviewOn !== null && boosts.nextReviewOn <= israelDay()
+  const statuses = (['active', 'test', 'check', 'stopped'] as const).filter((s) => boosts.byStatus[s] > 0)
+  return (
+    <div className="adm-stats">
+      <div>
+        <span>השקעה בבוסטים</span>
+        <strong>{formatShekels(boosts.spend)}</strong>
+        <small>{statuses.map((s) => `${boosts.byStatus[s]} ${BOOST_STATUS_LABEL[s]}`).join(' · ') || ' '}</small>
+      </div>
+      <div>
+        <span>עוקבים מהבוסטים</span>
+        <strong>{boosts.followers.toLocaleString('he-IL')}</strong>
+        <small>{boosts.count === 1 ? 'מבוסט אחד' : `מ־${boosts.count} בוסטים`}</small>
+      </div>
+      <div>
+        <span>עלות ממוצעת לעוקב</span>
+        <strong>{boosts.average === null ? '—' : perFollower(boosts.average)}</strong>
+        <small>
+          {tier ? TIER_LABEL[tier] : 'אין עדיין בוסט עם סכום ועוקבים'}
+          {boosts.missing > 0 ? ` · ${boosts.missing} בלי נתונים מלאים` : ''}
+        </small>
+      </div>
+      <div>
+        <span>בקרה דו־שבועית</span>
+        <strong>{boosts.lastReviewOn ? dayLabel(boosts.lastReviewOn) : 'עוד לא'}</strong>
+        <small>
+          {boosts.nextReviewOn === null ? (
+            'אין בוסט פעיל'
+          ) : due ? (
+            <span className="biz-tools__due">
+              <Icon name="alert" size={13} /> הבקרה הבאה כבר הגיעה
+            </span>
+          ) : (
+            `הבאה ב־${dayLabel(boosts.nextReviewOn)}`
+          )}
+        </small>
+      </div>
+    </div>
   )
 }
 

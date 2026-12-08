@@ -3,6 +3,7 @@ import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/co
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths, israelDay } from '../game/crm.ts'
 import { goalFor } from '../game/finance.ts'
+import { Boost, boostLimits, BoostReview, boostSummary, nextReviewOn } from '../models/Boost.ts'
 import { CRM_OPEN_STATUSES, CrmLead, FinanceSheet, SalesPlan, salesPlanNumbers } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
@@ -36,7 +37,7 @@ export async function businessFile(
   // The coaches (PDF task 20) also see the personal tasks from Yarin and Oran, in their order, and their last feedback.
   const forCoach = Boolean(options.persona) && ai.works
   const weekAgo = israelDay(new Date(Date.now() - 7 * 86_400_000))
-  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history, follow, week] = await Promise.all([
+  const [diagnosis, reports, responses, memories, crm, sheet, openLeads, history, follow, week, boosts] = await Promise.all([
     Diagnosis.findOne({ customerId: customer._id, submittedAt: { $ne: null } }).sort({ submittedAt: -1 }),
     BusinessReport.find({ customerId: customer._id }).sort({ month: 1 }).limit(24),
     plan && ai.works ? WorksheetResponse.find({ customerId: customer._id, planId: plan._id, submittedAt: { $ne: null } }) : [],
@@ -53,6 +54,8 @@ export async function businessFile(
     forCoach ? FollowTask.find({ customerId: customer._id }).sort({ updatedAt: -1 }).limit(30) : [],
     // The work of the last 7 days in the CRM (Yarin: Adi compares the contacts and follow-ups with the tasks).
     ai.crm ? crmWeek(customer, weekAgo) : null,
+    // Their paid boosts are marketing money: they follow the finance permission.
+    ai.finance ? boostsFacts(customer) : null,
   ])
 
   const parts: string[] = [`Name: ${customer.name.split(' ')[0]}\nBusiness name: ${customer.company || 'not given'}`]
@@ -114,6 +117,8 @@ export async function businessFile(
       `## Their weekly activity goal (from the conversion calculator in their CRM)\nMonthly goal: ${shekels(p.income)} in deals (the value of the deals, not money received and not profit), average deal ${shekels(p.deal)}, ${p.closeRate}% of sales calls close, ${p.callRate}% of leads become sales calls, ${p.weeks} work weeks a month. So each month: ${n.month.leads} leads, ${n.month.calls} sales calls, ${n.month.clients} new clients. Each week: ${n.week.leads} leads, ${n.week.calls} sales calls, ${n.week.clients} new clients. In the last 7 days: ${week.leads} leads, ${week.booked} sales calls booked, ${week.won} new clients. When the work is behind the weekly goal, say so kindly and name the one action that closes the gap. The rates are their own assumptions: when the real numbers differ a lot, suggest they update the calculator.`,
     )
   }
+
+  if (boosts) parts.push(boosts)
 
   // The history from before the portal, newest first: what Yarin and Oran already said and decided with them.
   if (history.length > 0) {
@@ -197,6 +202,32 @@ export async function businessFile(
   }
 
   return parts.join('\n\n').slice(0, MAX)
+}
+
+/**
+ * Their boost analysis in short (Yarin, 7 Dec): the money, the followers, the weighted cost of a follower against the
+ * team's limits, the boosts marked for a check, and the check every two weeks. null when they have no boosts.
+ */
+async function boostsFacts(customer: CustomerDoc): Promise<string | null> {
+  const [boosts, last, limits] = await Promise.all([
+    Boost.find({ customerId: customer._id }, { name: 1, spend: 1, followers: 1, status: 1, month: 1 }).sort({ month: -1, createdAt: -1 }).limit(200).lean(),
+    BoostReview.findOne({ customerId: customer._id }).sort({ on: -1, createdAt: -1 }).lean(),
+    boostLimits(),
+  ])
+  if (boosts.length === 0) return null
+  const s = boostSummary(boosts)
+  const today = israelDay()
+  const running = boosts.some((b) => b.status === 'active' || b.status === 'test')
+  const due = nextReviewOn(last?.on ?? null, today, running)
+  const lines = [
+    `${s.count} boosts: ${shekels(s.spend)} spent, ${s.followers} followers. Weighted cost of a follower: ${s.average === null ? 'not known yet' : `₪${s.average.toFixed(2)}`}${s.missing ? ` (${s.missing} boosts without both numbers are left out)` : ''}.`,
+    `The team's limits: up to ₪${limits.good} a follower is good, up to ₪${limits.fair} is fair, above it is expensive.`,
+    `Running: ${s.byStatus.active} active, ${s.byStatus.test} tests. Stopped: ${s.byStatus.stopped}. Marked "needs a check": ${s.byStatus.check}.`,
+    last ? `Last check (${last.on}): changed "${last.change.slice(0, 200)}"; to check next "${last.next.slice(0, 200)}".` : 'They have not written a check of the boosts yet.',
+    due && due <= today ? 'The check every two weeks is due now.' : '',
+    'Never tell them to raise a budget or stop an ad as if it were done for them: it is always their own decision.',
+  ]
+  return `## Their paid boosts (boost analysis)\n${lines.filter(Boolean).join('\n')}`
 }
 
 /** The CRM work of the last 7 days, in numbers only: no names and no phone numbers. */

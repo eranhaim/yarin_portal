@@ -8,6 +8,7 @@ import { fromLocalInput, toLocalInput } from '../../lib/format'
 import type { AdminCustomer, Asset, Plan, Quiz, RouteOptions, TaskContent, Zone, ZoneKey } from '../../lib/types'
 import { MediaManager } from './MediaManager'
 import { TaskGameContent } from './TaskGameContent'
+import { BoostLimitsSetting } from './BoostLimitsSetting'
 import { WorkWaySetting } from './WorkWaySetting'
 
 // ---------- Draft model (what the form edits) ----------
@@ -414,6 +415,7 @@ function PlanEditor({ id }: { id: string }) {
             כל השיעורים המוקלטים פתוחים בספרייה (כבוי: רק השיעורים של השלבים הפתוחים)
           </label>
           {!isNew && <WorkWaySetting />}
+          {!isNew && <BoostLimitsSetting />}
         </div>
       </section>
 

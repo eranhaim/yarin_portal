@@ -3,6 +3,7 @@ import { isValidObjectId, Types } from 'mongoose'
 import { currentMonth, monthBefore } from '../../game/business.ts'
 import { crmMonths, israelDay } from '../../game/crm.ts'
 import { goalFor, monthsFrom, sheetOf, sheetTotals } from '../../game/finance.ts'
+import { Boost, boostLimits, BoostReview, boostSummary, nextReviewOn } from '../../models/Boost.ts'
 import { CRM_LOST_REASONS, CRM_OPEN_STATUSES, CRM_STATUSES, CrmLead } from '../../models/Business.ts'
 import { CONTENT_STAGES, ContentHook, ContentItem } from '../../models/Content.ts'
 import { Customer } from '../../models/Customer.ts'
@@ -40,7 +41,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
   const customerId = customer._id as Types.ObjectId
   const today = israelDay()
   const month = currentMonth()
-  const [sheet, byStatus, won, followUpsDue, last, funnel, lost, months, content] = await Promise.all([
+  const [sheet, byStatus, won, followUpsDue, last, funnel, lost, months, content, boosts] = await Promise.all([
     sheetOf(customerId),
     CrmLead.aggregate<{ _id: string; n: number; value: number }>([
       { $match: { customerId } },
@@ -69,6 +70,7 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
     CrmLead.aggregate<{ _id: string; n: number }>([{ $match: { customerId, status: 'lost', lostReason: { $type: 'string' } } }, { $group: { _id: '$lostReason', n: { $sum: 1 } } }]),
     crmMonths(customerId),
     contentSummary(customerId, today),
+    boostsSummary(customerId, today),
   ])
 
   const counts = Object.fromEntries(CRM_STATUSES.map((s) => [s, byStatus.find((b) => b._id === s)?.n ?? 0]))
@@ -102,8 +104,26 @@ adminBusinessRouter.get('/customers/:id/business-tools', async (req, res) => {
       months: shown.map((m) => ({ month: m, ...(months.get(m) ?? { leads: 0, calls: 0, deals: 0, value: 0, collected: 0 }) })),
     },
     content,
+    boosts,
   })
 })
+
+/** The boosts in short: the money, the followers, the weighted cost, the statuses, and the last check. */
+async function boostsSummary(customerId: Types.ObjectId, today: string) {
+  const [boosts, last, limits] = await Promise.all([
+    Boost.find({ customerId }, { spend: 1, followers: 1, status: 1, updatedAt: 1 }).lean(),
+    BoostReview.findOne({ customerId }, { on: 1 }).sort({ on: -1 }).lean(),
+    boostLimits(),
+  ])
+  const running = boosts.some((b) => b.status === 'active' || b.status === 'test')
+  return {
+    ...boostSummary(boosts),
+    limits,
+    lastReviewOn: last?.on ?? null,
+    nextReviewOn: nextReviewOn(last?.on ?? null, today, running),
+    lastActivityAt: boosts.reduce<Date | null>((newest, b) => (!newest || b.updatedAt > newest ? b.updatedAt : newest), null),
+  }
+}
 
 /** The content board in short: where the items are, what went out each month and how it did, and what comes next. */
 async function contentSummary(customerId: Types.ObjectId, today: string) {

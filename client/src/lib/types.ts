@@ -1494,6 +1494,56 @@ export type AdminBusinessTools = {
     recent: { id: string; title: string; on: string; format: ContentFormat; views: number | null; leads: number | null; link: string }[]
     lastActivityAt: string | null
   }
+  boosts: BoostSummary & { limits: BoostLimits; lastReviewOn: string | null; nextReviewOn: string | null; lastActivityAt: string | null }
+}
+
+// ---------- The boost analysis (Yarin, 7 Dec) ----------
+
+export type BoostStatus = 'active' | 'test' | 'stopped' | 'check'
+export type BoostKind = 'reel' | 'story' | 'post' | 'carousel' | 'video' | 'other'
+/** good: up to the "good" limit; fair: up to the "fair" limit; high: above it. */
+export type BoostTier = 'good' | 'fair' | 'high'
+export type BoostLimits = { good: number; fair: number }
+export type Boost = {
+  id: string
+  name: string
+  link: string
+  month: string
+  kind: BoostKind
+  startOn: string | null
+  endOn: string | null
+  /** null = not written yet. */
+  spend: number | null
+  /** null = not known yet; 0 is a real result. */
+  followers: number | null
+  status: BoostStatus
+  updatedOn: string | null
+  note: string
+  /** ₪ a follower; null when there is no honest price. */
+  cost: number | null
+  tier: BoostTier | null
+}
+export type BoostInput = Omit<Boost, 'id' | 'cost' | 'tier'>
+export type BoostReview = { id: string; on: string; change: string; next: string }
+export type BoostSummary = {
+  count: number
+  spend: number
+  followers: number
+  /** The weighted cost of a follower, from the boosts that have both numbers. */
+  average: number | null
+  /** Boosts left out of the average. */
+  missing: number
+  byStatus: Record<BoostStatus, number>
+}
+export type BoostsResponse = {
+  boosts: Boost[]
+  reviews: BoostReview[]
+  limits: BoostLimits
+  summary: BoostSummary
+  today: string
+  /** The day the check every two weeks is due; null when no boost runs. */
+  nextReviewOn: string | null
+  max: number
 }
 
 // ---------- The content board (PDF task 15) ----------
