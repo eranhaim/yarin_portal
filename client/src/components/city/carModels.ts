@@ -98,11 +98,11 @@ function bodyShape(top: P[], bottom: number, arches: { x: number; cy: number; r:
   return s
 }
 
-/** A side view made solid across the car (centred on z = 0), with rounded edges. Smooth along the curves, sharp at
- * the corners. */
+/** A side view made solid across the car (centred on z = 0), with rounded edges that stay inside the side view (so the
+ * lamps on the ends show). Smooth along the curves, sharp at the corners. */
 function slab(shape: THREE.Shape, width: number, bevel: number) {
   const depth = Math.max(0.001, width - 2 * bevel)
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 18 })
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 18 })
   g.translate(0, 0, -depth / 2)
   return toCreasedNormals(g, 0.6)
 }
@@ -159,13 +159,23 @@ function assemble(s: Spec, m: Mats) {
   }
   const both = (fn: (side: 1 | -1) => void) => [1, -1].forEach((side) => fn(side as 1 | -1))
   const W = s.width
-  const L = s.length
-  const bevel = 0.04
+    const bevel = 0.04
   const archR = s.wheelR + 0.075
-  const arches = [s.rear, s.front].map((x) => ({ x, cy: s.wheelR, r: archR + bevel }))
+  const arches = [s.rear, s.front].map((x) => ({ x, cy: s.wheelR, r: archR }))
   add(slab(bodyShape(s.body, s.bottom, arches), W, bevel), s.paint, 0, 0, 0)
-  // A dark box inside the body: through the wheel arches it looks like the wheel wells.
-  add(new THREE.BoxGeometry(L * 0.88, 0.5, W - 2 * (s.tireW + 0.06)), m.well, L / 2, s.bottom + 0.3, 0)
+  // The wheel wells: a dark solid in each arch, inside the wheels (it stays in the arch, so it never shows elsewhere).
+  for (const a of arches) {
+    const r = a.r - 0.005
+    const h = a.cy - s.bottom
+    const dx = Math.sqrt(r * r - h * h)
+    const phi = Math.atan2(h, dx)
+    const well = new THREE.Shape()
+    well.moveTo(a.x - dx, s.bottom)
+    well.absarc(a.x, a.cy, r, Math.PI + phi, -phi, true)
+    well.closePath()
+    const depth = W - 2 * (s.tireW + 0.06)
+    add(new THREE.ExtrudeGeometry(well, { depth, bevelEnabled: false, curveSegments: 18 }).translate(0, 0, -depth / 2), m.well, 0, 0, 0)
+  }
 
   const glassW = W - 2 * s.tumble
   add(slab(outline(s.glass), glassW, 0.03), m.glass, 0, 0, 0)
@@ -259,7 +269,7 @@ function oldSedan(m: Mats): Spec {
       [2.12, 0.78],
       [1.45, 0.78],
     ],
-    mirror: [2.72, 0.97],
+    mirror: [2.72, 0.915],
     mirrorMat: m.black,
     plates: { front: [L + 0.102, 0.38], rear: [-0.004, 0.545] },
     paint: new THREE.MeshStandardMaterial({ name: 'Paint', color: '#c8b48c', roughness: 0.5, metalness: 0.15 }),
@@ -346,7 +356,7 @@ function hatchback(m: Mats): Spec {
       [1.78, 0.86],
       [1.06, 0.88],
     ],
-    mirror: [2.58, 1.0],
+    mirror: [2.58, 0.95],
     handleMat: m.black,
     plates: { front: [L + 0.004, 0.44], rear: [-0.004, 0.56] },
     paint: new THREE.MeshPhysicalMaterial({ name: 'Paint', color: '#2a62a8', metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 }),
@@ -420,7 +430,7 @@ function newSedan(m: Mats): Spec {
       [2.16, 0.84],
       [1.27, 0.86],
     ],
-    mirror: [3.0, 1.0],
+    mirror: [3.0, 0.91],
     paint: new THREE.MeshPhysicalMaterial({ name: 'Paint', color: '#eceef0', metalness: 0.25, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 }),
     roofMat: m.gloss,
     mirrorMat: m.gloss,
@@ -435,7 +445,8 @@ function newSedan(m: Mats): Spec {
       // The light bar across the back.
       add(new THREE.BoxGeometry(0.03, 0.035, W - 0.3), mm.brake, -0.004, 0.9, 0)
       for (const side of [1, -1]) {
-        add(rounded(0.22, 0.07, 0.4, 0.025), mm.head, 4.56, 0.62, side * (W / 2 - 0.27))
+        add(rounded(0.24, 0.09, 0.42, 0.03), mm.head, 4.6, 0.63, side * (W / 2 - 0.3))
+        add(rounded(0.26, 0.06, 0.47, 0.025), mm.gloss, 4.59, 0.585, side * (W / 2 - 0.3))
         add(new THREE.BoxGeometry(0.04, 0.1, 0.22), mm.gloss, L - 0.01, 0.3, side * (W / 2 - 0.25))
         add(rounded(0.06, 0.11, 0.36, 0.02), mm.brake, 0.01, 0.88, side * (W / 2 - 0.2))
         add(new THREE.BoxGeometry(0.03, 0.06, 0.16), mm.chrome, -0.005, 0.3, side * 0.55)
