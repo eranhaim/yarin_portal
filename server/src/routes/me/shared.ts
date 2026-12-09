@@ -177,6 +177,19 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
   )
   const submissionsByTask = groupBy<SubmissionView>(submissionViews, (s) => s.taskId)
   const noteByTask = new Map(notes.map((n) => [n.taskId.toString(), n]))
+  // Several lessons can share one of Yarin's Google Docs (07–15, 16–18 …). The customer keeps one personal copy of
+  // it: the newest copy handed in on any of those lessons is offered again on the next ones.
+  const sourceOf = new Map<string, string>()
+  for (const c of plan.chapters) for (const t of c.tasks) {
+    const id = googleDocId(t.docUrl ?? '')
+    if (id) sourceOf.set(String(t._id), id)
+  }
+  const copyBySource = new Map<string, string>()
+  for (const s of facts.submissions) {
+    const source = sourceOf.get(s.taskId.toString())
+    const own = googleDocId(/הוגש מ-Google Docs: (\S+)/.exec(s.note ?? '')?.[1] ?? '')
+    if (source && own) copyBySource.set(source, `https://docs.google.com/document/d/${own}/edit`)
+  }
 
   const progress = toPlanProgressView(plan, customer.planAssignedAt, customer)
   const chapters = progress.chapters.map((chapter) => ({
@@ -208,6 +221,8 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
         /** Yarin's source document: the customer gets only the link that makes a personal copy. */
         docUrl: '',
         docCopyUrl: !locked && googleDocId(task.docUrl) ? googleDocCopyUrl(googleDocId(task.docUrl)!) : null,
+        /** The customer's own copy of this lesson's document, from an earlier hand-in; null = none yet. */
+        myDocUrl: !locked && sourceOf.has(task.id) ? (copyBySource.get(sourceOf.get(task.id)!) ?? null) : null,
         quiz: locked ? null : publicQuiz(task.quiz),
         rubric: locked ? [] : task.rubric,
         lesson: !locked && note ? { summary: note.summary, keyPoints: note.keyPoints, moments: note.moments.map((m) => ({ at: m.at ?? 0, title: m.title ?? '' })), captions: note.transcript.length > 0 } : null,

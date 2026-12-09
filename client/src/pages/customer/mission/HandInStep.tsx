@@ -153,7 +153,8 @@ export function HandInStep({ task, view, onPlan, onWay }: Props) {
  * and hands it in by pasting its link. The server saves a Word copy of it, so the examiner reads it like a file.
  */
 function GoogleDocPanel({ task, url, sheets, onPlan }: { task: MyTask; url: string; sheets: MyTask['files']; onPlan: (plan: MyPlan | null) => void }) {
-  const [link, setLink] = useState('')
+  // A document shared by several lessons: the customer's copy from an earlier lesson is ready to hand in again.
+  const [link, setLink] = useState(task.myDocUrl ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
@@ -179,16 +180,34 @@ function GoogleDocPanel({ task, url, sheets, onPlan }: { task: MyTask; url: stri
       <h2 className="panel__title">
         <Icon name="file" size={18} /> המסמך ב-Google Docs
       </h2>
-      <ol className="practice__how">
-        <li>פותחים עותק אישי של המסמך. הוא נשמר ב-Google Drive שלכם, ורק אתם רואים אותו.</li>
-        <li>ממלאים אותו על העסק שלכם.</li>
-        <li>
-          לוחצים ב-Google Docs על "שיתוף", בוחרים "כל מי שיש לו את הקישור", מעתיקים את הקישור ומדביקים אותו כאן.
-        </li>
-      </ol>
-      <a className="btn btn--game gdoc__open" href={url} target="_blank" rel="noreferrer">
-        <Icon name="external" size={16} /> פתיחת עותק ב-Google Docs
-      </a>
+      {task.myDocUrl ? (
+        <>
+          <ol className="practice__how">
+            <li>המסמך הזה משותף לכמה שיעורים. ממשיכים באותו עותק שכבר יצרתם, בלי עותק חדש.</li>
+            <li>ממלאים בו את החלק של השיעור הזה.</li>
+            <li>לוחצים "הגשת המסמך". הקישור לעותק שלכם כבר מחכה בשדה.</li>
+          </ol>
+          <a className="btn btn--game gdoc__open" href={task.myDocUrl} target="_blank" rel="noreferrer">
+            <Icon name="external" size={16} /> פתיחת העותק שלי
+          </a>
+          <a className="gdoc__fresh" href={url} target="_blank" rel="noreferrer">
+            או פתיחת עותק חדש
+          </a>
+        </>
+      ) : (
+        <>
+          <ol className="practice__how">
+            <li>פותחים עותק אישי של המסמך. הוא נשמר ב-Google Drive שלכם, ורק אתם רואים אותו.</li>
+            <li>ממלאים אותו על העסק שלכם.</li>
+            <li>
+              לוחצים ב-Google Docs על "שיתוף", בוחרים "כל מי שיש לו את הקישור", מעתיקים את הקישור ומדביקים אותו כאן.
+            </li>
+          </ol>
+          <a className="btn btn--game gdoc__open" href={url} target="_blank" rel="noreferrer">
+            <Icon name="external" size={16} /> פתיחת עותק ב-Google Docs
+          </a>
+        </>
+      )}
       <form className="gdoc__form" onSubmit={submit}>
         <label className="field">
           <span className="field__label">הקישור למסמך שמילאתם</span>

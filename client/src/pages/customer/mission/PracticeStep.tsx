@@ -41,7 +41,7 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan, on
             disabled={switching}
             onClick={() => {
               // The copy opens now, in the click itself, so the browser does not block the new tab.
-              if (task.docCopyUrl) window.open(task.docCopyUrl, '_blank', 'noopener')
+              if (task.myDocUrl || task.docCopyUrl) window.open((task.myDocUrl || task.docCopyUrl)!, '_blank', 'noopener')
               setSwitching(true)
               void onWay('file').finally(() => setSwitching(false))
             }}

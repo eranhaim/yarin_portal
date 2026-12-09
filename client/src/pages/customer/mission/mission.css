@@ -509,6 +509,14 @@
   align-self: flex-start;
 }
 
+.gdoc__fresh {
+  align-self: flex-start;
+  margin-top: -4px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+}
+
 .gdoc__form {
   display: flex;
   flex-wrap: wrap;

@@ -245,6 +245,8 @@ export type MyTask = Omit<ProgressTask, 'quiz' | 'worksheet'> & {
   workWay: 'portal' | 'file' | null
   /** Opens a personal copy of the lesson's Google Docs document in the customer's own Drive. null = no Google Doc. */
   docCopyUrl: string | null
+  /** The customer's own copy of the lesson's Google Doc, from an earlier hand-in (shared documents). */
+  myDocUrl?: string | null
   quiz: PublicQuiz | null
   lesson: LessonInfo | null
   flow: TaskFlow
