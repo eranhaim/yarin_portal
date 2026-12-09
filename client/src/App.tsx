@@ -25,6 +25,7 @@ import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { PasswordPage } from './pages/PasswordPage'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { useFreshBuild } from './lib/freshBuild'
 
 const RELOADED = 'admin-chunk-reload'
 
@@ -52,6 +53,9 @@ const PageLoader = () => (
 )
 
 export default function App() {
+  // A tab that was open during a deploy loads the new version at the next change of screen.
+  useFreshBuild()
+
   return (
     <Routes>
       <Route path="/" element={<LoginPage />} />

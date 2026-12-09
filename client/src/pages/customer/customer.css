@@ -1557,6 +1557,21 @@
   }
 }
 
+/* A wide card (a computer screen, where the worksheet is about 690px): two fields side by side, so a row with
+   many columns is not a long tower of boxes. */
+@container worksheet (520px <= width <= 700px) {
+  .worksheet__table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-items: start;
+  }
+
+  .worksheet__table td.worksheet__row-num {
+    grid-column: 1 / -1;
+  }
+}
+
 .worksheet__footer {
   display: flex;
   flex-wrap: wrap;

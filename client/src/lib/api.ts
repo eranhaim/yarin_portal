@@ -36,6 +36,10 @@ export function setViewOnly(on: boolean): void {
   viewOnly = on
 }
 
+// Changes (not reads) that were sent and have no answer yet. A reload for a new version waits for them (freshBuild.ts).
+let writesOpen = 0
+export const openWrites = (): number => writesOpen
+
 export async function api<T = unknown>(path: string, options: Options = {}): Promise<T> {
   const method = options.method ?? (options.raw || options.body !== undefined ? 'POST' : 'GET')
   if (viewOnly && method !== 'GET' && !path.startsWith('/admin/') && !VIEW_EXITS.has(path)) {
@@ -53,6 +57,8 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
   }
 
   let res: Response
+  const write = method !== 'GET'
+  if (write) writesOpen++
   try {
     res = await fetch(`/api${path}`, {
       method,
@@ -65,6 +71,8 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError(0, 'אין חיבור לשרת. בדקו את החיבור לאינטרנט.')
+  } finally {
+    if (write) writesOpen--
   }
 
   const data = (await res.json().catch(() => ({}))) as { error?: string; fields?: Record<string, string>; duplicateId?: string }
