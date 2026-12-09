@@ -494,6 +494,55 @@
   color: var(--ink-soft, inherit);
 }
 
+/* The lesson's Google Docs document: open a personal copy, then hand it in by its link. */
+.gdoc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gdoc .practice__how {
+  margin: 0;
+}
+
+.gdoc__open {
+  align-self: flex-start;
+}
+
+.gdoc__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.gdoc__form .field {
+  flex: 1 1 280px;
+}
+
+.gdoc__sent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--success);
+  font-weight: 700;
+}
+
+.gdoc__alt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.gdoc__alt p {
+  margin: 0;
+}
+
 .diagnosis-cta {
   display: flex;
   flex-direction: column;

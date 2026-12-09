@@ -143,6 +143,8 @@ export function TaskGameContent({ planId, taskId, content, routes, onSaved }: Pr
         </div>
       )}
 
+      <DocUrlField key={content.docUrl} value={content.docUrl} disabled={busy !== null} onSave={(docUrl) => void patch({ docUrl })} />
+
       <div className="adm-content__row">
         <span className={`chip${fieldCount ? ' chip--success' : ''}`}>
           <Icon name="edit" size={13} /> {fieldCount ? `מסך עבודה · ${fieldCount} שדות` : 'אין מסך עבודה'}
@@ -276,6 +278,44 @@ function NumberField({ value, min, max, disabled, onSave }: { value: number | nu
         if (next !== value && !(next === null && value === null)) onSave(next)
       }}
     />
+  )
+}
+
+/** Yarin's source document in Google Docs. The customer gets a button that makes a personal copy of it. */
+function DocUrlField({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (value: string) => void }) {
+  const [text, setText] = useState(value)
+  const save = () => {
+    if (text.trim() !== value) onSave(text.trim())
+  }
+  return (
+    <div className="adm-content__doc">
+      <label>
+        <span>
+          <Icon name="file" size={15} /> המסמך ב-Google Docs
+        </span>
+        <input
+          className="input"
+          type="url"
+          dir="ltr"
+          value={text}
+          disabled={disabled}
+          placeholder="https://docs.google.com/document/d/..."
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+        />
+      </label>
+      {value ? (
+        <a className="btn btn--ghost btn--sm" href={value} target="_blank" rel="noreferrer">
+          <Icon name="external" size={14} /> פתיחה
+        </a>
+      ) : null}
+      <small>
+        {value
+          ? 'הלקוחות רואים "מעדיפים לעבוד ב-Google Docs?" ומקבלים עותק אישי משלהם. המסמך צריך להיות פתוח לצפייה ("כל מי שיש לו את הקישור").'
+          : 'בלי קישור, הלקוחות מקבלים את קובץ ה-Word של המשימה (אם יש).'}
+      </small>
+    </div>
   )
 }
 

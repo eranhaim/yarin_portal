@@ -8,6 +8,7 @@ import type { Quiz } from '../../game/content.ts'
 import { finalScoreOf, focusFor, handInOf, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
 import { isSkill, XP, type SkillKey } from '../../game/rules.ts'
 import { isMediaFile } from '../../game/work.ts'
+import { googleDocCopyUrl, googleDocId } from '../../gdocs.ts'
 import { bottleneckLabel, stageLabel, TRACKS } from '../../game/tracks.ts'
 import { award, revoke } from '../../game/xp.ts'
 import { Asset, toAssetView, type AssetView } from '../../models/Asset.ts'
@@ -84,9 +85,10 @@ function publicQuiz(quiz: Quiz | null) {
 
 export const isWordFile = (name: string) => /\.docx?$/i.test(name)
 
-/** The task has its own Word file. */
-export async function hasOwnSheet(taskId: string): Promise<boolean> {
-  const files = await Asset.find({ taskId, kind: 'file', status: 'ready' }).select('fileName')
+/** The task has its own Word file, or Yarin's Google Docs document (the customer works in a personal copy). */
+export async function hasOwnSheet(task: { id: string; docUrl?: string | null }): Promise<boolean> {
+  if (googleDocId(task.docUrl ?? '')) return true
+  const files = await Asset.find({ taskId: task.id, kind: 'file', status: 'ready' }).select('fileName')
   return files.some((f) => isWordFile(f.fileName))
 }
 
@@ -100,9 +102,9 @@ export const wayOf = (response: { way?: string | null } | null | undefined, fall
   response?.way === 'file' || response?.way === 'portal' ? response.way : fallback
 
 /** The customer does this task in its Word file (download, fill in, upload), not on the in-portal document. */
-export async function worksInFile(customerId: Types.ObjectId, taskId: string): Promise<boolean> {
-  if (!(await hasOwnSheet(taskId))) return false
-  const [response, fallback] = await Promise.all([WorksheetResponse.findOne({ customerId, taskId }).select('way'), defaultWorkWay()])
+export async function worksInFile(customerId: Types.ObjectId, task: { id: string; docUrl?: string | null }): Promise<boolean> {
+  if (!(await hasOwnSheet(task))) return false
+  const [response, fallback] = await Promise.all([WorksheetResponse.findOne({ customerId, taskId: task.id }).select('way'), defaultWorkWay()])
   return wayOf(response, fallback) === 'file'
 }
 
@@ -136,7 +138,9 @@ export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: str
   const watchByAsset = new Map(watches.map((w) => [w.assetId.toString(), w]))
   const watched = new Set(watches.filter((w) => w.doneAt).map((w) => w.assetId.toString()))
   const wordTasks = new Set(assets.filter((a) => a.kind === 'file' && a.taskId && isWordFile(a.fileName)).map((a) => a.taskId!.toString()))
-  /** How the customer does a task that has its own Word file; null = the task has none. */
+  // A task with Yarin's Google Docs document can also be done outside the portal: in a personal copy of it.
+  for (const chapter of plan.chapters) for (const task of chapter.tasks) if (googleDocId(task.docUrl ?? '')) wordTasks.add(String(task._id))
+  /** How the customer does a task that has its own Word file or Google Doc; null = the task has neither. */
   const wayFor = (taskId: string): WorkWay | null => (wordTasks.has(taskId) ? wayOf(responseByTask.get(taskId), fallbackWay) : null)
   const factsOf = (taskId: string): TaskFacts => ({
     videos: assets.filter((a) => a.kind === 'video' && a.taskId?.toString() === taskId).map((a) => ({ id: a.id as string, seconds: a.durationSeconds ?? 0 })),
@@ -201,6 +205,9 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
         worksheet: locked ? null : task.worksheet,
         /** A task with its own Word file and a worksheet: done in the portal or in the file. null = no choice. */
         workWay: task.worksheet && handInOf(task) !== 'video' ? facts.wayFor(task.id) : null,
+        /** Yarin's source document: the customer gets only the link that makes a personal copy. */
+        docUrl: '',
+        docCopyUrl: !locked && googleDocId(task.docUrl) ? googleDocCopyUrl(googleDocId(task.docUrl)!) : null,
         quiz: locked ? null : publicQuiz(task.quiz),
         rubric: locked ? [] : task.rubric,
         lesson: !locked && note ? { summary: note.summary, keyPoints: note.keyPoints, moments: note.moments.map((m) => ({ at: m.at ?? 0, title: m.title ?? '' })), captions: note.transcript.length > 0 } : null,

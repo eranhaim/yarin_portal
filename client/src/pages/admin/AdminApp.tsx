@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Logo } from '../../components/Logo'
 import { ADMIN_UNAUTHORIZED, api, errorMessage } from '../../lib/api'
@@ -7,6 +7,7 @@ import type { AdminIdentity, AdminStatus } from '../../lib/types'
 import { ActionLogPage } from './ActionLogPage'
 import { AdiPage } from './AdiPage'
 import { AdminCommunityPage } from './AdminCommunityPage'
+import { AdminNav, DRAWER_QUERY, type NavGroup } from './AdminNav'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
@@ -34,6 +35,15 @@ import './admin.css'
 
 /** undefined = still checking; null = signed out. */
 type Session = AdminIdentity | null | undefined
+
+/** The admin's choice for the side menu on this device: '1' = folded to icons. */
+const RAIL_KEY = 'adm-nav-rail'
+
+const watchDrawerQuery = (onChange: () => void) => {
+  const query = window.matchMedia(DRAWER_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
 
 export function AdminApp() {
   const [me, setMe] = useState<Session>(undefined)
@@ -141,7 +151,6 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const [status, setStatus] = useState<AdminStatus | null>(null)
   const inbox = useInboxPolling()
   const unread = inbox.summary.unread + inbox.works.open + inbox.works.follow
-  const location = useLocation()
   const [refs, setRefs] = useState({ leads: 0, prizes: 0 })
   const refTotal = refs.leads + refs.prizes
   const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
@@ -205,80 +214,91 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
     onLogout()
   }
 
+  // The menu: a side bar on a computer (the admin can fold it to icons; the choice stays on this device),
+  // and a drawer on a phone or a tablet that closes after a page is picked.
+  const narrow = useSyncExternalStore(watchDrawerQuery, () => window.matchMedia(DRAWER_QUERY).matches)
+  const [drawer, setDrawer] = useState(false)
+  const [rail, setRail] = useState(() => {
+    const saved = localStorage.getItem(RAIL_KEY)
+    return saved === null ? window.innerWidth < 1360 : saved === '1'
+  })
+  const closeDrawer = useCallback(() => setDrawer(false), [])
+  const toggleMenu = () => {
+    if (narrow) return setDrawer(!drawer)
+    setRail((v) => {
+      localStorage.setItem(RAIL_KEY, v ? '0' : '1')
+      return !v
+    })
+  }
+
+  const worksTo = inbox.works.open > 0 ? '/admin/works' : inbox.works.follow > 0 ? '/admin/follow' : inbox.summary.unread > 0 ? '/admin/inbox' : '/admin/works'
+  const groups: NavGroup[] = [
+    {
+      title: 'יום העבודה',
+      items: [
+        { to: '/admin/control', paths: ['/admin/control'], label: 'מרכז שליטה', icon: 'gauge' },
+        { to: '/admin/customers', paths: ['/admin/customers'], label: 'לקוחות', icon: 'users' },
+        { to: worksTo, paths: ['/admin/works', '/admin/follow', '/admin/inbox', '/admin/review-style'], label: 'עבודות', icon: 'inbox', badge: unread, badgeLabel: `עבודות, ${unread} חדשות` },
+        { to: '/admin/calendar', paths: ['/admin/calendar'], label: 'יומן', icon: 'calendar' },
+        { to: '/admin/community', paths: ['/admin/community'], label: 'קהילה', icon: 'chat', badge: chatTotal, badgeLabel: `קהילה, ${chatTotal} הודעות חדשות` },
+      ],
+    },
+    {
+      title: 'עדי והודעות',
+      items: [
+        { to: '/admin/adi', paths: ['/admin/adi'], label: 'עדי', icon: 'sparkles' },
+        { to: '/admin/whatsapp', paths: ['/admin/whatsapp'], label: 'וואטסאפ', icon: 'phone' },
+        {
+          to: refs.leads === 0 && refs.prizes > 0 ? '/admin/rewards' : '/admin/leads',
+          paths: ['/admin/leads', '/admin/rewards'],
+          label: 'חבר מביא חבר',
+          icon: 'star',
+          badge: refTotal,
+          badgeLabel: `חבר מביא חבר ופרסים, ${refTotal} מחכים`,
+        },
+      ],
+    },
+    {
+      title: 'תוכן ולמידה',
+      items: [
+        { to: '/admin/plans', paths: ['/admin/plans'], label: 'תוכניות', icon: 'layers' },
+        { to: '/admin/brain', paths: ['/admin/brain'], label: 'המוח', icon: 'brain' },
+        { to: '/admin/lab', paths: ['/admin/lab'], label: 'מאמנים', icon: 'shield' },
+        { to: '/admin/hosts', paths: ['/admin/hosts'], label: 'דמויות', icon: 'sparkles' },
+      ],
+    },
+    {
+      title: 'מערכת',
+      items: [
+        { to: '/admin/quality', paths: ['/admin/quality'], label: 'מדדים', icon: 'chart' },
+        { to: '/admin/log', paths: ['/admin/log'], label: 'יומן פעולות', icon: 'list' },
+        { to: '/admin/privacy', paths: ['/admin/privacy'], label: 'הרשאות ופרטיות', icon: 'lock', badge: drafts, badgeLabel: `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` },
+        { to: '/admin/admins', paths: ['/admin/admins'], label: 'מנהלים', icon: 'briefcase' },
+      ],
+    },
+  ]
+  const waiting = unread + chatTotal + refTotal + drafts
 
   return (
     <div className="adm">
       <header className="adm-top">
         <div className="adm-top__inner">
+          <button
+            type="button"
+            className="adm-bell__btn adm-top__menu"
+            onClick={toggleMenu}
+            aria-controls="adm-nav"
+            aria-expanded={narrow ? drawer : !rail}
+            aria-label={narrow ? (drawer ? 'סגירת התפריט' : 'פתיחת התפריט') : rail ? 'הרחבת התפריט' : 'כיווץ התפריט'}
+            title={narrow ? 'תפריט' : rail ? 'הרחבת התפריט' : 'כיווץ התפריט'}
+          >
+            <Icon name="menu" size={20} />
+            {narrow && !drawer && waiting > 0 && <span className="adm-top__menu-dot" aria-hidden="true" />}
+          </button>
           <NavLink to="/admin/control" className="adm-top__logo">
             <Logo subtitle="ניהול" />
           </NavLink>
-          <nav className="adm-top__nav" aria-label="ניווט ניהול">
-            <NavLink to="/admin/control" className="adm-top__link">
-              <Icon name="gauge" size={18} /> מרכז שליטה
-            </NavLink>
-            <NavLink to="/admin/customers" className="adm-top__link">
-              <Icon name="users" size={18} /> לקוחות
-            </NavLink>
-            <NavLink to="/admin/calendar" className="adm-top__link">
-              <Icon name="calendar" size={18} /> יומן
-            </NavLink>
-            <NavLink to="/admin/adi" className="adm-top__link">
-              <Icon name="sparkles" size={18} /> עדי
-            </NavLink>
-            <NavLink to="/admin/plans" className="adm-top__link">
-              <Icon name="layers" size={18} /> תוכניות
-            </NavLink>
-            <NavLink
-              to={inbox.works.open > 0 ? '/admin/works' : inbox.works.follow > 0 ? '/admin/follow' : inbox.summary.unread > 0 ? '/admin/inbox' : '/admin/works'}
-              className={`adm-top__link adm-top__inbox${unread > 0 ? ' has-unread' : ''}`}
-              aria-label={unread > 0 ? `עבודות, ${unread} חדשות` : 'עבודות'}
-            >
-              <Icon name="inbox" size={18} /> עבודות
-              {unread > 0 && (
-                <span key={unread} className="adm-top__badge">
-                  {unread > 99 ? '99+' : unread}
-                </span>
-              )}
-            </NavLink>
-            <NavLink to="/admin/community" className="adm-top__link adm-top__inbox" aria-label={chatTotal > 0 ? `קהילה, ${chatTotal} הודעות חדשות` : 'קהילה'}>
-              <Icon name="chat" size={18} /> קהילה
-              {chatTotal > 0 && <span className="adm-top__badge">{chatTotal > 99 ? '99+' : chatTotal}</span>}
-            </NavLink>
-            <NavLink
-              to={refs.leads === 0 && refs.prizes > 0 ? '/admin/rewards' : '/admin/leads'}
-              className={({ isActive }) => `adm-top__link adm-top__inbox${isActive || location.pathname.startsWith('/admin/rewards') ? ' active' : ''}`}
-              aria-label={refTotal > 0 ? `חבר מביא חבר ופרסים, ${refTotal} מחכים` : 'חבר מביא חבר ופרסים'}
-            >
-              <Icon name="star" size={18} /> חבר מביא חבר
-              {refTotal > 0 && <span className="adm-top__badge">{refTotal > 99 ? '99+' : refTotal}</span>}
-            </NavLink>
-            <NavLink to="/admin/brain" className="adm-top__link">
-              <Icon name="brain" size={18} /> המוח
-            </NavLink>
-            <NavLink to="/admin/lab" className="adm-top__link">
-              <Icon name="shield" size={18} /> מאמנים
-            </NavLink>
-            <NavLink to="/admin/hosts" className="adm-top__link">
-              <Icon name="sparkles" size={18} /> דמויות
-            </NavLink>
-            <NavLink to="/admin/whatsapp" className="adm-top__link">
-              <Icon name="phone" size={18} /> וואטסאפ
-            </NavLink>
-            <NavLink to="/admin/quality" className="adm-top__link">
-              <Icon name="chart" size={18} /> מדדים
-            </NavLink>
-            <NavLink to="/admin/log" className="adm-top__link">
-              <Icon name="list" size={18} /> יומן פעולות
-            </NavLink>
-            <NavLink to="/admin/privacy" className="adm-top__link adm-top__inbox" aria-label={drafts > 0 ? `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` : 'הרשאות ופרטיות'}>
-              <Icon name="lock" size={18} /> הרשאות
-              {drafts > 0 && <span className="adm-top__badge">{drafts > 99 ? '99+' : drafts}</span>}
-            </NavLink>
-            <NavLink to="/admin/admins" className="adm-top__link">
-              <Icon name="briefcase" size={18} /> מנהלים
-            </NavLink>
-          </nav>
+          <span className="adm-top__spacer" />
           <AlertsBell chat={chatTotal} leads={refs.leads} prizes={refs.prizes} />
           <span className="adm-top__me" title={me.email ?? undefined}>
             {me.name}
@@ -311,6 +331,8 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
           </span>
         </div>
       )}
+      <div className="adm-body">
+      <AdminNav groups={groups} rail={rail && !narrow} open={narrow && drawer} onClose={closeDrawer} />
       <main className="adm-main">
         <InboxContext.Provider value={inbox}>
           <Routes>
@@ -342,6 +364,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
           </Routes>
         </InboxContext.Provider>
       </main>
+      </div>
       <BroadcastFab />
     </div>
   )

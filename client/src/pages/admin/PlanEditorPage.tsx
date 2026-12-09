@@ -115,6 +115,7 @@ function contentOf(plan: Plan, taskId: string): TaskContent {
     tracks: task?.tracks ?? [],
     stages: task?.stages ?? [],
     docSlot: task?.docSlot ?? 'other',
+    docUrl: task?.docUrl ?? '',
   }
 }
 

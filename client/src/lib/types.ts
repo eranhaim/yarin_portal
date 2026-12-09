@@ -94,6 +94,8 @@ export type PlanTask = {
   docSlot?: DocSlotKey
   /** The zone on the map Yarin chose; null = the zone of the level. */
   zone?: ZoneKey | null
+  /** Yarin's source document in Google Docs (admin view only). */
+  docUrl?: string
   /** The zone the lesson is in. */
   zoneKey?: ZoneKey
 }
@@ -241,6 +243,8 @@ export type MyTask = Omit<ProgressTask, 'quiz' | 'worksheet'> & {
   worksheet: Worksheet | null
   /** A task with both a Word file and an in-portal document: how the customer does it. null = one way only. */
   workWay: 'portal' | 'file' | null
+  /** Opens a personal copy of the lesson's Google Docs document in the customer's own Drive. null = no Google Doc. */
+  docCopyUrl: string | null
   quiz: PublicQuiz | null
   lesson: LessonInfo | null
   flow: TaskFlow
@@ -704,6 +708,8 @@ export type TaskContent = {
   stages: StageKey[]
   /** Where the work of the lesson goes in "מסמכי העסק". */
   docSlot: DocSlotKey
+  /** Yarin's source document in Google Docs ('' = none). Customers get a "make a copy" link to it. */
+  docUrl: string
 }
 
 /** What a recorded lesson teaches. */

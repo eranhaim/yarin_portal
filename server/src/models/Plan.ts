@@ -46,6 +46,8 @@ const taskSchema = new Schema({
   docSlot: { type: String, default: null },
   // The zone on the map (see game/zones.ts). null = the zone of the level.
   zone: { type: String, default: null },
+  // The task's source document in Google Docs (Yarin's original). The customer opens a personal copy of it.
+  docUrl: { type: String, trim: true, maxlength: 500, default: '' },
 })
 
 const chapterSchema = new Schema({
@@ -211,6 +213,7 @@ export function toTaskView(task: TaskDoc) {
     stages: task.stages ?? [],
     docSlot: docSlotOf(task),
     zone: isZoneKey(task.zone) ? task.zone : null,
+    docUrl: task.docUrl ?? '',
   }
 }
 

@@ -4,6 +4,7 @@ import { isValidObjectId, Types } from 'mongoose'
 import { z } from 'zod'
 import { XP } from '../../game/rules.ts'
 import { award } from '../../game/xp.ts'
+import { fetchGoogleDocx, GoogleDocError, googleDocId } from '../../gdocs.ts'
 import { parseBody } from '../../http.ts'
 import type { CustomerDoc } from '../../models/Customer.ts'
 import {
@@ -12,7 +13,7 @@ import {
   Submission,
   toSubmissionView,
 } from '../../models/Submission.ts'
-import { headObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
+import { headObject, putObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
 import { MAX_UPLOAD_BYTES, safeFileName } from '../../uploads.ts'
 import { customerOf, findTask, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
 
@@ -76,6 +77,16 @@ homeworkRouter.post('/tasks/:taskId/submissions', async (req, res) => {
   })
 })
 
+/** Handing in work means the task is under way, and it pays (once per task). */
+async function afterHandIn(customer: CustomerDoc, taskId: string) {
+  const found = await findTask(customer, taskId)
+  if (!found) return
+  // The filled Word file is the work itself, so it pays what the in-app work screen pays.
+  const sheet = Boolean(found.task.worksheet) && (await worksInFile(customer._id, found.task))
+  await award(customer._id, { skill: skillOf(found.task), points: sheet ? XP.worksheet : XP.homework, refKey: `homework:${taskId}`, label: `הגשתם קובץ: ${found.task.title}` })
+  await syncTask(customer, found.plan, found.task)
+}
+
 homeworkRouter.post('/submissions/:id/complete', async (req, res) => {
   const customer = customerOf(res)
   const submission = await findOwnSubmission(customer, req.params.id, res)
@@ -90,19 +101,63 @@ homeworkRouter.post('/submissions/:id/complete', async (req, res) => {
     submission.status = 'ready'
     submission.seenAt = null
     await submission.save()
-
-    // Handing in work means the task is under way, and it pays (once per task).
-    const taskId = submission.taskId.toString()
-    const found = await findTask(customer, taskId)
-    if (found) {
-      // The filled Word file is the work itself, so it pays what the in-app work screen pays.
-      const sheet = Boolean(found.task.worksheet) && (await worksInFile(customer._id, taskId))
-      await award(customer._id, { skill: skillOf(found.task), points: sheet ? XP.worksheet : XP.homework, refKey: `homework:${taskId}`, label: `הגשתם קובץ: ${found.task.title}` })
-      await syncTask(customer, found.plan, found.task)
-    }
+    await afterHandIn(customer, submission.taskId.toString())
   }
   const plan = await planOf(customer)
   res.json({ submission: await toSubmissionView(submission), plan: plan ? await planView(customer, plan) : null })
+})
+
+// Work done in Google Docs, handed in as a link: the server takes a Word copy of the document as it is now.
+homeworkRouter.post('/tasks/:taskId/gdoc', async (req, res) => {
+  if (!storageEnabled) {
+    res.status(503).json({ error: 'אחסון הקבצים לא מוגדר' })
+    return
+  }
+  const body = parseBody(z.object({ url: z.string().trim().min(1).max(500), note: z.string().trim().max(1000, 'ההערה ארוכה מדי').default('') }), req, res)
+  if (!body) return
+  const id = googleDocId(body.url)
+  if (!id) {
+    res.status(400).json({ error: 'צריך קישור למסמך Google Docs (מתחיל ב-docs.google.com/document).' })
+    return
+  }
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const existing = await Submission.countDocuments({ customerId: customer._id, taskId: req.params.taskId, status: 'ready' })
+  if (existing >= MAX_SUBMISSIONS_PER_TASK) {
+    res.status(409).json({ error: `אפשר להגיש עד ${MAX_SUBMISSIONS_PER_TASK} קבצים למשימה. מחקו קובץ ישן ונסו שוב.` })
+    return
+  }
+  let doc: Awaited<ReturnType<typeof fetchGoogleDocx>>
+  try {
+    doc = await fetchGoogleDocx(id)
+  } catch (err) {
+    if (err instanceof GoogleDocError) {
+      res.status(422).json({ error: err.message })
+      return
+    }
+    throw err
+  }
+  const fileName = `${(doc.title || found.task.title).replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 120) || 'document'}.docx`
+  const key = `submissions/${customer.id}/${req.params.taskId}/${randomUUID()}-${safeFileName(fileName)}`
+  await putObject(key, doc.bytes, doc.contentType)
+  const submission = await Submission.create({
+    customerId: customer._id,
+    planId: found.plan._id,
+    taskId: new Types.ObjectId(req.params.taskId),
+    planTitle: found.plan.title,
+    chapterTitle: found.chapter.title,
+    taskTitle: found.task.title,
+    fileName,
+    contentType: doc.contentType,
+    size: doc.bytes.length,
+    note: [body.note, `הוגש מ-Google Docs: https://docs.google.com/document/d/${id}/edit`].filter(Boolean).join('\n').slice(0, 1000),
+    key,
+    status: 'ready',
+  })
+  await afterHandIn(customer, req.params.taskId)
+  const plan = await planOf(customer)
+  res.status(201).json({ submission: await toSubmissionView(submission), plan: plan ? await planView(customer, plan) : null })
 })
 
 homeworkRouter.delete('/submissions/:id', async (req, res) => {

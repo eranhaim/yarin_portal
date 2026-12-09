@@ -14,7 +14,7 @@ type Props = {
   onView: (view: WorksheetView) => void
   onWork: (result: WorkResult) => void
   onPlan: (plan: MyPlan | null) => void
-  /** Switches a task that also has a Word file to working in the file (PDF tasks 29 and 37). */
+  /** Switches a task that also has a Google Doc or a Word file to working outside the portal (PDF tasks 29 and 37). */
   onWay: (way: 'portal' | 'file') => Promise<void>
 }
 
@@ -40,11 +40,13 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan, on
             className="btn btn--sm btn--ghost-light"
             disabled={switching}
             onClick={() => {
+              // The copy opens now, in the click itself, so the browser does not block the new tab.
+              if (task.docCopyUrl) window.open(task.docCopyUrl, '_blank', 'noopener')
               setSwitching(true)
               void onWay('file').finally(() => setSwitching(false))
             }}
           >
-            {switching ? <span className="spinner" /> : <Icon name="file" size={15} />} מעדיפים לעבוד בקובץ וורד?
+            {switching ? <span className="spinner" /> : <Icon name="file" size={15} />} {task.docCopyUrl ? 'מעדיפים לעבוד ב-Google Docs?' : 'מעדיפים לעבוד בקובץ?'}
           </button>
         </div>
       )}

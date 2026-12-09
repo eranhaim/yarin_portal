@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { FileList } from '../../../components/FileList'
 import { Icon } from '../../../components/Icon'
+import { api, errorMessage } from '../../../lib/api'
 import { isMediaUpload } from '../../../lib/game'
 import type { MyPlan, MyTask, WorksheetView } from '../../../lib/types'
 import { HomeworkPanel } from '../HomeworkPanel'
@@ -79,7 +80,9 @@ export function HandInStep({ task, view, onPlan, onWay }: Props) {
         </div>
       )}
 
-      {handIn === 'file' && sheets.length > 0 && (
+      {task.docCopyUrl && handIn !== 'video' && <GoogleDocPanel task={task} url={task.docCopyUrl} sheets={handIn === 'file' ? sheets : []} onPlan={onPlan} />}
+
+      {handIn === 'file' && sheets.length > 0 && !task.docCopyUrl && (
         <section className="panel">
           <h2 className="panel__title">
             <Icon name="file" size={18} /> קובץ המשימה
@@ -142,6 +145,88 @@ export function HandInStep({ task, view, onPlan, onWay }: Props) {
       )}
       <HomeworkPanel task={task} onPlan={onPlan} />
     </div>
+  )
+}
+
+/**
+ * The lesson's document in Google Docs: the customer opens a personal copy in their own Drive, fills it in there,
+ * and hands it in by pasting its link. The server saves a Word copy of it, so the examiner reads it like a file.
+ */
+function GoogleDocPanel({ task, url, sheets, onPlan }: { task: MyTask; url: string; sheets: MyTask['files']; onPlan: (plan: MyPlan | null) => void }) {
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [sent, setSent] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<{ plan: MyPlan | null }>(`/me/tasks/${task.id}/gdoc`, { body: { url: link.trim() } })
+      setLink('')
+      setSent(true)
+      onPlan(res.plan)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel gdoc">
+      <h2 className="panel__title">
+        <Icon name="file" size={18} /> המסמך ב-Google Docs
+      </h2>
+      <ol className="practice__how">
+        <li>פותחים עותק אישי של המסמך. הוא נשמר ב-Google Drive שלכם, ורק אתם רואים אותו.</li>
+        <li>ממלאים אותו על העסק שלכם.</li>
+        <li>
+          לוחצים ב-Google Docs על "שיתוף", בוחרים "כל מי שיש לו את הקישור", מעתיקים את הקישור ומדביקים אותו כאן.
+        </li>
+      </ol>
+      <a className="btn btn--game gdoc__open" href={url} target="_blank" rel="noreferrer">
+        <Icon name="external" size={16} /> פתיחת עותק ב-Google Docs
+      </a>
+      <form className="gdoc__form" onSubmit={submit}>
+        <label className="field">
+          <span className="field__label">הקישור למסמך שמילאתם</span>
+          <input
+            className="input"
+            type="url"
+            dir="ltr"
+            inputMode="url"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value)
+              setSent(false)
+            }}
+            placeholder="https://docs.google.com/document/d/..."
+            required
+          />
+        </label>
+        <button type="submit" className="btn btn--primary" disabled={busy || !link.trim()}>
+          {busy ? <span className="spinner" /> : <Icon name="send" size={16} />} הגשת המסמך
+        </button>
+      </form>
+      {error && (
+        <div className="alert alert--error" role="alert">
+          <Icon name="alert" size={18} /> {error}
+        </div>
+      )}
+      {sent && !error && (
+        <p className="gdoc__sent" role="status">
+          <Icon name="check" size={15} /> המסמך הוגש. הוא מופיע ברשימת הקבצים למטה.
+        </p>
+      )}
+      {sheets.length > 0 && (
+        <div className="gdoc__alt">
+          <p>מעדיפים Word? מורידים את הקובץ, ממלאים ומעלים אותו למטה.</p>
+          <FileList files={sheets} />
+        </div>
+      )}
+    </section>
   )
 }
 

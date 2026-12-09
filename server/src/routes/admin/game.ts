@@ -19,6 +19,7 @@ import {
 import { SKILL_KEYS } from '../../game/rules.ts'
 import { STAGE_KEYS, STAGES, TRACK_KEYS, TRACKS, BOTTLENECKS, bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../../game/tracks.ts'
 import { gameSummary } from '../../game/xp.ts'
+import { googleDocId } from '../../gdocs.ts'
 import { parseBody } from '../../http.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { Customer } from '../../models/Customer.ts'
@@ -322,11 +323,12 @@ type ContentPatch = {
   tracks?: string[]
   stages?: string[]
   docSlot?: string
+  docUrl?: string
 }
 
 const contentView = (task: TaskDoc) => {
-  const { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot } = toTaskView(task)
-  return { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot }
+  const { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot, docUrl } = toTaskView(task)
+  return { skill, worksheet, quiz, rubric, practice, fileRule, handIn, mustPass, passScore, minutes, tracks, stages, docSlot, docUrl }
 }
 
 /**
@@ -388,6 +390,12 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
       tracks: z.array(z.enum(TRACK_KEYS)).optional(),
       stages: z.array(z.enum(STAGE_KEYS)).optional(),
       docSlot: z.enum(DOC_SLOT_KEYS).optional(),
+      docUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .refine((v) => v === '' || googleDocId(v) !== null, 'צריך קישור למסמך Google Docs (docs.google.com/document/...)')
+        .optional(),
     }),
     req,
     res,
@@ -412,6 +420,7 @@ adminGameRouter.patch('/plans/:planId/tasks/:taskId/content', async (req, res) =
     tracks: body.tracks,
     stages: body.stages,
     docSlot: body.docSlot,
+    docUrl: body.docUrl === undefined ? undefined : body.docUrl && `https://docs.google.com/document/d/${googleDocId(body.docUrl)}/edit`,
   })
   res.json({ content: saved })
 })

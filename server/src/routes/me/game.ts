@@ -124,7 +124,7 @@ gameRouter.put('/tasks/:taskId/way', async (req, res) => {
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
   const { task, plan } = found
-  if (!task.worksheet || handInOf(task) === 'video' || !(await hasOwnSheet(task.id))) {
+  if (!task.worksheet || handInOf(task) === 'video' || !(await hasOwnSheet(task))) {
     res.status(409).json({ error: 'במשימה הזו יש רק דרך אחת להגיש.' })
     return
   }
@@ -351,7 +351,7 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     res.status(409).json({ error: 'הגישו קודם את העבודה (הקובץ שמילאתם, או מסך העבודה), ואז הבוחן יבדוק.' })
     return
   }
-  const mode = workModeOf(task, await worksInFile(customer._id, task.id))
+  const mode = workModeOf(task, await worksInFile(customer._id, task))
   const handIn = handInOf(task)
   const videos = files.filter(isMediaFile).length
   if (handIn !== 'file' && videos === 0) {
