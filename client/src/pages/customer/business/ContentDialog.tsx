@@ -1,53 +1,41 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Icon } from '../../../components/Icon'
 import { LongText } from '../../../components/LongText'
 import { Modal } from '../../../components/Modal'
 import { ApiError, errorMessage } from '../../../lib/api'
-import { dayLabel, israelDay, parseAmount } from '../../../lib/business'
-import {
-  CONTENT_FORMAT_LABEL,
-  CONTENT_FORMATS,
-  CONTENT_PLATFORM_LABEL,
-  CONTENT_PLATFORMS,
-  CONTENT_STAGE_ICON,
-  CONTENT_STAGE_LABEL,
-  CONTENT_STAGES,
-  CONTENT_STAT_LABEL,
-  CONTENT_STATS,
-  israelDayOf,
-} from '../../../lib/content'
-import type { ContentFormat, ContentHook, ContentItem, ContentPlatform, ContentStage, ContentStat } from '../../../lib/types'
+import { dayLabel, parseAmount } from '../../../lib/business'
+import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, CONTENT_STAT_LABEL, CONTENT_STATS, israelDayOf, nearDay, shortCount } from '../../../lib/content'
+import { GOAL_LABEL, loadStudio, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/studio'
+import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
+import type { ContentHook, ContentItem, ContentStage, ContentStat, StudioData } from '../../../lib/types'
+import { changedFields, draftOf, wordCount, type ContentFields, type Draft } from './studio/card'
+import { IdeaPart } from './studio/IdeaPart'
+import { DayField, StageSection } from './studio/parts'
+import { ScriptPart } from './studio/ScriptPart'
+import { ShootPart } from './studio/ShootPart'
+import { ReadyChips } from './studio/Suggestions'
+import './studio/studio.css'
 
-// The full card of a piece of content: the idea, its stage, the hook, the script and the call to action, the shoot
-// and publish days, and once it is out, the link and the numbers. It also adds a new item with all details.
+// The content card (Yarin, item 5): one card that grows with the stages of a piece of content. An idea needs one
+// sentence; the tools of each stage (strategy and script, the shoot, the editing, the numbers) open stage by stage.
+// The section of the item's stage is open; earlier ones close to a summary; later ones can be opened at any time.
 
-export type ContentFields = {
-  title: string
-  stage: ContentStage
-  format: ContentFormat
-  platform: ContentPlatform
-  hook: string
-  script: string
-  cta: string
-  shootOn: string | null
-  publishOn: string | null
-  link: string
-  stats: Partial<Record<ContentStat, number | null>>
-  notes: string
-}
+export type { ContentFields }
 
 /** The part of the card that gets the cursor when it opens. */
 export type DialogFocus = 'script' | 'shoot' | 'publish' | 'stats'
-
-type Draft = Omit<ContentFields, 'shootOn' | 'publishOn' | 'stats'> & { shootOn: string; publishOn: string; stats: Record<ContentStat, string> }
 
 type Props = {
   /** The item to change; null adds a new one with the `preset` fields. */
   item: ContentItem | null
   preset?: Partial<ContentFields>
+  /** The ready idea that the new card starts from. */
+  from?: Suggestion
   focus?: DialogFocus
   today: string
   hooks: ContentHook[]
+  /** A narrow screen: the sources fold above the script instead of a side panel. */
+  phone: boolean
   onClose: () => void
   /** Sends the fields (only the changed ones for an item that exists). Throws an ApiError when the server says no. */
   onSave: (fields: Partial<ContentFields>) => Promise<void>
@@ -55,45 +43,47 @@ type Props = {
   onSaveHook: (text: string) => Promise<unknown>
 }
 
-function draftOf(item: ContentItem | null, preset: Partial<ContentFields> = {}): Draft {
-  const from = item ?? preset
-  return {
-    title: from.title ?? '',
-    stage: from.stage ?? 'idea',
-    format: from.format ?? 'reel',
-    platform: from.platform ?? 'instagram',
-    hook: from.hook ?? '',
-    script: from.script ?? '',
-    cta: from.cta ?? '',
-    shootOn: from.shootOn ?? '',
-    publishOn: from.publishOn ?? '',
-    link: from.link ?? '',
-    stats: Object.fromEntries(CONTENT_STATS.map((key) => [key, item?.stats[key] != null ? String(item.stats[key]) : ''])) as Record<ContentStat, string>,
-    notes: from.notes ?? '',
-  }
+const SECTION_TITLE: Record<ContentStage, string> = {
+  idea: 'הרעיון',
+  script: 'אסטרטגיה ותסריט',
+  shoot: 'הכנה לצילום',
+  edit: 'עריכה ופרסום',
+  published: 'אחרי הפרסום',
 }
-
-const QUICK_DAYS: { label: string; days: number }[] = [
-  { label: 'היום', days: 0 },
-  { label: 'מחר', days: 1 },
-  { label: 'בעוד 3 ימים', days: 3 },
-  { label: 'בשבוע הבא', days: 7 },
-]
 
 const LINK = /^https?:\/\/\S+$/i
 
-export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSave, onDelete, onSaveHook }: Props) {
+const focusStage = (focus: DialogFocus | undefined, stage: ContentStage): ContentStage | null =>
+  focus === 'script' ? 'script' : focus === 'shoot' ? 'shoot' : focus === 'stats' ? 'published' : focus === 'publish' ? (stage === 'published' ? 'published' : 'edit') : null
+
+export function ContentDialog({ item, preset, from, focus, today, hooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(item, preset))
+  // A new card can start from a ready idea (Yarin, item 7): the pick fills the title, the source and the three questions.
+  const [picked, setPicked] = useState<Suggestion | null>(from ?? null)
+  const [open, setOpen] = useState<Set<ContentStage>>(() => new Set([draft.stage, focusStage(focus, draft.stage) ?? draft.stage]))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [hookSaved, setHookSaved] = useState(false)
+  // The method library and the customer's sources (loaded once a visit, shared by all the cards).
+  const [studio, setStudio] = useState<StudioData | null>(null)
+  const [studioError, setStudioError] = useState<string | null>(null)
 
   const scriptRef = useRef<HTMLTextAreaElement>(null)
   const shootRef = useRef<HTMLInputElement>(null)
   const publishRef = useRef<HTMLInputElement>(null)
   const statsRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let live = true
+    loadStudio().then(
+      (data) => live && setStudio(data),
+      (err) => live && setStudioError(errorMessage(err)),
+    )
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     // The dialog opens first (it focuses its first field); then the part that the button asked for gets the cursor.
@@ -111,11 +101,22 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
     setDraft((d) => ({ ...d, stats: { ...d.stats, [key]: value } }))
     setErrors((e) => (e[`stats.${key}`] ? { ...e, [`stats.${key}`]: '' } : e))
   }
+  const toggle = (stage: ContentStage) =>
+    setOpen((s) => {
+      const next = new Set(s)
+      if (next.has(stage)) next.delete(stage)
+      else next.add(stage)
+      return next
+    })
+  const moveTo = (stage: ContentStage) => {
+    set('stage', stage)
+    // The stage's tools open at once (the shoot prep, when the card moves to the shoot).
+    setOpen((s) => new Set([...s, stage]))
+    requestAnimationFrame(() => document.getElementById(`stu-sec-${stage}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }
 
   const published = draft.stage === 'published'
-  const hasStats = CONTENT_STATS.some((key) => draft.stats[key] !== '')
-  const hookText = draft.hook.trim()
-  const hookInBank = hookText !== '' && hooks.some((h) => h.text === hookText)
+  const stageIndex = CONTENT_STAGES.indexOf(draft.stage)
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
@@ -132,14 +133,15 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
     if (published && draft.publishOn > today) found.publishOn = 'היום הזה עוד לא הגיע. מתי זה פורסם?'
     if (Object.keys(found).length) {
       setErrors(found)
+      // The first section with a mistake opens.
+      const where: ContentStage = found.title ? draft.stage : found.publishOn || found.link || Object.keys(found).some((k) => k.startsWith('stats.')) ? 'published' : draft.stage
+      setOpen((s) => new Set([...s, where]))
       return
     }
     const fields: ContentFields = {
+      ...draft,
       title: draft.title.trim(),
-      stage: draft.stage,
-      format: draft.format,
-      platform: draft.platform,
-      hook: hookText,
+      hook: draft.hook.trim(),
       script: draft.script.trim(),
       cta: draft.cta.trim(),
       shootOn: draft.shootOn || null,
@@ -148,14 +150,14 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
       link,
       stats,
       notes: draft.notes.trim(),
+      editNotes: draft.editNotes.trim(),
+      source: { kind: draft.source.kind, label: draft.source.label.trim() },
+      parts: draft.parts.map((p) => ({ ...p, text: p.text.trim() })),
     }
     let changes: Partial<ContentFields> = fields
     if (item) {
       // An item that exists sends only what changed.
-      const { stats: _, ...rest } = fields
-      changes = Object.fromEntries(Object.entries(rest).filter(([key, v]) => item[key as keyof ContentItem] !== v)) as Partial<ContentFields>
-      const statChanges = Object.fromEntries(CONTENT_STATS.filter((key) => item.stats[key] !== stats[key]).map((key) => [key, stats[key]]))
-      if (Object.keys(statChanges).length) changes.stats = statChanges
+      changes = changedFields(item, fields)
       if (Object.keys(changes).length === 0) {
         onClose()
         return
@@ -165,6 +167,7 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
     setError(null)
     try {
       await onSave(changes)
+      if (!item && picked) usedSuggestion(picked, fields.title)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setErrors(err.fields)
       setError(errorMessage(err))
@@ -187,53 +190,50 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
     }
   }
 
-  async function saveHook() {
-    try {
-      await onSaveHook(hookText)
-      setHookSaved(true)
-    } catch (err) {
-      setErrors((e) => ({ ...e, hook: errorMessage(err) }))
-    }
+  const pick = (idea: Suggestion) => {
+    const { title, source, fit, notes } = suggestionFields(idea)
+    // The notes of the last pick give way to the new one; notes that the customer wrote stay.
+    const ownNotes = draft.notes.trim() && (!picked || draft.notes !== suggestionFields(picked).notes)
+    setDraft((d) => ({ ...d, title, source, fit, notes: ownNotes ? d.notes : notes }))
+    setErrors((e) => (e.title ? { ...e, title: '' } : e))
+    setPicked(idea)
   }
 
-  const fieldError = (key: string) =>
-    errors[key] ? (
-      <span className="field__error" id={`cnt-${key.replace('.', '-')}-error`}>
-        {errors[key]}
-      </span>
-    ) : null
+  const fieldError = (key: string) => (errors[key] ? <span className="field__error">{errors[key]}</span> : null)
 
-  const dayPicker = (key: 'shootOn' | 'publishOn', past: boolean) => (
-    <div className="crm-quick-days">
-      {past ? (
-        <>
-          <button type="button" className="crm-quick-days__btn" onClick={() => set(key, today)}>
-            היום
-          </button>
-          <button type="button" className="crm-quick-days__btn" onClick={() => set(key, israelDay(-1))}>
-            אתמול
-          </button>
-        </>
-      ) : (
-        QUICK_DAYS.map((q) => (
-          <button key={q.days} type="button" className="crm-quick-days__btn" onClick={() => set(key, israelDay(q.days))}>
-            {q.label}
-          </button>
-        ))
-      )}
-      {draft[key] && !past && (
-        <button type="button" className="crm-quick-days__btn" onClick={() => set(key, '')}>
-          בלי תאריך
-        </button>
-      )}
-    </div>
+  // What a closed section shows about itself.
+  const fitYes = Object.values(draft.fit).filter((v) => v === true).length
+  const words = wordCount(draft.script)
+  const counted = CONTENT_STATS.filter((k) => draft.stats[k] !== '')
+  const summary: Record<ContentStage, string> = {
+    idea: [draft.goal && GOAL_LABEL[draft.goal], CONTENT_FORMAT_LABEL[draft.format], draft.source.kind && SOURCE_LABEL[draft.source.kind], fitYes > 0 && `${fitYes}/3 כן`]
+      .filter(Boolean)
+      .join(' · '),
+    script: [draft.hook.trim() && `״${draft.hook.trim()}״`, words ? `${words} מילים` : 'עוד אין תסריט', draft.picks.length > 0 && `${draft.picks.length} מקורות`].filter(Boolean).join(' · '),
+    shoot: [draft.shootOn && `צילום ${nearDay(draft.shootOn, today)}`, `${draft.prep.length}/${PREP_ITEMS.length} מוכן`].filter(Boolean).join(' · '),
+    edit: [draft.publishOn ? `פרסום ${nearDay(draft.publishOn, today)}` : 'בלי יום פרסום', draft.editNotes.trim() && 'יש הערות עריכה'].filter(Boolean).join(' · '),
+    published: counted.length ? counted.map((k) => `${shortCount(Number(draft.stats[k]) || 0)} ${CONTENT_STAT_LABEL[k]}`).join(' · ') : 'עוד אין מספרים',
+  }
+
+  const section = (stage: ContentStage, body: ReactNode) => (
+    <StageSection
+      key={stage}
+      stage={stage}
+      title={`${CONTENT_STAGES.indexOf(stage) + 1}. ${SECTION_TITLE[stage]}`}
+      summary={summary[stage]}
+      open={open.has(stage)}
+      later={CONTENT_STAGES.indexOf(stage) > stageIndex}
+      onToggle={() => toggle(stage)}
+    >
+      {body}
+    </StageSection>
   )
 
   return (
     <Modal
       open
       onClose={onClose}
-      size="lg"
+      size="xl"
       title={item ? item.title : preset?.stage === 'published' ? 'פוסט שכבר פורסם' : 'רעיון חדש'}
       footer={
         <>
@@ -254,7 +254,7 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
         </>
       }
     >
-      <form id="cnt-form" className="crm-dialog cnt-dialog" onSubmit={submit} noValidate>
+      <form id="cnt-form" className="crm-dialog cnt-dialog stu-card" onSubmit={submit} noValidate>
         {error && (
           <p className="alert alert--error" role="alert">
             <Icon name="alert" size={18} />
@@ -268,10 +268,12 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
           </p>
         )}
 
+        {!item && preset?.stage !== 'published' && <ReadyChips picked={picked} onPick={pick} />}
+
         <label className="field">
-          <span className="field__label">הרעיון</span>
+          <span className="field__label">הרעיון, במשפט אחד</span>
           <input
-            className="input"
+            className="input stu-title"
             value={draft.title}
             maxLength={120}
             placeholder="למשל: 3 טעויות שלקוחות עושים לפני שהם פונים אליי"
@@ -284,157 +286,86 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
 
         <fieldset className="crm-dialog__stages">
           <legend className="field__label">שלב</legend>
-          <div className="crm-dialog__stage-row">
-            {CONTENT_STAGES.map((s) => (
-              <label key={s} className={`crm-stage-pick cnt-stage--${s}${draft.stage === s ? ' is-on' : ''}`}>
-                <input type="radio" name="cnt-stage" value={s} checked={draft.stage === s} onChange={() => set('stage', s)} />
-                <Icon name={CONTENT_STAGE_ICON[s]} size={15} />
+          <div className="crm-dialog__stage-row stu-steps">
+            {CONTENT_STAGES.map((s, i) => (
+              <label key={s} className={`crm-stage-pick cnt-stage--${s}${draft.stage === s ? ' is-on' : ''}${i < stageIndex ? ' is-done' : ''}`}>
+                <input type="radio" name="cnt-stage" value={s} checked={draft.stage === s} onChange={() => moveTo(s)} />
+                <Icon name={i < stageIndex ? 'check' : CONTENT_STAGE_ICON[s]} size={15} />
                 {CONTENT_STAGE_LABEL[s]}
               </label>
             ))}
           </div>
         </fieldset>
 
-        <div className="crm-dialog__grid">
-          <label className="field">
-            <span className="field__label">סוג</span>
-            <select className="select" value={draft.format} onChange={(e) => set('format', e.target.value as ContentFormat)}>
-              {CONTENT_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {CONTENT_FORMAT_LABEL[f]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span className="field__label">איפה מפרסמים</span>
-            <select className="select" value={draft.platform} onChange={(e) => set('platform', e.target.value as ContentPlatform)}>
-              {CONTENT_PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {CONTENT_PLATFORM_LABEL[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="field crm-dialog__wide">
-            <label className="field__label" htmlFor="cnt-hook">
-              הוק <small>(המשפט הראשון, שעוצר את הגלילה)</small>
-            </label>
-            <div className="cnt-dialog__hook">
-              <input
-                id="cnt-hook"
-                className="input"
-                list="cnt-hook-bank"
-                value={draft.hook}
-                maxLength={300}
-                placeholder={hooks.length ? 'כתבו, או בחרו מבנק ההוקים' : 'למשל: אם אתם עושים את זה, אתם מפסידים לקוחות'}
-                onChange={(e) => {
-                  set('hook', e.target.value)
-                  setHookSaved(false)
-                }}
-              />
-              {hookText !== '' && hookText.length <= 200 && (
-                <button type="button" className="crm-quick-days__btn cnt-dialog__bank" onClick={saveHook} disabled={hookInBank}>
-                  <Icon name={hookInBank ? 'check' : 'plus'} size={13} />
-                  {hookInBank ? (hookSaved ? 'נשמר בבנק' : 'בבנק') : 'לבנק ההוקים'}
-                </button>
-              )}
-            </div>
-            <datalist id="cnt-hook-bank">
-              {hooks.map((h) => (
-                <option key={h.id} value={h.text} />
-              ))}
-            </datalist>
-            {fieldError('hook')}
-          </div>
-
-          <div className="field crm-dialog__wide">
-            <span className="field__label">תסריט</span>
-            <LongText
-              ref={scriptRef}
-              label="תסריט"
-              rows={7}
-              value={draft.script}
-              maxLength={6000}
-              onChange={(text) => set('script', text)}
-              placeholder={'פתיחה: ההוק\nהערך: מה הם לומדים או מרגישים\nסיום: מה הם עושים עכשיו'}
-            />
-            {fieldError('script') ?? <span className="field__hint">אפשר גם נקודות קצרות. המטרה: לדעת מה אומרים מול המצלמה.</span>}
-          </div>
-
-          <label className="field crm-dialog__wide">
-            <span className="field__label">
-              קריאה לפעולה <small>(מה הצופים עושים בסוף)</small>
-            </span>
-            <input className="input" value={draft.cta} maxLength={300} placeholder="למשל: כתבו לי ״מדריך״ בתגובות" onChange={(e) => set('cta', e.target.value)} />
-            {fieldError('cta')}
-          </label>
-
-          {!published && (
-            <div className="field">
-              <label className="field__label" htmlFor="cnt-shoot">
-                יום צילום
-              </label>
-              <input ref={shootRef} id="cnt-shoot" className="input crm-date" type="date" value={draft.shootOn} onChange={(e) => set('shootOn', e.target.value)} />
-              {dayPicker('shootOn', false)}
-              {fieldError('shootOn')}
-            </div>
+        <div className="stu-secs">
+          {section('idea', <IdeaPart draft={draft} set={set} errors={errors} />)}
+          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} onSaveHook={onSaveHook} scriptRef={scriptRef} studio={studio} studioError={studioError} phone={phone} />)}
+          {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} />)}
+          {section(
+            'edit',
+            <div className="stu-stack">
+              <div className="field">
+                <span className="field__label">הערות לעריכה</span>
+                <LongText
+                  label="הערות לעריכה"
+                  rows={3}
+                  value={draft.editNotes}
+                  maxLength={2000}
+                  onChange={(text) => set('editNotes', text)}
+                  placeholder="איזה טייק הכי טוב, איפה לחתוך, כתוביות, מוזיקה, טקסט על המסך"
+                />
+                {fieldError('editNotes')}
+              </div>
+              {!published && <DayField id="cnt-publish" label="יום פרסום" value={draft.publishOn} onChange={(day) => set('publishOn', day)} today={today} inputRef={publishRef} error={errors.publishOn} />}
+            </div>,
           )}
-          <div className="field">
-            <label className="field__label" htmlFor="cnt-publish">
-              {published ? 'מתי פורסם' : 'יום פרסום'}
-            </label>
-            <input
-              ref={publishRef}
-              id="cnt-publish"
-              className="input crm-date"
-              type="date"
-              value={draft.publishOn}
-              max={published ? today : undefined}
-              onChange={(e) => set('publishOn', e.target.value)}
-              aria-invalid={Boolean(errors.publishOn)}
-            />
-            {dayPicker('publishOn', published)}
-            {fieldError('publishOn')}
-          </div>
-        </div>
-
-        {(published || hasStats) && (
-          <fieldset className="cnt-dialog__stats">
-            <legend className="field__label">
-              <Icon name="chart" size={16} />
-              המספרים של הפוסט
-            </legend>
-            <p className="field__hint">העתיקו מהאפליקציה יומיים־שלושה אחרי הפרסום. מה שלא ידוע, השאירו ריק.</p>
-            <div className="cnt-dialog__stat-grid">
-              {CONTENT_STATS.map((key, i) => (
-                <label key={key} className="field">
-                  <span className="field__label">{CONTENT_STAT_LABEL[key]}</span>
+          {section(
+            'published',
+            <div className="stu-stack">
+              {published ? (
+                <DayField id="cnt-publish" label="מתי פורסם" value={draft.publishOn} onChange={(day) => set('publishOn', day)} past today={today} inputRef={publishRef} error={errors.publishOn} />
+              ) : (
+                <p className="field__hint">אחרי שהפוסט יוצא, העבירו את הכרטיס ל״פורסם״ ורשמו כאן מה הוא הביא.</p>
+              )}
+              <fieldset className="cnt-dialog__stats">
+                <legend className="field__label">
+                  <Icon name="chart" size={16} />
+                  המספרים של הפוסט
+                </legend>
+                <p className="field__hint">העתיקו מהאפליקציה יומיים־שלושה אחרי הפרסום. מה שלא ידוע, השאירו ריק.</p>
+                <div className="cnt-dialog__stat-grid">
+                  {CONTENT_STATS.map((key, i) => (
+                    <label key={key} className="field">
+                      <span className="field__label">{CONTENT_STAT_LABEL[key]}</span>
+                      <input
+                        ref={i === 0 ? statsRef : undefined}
+                        className="input cnt-num"
+                        inputMode="numeric"
+                        value={draft.stats[key]}
+                        onChange={(e) => setStat(key, e.target.value)}
+                        aria-invalid={Boolean(errors[`stats.${key}`])}
+                      />
+                      {fieldError(`stats.${key}`)}
+                    </label>
+                  ))}
+                </div>
+                <label className="field">
+                  <span className="field__label">קישור לפוסט</span>
                   <input
-                    ref={i === 0 ? statsRef : undefined}
-                    className="input cnt-num"
-                    inputMode="numeric"
-                    value={draft.stats[key]}
-                    onChange={(e) => setStat(key, e.target.value)}
-                    aria-invalid={Boolean(errors[`stats.${key}`])}
+                    className="input cnt-link"
+                    type="url"
+                    dir="ltr"
+                    value={draft.link}
+                    maxLength={500}
+                    placeholder="https://"
+                    onChange={(e) => set('link', e.target.value)}
+                    aria-invalid={Boolean(errors.link)}
                   />
-                  {fieldError(`stats.${key}`)}
+                  {fieldError('link')}
                 </label>
-              ))}
-            </div>
-            <label className="field">
-              <span className="field__label">קישור לפוסט</span>
-              <input className="input cnt-link" type="url" dir="ltr" value={draft.link} maxLength={500} placeholder="https://" onChange={(e) => set('link', e.target.value)} aria-invalid={Boolean(errors.link)} />
-              {fieldError('link')}
-            </label>
-          </fieldset>
-        )}
-
-        <div className="field">
-          <span className="field__label">הערות</span>
-          <LongText label="הערות" rows={3} value={draft.notes} maxLength={2000} onChange={(text) => set('notes', text)} placeholder="רפרנס, לוקיישן, מה ללבוש, מה ללמוד מהפוסט" />
-          {fieldError('notes')}
+              </fieldset>
+            </div>,
+          )}
         </div>
 
         {item && (

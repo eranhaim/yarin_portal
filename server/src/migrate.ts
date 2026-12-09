@@ -7,6 +7,7 @@ import { isMediaFile } from './game/work.ts'
 import { isWordFile } from './routes/me/shared.ts'
 import { guessDocSlot } from './docs/slots.ts'
 import { HOST_DEFAULTS } from './routes/public.ts'
+import { seedMethodLibrary } from './content/library.ts'
 
 // Small, repeatable data fixes that run at startup.
 export async function migrate(): Promise<void> {
@@ -60,4 +61,6 @@ export async function migrate(): Promise<void> {
     await putSetting('migration:work-way', true)
     if (kept) console.log(`Kept ${kept} tasks on the Word file`)
   }
+  // The method library of the content tools (2026-12-09): short starter texts, once. It only adds items.
+  await seedMethodLibrary()
 }

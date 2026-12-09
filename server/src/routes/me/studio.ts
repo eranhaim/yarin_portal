@@ -1,0 +1,270 @@
+import { Router } from 'express'
+import { isValidObjectId, type Types } from 'mongoose'
+import { z } from 'zod'
+import { businessFile } from '../../ai/businessFile.ts'
+import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
+import { hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
+import { publishedLibrary } from '../../content/library.ts'
+import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
+import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas } from '../../content/sources.ts'
+import { parseBody } from '../../http.ts'
+import { ContentItem, FIT_KEYS, ideaKey, IDEA_SOURCES, MAX_CONTENT_ITEMS, MAX_PICKS, PICK_GROUPS, toContentItemView } from '../../models/Content.ts'
+import { MethodItem, type MethodItemDoc } from '../../models/MethodItem.ts'
+import { privacySettings } from '../../privacy.ts'
+import { customerOf, planOf } from './shared.ts'
+
+// The content studio of the customer (Yarin, items 5-12): the method library that the team published, the customer's
+// own avatar and "who am I" material, the idea bank without duplicates, and the AI help for scripts, ideas and hooks.
+export const studioRouter = Router()
+
+
+studioRouter.get('/content/studio', async (_req, res) => {
+  const customer = customerOf(res)
+  const plan = await planOf(customer)
+  const [library, sources, ideas, titles, { ai }] = await Promise.all([
+    publishedLibrary(),
+    contentSources(customer, plan),
+    lessonIdeas(customer, plan),
+    ContentItem.find({ customerId: customer._id }).select('title').limit(MAX_CONTENT_ITEMS),
+    privacySettings(),
+  ])
+  const chapterOf = new Map(plan?.chapters.flatMap((c) => c.tasks.map((t) => [t._id.toString(), c._id.toString()] as const)) ?? [])
+  const taken = new Set(titles.map((t) => ideaKey(t.title)))
+  const fresh = new Set<string>()
+  const newIdeas = ideas.filter((i) => {
+    const key = ideaKey(i.text)
+    if (!key || taken.has(key) || fresh.has(key)) return false
+    fresh.add(key)
+    return true
+  })
+  res.json({
+    library,
+    sources: {
+      ...sources,
+      lessons: sources.lessons.map((l) => ({ ...l, chapterId: chapterOf.get(l.taskId) ?? '' })),
+      categories: Object.fromEntries(Object.entries(CATEGORIES).map(([group, list]) => [group, list.map((c) => ({ key: c.key, label: c.label }))])),
+    },
+    lessonIdeas: newIdeas,
+    ai: { works: aiWorks(), readsWorks: ai.works },
+  })
+})
+
+// ---------- The idea bank: several ideas at once, without duplicates ----------
+
+const fitSchema = z.object(Object.fromEntries(FIT_KEYS.map((key) => [key, z.boolean().nullable()])) as Record<(typeof FIT_KEYS)[number], z.ZodNullable<z.ZodBoolean>>).partial()
+const bulkSchema = z.object({
+  ideas: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(120, 'עד 120 תווים'),
+        source: z.object({ kind: z.enum(IDEA_SOURCES), label: z.string().trim().max(200) }).optional(),
+        fit: fitSchema.optional(),
+      }),
+    )
+    .min(1)
+    .max(30, 'עד 30 רעיונות בפעם אחת'),
+})
+
+studioRouter.post('/content/ideas', async (req, res) => {
+  const body = parseBody(bulkSchema, req, res)
+  if (!body) return
+  const customerId = customerOf(res)._id
+  const existing = await ContentItem.find({ customerId }).select('title').limit(MAX_CONTENT_ITEMS)
+  const taken = new Set(existing.map((i) => ideaKey(i.title)))
+  const room = MAX_CONTENT_ITEMS - existing.length
+  const fresh = body.ideas.filter((idea) => {
+    const key = ideaKey(idea.title)
+    if (!key || taken.has(key)) return false
+    taken.add(key)
+    return true
+  })
+  const adding = fresh.slice(0, Math.max(0, room))
+  const first = await ContentItem.findOne({ customerId, stage: 'idea' }, { rank: 1 }).sort({ rank: 1 })
+  const top = (first?.rank ?? 0) - adding.length
+  const items = adding.length
+    ? await ContentItem.insertMany(adding.map((idea, i) => ({ customerId, title: idea.title, stage: 'idea', source: idea.source ?? { kind: '' as const, label: '' }, fit: { trust: idea.fit?.trust ?? null, connect: idea.fit?.connect ?? null, share: idea.fit?.share ?? null }, rank: top + i })))
+    : []
+  res.status(items.length ? 201 : 200).json({ items: items.map((item) => toContentItemView(item)), skipped: body.ideas.length - items.length, full: fresh.length > adding.length })
+})
+
+// ---------- Ready ideas from the customer's own material (made in the background) ----------
+
+studioRouter.get('/content/suggestions', async (req, res) => {
+  const customer = customerOf(res)
+  // The page asks with ?auto=1 when it opens: a run starts by itself when one is due. Polling only looks.
+  res.json(await suggestionsFor(customer, await planOf(customer), req.query.auto === '1' ? 'auto' : 'look'))
+})
+
+studioRouter.post('/content/suggestions/more', async (_req, res) => {
+  const customer = customerOf(res)
+  const view = await suggestionsFor(customer, await planOf(customer), 'more')
+  if (view.can !== 'yes') {
+    const why = { off: 'הצעות ה-AI לא זמינות כרגע.', private: 'כרגע ה-AI לא קורא את דפי העבודה, ולכן אין ממה להכין רעיונות.', empty: 'עוד אין לנו חומר מהאווטאר, ממי אני או מההצעה.' }
+    res.status(400).json({ error: why[view.can] })
+    return
+  }
+  res.json(view)
+})
+
+const dismissBody = z.object({ key: z.string().trim().min(1).max(200) })
+
+studioRouter.post('/content/suggestions/dismiss', async (req, res) => {
+  const body = parseBody(dismissBody, req, res)
+  if (!body) return
+  await dismissSuggestion(customerOf(res)._id, body.key)
+  res.json({ ok: true })
+})
+
+// ---------- AI help ----------
+
+const objectId = z.string().regex(/^[a-f\d]{24}$/i)
+const pickSchema = z.object({ group: z.enum(PICK_GROUPS), category: z.string().trim().max(40), text: z.string().trim().min(1).max(600) })
+
+async function methodText(ids: (string | null | undefined)[]): Promise<{ text: string; items: MethodItemDoc[] }> {
+  const wanted = ids.filter((id): id is string => Boolean(id && isValidObjectId(id)))
+  if (!wanted.length) return { text: '', items: [] }
+  const items = await MethodItem.find({ _id: { $in: wanted }, published: true })
+  const parents = await MethodItem.find({ _id: { $in: items.flatMap((i) => (i.parentId ? [i.parentId as Types.ObjectId] : [])) }, published: true })
+  const describe = (i: MethodItemDoc) =>
+    [
+      `### ${i.title}`,
+      i.summary,
+      i.body,
+      ...i.steps.map((s) => `- ${s.title}${s.text ? `: ${s.text}` : ''}`),
+      ...(i.examples.length ? [`Examples: ${i.examples.join(' | ')}`] : []),
+    ]
+      .filter(Boolean)
+      .join('\n')
+  return { text: [...parents, ...items].map(describe).join('\n\n').slice(0, 8000), items }
+}
+
+/** The business file, and whether the AI may read the worksheets (the team's privacy settings). */
+async function aiContext(res: Parameters<typeof customerOf>[0]) {
+  const customer = customerOf(res)
+  const [{ ai }, plan] = await Promise.all([privacySettings(), planOf(customer)])
+  return { customer, plan, readsWorks: ai.works, business: await businessFile(customer, { plan }) }
+}
+
+const scriptBody = z.object({
+  mode: z.enum(SCRIPT_MODES),
+  title: z.string().trim().max(120).default(''),
+  hook: z.string().trim().max(300).default(''),
+  script: z.string().trim().max(6000).default(''),
+  cta: z.string().trim().max(300).default(''),
+  /** The customer's answers to the assistant's questions, or facts they add (real facts, not to be changed). */
+  note: z.string().trim().max(3000).default(''),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  parts: z.array(z.object({ title: z.string().trim().max(120), text: z.string().trim().max(2000) })).max(12).default([]),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId.nullable().default(null),
+})
+
+studioRouter.post('/content/ai/script', async (req, res) => {
+  const body = parseBody(scriptBody, req, res)
+  if (!body) return
+  if (body.mode === 'improve' && !body.script) {
+    res.status(400).json({ error: 'כתבו קודם טיוטה, גם קצרה, ואז נשפר אותה' })
+    return
+  }
+  if (body.mode === 'connect' && !body.picks.length) {
+    res.status(400).json({ error: 'בחרו קודם מקור אחד לפחות מהאווטאר או ממי אני' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const picks: Pick[] = ctx.readsWorks ? body.picks : []
+    const out = await scriptHelp({ business: ctx.business }, { ...body, picks, method: method.text })
+    res.json({ ...out, picks: picks.length })
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+const ideasBody = z.object({
+  methodId: objectId.nullable().default(null),
+  note: z.string().trim().max(3000).default(''),
+  /** The sources that the customer chose; none = a mix of all of them. */
+  sourceIds: z.array(z.string().max(80)).max(20).default([]),
+})
+
+studioRouter.post('/content/ai/ideas', async (req, res) => {
+  const body = parseBody(ideasBody, req, res)
+  if (!body) return
+  try {
+    const ctx = await aiContext(res)
+    const [sources, items] = await Promise.all([ctx.readsWorks ? contentSources(ctx.customer, ctx.plan) : null, ContentItem.find({ customerId: ctx.customer._id }).select('title').limit(MAX_CONTENT_ITEMS)])
+    // The chosen sources, or a few of each category so that the ideas come from different places.
+    const all = sources?.entries ?? []
+    const chosen = body.sourceIds.length ? all.filter((e) => body.sourceIds.includes(e.id)) : all.filter((e, i) => all.findIndex((x) => x.group === e.group && x.category === e.category) > i - 4)
+    const list = chosen.slice(0, 50).map((e, i) => ({ id: `S${i + 1}`, label: `${GROUP_LABEL[e.group]} · ${categoryLabel(e.group, e.category)}`, text: e.text, entry: e }))
+    if (!list.length && !body.note) {
+      res.status(400).json({ error: ctx.readsWorks ? 'עוד אין לנו חומר מהאווטאר או ממי אני. כתבו כמה מילים על מה שקרה השבוע, ונמצא בזה רעיונות.' : 'כתבו כמה מילים על מה שקרה השבוע, ונמצא בזה רעיונות.' })
+      return
+    }
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.methodId])
+    const taken = items.map((i) => i.title)
+    const out = await ideaHelp({ business: ctx.business }, { method: method.text, note: body.note, sources: list, taken })
+    // Every idea shows where it came from; an idea without a real source, or one already in the bank, is left out.
+    const seen = new Set(taken.map(ideaKey))
+    const ideas = out.ideas.flatMap((idea) => {
+      const key = ideaKey(idea.title)
+      if (!key || seen.has(key)) return []
+      const from = list.find((s) => s.id === idea.source.trim().toUpperCase())
+      if (!from && idea.source.trim().toUpperCase() !== 'NOTE') return []
+      seen.add(key)
+      return [
+        {
+          title: idea.title,
+          why: idea.why,
+          fit: { trust: idea.trust, connect: idea.connect, share: idea.share },
+          source: from ? { kind: from.entry.group, label: from.label, text: from.text } : { kind: 'method' as const, label: method.items[0]?.title ? `${method.items[0].title}: מה שכתבתם` : 'מה שכתבתם', text: body.note.slice(0, 300) },
+        },
+      ]
+    })
+    res.json({ ideas, questions: out.questions })
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+const hookBody = z.object({
+  mode: z.enum(['sharpen', 'adapt']),
+  hook: z.string().trim().max(300).default(''),
+  title: z.string().trim().max(120).default(''),
+  script: z.string().trim().max(6000).default(''),
+  templateId: objectId.nullable().default(null),
+  videoTypeId: objectId.nullable().default(null),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+})
+
+studioRouter.post('/content/ai/hook', async (req, res) => {
+  const body = parseBody(hookBody, req, res)
+  if (!body) return
+  if (body.mode === 'sharpen' && !body.hook) {
+    res.status(400).json({ error: 'כתבו קודם הוק, ואז נשחיז אותו' })
+    return
+  }
+  if (body.mode === 'adapt' && !body.templateId) {
+    res.status(400).json({ error: 'בחרו תבנית הוק מהמחסן' })
+    return
+  }
+  if (!body.title && !body.script && !body.picks.length) {
+    res.status(400).json({ error: 'כתבו קודם את הרעיון בכרטיס, כדי שההוק יתאים לו' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const [template, videoType] = await Promise.all([methodText([body.templateId]), methodText([body.videoTypeId])])
+    const out = await hookHelp(
+      { business: ctx.business },
+      { mode: body.mode, hook: body.hook, title: body.title, script: body.script, template: template.text, videoType: videoType.text, picks: ctx.readsWorks ? body.picks : [] },
+    )
+    res.json(out)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})

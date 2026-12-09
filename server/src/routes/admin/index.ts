@@ -38,6 +38,7 @@ import { labRouter } from './lab.ts'
 import { lessonsRouter } from './lessons.ts'
 import { meetingDraftRouter } from './meetingDraft.ts'
 import { meetingPrepRouter } from './meetingPrep.ts'
+import { methodsRouter } from './methods.ts'
 import { plansRouter } from './plans.ts'
 import { privacyRouter } from './privacy.ts'
 import { qualityRouter } from './quality.ts'
@@ -134,6 +135,7 @@ adminRouter.use(historyRouter)
 adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
+adminRouter.use(methodsRouter)
 adminRouter.use(lessonsRouter)
 adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
