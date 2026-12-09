@@ -43,7 +43,8 @@ export const ownComplaint = (c: ComplaintDoc) => ({
   text: c.text,
   path: c.path ?? '',
   status: c.status as ComplaintStatus,
-  note: c.status === 'open' || c.status === 'in_progress' ? '' : (c.note ?? ''),
+  // Only a closed report shows its note: on "needs_human" the note is for the team (the fix agent's findings).
+  note: c.status === 'fixed' || c.status === 'wont_fix' ? (c.note ?? '') : '',
   createdAt: c.createdAt,
   handledAt: c.handledAt ?? null,
 })

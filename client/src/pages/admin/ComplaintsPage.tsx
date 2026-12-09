@@ -205,7 +205,7 @@ function ComplaintCard({ complaint: c, onSaved }: { complaint: Complaint; onSave
           </select>
         </label>
         <label className="cmpl__note">
-          <span>הערה{c.side === 'customer' ? ' (הלקוח רואה אותה כשהדיווח נסגר)' : ''}</span>
+          <span>הערה{c.side === 'customer' ? ' (הלקוח רואה אותה רק כשהדיווח תוקן או נסגר)' : ''}</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="מה נעשה, או למה לא" />
         </label>
         <button type="button" className="btn btn--primary btn--sm" onClick={() => void save()} disabled={busy || !dirty}>
