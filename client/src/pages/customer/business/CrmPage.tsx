@@ -13,6 +13,7 @@ import {
   CRM_STATUS_LABEL,
   CRM_STATUSES,
   type CrmContentChoice,
+  contentChoiceLabel,
   dayLabel,
   daysBetween,
   downloadCsv,
@@ -54,6 +55,12 @@ type CrmResponse = { leads: CrmLead[]; today: string; max: number; plan?: SalesP
 const PAGE = 100
 const TODAY_SHOWN = 8
 const VIEW_KEY = 'crm-view'
+/** The source of the last quick add: a few leads in a row often come from the same place. */
+const SOURCE_KEY = 'crm-add-source'
+const savedSource = (): CrmSource => {
+  const s = localStorage.getItem(SOURCE_KEY) as CrmSource | null
+  return s && CRM_SOURCES.includes(s) ? s : 'other'
+}
 /** How long the page waits after the last change before it asks for the new game summary. */
 const GAME_DELAY = 1500
 
@@ -151,7 +158,9 @@ export function CrmPage() {
   const [params, setParams] = useSearchParams()
   const [toast, setToast] = useState<Toast | null>(null)
 
-  const [add, setAdd] = useState({ name: '', phone: '', source: 'other' as CrmSource, heat: null as CrmHeat | null, want: '', value: '' })
+  const [add, setAdd] = useState({ name: '', phone: '', source: savedSource(), heat: null as CrmHeat | null, want: '', value: '', contentId: '' })
+  /** On a phone the quick add shows the name, the phone and the source; the rest opens on request. */
+  const [addMore, setAddMore] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
   /** The lead that already has the phone number of the quick add (the server refuses a second card). */
   const [addDuplicate, setAddDuplicate] = useState<string | null>(null)
@@ -392,11 +401,12 @@ export function CrmPage() {
     try {
       const res = await api<LeadResponse>('/me/crm', {
         method: 'POST',
-        body: { name: add.name.trim(), phone: add.phone.trim(), source: add.source, heat: add.heat, want: add.want.trim(), value: value ?? null },
+        body: { name: add.name.trim(), phone: add.phone.trim(), source: add.source, heat: add.heat, want: add.want.trim(), value: value ?? null, contentId: add.contentId || null },
       })
       setLeads((ls) => [res.lead, ...(ls ?? [])])
       funnelChanged()
-      // The source and the heat stay: a few leads in a row often come from the same place.
+      // The source, the heat and the post stay: a few leads in a row often come from the same place.
+      localStorage.setItem(SOURCE_KEY, add.source)
       setAdd((a) => ({ ...a, name: '', phone: '', want: '', value: '' }))
       const visible = statusFilter === 'open' || statusFilter === 'all' || statusFilter === 'new' || statusFilter === 'waiting'
       if (!visible) setStatusFilter('open')
@@ -704,7 +714,7 @@ export function CrmPage() {
 
       {/* ---------- All the leads ---------- */}
       <section className="panel crm-list" aria-label="כל הפניות">
-        <form className="crm-add" onSubmit={quickAdd} noValidate>
+        <form className={`crm-add${addMore ? ' crm-add--more' : ''}`} onSubmit={quickAdd} noValidate>
           <span className="crm-add__title">
             <Icon name="plus" size={16} />
             הוספה מהירה
@@ -715,15 +725,20 @@ export function CrmPage() {
             placeholder="שם"
             aria-label="שם"
             maxLength={80}
+            autoComplete="off"
+            enterKeyHint="next"
             value={add.name}
             onChange={(e) => setAdd((a) => ({ ...a, name: e.target.value }))}
           />
           <input
             className="input crm-add__phone"
             type="tel"
+            inputMode="tel"
             placeholder="טלפון"
             aria-label="טלפון"
             maxLength={30}
+            autoComplete="off"
+            enterKeyHint="done"
             value={add.phone}
             onChange={(e) => setAdd((a) => ({ ...a, phone: e.target.value }))}
           />
@@ -734,26 +749,53 @@ export function CrmPage() {
               </option>
             ))}
           </select>
-          <HeatSelect className="select crm-add__heat" label="רמת חום" value={add.heat} onChange={(h) => setAdd((a) => ({ ...a, heat: h }))} />
+          <HeatSelect className="select crm-add__heat crm-add__extra" label="רמת חום" value={add.heat} onChange={(h) => setAdd((a) => ({ ...a, heat: h }))} />
           <input
-            className="input crm-add__want"
+            className="input crm-add__want crm-add__extra"
             placeholder="מה רוצים?"
             aria-label="מה רוצים"
             maxLength={300}
+            enterKeyHint="done"
             value={add.want}
             onChange={(e) => setAdd((a) => ({ ...a, want: e.target.value }))}
           />
           <input
-            className="input crm-add__value"
+            className="input crm-add__value crm-add__extra"
             inputMode="decimal"
             placeholder="שווי ₪"
             aria-label="שווי העסקה בשקלים"
+            enterKeyHint="done"
             value={add.value}
             onChange={(e) => setAdd((a) => ({ ...a, value: e.target.value }))}
           />
+          <button type="button" className="btn btn--sm btn--ghost-light crm-add__more" aria-expanded={addMore} onClick={() => setAddMore((m) => !m)}>
+            <Icon name={addMore ? 'chevronUp' : 'chevronDown'} size={15} />
+            {addMore ? 'פחות פרטים' : 'עוד פרטים'}
+          </button>
           <button type="submit" className="btn btn--primary crm-add__go" disabled={adding || leads.length >= max}>
             הוספה
           </button>
+          {content.length > 0 && (
+            <select
+              className="select crm-add__post crm-add__extra"
+              aria-label="מאיזה תוכן הגיעו"
+              value={add.contentId}
+              onChange={(e) => {
+                const id = e.target.value
+                const platform = content.find((c) => c.id === id)?.platform
+                // A post on Instagram or Facebook also says the source.
+                const from = platform === 'instagram' || platform === 'facebook' ? platform : null
+                setAdd((a) => ({ ...a, contentId: id, ...(from && a.source === 'other' ? { source: from } : {}) }))
+              }}
+            >
+              <option value="">מאיזה תוכן הגיעו? (לא חובה)</option>
+              {content.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {contentChoiceLabel(c)}
+                </option>
+              ))}
+            </select>
+          )}
           {addError && (
             <p className="field__error crm-add__error" role="alert">
               {addError}

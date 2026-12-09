@@ -534,6 +534,17 @@
   margin: 0;
 }
 
+/* The post that brought the lead: a second line under the name, the phone and the source. */
+.crm-add__post {
+  grid-row: 2;
+  grid-column: 2 / 6;
+}
+
+/* "More details" is for a phone; a computer shows every field. */
+.crm-add__more {
+  display: none;
+}
+
 /* ---------- The bar: search, source, view, CSV ---------- */
 
 .crm-bar {
@@ -1681,6 +1692,11 @@ th[aria-sort] .crm-sort {
     grid-column: span 1;
   }
 
+  .crm-add__post {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
   .crm-board {
     grid-auto-columns: minmax(210px, 1fr);
   }
@@ -1717,17 +1733,31 @@ th[aria-sort] .crm-sort {
     grid-column: span 1;
   }
 
-  .crm-add__want {
+  .crm-add__want,
+  .crm-add__post {
     grid-column: 1 / -1;
-    grid-row: 4;
+    order: 1;
   }
 
-  .crm-add__go {
-    grid-row: 5;
+  /* Name, phone and source; the rest opens with "more details". The buttons stay last. */
+  .crm-add:not(.crm-add--more) .crm-add__extra {
+    display: none;
+  }
+
+  .crm-add__more {
+    display: inline-flex;
+    order: 10;
+    justify-content: center;
+    min-height: 40px;
   }
 
   .crm-add__go {
     grid-column: span 1;
+    order: 11;
+  }
+
+  .crm-add__error {
+    order: 12;
   }
 
   .cx .crm-add .input,
