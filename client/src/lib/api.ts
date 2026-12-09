@@ -19,6 +19,8 @@ type Options = {
   /** Sent as raw bytes (for image uploads). */
   raw?: Blob
   signal?: AbortSignal
+  /** The request goes on after the page closes (a last save). Small bodies only (64 KB). */
+  keepalive?: boolean
 }
 
 /** Fired when an admin request gets 401, so the admin app can show the login screen. */
@@ -58,6 +60,7 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
       body,
       credentials: 'same-origin',
       signal: options.signal,
+      keepalive: options.keepalive,
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err

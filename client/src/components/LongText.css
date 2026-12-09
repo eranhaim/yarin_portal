@@ -1,0 +1,73 @@
+/* A text box that grows with the text, with a button that opens it in a large window. */
+
+.longtext {
+  position: relative;
+  min-width: 0;
+}
+
+/* Two classes, so these win over the general .textarea rules (min-height, resize) in any load order. */
+.longtext .longtext__input {
+  display: block;
+  min-height: 0;
+  padding-inline-end: 38px;
+  overflow-y: hidden;
+  resize: none;
+}
+
+.longtext__expand {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease;
+}
+
+.longtext:hover .longtext__expand,
+.longtext:focus-within .longtext__expand,
+.longtext__expand:focus-visible {
+  opacity: 1;
+}
+
+.longtext__expand:hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.longtext__big {
+  display: block;
+  height: max(320px, calc(100dvh - 250px));
+  font-size: 1.05rem;
+  line-height: 1.7;
+  resize: none;
+}
+
+.longtext__note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.longtext__count {
+  margin-inline-end: auto;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  align-self: center;
+}
+
+/* Touch screens have no hover: the button stays visible. */
+@media (hover: none) {
+  .longtext__expand {
+    opacity: 0.8;
+  }
+}

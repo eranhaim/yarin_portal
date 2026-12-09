@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
+import { LongText } from '../../../components/LongText'
 import { Modal } from '../../../components/Modal'
 import { ApiError, errorMessage } from '../../../lib/api'
 import { dayLabel, israelDay, parseAmount } from '../../../lib/business'
@@ -348,19 +349,19 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
             {fieldError('hook')}
           </div>
 
-          <label className="field crm-dialog__wide">
+          <div className="field crm-dialog__wide">
             <span className="field__label">תסריט</span>
-            <textarea
+            <LongText
               ref={scriptRef}
-              className="textarea"
+              label="תסריט"
               rows={7}
               value={draft.script}
               maxLength={6000}
-              onChange={(e) => set('script', e.target.value)}
+              onChange={(text) => set('script', text)}
               placeholder={'פתיחה: ההוק\nהערך: מה הם לומדים או מרגישים\nסיום: מה הם עושים עכשיו'}
             />
             {fieldError('script') ?? <span className="field__hint">אפשר גם נקודות קצרות. המטרה: לדעת מה אומרים מול המצלמה.</span>}
-          </label>
+          </div>
 
           <label className="field crm-dialog__wide">
             <span className="field__label">
@@ -430,11 +431,11 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
           </fieldset>
         )}
 
-        <label className="field">
+        <div className="field">
           <span className="field__label">הערות</span>
-          <textarea className="textarea" rows={3} value={draft.notes} maxLength={2000} onChange={(e) => set('notes', e.target.value)} placeholder="רפרנס, לוקיישן, מה ללבוש, מה ללמוד מהפוסט" />
+          <LongText label="הערות" rows={3} value={draft.notes} maxLength={2000} onChange={(text) => set('notes', text)} placeholder="רפרנס, לוקיישן, מה ללבוש, מה ללמוד מהפוסט" />
           {fieldError('notes')}
-        </label>
+        </div>
 
         {item && (
           <p className="crm-dialog__steps">

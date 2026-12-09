@@ -1188,6 +1188,162 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  /* The tables turn into cards when the worksheet itself is narrow (a phone, or a side panel). */
+  container: worksheet / inline-size;
+}
+
+.worksheet__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.worksheet__count {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.worksheet__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.worksheet__modes {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.worksheet__modes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.worksheet__modes button[aria-pressed='true'] {
+  background: var(--panel-3);
+  color: #fff;
+}
+
+.worksheet__read {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.worksheet__read-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.worksheet__read-section h3 span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--c);
+  color: #000;
+  font-size: 0.95rem;
+}
+
+.worksheet__read-field {
+  padding: 10px 0;
+  border-top: 1px solid var(--line-c);
+}
+
+.worksheet__read-field h4 {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.worksheet__read-text {
+  margin: 0;
+  color: #fff;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.worksheet__read-list {
+  margin: 0;
+  padding-inline-start: 22px;
+  color: #fff;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.worksheet__read-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.worksheet__read-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.worksheet__read-row dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.worksheet__read-row dd {
+  margin: 0;
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.worksheet__read-empty {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.worksheet__read-empty:hover,
+.worksheet__read-empty:focus-visible {
+  color: var(--learn);
+  text-decoration: underline;
 }
 
 .worksheet__save {
@@ -1304,7 +1460,6 @@
 
 .worksheet__table {
   width: 100%;
-  min-width: 600px;
   border-collapse: collapse;
 }
 
@@ -1318,23 +1473,88 @@
 }
 
 .worksheet__table td {
+  /* A column never gets too narrow to write in: the table scrolls sideways instead. */
+  min-width: 190px;
   padding: 4px;
   border-top: 1px solid var(--line-c);
   vertical-align: top;
 }
 
 .worksheet__table .textarea {
-  min-height: 58px;
   font-size: 0.9rem;
 }
 
-.worksheet__row-num {
+.worksheet__table td.worksheet__row-num {
   width: 32px;
+  min-width: 32px;
+  padding-top: 12px;
   color: var(--c);
   font-family: var(--font-ui);
   font-weight: 800;
   font-size: 0.94rem;
   text-align: center;
+}
+
+/* Narrow: each table row is a card, and each cell shows its column name above it. */
+@container worksheet (max-width: 700px) {
+  .worksheet__section {
+    padding: 12px 10px 12px;
+  }
+
+  .worksheet__table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .worksheet__table,
+  .worksheet__table tbody,
+  .worksheet__table tr,
+  .worksheet__table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .worksheet__table thead {
+    display: none;
+  }
+
+  .worksheet__table tr {
+    margin-bottom: 12px;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line-c);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .worksheet__table td {
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .worksheet__table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .worksheet__table td.worksheet__row-num {
+    width: auto;
+    padding: 0 0 4px;
+    text-align: start;
+  }
+
+  .worksheet__table td.worksheet__row-num span {
+    display: none;
+  }
+
+  .worksheet__table td.worksheet__row-num::before {
+    content: attr(data-row);
+  }
 }
 
 .worksheet__footer {
