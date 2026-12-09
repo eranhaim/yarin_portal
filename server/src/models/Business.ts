@@ -138,6 +138,11 @@ const crmLeadSchema = new Schema(
     /** Calls, meetings and messages, as the customer logs them. */
     log: { type: [crmLogSchema], default: [] },
     payments: { type: [crmPaymentSchema], default: [] },
+    /**
+     * The post or video on the content board that brought the lead (Yarin: link leads and deals to the content that
+     * made them). Null: not known. Leads saved before this field have none, which reads the same.
+     */
+    contentId: { type: Schema.Types.ObjectId, ref: 'ContentItem', default: null },
     /** The order inside a board column (lower comes first). */
     rank: { type: Number, default: 0 },
     /**
@@ -180,6 +185,7 @@ export function toCrmLeadView(lead: CrmLeadDoc) {
     wonOn: lead.wonOn ?? null,
     lostOn: lead.lostOn ?? null,
     lostReason: (lead.lostReason ?? null) as CrmLostReason | null,
+    contentId: lead.contentId ? String(lead.contentId) : null,
     log,
     lastContactOn: log[0]?.on ?? null,
     payments,
