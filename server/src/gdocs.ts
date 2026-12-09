@@ -14,7 +14,14 @@ export const googleDocCopyUrl = (id: string) => `https://docs.google.com/documen
 const MAX_DOC_BYTES = 30 * 1024 * 1024
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
-export class GoogleDocError extends Error {}
+/** kind "private": the document is not shared as "anyone with the link can view". */
+export class GoogleDocError extends Error {
+  readonly kind: 'private' | 'other'
+  constructor(message: string, kind: 'private' | 'other' = 'other') {
+    super(message)
+    this.kind = kind
+  }
+}
 
 /** The document as a Word file. Throws GoogleDocError with a message for the customer. */
 export async function fetchGoogleDocx(id: string): Promise<{ bytes: Buffer; title: string; contentType: string }> {
@@ -27,7 +34,7 @@ export async function fetchGoogleDocx(id: string): Promise<{ bytes: Buffer; titl
   const type = res.headers.get('content-type') ?? ''
   // A private document answers with the Google sign-in page (HTML), not with a file.
   if (!res.ok || type.includes('text/html')) {
-    throw new GoogleDocError('המסמך לא פתוח לצפייה. ב-Google Docs לוחצים "שיתוף", בוחרים "כל מי שיש לו את הקישור" ומדביקים את הקישור שוב.')
+    throw new GoogleDocError('המסמך לא פתוח לצפייה. ב-Google Docs לוחצים "שיתוף", בוחרים "כל מי שיש לו את הקישור" ומדביקים את הקישור שוב.', 'private')
   }
   const bytes = Buffer.from(await res.arrayBuffer())
   if (bytes.length === 0) throw new GoogleDocError('המסמך ריק.')

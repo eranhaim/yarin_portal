@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
+import { cleanContent } from '../knowledge/cardText.ts'
 import { getSetting, KnowledgeItem, putSetting, type KnowledgeCategory } from '../models/Game.ts'
+import { LessonCard } from '../models/LessonCard.ts'
+import { Plan } from '../models/Plan.ts'
 import { CATEGORY_EN, personalDetails } from './knowledge.ts'
 
 // Adi's approved knowledge and service rules (PDF tasks 56–59). The team adds and corrects items in the brain (for
@@ -25,10 +28,32 @@ const hashOf = (items: AdiKnowledgeItem[]) =>
     .slice(0, 12)
 const sizeOf = (items: AdiKnowledgeItem[]) => items.reduce((n, i) => n + i.title.length + i.text.length, 0)
 
+/** The word to Adi of each published lesson card (knowledge/cards.ts), one item per lesson. */
+async function lessonItems(): Promise<AdiKnowledgeItem[]> {
+  const cards = await LessonCard.find({ 'published.content.forAdi': { $nin: ['', null] } }, { taskId: 1, published: 1 })
+  if (cards.length === 0) return []
+  const plans = await Plan.find({}, { chapters: 1 })
+  const titles = new Map(plans.flatMap((p) => p.chapters.flatMap((c) => c.tasks.map((t) => [t._id.toString(), t.title] as const))))
+  const seen = new Set<string>()
+  const items: AdiKnowledgeItem[] = []
+  for (const card of cards) {
+    const title = titles.get(card.taskId.toString())
+    const text = card.published ? cleanContent(card.published.content).forAdi : ''
+    // Copies of a plan hold the same lesson: one item per lesson title.
+    if (!title || !text || seen.has(title)) continue
+    seen.add(title)
+    items.push({ id: `lesson:${card.taskId.toString()}`, title: `שיעור: ${title}`, category: 'knowledge', text })
+  }
+  return items.sort((a, b) => a.title.localeCompare(b.title, 'he'))
+}
+
 /** What Adi would know with the brain as it is now (not yet for customers). */
 export async function draftKnowledge(): Promise<{ items: AdiKnowledgeItem[]; hash: string; size: number }> {
-  const docs = await KnowledgeItem.find({ enabled: true, status: 'ready', method: { $ne: '' }, audience: { $in: ['adi', 'both'] } }, { title: 1, category: 1, method: 1 }).sort({ createdAt: 1 })
-  const items = docs.map((d) => ({ id: d.id as string, title: d.title, category: d.category, text: d.method.trim() }))
+  const [docs, lessons] = await Promise.all([
+    KnowledgeItem.find({ enabled: true, status: 'ready', method: { $ne: '' }, audience: { $in: ['adi', 'both'] } }, { title: 1, category: 1, method: 1 }).sort({ createdAt: 1 }),
+    lessonItems(),
+  ])
+  const items = [...docs.map((d) => ({ id: d.id as string, title: d.title, category: d.category, text: d.method.trim() })), ...lessons]
   return { items, hash: hashOf(items), size: sizeOf(items) }
 }
 

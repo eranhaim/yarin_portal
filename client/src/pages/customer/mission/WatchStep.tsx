@@ -50,7 +50,12 @@ export function WatchStep({ task, onPlan }: { task: MyTask; onPlan: (plan: MyPla
           seek={seek}
         />
       ) : (
-        <p className="empty-note">הסרטון לא זמין כרגע.</p>
+        <div className="watch__missing">
+          <Icon name="video" size={22} />
+          <p>
+            <b>הסרטון עוד בהכנה.</b> הוא יופיע כאן בקרוב. בינתיים, אפשר לקרוא את עיקרי השיעור למטה ולהמשיך לשלב הבא.
+          </p>
+        </div>
       )}
 
       <div className="watch__bar">

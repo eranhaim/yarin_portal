@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
+import { FileList } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { dueInfo } from '../../lib/format'
@@ -246,6 +247,7 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
 
         <aside className="mission__side">
           {brief && <BriefCard brief={brief} />}
+          {!flow.manual && task.practice !== 'diagnosis' && !flow.steps.some((s) => s.key === 'watch') && <LessonMaterials task={task} />}
           {task.description && !flow.manual && (
             <details className="side-card" open={!brief}>
               <summary>מה עושים במשימה</summary>
@@ -293,6 +295,37 @@ function BriefCard({ brief }: { brief: TaskBrief }) {
           <p>{brief.example}</p>
         </details>
       )}
+    </section>
+  )
+}
+
+/**
+ * A lesson without a video (yet): the watch step that shows its summary and files is not there, so they stay in reach
+ * here. A recorded lesson (it has a summary) says that its video is on the way.
+ */
+function LessonMaterials({ task }: { task: MyTask }) {
+  const lesson = task.lesson
+  const recorded = Boolean(lesson && (lesson.summary || lesson.keyPoints.length > 0))
+  if (!recorded && task.files.length === 0) return null
+  return (
+    <section className="side-card side-card--lesson">
+      <h2>
+        <Icon name="list" size={16} /> חומרי השיעור
+      </h2>
+      {recorded && task.videos.length === 0 && (
+        <p className="side-card__note">
+          <Icon name="video" size={14} /> הסרטון של השיעור עוד בהכנה. בינתיים, הנה העיקרים, ואפשר כבר להתחיל.
+        </p>
+      )}
+      {lesson?.summary && <p>{lesson.summary}</p>}
+      {lesson && lesson.keyPoints.length > 0 && (
+        <ul>
+          {lesson.keyPoints.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {task.files.length > 0 && <FileList files={task.files} />}
     </section>
   )
 }

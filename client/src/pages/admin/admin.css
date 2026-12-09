@@ -1213,6 +1213,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--paper);
+  scroll-margin-top: 90px;
 }
 
 .adm-task.is-open {
