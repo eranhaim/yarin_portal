@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
 import { Icon } from '../../components/Icon'
@@ -206,7 +207,7 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
       </label>
       <label className="field">
         <span className="field__label">מה בדיוק לעשות</span>
-        <textarea
+        <AutoTextarea
           className="textarea"
           rows={4}
           maxLength={4000}
@@ -427,7 +428,7 @@ export function FollowTaskDetail({ task, onTask, onDeleted }: DetailProps) {
 
       <div className="adm-decision follow-detail__decision">
         {task.status !== 'done' && (
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={2}
             maxLength={4000}

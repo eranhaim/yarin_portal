@@ -126,7 +126,9 @@ export function LoginPage() {
                 <input
                   className="input"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
+                  enterKeyHint="next"
                   placeholder="you@business.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -144,7 +146,7 @@ export function LoginPage() {
                   className="input"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  placeholder="הסיסמה שלכם"
+                  enterKeyHint="go"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

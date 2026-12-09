@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
+import { onModEnter, sendOnEnter } from '../../lib/fields'
 import { COACH_META, COACH_TITLES, missionLabel } from '../../lib/game'
 import type { CoachAttachment, CoachEvaluation, CoachMessage, CoachSession, CoachWork, CrmLead, DmAnalysis, DmQuestionKey } from '../../lib/types'
 import { contentTypeOf, putFile } from '../../lib/upload'
@@ -417,18 +419,14 @@ function CoachChat({ id }: { id: string }) {
             )}
           </div>
         )}
-        <textarea
-          className="textarea"
+        <AutoTextarea
           rows={2}
+          maxShare={0.35}
           value={text}
+          aria-label="ההודעה למאמן"
           onChange={(e) => setText(e.target.value)}
           placeholder={dictation.state === 'listening' ? 'מקשיבים, דברו…' : dictation.state === 'working' ? 'מפענחים את ההקלטה…' : roleplay ? `מה עונים ל${session.scenario!.clientName}?` : 'כתבו, או לחצו על המיקרופון ודברו…'}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void send(e)
-            }
-          }}
+          onKeyDown={(e) => sendOnEnter(e, () => void send(e))}
         />
         {(dictation.error ?? recorder.error) && <p className="composer__error">{dictation.error ?? recorder.error}</p>}
         {recorder.state !== 'idle' ? (
@@ -791,7 +789,7 @@ function CrmSave({ dm, session, at, crm, onSaved, onError }: { dm: DmAnalysis; s
     <div className="dm-card__crm-form">
       <label>
         <small>לאיזה ליד?</small>
-        <select className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <select className="select" value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">ליד חדש</option>
           {leads.map((l) => (
             <option key={l.id} value={l.id}>
@@ -800,7 +798,19 @@ function CrmSave({ dm, session, at, crm, onSaved, onError }: { dm: DmAnalysis; s
           ))}
         </select>
       </label>
-      {!pick && <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="שם הליד" aria-label="שם הליד" />}
+      {!pick && (
+        <input
+          className="input"
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          enterKeyHint="done"
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && !saving && (e.preventDefault(), void keep())}
+          placeholder="למשל: דנה לוי"
+          aria-label="שם הליד"
+        />
+      )}
       <button type="button" className="btn btn--sm btn--game" disabled={saving} onClick={() => void keep()}>
         {saving ? <span className="spinner" /> : <Icon name="check" size={14} />} שמירה
       </button>
@@ -958,7 +968,15 @@ function AskTeam({ session, onChange }: { session: CoachSession; onChange: (sess
         <label className="visually-hidden" htmlFor="ask-team">
           השאלה
         </label>
-        <textarea id="ask-team" className="textarea" rows={4} maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="מה תרצו לשאול?" />
+        <AutoTextarea
+          id="ask-team"
+          rows={4}
+          maxLength={1000}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => onModEnter(e, () => !busy && question.trim().length >= 5 && void send())}
+          placeholder="למשל: איך עונים ללקוח שאומר שיקר לו?"
+        />
         {error && (
           <p className="alert alert--error" role="alert">
             {error}

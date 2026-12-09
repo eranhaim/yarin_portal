@@ -68,7 +68,7 @@ export function PasswordPage() {
               <span className="field__label">סיסמה חדשה</span>
               <span className="login__input">
                 <Icon name="lock" size={18} />
-                <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" placeholder="לפחות 8 תווים" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+                <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" enterKeyHint="next" placeholder="לפחות 8 תווים" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
                 <button type="button" className="icon-btn login__peek" onClick={() => setShow((v) => !v)} aria-label={show ? 'הסתרת הסיסמה' : 'הצגת הסיסמה'}>
                   <Icon name={show ? 'eyeOff' : 'eye'} size={18} />
                 </button>
@@ -78,7 +78,7 @@ export function PasswordPage() {
               <span className="field__label">שוב, לאימות</span>
               <span className="login__input">
                 <Icon name="lock" size={18} />
-                <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+                <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" enterKeyHint="done" value={again} onChange={(e) => setAgain(e.target.value)} />
               </span>
             </label>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { israelDay } from '../../lib/format'
@@ -98,7 +99,7 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
 
       <div className="adm-check__draft">
         <div className="adm-check__points">
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={2}
             maxLength={POINTS_MAX}
@@ -178,19 +179,19 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
             )}
             <label className="adm-comment__field">
               <span>מה חסר או לא נכון</span>
-              <textarea className="textarea" rows={2} maxLength={1200} value={c.problem} onChange={(e) => setComment(i, { problem: e.target.value })} />
+              <AutoTextarea className="textarea" rows={2} maxLength={1200} value={c.problem} onChange={(e) => setComment(i, { problem: e.target.value })} />
             </label>
             <label className="adm-comment__field">
               <span>למה זה חשוב לעסק</span>
-              <textarea className="textarea" rows={1} maxLength={1200} value={c.why} onChange={(e) => setComment(i, { why: e.target.value })} />
+              <AutoTextarea className="textarea" rows={1} maxLength={1200} value={c.why} onChange={(e) => setComment(i, { why: e.target.value })} />
             </label>
             <label className="adm-comment__field">
               <span>איך לתקן</span>
-              <textarea className="textarea" rows={2} maxLength={1200} value={c.fix} onChange={(e) => setComment(i, { fix: e.target.value })} />
+              <AutoTextarea className="textarea" rows={2} maxLength={1200} value={c.fix} onChange={(e) => setComment(i, { fix: e.target.value })} />
             </label>
             <label className="adm-comment__field">
               <span>מה צריך להופיע כדי לאשר</span>
-              <textarea className="textarea" rows={1} maxLength={1200} value={c.output} onChange={(e) => setComment(i, { output: e.target.value })} />
+              <AutoTextarea className="textarea" rows={1} maxLength={1200} value={c.output} onChange={(e) => setComment(i, { output: e.target.value })} />
             </label>
           </li>
         ))}
@@ -212,7 +213,7 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
                 </label>
                 <div>
                   <input className="input" maxLength={200} value={t.title} onChange={(e) => setTask(i, { title: e.target.value })} aria-label="כותרת המשימה" disabled={!t.on} />
-                  <textarea className="textarea" rows={2} maxLength={4000} value={t.description} onChange={(e) => setTask(i, { description: e.target.value })} aria-label="מה לעשות" disabled={!t.on} />
+                  <AutoTextarea className="textarea" rows={2} maxLength={4000} value={t.description} onChange={(e) => setTask(i, { description: e.target.value })} aria-label="מה לעשות" disabled={!t.on} />
                   <div className="adm-check__task-meta">
                     <label className="toggle">
                       <input type="checkbox" checked={t.priority === 'high'} onChange={(e) => setTask(i, { priority: e.target.checked ? 'high' : 'normal' })} disabled={!t.on} />

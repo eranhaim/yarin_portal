@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -300,9 +301,9 @@ function ClaimRow({
           }}
         >
           <label htmlFor={`reason-${claim.customer.id}-${claim.key}`}>הסיבה לדחייה (הלקוח יראה אותה)</label>
-          <textarea
+          <AutoTextarea
             id={`reason-${claim.customer.id}-${claim.key}`}
-            className="input"
+            className="textarea"
             rows={2}
             maxLength={400}
             value={reason}
@@ -505,7 +506,7 @@ function PrizeEditor({ item, used, onChange, onRemove }: { item: PrizeItem; used
         </label>
         <label className="ref-field ref-field--full">
           <span>תיאור ללקוח (לא חובה)</span>
-          <textarea className="input" rows={2} maxLength={400} value={item.description} onChange={(e) => onChange({ description: e.target.value })} />
+          <AutoTextarea className="textarea" rows={2} maxLength={400} value={item.description} onChange={(e) => onChange({ description: e.target.value })} />
         </label>
       </div>
 

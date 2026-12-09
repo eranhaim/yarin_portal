@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatShortDateTime } from '../../lib/format'
@@ -47,7 +48,7 @@ export function DraftCard({ draft, showCustomer = true, onDone }: { draft: AutoD
         <time dateTime={draft.at}>{formatShortDateTime(draft.at)}</time>
       </div>
       {editing ? (
-        <textarea className="textarea" rows={5} value={text} maxLength={4000} dir="auto" onChange={(e) => setText(e.target.value)} aria-label="נוסח ההודעה" />
+        <AutoTextarea className="textarea" rows={5} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} aria-label="נוסח ההודעה" />
       ) : (
         <p className="prv-draft__text" dir="auto">
           {draft.text}

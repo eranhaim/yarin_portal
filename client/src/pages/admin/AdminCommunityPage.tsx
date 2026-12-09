@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { ChatView } from '../../components/community/ChatView'
 import { RoomList } from '../../components/community/RoomList'
 import { SuccessWall } from '../../components/community/SuccessWall'
@@ -343,7 +344,7 @@ function RoomFormModal({ planId, room, onClose, onSaved, onDeleted }: FormProps)
         </label>
         <label className="field">
           <span className="field__label">תיאור</span>
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={3}
             value={description}

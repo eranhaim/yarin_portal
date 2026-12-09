@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime, israelDay, israelInput } from '../../lib/format'
@@ -354,7 +355,7 @@ function Text({ label, hint, value, onChange, max }: { label: string; hint?: str
       <span className="field__label">
         {label} {hint && <small>{hint}</small>}
       </span>
-      <textarea className="textarea" rows={Math.min(8, Math.max(2, value.split(String.fromCharCode(10)).length))} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+      <AutoTextarea className="textarea" rows={2} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Avatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
@@ -340,7 +341,7 @@ export function CustomerFormModal({ open, onClose, customer, plans, onSaved }: P
           <span className="field__label">
             הערות <small>(רק אתם רואים אותן)</small>
           </span>
-          <textarea className="textarea" value={fields.notes} onChange={(e) => set('notes', e.target.value)} rows={3} />
+          <AutoTextarea className="textarea" value={fields.notes} onChange={(e) => set('notes', e.target.value)} rows={3} />
         </label>
 
         <label className="toggle">

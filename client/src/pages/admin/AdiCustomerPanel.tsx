@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
@@ -201,7 +202,7 @@ export function AdiCustomerPanel({ customerId, name }: { customerId: string; nam
             ))}
           </div>
           <form className="adi-send" onSubmit={send}>
-            <textarea className="textarea" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`הודעה ל${name} בוואטסאפ (נחתמת בשם שלכם)`} disabled={!data.talking} />
+            <AutoTextarea className="textarea" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`הודעה ל${name} בוואטסאפ (נחתמת בשם שלכם)`} disabled={!data.talking} />
             <button type="submit" className="btn btn--primary" disabled={busy !== null || !draft.trim() || !data.talking}>
               {busy === 'send' ? <span className="spinner" /> : <Icon name="send" size={16} />} שליחה
             </button>

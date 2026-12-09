@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
+import { LongText } from '../../components/LongText'
 import { api, errorMessage } from '../../lib/api'
 import type { DiagnosisAnswers, DiagnosisQuestion, DiagnosisResult, DiagnosisView, GameSummary, MyPlan } from '../../lib/types'
 import { focusPath, useCustomer } from './customerContext'
@@ -223,6 +224,8 @@ function Field({ question, value, onChange, onPick }: FieldProps) {
           <input
             className="input"
             inputMode="numeric"
+            autoComplete="off"
+            enterKeyHint="next"
             autoFocus
             aria-label={question.label}
             value={typeof value === 'number' ? value.toLocaleString('he-IL') : ''}
@@ -236,14 +239,13 @@ function Field({ question, value, onChange, onPick }: FieldProps) {
       )
     default:
       return (
-        <textarea
-          className="textarea"
+        <LongText
+          label={question.label}
           rows={4}
           autoFocus
           maxLength={2000}
-          aria-label={question.label}
           value={typeof value === 'string' ? value : ''}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
         />
       )
   }

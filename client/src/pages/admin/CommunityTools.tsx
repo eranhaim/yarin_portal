@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Avatar } from '../../components/Avatar'
 import { firstLine, KIND_META } from '../../components/community/kinds'
 import { Icon, type IconName } from '../../components/Icon'
@@ -282,7 +283,7 @@ export function PostModal({ planId, rooms, kind, idea, onClose, onPosted }: Post
 
         <label className="field">
           <span className="field__label">התוכן *</span>
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={6}
             value={text}
@@ -290,7 +291,6 @@ export function PostModal({ planId, rooms, kind, idea, onClose, onPosted }: Post
             maxLength={4000}
             placeholder={aiBusy ? 'ה-AI כותב הצעה…' : PLACEHOLDERS[kind]}
             aria-invalid={Boolean(errors.text)}
-            dir="auto"
             autoFocus={!idea}
           />
           {errors.text && <span className="field__error">{errors.text}</span>}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
+import { LongText } from '../../components/LongText'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import { AUDIENCE, CATEGORIES, CATEGORY } from '../../lib/knowledge'
@@ -283,7 +285,7 @@ function AddKnowledge({ brain, onAdded }: { brain: Brain; onAdded: () => Promise
 
       {way === 'text' && (
         <form onSubmit={(e) => void addText(e)}>
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={8}
             value={text}
@@ -431,7 +433,7 @@ function ItemCard({ item, coaches, onChanged }: { item: BrainItem; coaches: Brai
               )}
             </details>
           ) : (
-            <textarea className="textarea" rows={14} value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <LongText label={rule ? 'הכלל' : 'מה נלמד מזה'} rows={14} value={draft} onChange={setDraft} />
           )}
           {item.versions.length > 0 && <Versions item={item} onChanged={onChanged} />}
         </>

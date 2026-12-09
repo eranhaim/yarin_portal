@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
+import { LongText } from '../../components/LongText'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import type { ReviewExample } from '../../lib/types'
@@ -139,16 +141,15 @@ function GuideForm({ initial }: { initial: string }) {
         <Icon name="edit" size={18} /> איך אני בודק
       </h2>
       <p className="adm-style__hint">במילים שלכם: על מה אתם מסתכלים קודם, מה מחזיר עבודה, ואיך אתם מדברים עם הלקוח. למשל: „קודם כל העסק. תשובה שמתאימה לכל עסק חוזרת לתיקון. אני תמיד אומר מה בדיוק לכתוב במקום.”</p>
-      <textarea
-        className="textarea"
+      <LongText
+        label="איך אני בודק"
         rows={8}
         maxLength={6000}
         value={guide}
-        onChange={(e) => {
-          setGuide(e.target.value)
+        onChange={(text) => {
+          setGuide(text)
           setState('idle')
         }}
-        aria-label="איך אני בודק"
       />
       {error && (
         <div className="alert alert--error" role="alert">
@@ -201,12 +202,12 @@ function ExampleForm({ onAdded }: { onAdded: () => Promise<void> }) {
       </label>
       <label className="field">
         <span className="field__label">העבודה של הלקוח (לא חובה)</span>
-        <textarea className="textarea" rows={4} maxLength={4000} value={work} onChange={(e) => setWork(e.target.value)} />
+        <AutoTextarea className="textarea" rows={4} maxLength={4000} value={work} onChange={(e) => setWork(e.target.value)} />
       </label>
-      <label className="field">
+      <div className="field">
         <span className="field__label">הבדיקה שכתבתם</span>
-        <textarea className="textarea" rows={6} maxLength={8000} value={final} onChange={(e) => setFinal(e.target.value)} required minLength={20} />
-      </label>
+        <LongText label="הבדיקה שכתבתם" rows={6} maxLength={8000} value={final} onChange={setFinal} required minLength={20} />
+      </div>
       {error && (
         <div className="alert alert--error" role="alert">
           <Icon name="alert" size={18} /> {error}

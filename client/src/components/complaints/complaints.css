@@ -276,7 +276,8 @@
 }
 
 .cmpl__edit select,
-.cmpl__edit input {
+.cmpl__edit input,
+.cmpl__edit .cmpl__note-text {
   height: 36px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -289,4 +290,35 @@
 
 .cmpl__note {
   flex: 1 1 240px;
+}
+
+/* The note grows with the text: a long answer to the customer stays readable. */
+.cmpl__edit .cmpl__note-text {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  line-height: 1.45;
+}
+.cmpl__edit .cmpl__note-text:focus,
+.cmpl__edit select:focus {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* Phones: 16px stops the iOS zoom on focus; taller boxes are easy to tap. */
+@media (max-width: 760px) {
+  .report__text,
+  .cmpl__edit select,
+  .cmpl__edit input,
+  .cmpl__edit .cmpl__note-text {
+    font-size: 16px;
+  }
+  .cmpl__edit select,
+  .cmpl__edit .cmpl__note-text {
+    min-height: 44px;
+  }
+  .cmpl__edit label {
+    flex: 1 1 100%;
+  }
 }

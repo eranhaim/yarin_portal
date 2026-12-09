@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../../components/AutoTextarea'
 import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
+import { sendOnEnter } from '../../../lib/fields'
 import { formatDateTime } from '../../../lib/format'
 import type { Attempt, MyTask, Review, WorkResult, WorksheetView } from '../../../lib/types'
 import { HumanComments } from './HumanComments'
@@ -201,18 +203,14 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
           </div>
           {!current.finishedAt && (
             <form className="chat__form" onSubmit={(e) => void reply(e)}>
-              <textarea
-                className="textarea"
+              <AutoTextarea
                 rows={3}
+                maxShare={0.4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="דוגמה אמיתית, מספר או משפט של לקוח…"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    void reply(e)
-                  }
-                }}
+                aria-label="התשובה שלכם לבוחן"
+                onKeyDown={(e) => sendOnEnter(e, () => void reply(e))}
               />
               <button type="submit" className="btn btn--game" disabled={busy !== null || !message.trim()}>
                 <Icon name="send" size={18} /> שליחה
@@ -237,7 +235,14 @@ export function ReviewPanel({ task, view, onWork, onFix }: Props) {
         <div className="check__human">
           {asking ? (
             <form onSubmit={(e) => void askHuman(e)}>
-              <textarea className="textarea" rows={2} maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="על מה תרצו שירין ואורן יסתכלו? (לא חובה)" />
+              <AutoTextarea
+                rows={2}
+                maxLength={1000}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                aria-label="על מה להסתכל (לא חובה)"
+                placeholder="למשל: האם המחיר נכון, והאם הכותרת ברורה"
+              />
               <button type="submit" className="btn btn--sm" disabled={busy !== null}>
                 {busy === 'other' && <span className="spinner" />} שליחה
               </button>

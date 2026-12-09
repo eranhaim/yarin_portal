@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
+import { AutoTextarea } from '../components/AutoTextarea'
 import { Icon } from '../components/Icon'
 import { Mascot } from '../components/mascot/Mascot'
 import { api, ApiError, errorMessage } from '../lib/api'
@@ -90,26 +91,32 @@ export function JoinPage() {
             )}
             <label className="field">
               <span className="field__label">שם מלא</span>
-              <input className="input" value={fields.name} onChange={(e) => setFields({ ...fields, name: e.target.value })} required autoComplete="name" />
+              <input className="input" value={fields.name} onChange={(e) => setFields({ ...fields, name: e.target.value })} required maxLength={120} autoComplete="name" enterKeyHint="next" />
               {errors.name && <span className="field__error">{errors.name}</span>}
             </label>
             <label className="field">
               <span className="field__label">טלפון</span>
-              <input className="input" type="tel" value={fields.phone} onChange={(e) => setFields({ ...fields, phone: e.target.value })} required autoComplete="tel" />
+              <input className="input" type="tel" inputMode="tel" value={fields.phone} onChange={(e) => setFields({ ...fields, phone: e.target.value })} required maxLength={40} autoComplete="tel" enterKeyHint="next" />
               {errors.phone && <span className="field__error">{errors.phone}</span>}
             </label>
             <label className="field">
               <span className="field__label">
                 אימייל <small>(לא חובה)</small>
               </span>
-              <input className="input" type="email" value={fields.email} onChange={(e) => setFields({ ...fields, email: e.target.value })} autoComplete="email" />
+              <input className="input" type="email" inputMode="email" value={fields.email} onChange={(e) => setFields({ ...fields, email: e.target.value })} autoComplete="email" enterKeyHint="next" />
               {errors.email && <span className="field__error">{errors.email}</span>}
             </label>
             <label className="field">
               <span className="field__label">
                 ספרו על העסק <small>(לא חובה)</small>
               </span>
-              <textarea className="textarea" rows={3} value={fields.note} onChange={(e) => setFields({ ...fields, note: e.target.value })} />
+              <AutoTextarea
+                rows={3}
+                maxLength={1000}
+                value={fields.note}
+                onChange={(e) => setFields({ ...fields, note: e.target.value })}
+                placeholder="למשל: יש לי סטודיו לפילאטיס, ואני רוצה יותר לקוחות קבועים"
+              />
             </label>
             <button type="submit" className="btn btn--game btn--lg btn--block" disabled={busy || !invite}>
               {busy ? <span className="spinner" /> : <Icon name="play" size={20} />} אני בפנים

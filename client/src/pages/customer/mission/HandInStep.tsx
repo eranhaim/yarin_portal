@@ -214,8 +214,9 @@ function GoogleDocPanel({ task, url, sheets, onPlan }: { task: MyTask; url: stri
           <input
             className="input"
             type="url"
-            dir="ltr"
             inputMode="url"
+            autoComplete="off"
+            enterKeyHint="send"
             value={link}
             onChange={(e) => {
               setLink(e.target.value)

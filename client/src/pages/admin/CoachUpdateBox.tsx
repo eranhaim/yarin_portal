@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
+import { LongText } from '../../components/LongText'
 import { api, errorMessage } from '../../lib/api'
 import type { AdiLevel } from '../../lib/types'
 import { LEVEL, TICKET_KIND, WITH } from './adiParts'
@@ -241,12 +243,12 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
         </p>
         {update?.status === 'failed' && <p className="alert alert--error">{update.error || 'לא הצלחנו להכין את העדכון. נסו שוב.'}</p>}
         {!info.ai && <p className="alert alert--error">ה-AI לא מחובר בשרת הזה, ולכן אי אפשר להכין עדכון.</p>}
-        <textarea
-          className="cup__input"
+        <LongText
+          label={`מה היה בשיחה עם ${first}`}
           rows={6}
           maxLength={8000}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
           placeholder={`למשל: דיברתי עם ${first} בטלפון. ${g('הוא', 'היא')} שלח בקבוצה את טבלת הפיננסים ואת המשימות. סיכמנו שעד יום ראשון ${g('ישלים', 'תשלים')} את מחקר האווטאר. צריך לבדוק את מה ${g('ששלח', 'ששלחה')}. לא להעמיס ${g('עליו', 'עליה')} משימות חדשות.`}
         />
         <div className="cup__row">
@@ -314,19 +316,19 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
           <legend>תמונת מצב</legend>
           <label className="cup__field">
             <span>שורת הכותרת בכרטיס</span>
-            <input value={form.headline} maxLength={200} onChange={(e) => set('headline', e.target.value)} />
+            <input className="input" value={form.headline} maxLength={200} onChange={(e) => set('headline', e.target.value)} />
           </label>
           <label className="cup__field">
             <span>איפה {first} עומד{gender === 'female' ? 'ת' : ''} עכשיו</span>
-            <textarea rows={2} value={form.snapshot} maxLength={1500} onChange={(e) => set('snapshot', e.target.value)} />
+            <AutoTextarea rows={2} value={form.snapshot} maxLength={1500} onChange={(e) => set('snapshot', e.target.value)} />
           </label>
           <label className="cup__field">
             <span>פעולות שבוצעו מחוץ לפורטל (שורה לכל פעולה)</span>
-            <textarea rows={2} value={form.outside} onChange={(e) => set('outside', e.target.value)} />
+            <AutoTextarea rows={2} value={form.outside} onChange={(e) => set('outside', e.target.value)} />
           </label>
           <label className="cup__field">
             <span>המיקוד המרכזי עד הפגישה הבאה</span>
-            <input value={form.focus} maxLength={600} onChange={(e) => set('focus', e.target.value)} />
+            <AutoTextarea rows={1} value={form.focus} maxLength={600} onChange={(e) => set('focus', e.target.value)} />
           </label>
         </fieldset>
 
@@ -336,8 +338,8 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
           </legend>
           {form.tasks.map((t, i) => (
             <div key={i} className="cup__line">
-              <input value={t.text} maxLength={200} aria-label="המשימה" onChange={(e) => set('tasks', form.tasks.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-              <input type="date" value={t.due} aria-label="תאריך יעד" onChange={(e) => set('tasks', form.tasks.map((x, j) => (j === i ? { ...x, due: e.target.value } : x)))} />
+              <input className="input" value={t.text} maxLength={200} aria-label="המשימה" onChange={(e) => set('tasks', form.tasks.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+              <input className="input" type="date" value={t.due} aria-label="תאריך יעד" onChange={(e) => set('tasks', form.tasks.map((x, j) => (j === i ? { ...x, due: e.target.value } : x)))} />
               <button type="button" className="icon-btn" aria-label="הסרה" onClick={() => set('tasks', form.tasks.filter((_, j) => j !== i))}>
                 <Icon name="trash" size={15} />
               </button>
@@ -365,8 +367,8 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
           <legend>מה דורש טיפול מירין ואורן ({form.needsUs.length})</legend>
           {form.needsUs.map((n, i) => (
             <div key={i} className="cup__line">
-              <input value={n.text} maxLength={200} aria-label="מה לעשות" onChange={(e) => set('needsUs', form.needsUs.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-              <select value={n.owner} aria-label="אצל מי" onChange={(e) => set('needsUs', form.needsUs.map((x, j) => (j === i ? { ...x, owner: e.target.value as Owner } : x)))}>
+              <input className="input" value={n.text} maxLength={200} aria-label="מה לעשות" onChange={(e) => set('needsUs', form.needsUs.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+              <select className="select" value={n.owner} aria-label="אצל מי" onChange={(e) => set('needsUs', form.needsUs.map((x, j) => (j === i ? { ...x, owner: e.target.value as Owner } : x)))}>
                 <option value="yarin">{WITH.yarin}</option>
                 <option value="oren">{WITH.oren}</option>
                 <option value="both">{WITH.both}</option>
@@ -386,7 +388,7 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
           <legend>עדי</legend>
           <label className="cup__field">
             <span>ההנחיה העדכנית לעדי</span>
-            <textarea rows={3} value={form.adiGuidance} maxLength={1000} onChange={(e) => set('adiGuidance', e.target.value)} />
+            <AutoTextarea rows={3} value={form.adiGuidance} maxLength={1000} onChange={(e) => set('adiGuidance', e.target.value)} />
           </label>
           <div className="cup__field">
             <span>הסטטוס (ננעל ל-10 ימים)</span>
@@ -397,7 +399,7 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
                 </button>
               ))}
             </div>
-            <input value={form.statusReason} maxLength={400} aria-label="למה הסטטוס הזה" placeholder="למה" onChange={(e) => set('statusReason', e.target.value)} />
+            <input className="input" value={form.statusReason} maxLength={400} aria-label="למה הסטטוס הזה" placeholder="למשל: לא הגיש עבודה כבר שבועיים" onChange={(e) => set('statusReason', e.target.value)} />
           </div>
         </fieldset>
 
@@ -446,7 +448,7 @@ export function CoachUpdateBox({ customerId, name, gender, onClose, onApproved }
 
         <fieldset className="cup__box cup__box--wide">
           <legend>טיוטת סיכום לוואטסאפ</legend>
-          <textarea rows={5} value={form.whatsapp} maxLength={2000} onChange={(e) => set('whatsapp', e.target.value)} aria-label="טיוטת ההודעה" />
+          <AutoTextarea rows={5} value={form.whatsapp} maxLength={2000} onChange={(e) => set('whatsapp', e.target.value)} aria-label="טיוטת ההודעה" />
           <div className="cup__row">
             <button
               type="button"
@@ -491,7 +493,7 @@ function PlanRow({ task, mark, onMark }: { task: Options['plan'][number]; mark: 
         <b>{task.title}</b>
         <small>{task.chapter}</small>
       </span>
-      <select value={mark} aria-label={`הסטטוס של ${task.title}`} onChange={(e) => onMark(e.target.value as PlanMark)}>
+      <select className="select" value={mark} aria-label={`הסטטוס של ${task.title}`} onChange={(e) => onMark(e.target.value as PlanMark)}>
         <option value="">ללא שינוי</option>
         <option value="started">בתהליך</option>
         <option value="done">בוצעה</option>

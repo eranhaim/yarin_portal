@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import type { HistoryKind, Notebook as NotebookData, NotebookEntry, NotebookFeedback, NotebookHistory, NotebookLesson, NotebookMeeting, NotebookNote, NotebookSource } from '../../lib/types'
 import { Icon, type IconName } from '../Icon'
+import { LongText } from '../LongText'
 import './notebook.css'
 
 // "מחברת למידה אישית" (PDF task 14): what the customer learned in their own words (insights and lesson summaries),
@@ -223,6 +224,7 @@ function Composer({ path, lessons, notes, initialLesson, onSaved }: ComposerProp
   }, [known])
 
   const editing = kind === 'summary' && lesson !== '' && notes.some((n) => n.kind === 'summary' && n.taskId === lesson)
+  const textLabel = kind === 'summary' ? (editing ? 'הסיכום שלכם (אפשר לעדכן)' : 'הסיכום שלכם') : 'מה הבנתם?'
   const chapters = useMemo(() => {
     const map = new Map<string, { title: string; lessons: NotebookLesson[] }>()
     for (const l of lessons) {
@@ -293,19 +295,22 @@ function Composer({ path, lessons, notes, initialLesson, onSaved }: ComposerProp
           ))}
         </select>
       </label>
-      <label className="field">
-        <span className="field__label">{kind === 'summary' ? (editing ? 'הסיכום שלכם (אפשר לעדכן)' : 'הסיכום שלכם') : 'מה הבנתם?'}</span>
-        <textarea
-          className="textarea"
+      <div className="field">
+        <span className="field__label" id="nb-text-label">
+          {textLabel}
+        </span>
+        <LongText
+          label={textLabel}
+          aria-labelledby="nb-text-label"
           rows={kind === 'summary' ? 5 : 3}
           maxLength={6000}
           required
           disabled={busy}
           value={text}
           placeholder={kind === 'summary' ? 'מה היה הרעיון המרכזי? מה תעשו אחרת בעסק בעקבותיו?' : 'משפט אחד שתרצו לזכור. למשל: אני לא מוריד מחיר, אני מוסיף ערך.'}
-          onChange={(e) => setText(e.target.value)}
+          onChange={setText}
         />
-      </label>
+      </div>
       {error && <p className="field__error">{error}</p>}
       <div className="nb__compose-actions">
         <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !text.trim()}>
@@ -382,7 +387,16 @@ function NoteCard({ note, path, team, sourceLink, onChanged }: { note: NotebookN
       </header>
       {editing ? (
         <form className="nb-card__edit" onSubmit={(e) => void save(e)}>
-          <textarea className="textarea" rows={coach ? 8 : 4} maxLength={coach ? 12000 : 6000} required value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
+          <LongText
+            label={summary ? 'עריכת הסיכום' : coach ? 'עריכת התשובה השמורה' : 'עריכת התובנה'}
+            rows={coach ? 8 : 4}
+            maxLength={coach ? 12000 : 6000}
+            required
+            autoFocus
+            value={text}
+            disabled={busy}
+            onChange={setText}
+          />
           <div className="nb__compose-actions">
             <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !text.trim()}>
               שמירה
