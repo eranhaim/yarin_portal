@@ -49,7 +49,7 @@ export function CommunityPage() {
           {tab === 'rooms' ? (
             <div className="cm-shell">
               <RoomList rooms={rooms} activeId={active?.id ?? null} onSelect={select} />
-              {active && <ChatView key={active.id} base="/me/chat" room={active} me={actor} canDeleteAny={false} bus={bus} onSeen={onSeen} />}
+              {active && <ChatView key={active.id} base="/me/chat" room={active} me={actor} canDeleteAny={false} bus={bus} onSeen={onSeen} playerLinks={plan.league === true} />}
             </div>
           ) : (
             <div className="cm-wall-shell">

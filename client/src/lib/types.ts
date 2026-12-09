@@ -119,6 +119,8 @@ export type Plan = {
   title: string
   description: string
   libraryOpen: boolean
+  /** The league of the plan is on (the customers compete and see the profiles of each other). */
+  league: boolean
   /** Every zone of the journey, with the plan's own words. */
   zones?: Zone[]
   /** Only the words Yarin changed (empty fields keep the catalog). */
@@ -1715,4 +1717,171 @@ export type BroadcastView = {
   finishedAt: string | null
   counts: { total: number; sent: number; failed: number; skipped: number; queued: number }
   recipients: { customerId: string; name: string; status: BroadcastRecipientStatus; reason: string; at: string | null }[]
+}
+
+// ---------- The league and the player profiles (PDF tasks 23 and 25) ----------
+
+export type TierKey = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'legend'
+export type Tier = { key: TierKey; label: string; min: number }
+export type TierState = Tier & { index: number; next: Tier | null }
+export type LeagueSeason = { month: string; start: string; end: string; days: number; day: number; daysLeft: number }
+export type LeaguePillars = { learning: number; works: number; streak: number; community: number }
+export type BusinessField = { key: string; label: string }
+export type PlayerField = { key: string; label: string; text: string }
+export type LeagueLevel = { level: number; floor: number; nextAt: number }
+
+/** One row of a board. `move`: places up (negative: down) since yesterday (season) or a week ago (all the time). */
+export type BoardRow = {
+  id: string
+  name: string
+  avatarUrl: string | null
+  person: PersonId | null
+  field: PlayerField | null
+  level: number
+  streak: number
+  tier: TierKey
+  score: number
+  rank: number | null
+  move: number | 'new' | null
+  me: boolean
+}
+
+export type LeaguePoints = {
+  approvedWork: number
+  followDone: number
+  practiceDone: number
+  activeDay: number
+  message: number
+  messageCap: number
+  success: number
+  successCap: number
+  challenge: number
+  challengeCap: number
+  cheer: number
+  cheerCap: number
+}
+
+export type League =
+  | { on: false; reason: 'no-plan' | 'off' }
+  | {
+      on: true
+      season: LeagueSeason
+      tiers: Tier[]
+      points: LeaguePoints
+      players: number
+      me: {
+        id: string
+        name: string
+        hidden: boolean
+        teamHidden: boolean
+        introSeen: boolean
+        fieldSet: boolean
+        level: LeagueLevel
+        streak: { current: number; best: number }
+        season: { score: number; rank: number | null; move: number | 'new' | null; tier: TierState; activeDays: number; pillars: LeaguePillars }
+        all: { score: number; rank: number | null }
+        week: { score: number; rank: number | null }
+      }
+      boards: { season: BoardRow[]; all: BoardRow[] }
+      hot: BoardRow[]
+      fields: (BusinessField & { count: number })[]
+    }
+
+export type PlayerBadge = { key: string; icon: string; label: string; hint: string; earned: boolean }
+
+export type PlayerProfile = {
+  id: string
+  name: string
+  avatarUrl: string | null
+  person: PersonId | null
+  look: Look
+  field: PlayerField | null
+  bio: string
+  canHelp: string
+  lookingFor: string
+  since: string | null
+  level: LeagueLevel
+  xp: number
+  streak: { current: number; best: number }
+  tier: TierState
+  season: { score: number; rank: number | null; pillars: LeaguePillars; activeDays: number }
+  all: { score: number; rank: number | null; pillars: LeaguePillars }
+  players: number
+  skills: { key: string; label: string; points: number; level: number; floor: number; nextAt: number | null; max: number }[] | null
+  journey: {
+    levelsDone: number
+    levels: number
+    current: string | null
+    finished: boolean
+    zone: { key: string; title: string | null } | null
+    zonesReached: number
+    zonesTotal: number
+  } | null
+  badges: PlayerBadge[] | null
+  seasons: { month: string; score: number; rank: number | null; players: number; tier: TierKey }[] | null
+  wins: { id: string; text: string; cheers: number; at: string }[] | null
+  me: boolean
+  hidden?: boolean
+  teamHidden?: boolean
+}
+
+export type ProfileShow = { skills: boolean; journey: boolean; badges: boolean; wins: boolean }
+
+/** The customer's own league settings. */
+export type OwnPlayerProfile = {
+  nickname: string
+  defaultName: string
+  field: string | null
+  fieldText: string
+  bio: string
+  canHelp: string
+  lookingFor: string
+  picture: 'photo' | 'character'
+  hasPhoto: boolean
+  show: ProfileShow
+  hidden: boolean
+  teamHidden: boolean
+  blocked: { id: string; name: string }[]
+}
+
+export type AdminLeagueRow = {
+  id: string
+  name: string
+  leagueName: string
+  avatarUrl: string | null
+  field: PlayerField | null
+  level: number
+  streak: number
+  tier: TierKey
+  season: { score: number; rank: number | null; pillars: LeaguePillars }
+  all: { score: number; rank: number | null }
+  week: number
+  hidden: boolean
+  teamHidden: boolean
+  teamNote: string
+  reports: number
+  blocks: number
+}
+
+export type AdminLeague = {
+  plan: { id: string; title: string }
+  on: boolean
+  season: LeagueSeason
+  tiers: Tier[]
+  points: LeaguePoints
+  players: number
+  rows: AdminLeagueRow[]
+}
+
+export type AdminLeagueReport = {
+  id: string
+  name: string
+  leagueName: string
+  bio: string
+  fieldText: string
+  canHelp: string
+  lookingFor: string
+  teamHidden: boolean
+  reports: { name: string; reason: string; at: string }[]
+  last: string | null
 }

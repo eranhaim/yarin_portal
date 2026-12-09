@@ -1,0 +1,422 @@
+/* "ליגה" in the admin panel: the board of a plan, the reports on profiles and the switch. Light theme. */
+
+.lga__plan {
+  min-width: 240px;
+}
+
+.lga-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.lga-switch__text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.lga-switch h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25rem;
+}
+
+.lga-switch p {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.lga-switch .toggle {
+  font-weight: 700;
+}
+
+.lga-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+@media (min-width: 760px) {
+  .lga-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.lga-stats > div {
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.lga-stats dt {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.lga-stats dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lga-stats .is-alert {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.lga-stats .is-alert dd {
+  color: var(--danger);
+}
+
+.lga-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lga-muted {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* ---------- The board ---------- */
+
+.lga-board {
+  padding: 8px 12px 14px;
+}
+
+.lga-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lga-row {
+  display: grid;
+  grid-template-columns: 28px 40px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'rank pic who score'
+    '. . tier tier'
+    '. . facts facts'
+    '. . flags actions';
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lga-row:last-child {
+  border-bottom: 0;
+}
+
+.lga-row.is-out {
+  background: repeating-linear-gradient(135deg, transparent 0 10px, rgba(100, 114, 133, 0.05) 10px 20px);
+}
+
+.lga-row.is-out .avatar {
+  opacity: 0.55;
+}
+
+.lga-row__rank {
+  grid-area: rank;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lga-row > .avatar {
+  grid-area: pic;
+}
+
+.lga-row__who {
+  display: flex;
+  grid-area: who;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lga-row__name {
+  /* A Latin name is cut at its end, not at its start. */
+  unicode-bidi: plaintext;
+  text-align: right;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lga-row__name:hover {
+  text-decoration: underline;
+}
+
+.lga-row__who small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lga-row__tier {
+  display: inline-flex;
+  grid-area: tier;
+  align-items: center;
+  gap: 6px;
+  color: color-mix(in srgb, var(--tc) 55%, var(--ink));
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.lga-row__score {
+  display: flex;
+  grid-area: score;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 90px;
+  text-align: end;
+}
+
+.lga-row__score b {
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lga-row .lg-pillars {
+  height: 6px;
+  background: var(--cream-line);
+}
+
+.lga-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: facts;
+  gap: 4px 14px;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lga-row__facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.lga-row__facts svg {
+  color: var(--text-muted);
+}
+
+.lga-row__flags {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: flags;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lga-row__flags:empty {
+  display: none;
+}
+
+.lga-row__actions {
+  display: flex;
+  grid-area: actions;
+  justify-content: flex-end;
+}
+
+.lga-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cream-line);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lga-flag.is-team {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.lga-flag.is-alert {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* A computer: one line per player. */
+@media (min-width: 1100px) {
+  .lga-row {
+    grid-template-columns: 32px 40px minmax(180px, 1.4fr) 110px 130px minmax(200px, 1.3fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'rank pic who tier score facts flags actions';
+    padding: 10px 6px;
+  }
+
+  .lga-row__score {
+    text-align: start;
+  }
+}
+
+/* ---------- The points and the tiers ---------- */
+
+.lga-points {
+  margin-top: 10px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.lga-points summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lga-points__body {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+@media (min-width: 900px) {
+  .lga-points__body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.lga-points ul,
+.lga-points ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.lga-points ul i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.lga-points__tiers li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.lga-points__tiers small {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Reports ---------- */
+
+.lga-reports {
+  display: grid;
+  gap: 14px;
+}
+
+.lga-report__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.lga-report__head h2 {
+  font-size: 1.2rem;
+}
+
+.lga-report__head h2 a {
+  color: var(--ink);
+}
+
+.lga-report__head p {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.lga-report__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lga-report__texts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.lga-report__texts dt {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.lga-report__texts dd {
+  margin: 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.lga-report__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lga-report__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  font-size: 0.9rem;
+}
+
+.lga-report__list time {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}

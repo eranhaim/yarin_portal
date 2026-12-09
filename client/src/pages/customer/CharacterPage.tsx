@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'
 import { LookEditor } from '../../components/mascot/LookEditor'
@@ -13,7 +14,7 @@ import { useCustomer } from './customerContext'
 // by hand or from their profile photo (Claude reads the photo and picks the closest person and the features).
 
 export function CharacterPage() {
-  const { me, look: saved, setLook, setMe } = useCustomer()
+  const { me, plan, look: saved, setLook, setMe } = useCustomer()
   const [look, setDraft] = useState<Look>(saved ?? DEFAULT_LOOK)
   const [busy, setBusy] = useState<'save' | 'photo' | 'detect' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -79,6 +80,11 @@ export function CharacterPage() {
         <span className="gta-eyebrow">הדמות שלכם בעיר</span>
         <h1 className="gta-title">עיצוב הדמות</h1>
         <p>בחרו את הדמות שהכי דומה לכם והלבישו אותה, או העלו תמונה והבוט יבחר בשבילכם.</p>
+        {plan && plan.league === true && (
+          <Link to="/league/profile" className="btn btn--sm">
+            <Icon name="medal" size={15} /> הכרטיס שלי בליגה: שם, תחום ומה אחרים רואים
+          </Link>
+        )}
       </header>
 
       <div className="character-studio">

@@ -18,6 +18,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/business', label: 'העסק', icon: 'chart' },
   { to: '/coach', label: 'מאמנים', icon: 'users' },
   { to: '/community', label: 'קהילה', icon: 'chat' },
+  { to: '/league', label: 'ליגה', icon: 'medal' },
   { to: '/rewards', label: 'פרסים', icon: 'trophy' },
   { to: '/library', label: 'ספרייה', icon: 'video' },
 ]
@@ -167,8 +168,13 @@ export function CustomerLayout() {
             </span>
           </NavLink>
           <nav className="cx-top__nav" aria-label="ניווט ראשי">
-            {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} className="cx-top__link">
+            {NAV.filter((item) => item.to !== '/league' || (plan && plan.league === true)).map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                // A player's card belongs to the league.
+                className={({ isActive }) => `cx-top__link${isActive || (item.to === '/league' && location.pathname.startsWith('/players/')) ? ' active' : ''}`}
+              >
                 <Icon name={item.icon} size={18} />
                 <span>{item.label}</span>
                 {item.to === '/community' && communityBadge > 0 && (
