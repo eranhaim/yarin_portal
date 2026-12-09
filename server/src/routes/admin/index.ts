@@ -25,6 +25,7 @@ import { adminDocsRouter } from './docs.ts'
 import { adminNotebookRouter } from './notebook.ts'
 import { historyRouter } from './history.ts'
 import { adminHelpRouter } from './help.ts'
+import { adminComplaintsRouter } from '../complaints.ts'
 import { blockersRouter } from './blockers.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
@@ -145,3 +146,4 @@ adminRouter.use(qualityRouter)
 adminRouter.use(adminRewardsRouter)
 adminRouter.use(privacyRouter)
 adminRouter.use(adminHelpRouter)
+adminRouter.use(adminComplaintsRouter)

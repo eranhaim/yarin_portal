@@ -15,6 +15,8 @@ import { AlertsBell } from './AlertsBell'
 import { BroadcastFab } from './BroadcastFab'
 import { HelpFab } from '../../components/help/HelpFab'
 import { CalendarPage } from './CalendarPage'
+import { ComplaintsPage } from './ComplaintsPage'
+import { ComplaintFab } from '../../components/complaints/ComplaintFab'
 import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
@@ -157,12 +159,17 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const [chatUnread, setChatUnread] = useState<Record<string, number>>({})
   const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
   const [drafts, setDrafts] = useState(0)
+  const [complaints, setComplaints] = useState(0)
 
   // Automatic messages that wait for Yarin or Oran (PDF task 67): the badge on "הרשאות".
   const loadDrafts = useCallback(() => {
     if (document.visibilityState !== 'visible') return
     api<{ pending: number }>('/admin/privacy/pending')
       .then((res) => setDrafts(res.pending))
+      .catch(() => undefined)
+    // Problem reports from the "תקלה" tab that nobody closed yet: the badge on "תקלות".
+    api<{ waiting: number }>('/admin/complaints/count')
+      .then((res) => setComplaints(res.waiting))
       .catch(() => undefined)
   }, [])
 
@@ -273,12 +280,13 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       items: [
         { to: '/admin/quality', paths: ['/admin/quality'], label: 'מדדים', icon: 'chart' },
         { to: '/admin/log', paths: ['/admin/log'], label: 'יומן פעולות', icon: 'list' },
+        { to: '/admin/complaints', paths: ['/admin/complaints'], label: 'תקלות', icon: 'flag', badge: complaints, badgeLabel: `תקלות, ${complaints} פתוחות` },
         { to: '/admin/privacy', paths: ['/admin/privacy'], label: 'הרשאות ופרטיות', icon: 'lock', badge: drafts, badgeLabel: `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` },
         { to: '/admin/admins', paths: ['/admin/admins'], label: 'מנהלים', icon: 'briefcase' },
       ],
     },
   ]
-  const waiting = unread + chatTotal + refTotal + drafts
+  const waiting = unread + chatTotal + refTotal + drafts + complaints
 
   return (
     <div className="adm">
@@ -359,6 +367,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="quality" element={<QualityPage />} />
             <Route path="log" element={<ActionLogPage />} />
+            <Route path="complaints" element={<ComplaintsPage onChange={loadDrafts} />} />
             <Route path="privacy" element={<PrivacyPage onChange={loadDrafts} />} />
             <Route path="adi" element={<AdiPage />} />
             <Route path="*" element={<Navigate to="customers" replace />} />
@@ -368,6 +377,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       </div>
       <BroadcastFab />
       <HelpFab side="admin" />
+      <ComplaintFab side="admin" />
     </div>
   )
 }

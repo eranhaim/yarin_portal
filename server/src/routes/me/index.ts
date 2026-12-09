@@ -4,6 +4,7 @@ import { businessRouter } from './business.ts'
 import { calendarRouter } from './calendar.ts'
 import { chatRouter } from './chat.ts'
 import { coachRouter } from './coach.ts'
+import { meComplaintsRouter } from '../complaints.ts'
 import { contentRouter } from './content.ts'
 import { crmRouter } from './crm.ts'
 import { docsRouter } from './docs.ts'
@@ -39,3 +40,4 @@ meRouter.use(coachRouter)
 meRouter.use(profileRouter)
 meRouter.use(chatRouter)
 meRouter.use(helpRouter)
+meRouter.use(meComplaintsRouter)

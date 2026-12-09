@@ -12,7 +12,7 @@ const MIN_GAP_MS = 60_000
 /** The main file of a build. Vite gives it a new name each time the code changes. */
 const ENTRY = /\/assets\/index-[\w-]+\.js/
 
-function runningEntry(): string | null {
+export function runningEntry(): string | null {
   for (const script of document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')) {
     const found = ENTRY.exec(new URL(script.src, location.href).pathname)
     if (found) return found[0]

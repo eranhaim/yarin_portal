@@ -9,6 +9,7 @@ import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs,
 import { focusPath, type CustomerContext } from './customerContext'
 import { GameFeed, type Celebration } from './GameFeed'
 import { HelpFab } from '../../components/help/HelpFab'
+import { ComplaintFab } from '../../components/complaints/ComplaintFab'
 import './customer.css'
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -261,6 +262,7 @@ export function CustomerLayout() {
       </main>
 
       {!view && <HelpFab side="customer" />}
+      {!view && <ComplaintFab side="customer" />}
       <GameFeed toasts={toasts} onToastDone={dropToast} celebration={celebration} onCelebrationDone={() => setCelebration(null)} look={look} plan={plan} />
     </div>
   )

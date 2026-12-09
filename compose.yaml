@@ -49,6 +49,10 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_YARIN: ${ELEVENLABS_VOICE_YARIN:-}
       ELEVENLABS_VOICE_OREN: ${ELEVENLABS_VOICE_OREN:-}
+      # The daily cloud agent that reads the open problem reports (/api/agent/complaints). Empty = off.
+      COMPLAINTS_AGENT_TOKEN: ${COMPLAINTS_AGENT_TOKEN:-}
+      # The commit of this build, shown by /api/health (deploy/auto-deploy.sh sets it).
+      GIT_COMMIT: ${GIT_COMMIT:-}
     # Speech recognition and video are heavy and the server is shared: the API gets a limit.
     mem_limit: 3g
     cpus: 1.5

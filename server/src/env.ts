@@ -57,6 +57,11 @@ const schema = z.object({
   ELEVENLABS_API_KEY: optional(z.string()),
   ELEVENLABS_VOICE_YARIN: optional(z.string()),
   ELEVENLABS_VOICE_OREN: optional(z.string()),
+
+  // The daily cloud agent that reads the open "דיווח על תקלה" reports (/api/agent/complaints). Off until it is set.
+  COMPLAINTS_AGENT_TOKEN: optional(z.string().min(32, 'must be at least 32 characters')),
+  // The commit of this build (the deploy script sets it), so /api/health shows which version runs.
+  GIT_COMMIT: optional(z.string().max(64)),
 })
 
 const parsed = schema.safeParse(process.env)
