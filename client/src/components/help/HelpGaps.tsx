@@ -174,7 +174,12 @@ export function HelpGaps() {
                   {q.handled && <span className="help-chip">טופל</span>}
                   <span className="help-q__date">
                     {when(q.createdAt)}
-                    {q.path ? ` · ${q.path}` : ''}
+                    {q.path && (
+                      <>
+                        {' · '}
+                        <bdi dir="ltr">{q.path}</bdi>
+                      </>
+                    )}
                   </span>
                 </div>
                 <p className="help-q__text">{q.question}</p>
