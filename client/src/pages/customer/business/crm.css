@@ -338,6 +338,142 @@
   background: rgba(95, 202, 146, 0.12);
 }
 
+.crm-chip-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A stage step (a booked call): gold, as the order of work. */
+.crm-chip-btn--step {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  color: #fff;
+}
+
+.crm-chip-btn--step svg {
+  color: var(--gold);
+}
+
+.crm-chip-btn--step:hover {
+  border-color: var(--gold);
+  background: rgba(240, 184, 74, 0.1);
+}
+
+/* ---------- Today: what happened, and what comes next ---------- */
+
+.crm-today__open {
+  justify-self: end;
+}
+
+.crm-outcome {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
+  border-radius: 14px;
+  background: rgba(240, 184, 74, 0.05);
+}
+
+.crm-outcome__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.crm-outcome__note {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+}
+
+.crm-outcome__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-outcome__row .crm-today__next-label {
+  min-width: 54px;
+}
+
+.crm-outcome__day {
+  width: auto;
+  min-height: 32px;
+  padding-block: 4px;
+}
+
+.crm-outcome .field__error {
+  margin: 0;
+}
+
+/* ---------- The sheet after a stage change ---------- */
+
+.crm-step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.crm-step__lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #fff;
+  font-weight: 700;
+}
+
+.crm-step__lead svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.crm-step__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.crm-step__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.crm-step__sum {
+  margin-inline-start: 4px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.crm-step__part {
+  max-width: 240px;
+}
+
+.crm-step__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.crm-step__other .input {
+  width: auto;
+}
+
+.crm-step .field__error {
+  margin: 0;
+}
+
 .crm-more {
   display: block;
   margin: 12px auto 0;
@@ -1572,6 +1708,38 @@ th[aria-sort] .crm-sort {
 
   .crm-today__next-label {
     width: 100%;
+  }
+
+  .crm-today__open {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .crm-outcome {
+    padding: 10px;
+  }
+
+  .crm-outcome .crm-act__kinds {
+    display: flex;
+    width: 100%;
+  }
+
+  .crm-outcome .crm-act__kind {
+    flex: 1;
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  .crm-outcome .crm-chip-btn {
+    height: 38px;
+  }
+
+  .crm-outcome__row .crm-today__next-label {
+    width: 100%;
+  }
+
+  .cx .crm-outcome .input {
+    font-size: 16px;
   }
 
   .crm-dialog__grid {
