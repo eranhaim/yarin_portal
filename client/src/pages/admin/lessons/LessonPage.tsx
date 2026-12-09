@@ -1,22 +1,41 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
 import { formatShortDateTime } from '../../../lib/format'
 import type { LessonNote } from '../../../lib/types'
-import { GAP_LABEL, MATERIAL_KEYS, MATERIALS, STATE_ICON, STATE_LABEL, type CompareView, type GapView, type LessonAudit, type MaterialKey } from './types'
+import { CardCheck, CardEditor } from './CardPanel'
+import { GAP_LABEL, MATERIAL_KEYS, MATERIALS, sameCard, STATE_ICON, STATE_LABEL, type CardContent, type CardReply, type CompareView, type GapKind, type GapView, type LessonAudit, type MaterialKey } from './types'
 import './lessons.css'
 
 // One lesson in "חומרי השיעורים": each material with what to do when it is missing, and the comparison of the
 // lesson's Google Docs document with what the portal holds.
 
 type Loaded = { lesson: LessonAudit | null; compare: CompareView | null; ai: boolean }
+type Tab = 'materials' | 'card' | 'test'
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'materials', label: 'חומרים' },
+  { key: 'card', label: 'כרטיס ידע' },
+  { key: 'test', label: 'בדיקה ופרסום' },
+]
 
 export function LessonPage() {
   const { planId = '', taskId = '' } = useParams()
+  const [params, setParams] = useSearchParams()
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
+  // The knowledge card: what the server holds, and the team's edits that are not saved yet.
+  const [card, setCard] = useState<CardReply | null>(null)
+  const [edit, setEdit] = useState<CardContent | null>(null)
+  const [cardError, setCardError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
   const base = `/admin/lesson-center/plans/${planId}/tasks/${taskId}`
+  const asked = params.get('tab')
+  const lesson = data?.lesson
+  const hasCard = lesson ? lesson.items.card.state !== 'na' : true
+  const tab: Tab = hasCard && (asked === 'card' || asked === 'test') ? asked : 'materials'
+  const dirty = !!card && !!edit && !sameCard(edit, card.card.draft)
 
   const load = useCallback(() => {
     setError('')
@@ -29,9 +48,63 @@ export function LessonPage() {
     load()
   }, [load])
 
-  const lesson = data?.lesson
-  const editor = `/admin/plans/${planId}?task=${taskId}`
   const update = (patch: Partial<Loaded>) => setData((d) => (d ? { ...d, ...patch } : d))
+
+  /** A new card from the server. The edits stay when they are not saved yet, unless `replace`. */
+  const onReply = useCallback((r: CardReply, replace = true) => {
+    setCard(r)
+    if (replace) setEdit(r.card.draft)
+    setData((d) => (d ? { ...d, lesson: r.lesson } : d))
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'materials' || card) return
+    api<CardReply>(`${base}/card`)
+      .then((r) => onReply(r))
+      .catch((err) => setCardError(errorMessage(err)))
+  }, [tab, card, base, onReply])
+
+  // Unsaved edits of the card: ask before the page is closed.
+  useEffect(() => {
+    if (!dirty) return
+    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [dirty])
+
+  useEffect(() => {
+    if (!notice) return
+    const t = window.setTimeout(() => setNotice(''), 2500)
+    return () => window.clearTimeout(t)
+  }, [notice])
+
+  const saveCard = async (): Promise<boolean> => {
+    if (!edit) return true
+    const sent = edit
+    setSaving(true)
+    setCardError('')
+    try {
+      const r = await api<CardReply>(`${base}/card`, { method: 'PUT', body: { content: sent } })
+      setCard(r)
+      // Keep what was typed while saving.
+      setEdit((cur) => (cur === sent ? r.card.draft : cur))
+      setData((d) => (d ? { ...d, lesson: r.lesson } : d))
+      setNotice('הטיוטה נשמרה. ה-AI יקרא אותה אחרי בדיקה ופרסום.')
+      return true
+    } catch (err) {
+      setCardError(errorMessage(err))
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const goTab = (t: Tab) => {
+    setCardError('')
+    setParams(t === 'materials' ? {} : { tab: t })
+    window.scrollTo({ top: 0 })
+  }
+  const editor = `/admin/plans/${planId}?task=${taskId}`
 
   return (
     <div className="adm-page lc lc-one">
@@ -64,25 +137,94 @@ export function LessonPage() {
             </div>
           </header>
 
-          <section className="adm-card lc-mats" aria-label="החומרים של השיעור">
-            <h2>מה יש ומה חסר</h2>
-            <ul>
-              {MATERIAL_KEYS.map((k) => (
-                <MaterialRow key={k} k={k} lesson={lesson} editor={editor} base={base} planId={planId} taskId={taskId} onLesson={(l) => update({ lesson: l })} />
-              ))}
-            </ul>
-          </section>
+          {hasCard && (
+            <div className="adm-tabs lc-tabs" role="tablist" aria-label="אזורים בשיעור">
+              {TABS.map((t) => {
+                const state = t.key === 'card' ? lesson.items.card.state : null
+                return (
+                  <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="adm-tab" onClick={() => goTab(t.key)}>
+                    {t.label}
+                    {t.key === 'materials' && (
+                      <small className="lc-tabs__n">
+                        {lesson.done}/{lesson.total}
+                      </small>
+                    )}
+                    {state && state !== 'ok' && <i className={`lc-tabs__dot lc-tabs__dot--${state}`} aria-label={lesson.items.card.note} />}
+                    {t.key === 'test' && dirty && <i className="lc-tabs__dot lc-tabs__dot--unchecked" aria-label="יש שינויים שלא נשמרו" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
-          {lesson.practice !== 'diagnosis' && <SourcePanel lesson={lesson} compare={data.compare} ai={data.ai} base={base} onChange={update} />}
+          {tab === 'materials' && (
+            <>
+              <section className="adm-card lc-mats" aria-label="החומרים של השיעור">
+                <h2>מה יש ומה חסר</h2>
+                <ul>
+                  {MATERIAL_KEYS.map((k) => (
+                    <MaterialRow key={k} k={k} lesson={lesson} editor={editor} base={base} planId={planId} taskId={taskId} onLesson={(l) => update({ lesson: l })} onCard={() => goTab('card')} />
+                  ))}
+                </ul>
+              </section>
+
+              {lesson.practice !== 'diagnosis' && (
+                <SourcePanel
+                  lesson={lesson}
+                  compare={data.compare}
+                  ai={data.ai}
+                  base={base}
+                  cardDirty={dirty}
+                  onChange={update}
+                  onCardChanged={() => {
+                    setCard(null)
+                    setEdit(null)
+                  }}
+                />
+              )}
+            </>
+          )}
+
+          {tab !== 'materials' && cardError && <div className="alert alert--error">{cardError}</div>}
+          {tab !== 'materials' && !card && !cardError && (
+            <div className="page-loader">
+              <span className="spinner" />
+            </div>
+          )}
+          {tab === 'card' && card && edit && <CardEditor reply={card} edit={edit} onEdit={setEdit} base={base} dirty={dirty} onSave={saveCard} onReply={(r) => onReply(r)} goTab={goTab} />}
+          {tab === 'test' && card && <CardCheck reply={card} base={base} dirty={dirty} saving={saving} onSave={saveCard} onReply={(r) => onReply(r, !dirty)} goTab={goTab} />}
+
+          {tab === 'card' && (dirty || notice) && (
+            <div className={`adm-savebar lc-savebar${dirty ? '' : ' is-saved'}`} role="status">
+              <span>{dirty ? 'יש בכרטיס שינויים שלא נשמרו' : notice}</span>
+              {dirty && (
+                <>
+                  <button type="button" className="btn btn--primary btn--sm" onClick={() => void saveCard()} disabled={saving}>
+                    {saving ? <span className="spinner" /> : <Icon name="check" size={14} />} שמירת הטיוטה
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm lc-savebar__undo"
+                    disabled={saving}
+                    onClick={() => {
+                      if (card && window.confirm('לבטל את השינויים שלא נשמרו?')) setEdit(card.card.draft)
+                    }}
+                  >
+                    ביטול
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
   )
 }
 
-type RowProps = { k: MaterialKey; lesson: LessonAudit; editor: string; base: string; planId: string; taskId: string; onLesson: (l: LessonAudit) => void }
+type RowProps = { k: MaterialKey; lesson: LessonAudit; editor: string; base: string; planId: string; taskId: string; onLesson: (l: LessonAudit) => void; onCard: () => void }
 
-function MaterialRow({ k, lesson, editor, base, planId, taskId, onLesson }: RowProps) {
+function MaterialRow({ k, lesson, editor, base, planId, taskId, onLesson, onCard }: RowProps) {
   const item = lesson.items[k]
   const [open, setOpen] = useState(false)
   const m = MATERIALS[k]
@@ -118,6 +260,11 @@ function MaterialRow({ k, lesson, editor, base, planId, taskId, onLesson }: RowP
             <Link to={editor} className={`btn btn--sm ${item.state === 'ok' ? 'btn--ghost' : 'btn--soft'}`}>
               <Icon name="external" size={14} /> {item.state === 'ok' ? 'בעורך' : toEditor[k]}
             </Link>
+          )}
+          {k === 'card' && item.state !== 'na' && (
+            <button type="button" className={`btn btn--sm ${item.state === 'ok' ? 'btn--ghost' : item.state === 'missing' ? 'btn--primary' : 'btn--soft'}`} onClick={onCard}>
+              <Icon name="cards" size={14} /> {item.state === 'missing' ? 'כתיבת הכרטיס' : 'לכרטיס'}
+            </button>
           )}
           {k === 'source' && item.state !== 'na' && (
             <a href="#lc-source" className="btn btn--sm btn--ghost">
@@ -247,7 +394,9 @@ function SummaryFix({ planId, taskId, base, onLesson }: { planId: string; taskId
 }
 
 /** The source document against the portal: what is in the document and missing here, and a fast way to add it. */
-function SourcePanel({ lesson, compare, ai, base, onChange }: { lesson: LessonAudit; compare: CompareView | null; ai: boolean; base: string; onChange: (p: Partial<Loaded>) => void }) {
+type SourceProps = { lesson: LessonAudit; compare: CompareView | null; ai: boolean; base: string; cardDirty: boolean; onChange: (p: Partial<Loaded>) => void; onCardChanged: () => void }
+
+function SourcePanel({ lesson, compare, ai, base, cardDirty, onChange, onCardChanged }: SourceProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [showDone, setShowDone] = useState(false)
@@ -275,7 +424,7 @@ function SourcePanel({ lesson, compare, ai, base, onChange }: { lesson: LessonAu
         <div>
           <h2>המסמך המקורי מול הפורטל</h2>
           <p className="adm-muted">
-            הבוט קורא את המסמך של השיעור בגוגל דוקס ובודק שכל שאלה, תבנית, דוגמה, הסבר, שיטה, משימת יישום וטעות נפוצה נמצאים גם בפורטל. שאלות ותבניות נכנסות למסך העבודה בלחיצה.
+            הבוט קורא את המסמך של השיעור בגוגל דוקס ובודק שכל שאלה, תבנית, דוגמה, הסבר, שיטה, משימת יישום וטעות נפוצה נמצאים גם בפורטל. שאלות ותבניות נכנסות למסך העבודה בלחיצה, וכל פריט נכנס לכרטיס הידע בלחיצה.
           </p>
         </div>
         <button type="button" className="btn btn--primary btn--sm" onClick={() => void run()} disabled={busy || !ai || !lesson.docUrl}>
@@ -313,7 +462,7 @@ function SourcePanel({ lesson, compare, ai, base, onChange }: { lesson: LessonAu
           ) : (
             <ol className="lc-gaps">
               {open.map((g) => (
-                <GapCard key={g.id} gap={g} base={base} onChange={onChange} />
+                <GapCard key={g.id} gap={g} base={base} cardDirty={cardDirty} onChange={onChange} onCardChanged={onCardChanged} />
               ))}
             </ol>
           )}
@@ -325,7 +474,7 @@ function SourcePanel({ lesson, compare, ai, base, onChange }: { lesson: LessonAu
               {showDone && (
                 <ol className="lc-gaps">
                   {done.map((g) => (
-                    <GapCard key={g.id} gap={g} base={base} onChange={onChange} />
+                    <GapCard key={g.id} gap={g} base={base} cardDirty={cardDirty} onChange={onChange} onCardChanged={onCardChanged} />
                   ))}
                 </ol>
               )}
@@ -337,14 +486,29 @@ function SourcePanel({ lesson, compare, ai, base, onChange }: { lesson: LessonAu
   )
 }
 
-function GapCard({ gap: g, base, onChange }: { gap: GapView; base: string; onChange: (p: Partial<Loaded>) => void }) {
+/** Where a gap goes in the knowledge card (server: GAP_TO_CARD in routes/admin/lessonCenter.ts). */
+const GAP_TO_CARD: Record<GapKind, string> = {
+  question: 'שאלות מנחות',
+  template: 'תבניות ונוסחאות',
+  example: 'תשובות טובות',
+  explanation: 'עקרונות',
+  method: 'שיטה ושלבים',
+  mistake: 'טעויות נפוצות',
+  task: 'משימות יישום',
+  criterion: 'קריטריונים לאישור',
+}
+
+type GapProps = { gap: GapView; base: string; cardDirty: boolean; onChange: (p: Partial<Loaded>) => void; onCardChanged: () => void }
+
+function GapCard({ gap: g, base, cardDirty, onChange, onCardChanged }: GapProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const act = async (action: 'worksheet' | 'ignore' | 'done' | 'open') => {
+  const act = async (action: 'worksheet' | 'card' | 'ignore' | 'done' | 'open') => {
     setBusy(action)
     setError('')
     try {
       onChange(await api<{ lesson: LessonAudit; compare: CompareView }>(`${base}/gaps/${g.id}`, { body: { action } }))
+      if (action === 'card') onCardChanged()
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -375,6 +539,15 @@ function GapCard({ gap: g, base, onChange }: { gap: GapView; base: string; onCha
                 {busy === 'worksheet' ? <span className="spinner" /> : <Icon name="plus" size={14} />} הוספה למסך העבודה
               </button>
             )}
+            <button
+              type="button"
+              className={`btn btn--sm ${g.field ? 'btn--soft' : 'btn--primary'}`}
+              disabled={busy !== null || cardDirty}
+              title={cardDirty ? 'שמרו קודם את השינויים בכרטיס הידע' : `ייכנס ל"${GAP_TO_CARD[g.kind]}" בטיוטת הכרטיס`}
+              onClick={() => void act('card')}
+            >
+              {busy === 'card' ? <span className="spinner" /> : <Icon name="cards" size={14} />} לכרטיס הידע
+            </button>
             <button type="button" className="btn btn--soft btn--sm" disabled={busy !== null} onClick={() => void act('done')}>
               {busy === 'done' ? <span className="spinner" /> : <Icon name="check" size={14} />} טיפלתי בזה
             </button>

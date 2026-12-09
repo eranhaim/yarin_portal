@@ -2,13 +2,20 @@ import { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { aiWorks, sendAiError } from '../../ai/claude.ts'
+import { COACHES } from '../../ai/coaches.ts'
+import { forgetKnowledge } from '../../ai/knowledge.ts'
+import { forgetReleases } from '../../ai/release.ts'
 import { adminOf } from '../../auth/admin.ts'
 import type { WorksheetField } from '../../game/content.ts'
 import { parseBody } from '../../http.ts'
+import { cardContentBody, MAX_FOR_ADI } from '../../knowledge/cardText.ts'
+import { addToDraft, CardError, cardView, coachesOf, publishCard, restoreVersion, saveDraft, testCard, writeCard } from '../../knowledge/cards.ts'
 import { addGapToWorksheet, auditPlan, auditTaskOf, checkPlanSources, checkSource, compareSource, compareView, CompareError } from '../../knowledge/materials.ts'
+import { logAction } from '../../models/ActionLog.ts'
 import { Customer } from '../../models/Customer.ts'
-import { LessonCard } from '../../models/LessonCard.ts'
-import { Plan } from '../../models/Plan.ts'
+import { COACH_PERSONAS, LessonNote } from '../../models/Game.ts'
+import { LessonCard, type GapKind } from '../../models/LessonCard.ts'
+import { Plan, type PlanDoc, type TaskDoc } from '../../models/Plan.ts'
 
 // "חומרי השיעורים" (Yarin, Dec 2026, items 2 and 3): every lesson with what it has and what it misses, the check of
 // its Google Docs source document, and the comparison of that document with the portal.
@@ -80,9 +87,21 @@ lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/compare', as
   }
 })
 
-/** One gap of the comparison: add its field to the work screen, put it aside, or open it again. */
+/** Where a gap goes in the knowledge card. */
+const GAP_TO_CARD: Record<GapKind, 'questions' | 'templates' | 'goodExamples' | 'principles' | 'methods' | 'mistakes' | 'applyTasks' | 'approval'> = {
+  question: 'questions',
+  template: 'templates',
+  example: 'goodExamples',
+  explanation: 'principles',
+  method: 'methods',
+  mistake: 'mistakes',
+  task: 'applyTasks',
+  criterion: 'approval',
+}
+
+/** One gap of the comparison: add it to the work screen or to the knowledge card, put it aside, or open it again. */
 lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/gaps/:gapId', async (req, res) => {
-  const body = parseBody(z.object({ action: z.enum(['worksheet', 'ignore', 'done', 'open']) }), req, res)
+  const body = parseBody(z.object({ action: z.enum(['worksheet', 'card', 'ignore', 'done', 'open']) }), req, res)
   if (!body) return
   const found = await findLesson(req.params.planId, req.params.taskId, res)
   if (!found) return
@@ -99,8 +118,144 @@ lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/gaps/:gapId'
     }
     await addGapToWorksheet(found.plan, found.task, gap.field as WorksheetField)
   }
+  if (body.action === 'card') {
+    const text = (gap.quote || gap.title || '').trim()
+    if (!text) {
+      res.status(422).json({ error: 'אין בפריט טקסט להוסיף.' })
+      return
+    }
+    await addToDraft(found.plan._id, found.task._id, GAP_TO_CARD[gap.kind], text, adminOf(res).name)
+  }
   gap.status = body.action === 'open' ? 'open' : body.action === 'ignore' ? 'ignored' : 'added'
-  await card.save()
+  // The card may have changed under us (addToDraft saved the draft): change only the gap.
+  await LessonCard.updateOne({ _id: card._id, 'compare.gaps.id': gap.id }, { $set: { 'compare.gaps.$.status': gap.status } })
   const plan = (await Plan.findById(found.plan._id))!
   res.json({ lesson: await auditTaskOf(plan, req.params.taskId), compare: compareView(card) })
+})
+
+// ---------- The knowledge card (item 18) ----------
+
+/** What the card is written from: the lesson's material, as the card's page lists it. */
+async function cardSources(planId: string, taskId: string) {
+  const [note, card] = await Promise.all([
+    LessonNote.findOne({ taskId }, { summary: 1, keyPoints: 1, method: 1, review: 1, slides: 1, transcript: 1 }),
+    LessonCard.findOne({ taskId }, { source: 1 }),
+  ])
+  const words = (text: string | null | undefined) => (text ?? '').split(/\s+/).filter(Boolean).length
+  return {
+    transcriptLines: note?.transcript.length ?? 0,
+    slidesWords: words(note?.slides),
+    methodWords: words(note?.method),
+    reviewWords: words(note?.review),
+    summary: note?.summary ?? '',
+    source: card?.source ? { title: card.source.title ?? '', state: card.source.state, words: card.source.words ?? 0 } : null,
+    planId,
+  }
+}
+
+async function cardReply(found: { plan: PlanDoc; task: TaskDoc }, taskId: string) {
+  const [card, sources, lesson] = await Promise.all([LessonCard.findOne({ taskId }, { 'source.text': 0 }), cardSources(found.plan.id as string, taskId), auditTaskOf(found.plan, taskId)])
+  return {
+    card: cardView(card),
+    sources,
+    lesson,
+    coaches: coachesOf(found.task).map((p) => ({ key: p, title: COACHES[p].title })),
+    maxForAdi: MAX_FOR_ADI,
+    ai: aiWorks(),
+  }
+}
+
+lessonCenterRouter.get('/lesson-center/plans/:planId/tasks/:taskId/card', async (req, res) => {
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  res.json(await cardReply(found, req.params.taskId))
+})
+
+/** Saves the draft. The AI does not read it until it is tested and published. */
+lessonCenterRouter.put('/lesson-center/plans/:planId/tasks/:taskId/card', async (req, res) => {
+  const body = parseBody(z.object({ content: cardContentBody }), req, res)
+  if (!body) return
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  await saveDraft(found.plan._id, found.task._id, body.content, adminOf(res).name)
+  res.json(await cardReply(found, req.params.taskId))
+})
+
+/** The bot writes the draft from the lesson's material (one AI call): only the empty parts, or all of them. */
+lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/card/write', async (req, res) => {
+  const body = parseBody(z.object({ mode: z.enum(['empty', 'all']).default('empty') }), req, res)
+  if (!body) return
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  try {
+    await writeCard(found.plan, found.task, body.mode, adminOf(res).name)
+    res.json(await cardReply(found, req.params.taskId))
+  } catch (err) {
+    if (err instanceof CardError) {
+      res.status(422).json({ error: err.message })
+      return
+    }
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+const testBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('review'), sample: z.enum(['good', 'bad', 'own']), index: z.number().int().min(0).max(5).default(0), text: z.string().max(6000).default('') }),
+  z.object({ kind: z.literal('coach'), persona: z.enum(COACH_PERSONAS), question: z.string().trim().min(2).max(1200) }),
+])
+
+/** A test as a sample participant: the real examiner (or a real coach) with the draft card. One AI call. */
+lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/card/test', async (req, res) => {
+  const body = parseBody(testBody, req, res)
+  if (!body) return
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  if (!aiWorks()) {
+    res.status(503).json({ error: 'ה-AI כבוי עכשיו, אז אי אפשר להריץ בדיקה.' })
+    return
+  }
+  try {
+    await testCard(found.task, body, adminOf(res).name)
+    res.json(await cardReply(found, req.params.taskId))
+  } catch (err) {
+    if (err instanceof CardError) {
+      res.status(422).json({ error: err.message })
+      return
+    }
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+/** The AI reads the tested draft from now on. The coaches and Adi still wait for their own gates. */
+lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/card/publish', async (req, res) => {
+  const body = parseBody(z.object({ note: z.string().max(200).default('') }), req, res)
+  if (!body) return
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  const admin = adminOf(res)
+  const out = await publishCard(found.plan._id, found.task._id, admin.name, body.note)
+  if ('error' in out) {
+    res.status(out.status).json({ error: out.error })
+    return
+  }
+  // The coaches learn from the lessons: their version changes, and the new knowledge waits for their lab tests.
+  forgetKnowledge()
+  forgetReleases()
+  const version = out.card.published?.version ?? 0
+  await logAction({ kind: 'knowledge', actor: admin.name, actorId: admin.id, text: `כרטיס הידע של „${found.task.title}”, גרסה ${version}${body.note ? `: ${body.note}` : ''}`, result: 'done', detail: 'lesson-card' })
+  res.json(await cardReply(found, req.params.taskId))
+})
+
+/** An earlier version comes back as the draft (to test and publish again). */
+lessonCenterRouter.post('/lesson-center/plans/:planId/tasks/:taskId/card/restore', async (req, res) => {
+  const body = parseBody(z.object({ version: z.number().int().min(1) }), req, res)
+  if (!body) return
+  const found = await findLesson(req.params.planId, req.params.taskId, res)
+  if (!found) return
+  const card = await restoreVersion(found.plan._id, found.task._id, body.version, adminOf(res).name)
+  if (!card) {
+    res.status(404).json({ error: 'הגרסה לא נמצאה.' })
+    return
+  }
+  res.json(await cardReply(found, req.params.taskId))
 })

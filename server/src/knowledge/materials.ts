@@ -7,6 +7,7 @@ import { forgetKnowledge } from '../ai/knowledge.ts'
 import { cleanWorksheet, worksheetFieldSchema, worksheetGuide, type Worksheet, type WorksheetField } from '../game/content.ts'
 import { fetchGoogleDocx, GoogleDocError, googleDocId } from '../gdocs.ts'
 import { Asset } from '../models/Asset.ts'
+import { cardState } from './cards.ts'
 import { LessonNote } from '../models/Game.ts'
 import { GAP_KINDS, LessonCard, type GapKind, type LessonCardDoc, type SourceState } from '../models/LessonCard.ts'
 import { Plan, type PlanDoc, type TaskDoc } from '../models/Plan.ts'
@@ -15,7 +16,7 @@ import { Plan, type PlanDoc, type TaskDoc } from '../models/Plan.ts'
 // document open and the right one. The audit reads what exists (videos, files, the work screen, the lesson note);
 // nothing here changes customer data.
 
-export const MATERIAL_KEYS = ['video', 'slides', 'doc', 'worksheet', 'summary', 'transcript', 'method', 'standard', 'source'] as const
+export const MATERIAL_KEYS = ['video', 'slides', 'doc', 'worksheet', 'summary', 'transcript', 'method', 'standard', 'source', 'card'] as const
 export type MaterialKey = (typeof MATERIAL_KEYS)[number]
 /** unchecked: only for the Google Docs link and the comparison with it, before the first check. */
 export type MaterialState = 'ok' | 'warn' | 'missing' | 'na' | 'unchecked'
@@ -134,10 +135,11 @@ export async function auditPlan(plan: PlanDoc): Promise<LessonAudit[]> {
   const [assets, notes, cards] = await Promise.all([
     Asset.find({ planId: plan._id, taskId: { $in: taskIds } }, { taskId: 1, kind: 1, status: 1, fileName: 1 }),
     LessonNote.find({ taskId: { $in: taskIds } }, { taskId: 1, summary: 1, keyPoints: 1, hasMethod: filled('method'), hasReview: filled('review'), hasSlides: filled('slides'), transcriptCount: { $size: { $ifNull: ['$transcript', []] } } }).lean<NoteLike[]>(),
-    LessonCard.find({ taskId: { $in: taskIds } }, { 'source.text': 0 }),
+    LessonCard.find({ taskId: { $in: taskIds } }, { 'source.text': 0, draft: 0, versions: 0, tests: 0, 'published.content': 0 }),
   ])
   const noteOf = new Map(notes.map((n) => [n.taskId.toString(), n]))
-  const cardOf = new Map(cards.map((c) => [c.taskId.toString(), c]))
+  // Without the heavy parts (the texts, the card's draft and history): the audit reads only the states.
+  const cardOf = new Map(cards.map((c) => [c.taskId.toString(), c as unknown as LessonCardDoc]))
   // The same document in two lessons with different titles: one of the links is probably wrong.
   const docUsers = new Map<string, string[]>()
   for (const task of plan.chapters.flatMap((c) => c.tasks)) {
@@ -200,6 +202,7 @@ function auditTask(plan: PlanDoc, chapter: string, chapterId: string, ci: number
   else if (!compare) items.source = { state: 'unchecked', note: source && (source.state === 'private' || source.state === 'error') ? 'אפשר להשוות אחרי שהמסמך ייפתח לצפייה' : 'עוד לא הושווה למסמך המקורי' }
   else if (compare.open > 0) items.source = { state: compare.coverage < 70 ? 'missing' : 'warn', note: `${compare.open} פריטים מהמסמך לא בפורטל (כיסוי ${compare.coverage}%)` }
   else items.source = { state: 'ok', note: `כיסוי ${compare.coverage}%` }
+  items.card = diagnosis ? { state: 'na', note: '' } : cardState(card)
 
   const counted = MATERIAL_KEYS.filter((k) => items[k].state !== 'na')
   return {

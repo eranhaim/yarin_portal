@@ -1,4 +1,6 @@
 import { isSkill, type SkillKey } from '../game/rules.ts'
+import { cardCoachText, cardMethodText, cardStandardText, cleanContent, joinParts } from '../knowledge/cardText.ts'
+import { LessonCard } from '../models/LessonCard.ts'
 import { KnowledgeItem, LessonNote, MAX_KNOWLEDGE_VERSIONS, type CoachPersona, type KnowledgeCategory, type KnowledgeItemDoc } from '../models/Game.ts'
 import { Plan } from '../models/Plan.ts'
 
@@ -28,16 +30,26 @@ export function forgetKnowledge(): void {
 
 async function allNotes(): Promise<Note[]> {
   if (cache && Date.now() - cache.at < FRESH_MS) return cache.notes
-  const [plans, docs] = await Promise.all([Plan.find(), LessonNote.find({ method: { $ne: '' } })])
+  const [plans, docs, cards] = await Promise.all([
+    Plan.find(),
+    LessonNote.find({ method: { $ne: '' } }, { taskId: 1, method: 1 }),
+    // The published knowledge cards (knowledge/cards.ts). A draft never reaches the coaches.
+    LessonCard.find({ published: { $ne: null } }, { taskId: 1, published: 1 }),
+  ])
   const tasks = new Map(plans.flatMap((plan) => plan.chapters.flatMap((c) => c.tasks.map((t) => [t._id.toString(), t] as const))))
+  const methods = new Map(docs.map((d) => [d.taskId.toString(), d.method]))
+  const cardOf = new Map(cards.map((c) => [c.taskId.toString(), c.published ? cardCoachText(cleanContent(c.published.content)) : '']))
+  // A lesson with a card comes first, so that of two copies of a lesson the one with the card is kept.
+  const ids = [...new Set([...cardOf.keys(), ...methods.keys()])]
   const notes: Note[] = []
   const titles = new Set<string>()
-  for (const doc of docs) {
-    const task = tasks.get(doc.taskId.toString())
+  for (const id of ids) {
+    const task = tasks.get(id)
+    const method = joinParts(methods.get(id) ?? '', cardOf.get(id) ?? '')
     // Copies of a plan hold the same lessons; one note per lesson is enough.
-    if (!task || titles.has(task.title)) continue
+    if (!task || !method || titles.has(task.title)) continue
     titles.add(task.title)
-    notes.push({ taskId: doc.taskId.toString(), title: task.title, skill: isSkill(task.skill) ? task.skill : 'business', method: doc.method })
+    notes.push({ taskId: id, title: task.title, skill: isSkill(task.skill) ? task.skill : 'business', method })
   }
   notes.sort((a, b) => a.title.localeCompare(b.title, 'he'))
   cache = { at: Date.now(), notes }
@@ -71,16 +83,22 @@ export async function methodFor(persona: CoachPersona, skills: readonly SkillKey
   return text.trim()
 }
 
-/** The method of one lesson, for the examiner and the personal briefing. */
-export async function methodOfTask(taskId: string): Promise<string> {
-  const note = await LessonNote.findOne({ taskId })
-  return note?.method ?? ''
+/** The published knowledge card of a lesson, or null. */
+async function cardOfTask(taskId: string) {
+  const card = await LessonCard.findOne({ taskId, published: { $ne: null } }, { published: 1 })
+  return card?.published ? cleanContent(card.published.content) : null
 }
 
-/** How Yarin checks the work of one lesson ('' = not written yet). See ai/reviewStandard.ts. */
+/** The method of one lesson (its note and its published card), for the examiner and the personal briefing. */
+export async function methodOfTask(taskId: string): Promise<string> {
+  const [note, card] = await Promise.all([LessonNote.findOne({ taskId }, { method: 1 }), cardOfTask(taskId)])
+  return joinParts(note?.method ?? '', card ? cardMethodText(card) : '')
+}
+
+/** How Yarin checks the work of one lesson ('' = not written yet). See ai/reviewStandard.ts and the lesson card. */
 export async function standardOfTask(taskId: string): Promise<string> {
-  const note = await LessonNote.findOne({ taskId }, { review: 1 })
-  return note?.review ?? ''
+  const [note, card] = await Promise.all([LessonNote.findOne({ taskId }, { review: 1 }), cardOfTask(taskId)])
+  return joinParts(note?.review ?? '', card ? cardStandardText(card) : '')
 }
 
 /** How much the brain holds now (for the admin page). */
