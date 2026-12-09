@@ -1,0 +1,113 @@
+import type { IconName } from '../components/Icon'
+import { api } from './api'
+import type { ContentConcept, ContentGoal, FitKey, IdeaSource, MethodItem, MethodKind, MethodTag, PrepKey, SourceGroup, StudioData } from './types'
+
+// The content studio (Yarin, items 5-12): labels, and the method library and the customer's sources, loaded once.
+
+export const CONTENT_GOALS: Exclude<ContentGoal, ''>[] = ['reach', 'trust', 'connect', 'leads', 'sale']
+export const GOAL_LABEL: Record<Exclude<ContentGoal, ''>, string> = {
+  reach: 'חשיפה לקהל חדש',
+  trust: 'אמון ומקצועיות',
+  connect: 'חיבור אישי',
+  leads: 'פניות',
+  sale: 'מכירה',
+}
+
+export const IDEA_SOURCES: Exclude<IdeaSource, ''>[] = ['avatar', 'me', 'method', 'lesson', 'model', 'ai', 'own']
+export const SOURCE_LABEL: Record<Exclude<IdeaSource, ''>, string> = {
+  avatar: 'מהאווטאר',
+  me: 'ממי אני',
+  method: 'משיטת רעיונות',
+  lesson: 'מהשיעורים',
+  model: 'מידול תוכן',
+  ai: 'הצעת AI',
+  own: 'עלה לי',
+}
+
+export const GROUP_LABEL: Record<SourceGroup, string> = { avatar: 'האווטאר', me: 'מי אני' }
+
+export const CONCEPT_LABEL: Record<Exclude<ContentConcept, ''>, string> = { avatar: 'אווטארי', viral: 'ויראלי' }
+
+/** The three relevance questions of lesson 08. */
+export const FIT_QUESTIONS: { key: FitKey; label: string; short: string }[] = [
+  { key: 'trust', label: 'האם התוכן גורם לקהל לסמוך עליי יותר?', short: 'אמון' },
+  { key: 'connect', label: 'האם התוכן מחבר את הקהל אליי?', short: 'חיבור' },
+  { key: 'share', label: 'האם הצופה ירצה לשתף או לשמור אותו?', short: 'שיתוף' },
+]
+
+export const PREP_ITEMS: { key: PrepKey; label: string }[] = [
+  { key: 'script', label: 'עברתי על התסריט או הנקודות' },
+  { key: 'hook', label: 'ההוק בעל פה' },
+  { key: 'light', label: 'אור טוב, מול חלון או מנורה' },
+  { key: 'sound', label: 'סאונד: מיקרופון או חדר שקט' },
+  { key: 'phone', label: 'טלפון: מקום פנוי, מצב טיסה, עדשה נקייה' },
+  { key: 'look', label: 'לבוש ומראה' },
+  { key: 'place', label: 'הרקע מסודר ומתאים' },
+  { key: 'takes', label: 'מצלמים 2-3 טייקים של ההוק' },
+]
+
+/** What the customer has for a shoot; the visual concepts that need more show later. */
+export const GEAR_LABEL: Record<MethodTag, string> = {
+  tripod: 'חצובה',
+  mic: 'מיקרופון',
+  helper: 'מישהו שמצלם',
+  edit: 'עריכה באפליקציה',
+  home: 'בבית',
+  outdoor: 'בחוץ',
+  work: 'בזמן עבודה',
+}
+export const GEAR_TAGS = Object.keys(GEAR_LABEL) as MethodTag[]
+
+export const KIND_LABEL: Record<MethodKind, { one: string; many: string; icon: IconName; hint: string }> = {
+  strategy: { one: 'קונספט אסטרטגי', many: 'קונספט אסטרטגי', icon: 'compass', hint: 'אווטארי או ויראלי (שיעור 13). שני פריטים קבועים: אפשר לשנות את הטקסט.' },
+  videoType: { one: 'סוג סרטון', many: 'סוגי סרטונים', icon: 'video', hint: 'מטרה, מתי משתמשים, דוגמאות והכוונה. מקשרים לכל סוג את תבניות הכתיבה ומשפחות ההוקים שמתאימות לו.' },
+  writingTemplate: { one: 'תבנית כתיבה', many: 'תבניות כתיבה', icon: 'file', hint: 'כל שלב בתבנית הוא חלק בתסריט, עם שאלה מכוונת (שיעורים 06, 19, 20).' },
+  hookFamily: { one: 'משפחת הוקים', many: 'משפחות הוקים', icon: 'layers', hint: 'המשפחות של מחסן ההוקים (שיעור 12).' },
+  hookTemplate: { one: 'תבנית הוק', many: 'תבניות הוקים', icon: 'sparkles', hint: 'כל תבנית שייכת למשפחה. כותבים [סוגריים] במקום שהלקוח ממלא, ודוגמה אחת.' },
+  visualConcept: { one: 'קונספט ויזואלי', many: 'קונספטים ויזואליים', icon: 'image', hint: '9 הקונספטים של שיעור 14: דוגמאות, יתרונות, חסרונות, ומה צריך כדי לצלם.' },
+  ideaMethod: { one: 'שיטת רעיונות', many: 'שיטות רעיונות', icon: 'bulb', hint: 'חמש השיטות של "אין לי רעיון לתוכן" (שיעור 08). הכלי של כל שיטה קבוע: אפשר לשנות את ההסבר, התרגיל וההכוונה.' },
+  cameraDrill: { one: 'קושי מול המצלמה', many: 'קשיים מול המצלמה', icon: 'mic', hint: 'הסבר ותרגיל לכל קושי (שיעור 14).' },
+}
+export const METHOD_KINDS = Object.keys(KIND_LABEL) as MethodKind[]
+
+export const HOOK_PRINCIPLE_LABEL: Record<string, string> = {
+  attention: 'לגרום לקהל להקשיב',
+  contrast: 'ניגודיות',
+  twist: 'שינוי בעלילה',
+  clarity: 'בהירות',
+  speed: 'מהירות לערך',
+  body: 'התאמה לגוף הסרטון',
+  short: 'קיצור',
+  visual: 'התאמה להוק ויזואלי',
+}
+
+// ---------- Loading ----------
+
+let cache: Promise<StudioData> | null = null
+
+/** The library and the customer's sources: once per visit, again after `reloadStudio()`. */
+export function loadStudio(): Promise<StudioData> {
+  cache ??= api<StudioData>('/me/content/studio').catch((err) => {
+    cache = null
+    throw err
+  })
+  return cache
+}
+
+export function reloadStudio(): Promise<StudioData> {
+  cache = null
+  return loadStudio()
+}
+
+export const ofKind = (library: MethodItem[], kind: MethodKind) => library.filter((m) => m.kind === kind)
+export const byId = (library: MethodItem[], id: string | null) => (id ? (library.find((m) => m.id === id) ?? null) : null)
+
+/** The items of a kind, the ones that `from` links to first (marked `linked`). */
+export function linkedFirst(library: MethodItem[], kind: MethodKind, from: MethodItem | null): { item: MethodItem; linked: boolean }[] {
+  const links = new Set(from?.links ?? [])
+  const list = ofKind(library, kind).map((item) => ({ item, linked: links.has(item.id) }))
+  return [...list.filter((x) => x.linked), ...list.filter((x) => !x.linked)]
+}
+
+/** A video type fits a concept when it is marked for it, for both, or for none. */
+export const fitsConcept = (item: MethodItem, concept: ContentConcept) => !concept || !item.concept || item.concept === 'both' || item.concept === concept

@@ -1651,11 +1651,79 @@ export type ContentItem = {
   stats: Record<ContentStat, number | null>
   statsOn: string | null
   notes: string
+  // The studio card (Yarin, items 5-12).
+  goal: ContentGoal
+  source: { kind: IdeaSource; label: string }
+  fit: Record<FitKey, boolean | null>
+  concept: ContentConcept
+  videoTypeId: string | null
+  templateId: string | null
+  hookTemplateId: string | null
+  visualId: string | null
+  parts: ContentPart[]
+  picks: SourcePick[]
+  scriptMode: ScriptMode
+  prep: PrepKey[]
+  editNotes: string
   rank: number
   createdAt: string
   updatedAt: string
 }
 export type ContentHook = { id: string; text: string; createdAt: string }
+export type ContentGoal = '' | 'reach' | 'trust' | 'connect' | 'leads' | 'sale'
+export type IdeaSource = '' | 'avatar' | 'me' | 'method' | 'lesson' | 'ai' | 'model' | 'own'
+export type ContentConcept = '' | 'avatar' | 'viral'
+export type ScriptMode = '' | 'points' | 'verbatim'
+export type PrepKey = 'script' | 'hook' | 'light' | 'sound' | 'phone' | 'look' | 'place' | 'takes'
+export type FitKey = 'trust' | 'connect' | 'share'
+export type SourceGroup = 'avatar' | 'me'
+/** One part of a writing template, with what the customer wrote in it. */
+export type ContentPart = { title: string; question: string; text: string }
+/** A fact from the avatar or the "who am I" material that a script is built on (a copy). */
+export type SourcePick = { group: SourceGroup; category: string; text: string }
+
+// ---------- The method library of the content tools (Yarin, items 5-12) ----------
+
+export type MethodKind = 'strategy' | 'videoType' | 'writingTemplate' | 'hookFamily' | 'hookTemplate' | 'visualConcept' | 'ideaMethod' | 'cameraDrill'
+export type MethodConcept = '' | 'avatar' | 'viral' | 'both'
+export type MethodTag = 'tripod' | 'mic' | 'helper' | 'edit' | 'home' | 'outdoor' | 'work'
+export type MethodItem = {
+  id: string
+  kind: MethodKind
+  /** Binds a fixed tool to the item (the idea methods, the camera difficulties, the two concepts); '' for most items. */
+  key: string
+  title: string
+  summary: string
+  body: string
+  steps: { title: string; text: string }[]
+  examples: string[]
+  pros: string[]
+  cons: string[]
+  concept: MethodConcept
+  parentId: string | null
+  links: string[]
+  tags: MethodTag[]
+  lesson: string
+  order: number
+  // The team's view only.
+  published?: boolean
+  starter?: boolean
+  updatedBy?: string
+  updatedAt?: string
+}
+
+export type SourceEntry = { id: string; group: SourceGroup; category: string; text: string; from: string; taskId: string; status: 'approved' | 'submitted' | 'draft' }
+export type StudioData = {
+  library: MethodItem[]
+  sources: {
+    entries: SourceEntry[]
+    files: { taskId: string; group: SourceGroup; from: string; text: string }[]
+    lessons: { group: SourceGroup; taskId: string; chapterId: string; title: string }[]
+    categories: Record<SourceGroup, { key: string; label: string }[]>
+  }
+  lessonIdeas: { text: string; from: string }[]
+  ai: { works: boolean; readsWorks: boolean }
+}
 
 // ---------- "ההתקדמות שלי" (PDF task 10) ----------
 

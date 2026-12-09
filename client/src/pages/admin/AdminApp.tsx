@@ -25,6 +25,7 @@ import { HostsPage } from './HostsPage'
 import { InboxContext, useInboxPolling } from './inbox'
 import { InboxPage } from './InboxPage'
 import { LabPage } from './LabPage'
+import { MethodsPage } from './MethodsPage'
 import { LeadsPage } from './LeadsPage'
 import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
@@ -272,6 +273,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
         { to: '/admin/plans', paths: ['/admin/plans'], label: 'תוכניות', icon: 'layers' },
         { to: '/admin/brain', paths: ['/admin/brain'], label: 'המוח', icon: 'brain' },
         { to: '/admin/lab', paths: ['/admin/lab'], label: 'מאמנים', icon: 'shield' },
+        { to: '/admin/methods', paths: ['/admin/methods'], label: 'ספריית השיטות', icon: 'cards' },
         { to: '/admin/hosts', paths: ['/admin/hosts'], label: 'דמויות', icon: 'sparkles' },
       ],
     },
@@ -359,6 +361,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="inbox" element={<InboxPage />} />
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />
+            <Route path="methods" element={<MethodsPage />} />
             <Route path="leads" element={<LeadsPage onChange={loadLeads} prizes={refs.prizes} />} />
             <Route path="rewards" element={<RewardsAdminPage onChange={loadLeads} prizes={refs.prizes} />} />
             <Route path="community" element={<AdminCommunityPage me={me} unreadByPlan={chatUnread} onRead={loadChat} />} />
