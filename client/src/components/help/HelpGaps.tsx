@@ -108,7 +108,7 @@ export function HelpGaps() {
         </label>
         <label>
           כותרת (השאלה במילים פשוטות)
-          <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={160} required />
+          <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={160} required enterKeyHint="next" placeholder="למשל: איך מעלים קובץ להגשה?" />
         </label>
         <label>
           התשובה
@@ -121,7 +121,7 @@ export function HelpGaps() {
           </label>
           <label>
             מילים נוספות לחיפוש
-            <input value={draft.keywords} onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} placeholder="מילים שאנשים משתמשים בהן" />
+            <input value={draft.keywords} onChange={(e) => setDraft({ ...draft, keywords: e.target.value })} placeholder="למשל: העלאה, קובץ, צירוף" />
           </label>
         </div>
         {error && <p className="help-error">{error}</p>}

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { AutoTextarea } from '../../../components/AutoTextarea'
 import { Icon } from '../../../components/Icon'
 import { LongText } from '../../../components/LongText'
 import { api, errorMessage } from '../../../lib/api'
+import { enterToNext, textDir } from '../../../lib/fields'
 import type { HumanComment, Worksheet, WorksheetAnswers, WorksheetField, WorksheetValue, WorksheetView, WorkResult } from '../../../lib/types'
 import { HumanComments } from './HumanComments'
 
@@ -258,7 +260,7 @@ function ReadAnswer({ field, value, onEdit }: { field: WorksheetField; value: Wo
               String(row[c] ?? '').trim() ? (
                 <div key={col}>
                   <dt>{col}</dt>
-                  <dd dir="auto">{row[c]}</dd>
+                  <dd dir={textDir(row[c])}>{row[c]}</dd>
                 </div>
               ) : null,
             )}
@@ -272,7 +274,7 @@ function ReadAnswer({ field, value, onEdit }: { field: WorksheetField; value: Wo
     return field.type === 'list' ? (
       <ol className="worksheet__read-list">
         {items.map((item, i) => (
-          <li key={i} dir="auto">
+          <li key={i} dir={textDir(item)}>
             {item}
           </li>
         ))}
@@ -282,7 +284,7 @@ function ReadAnswer({ field, value, onEdit }: { field: WorksheetField; value: Wo
     )
   }
   return (
-    <p className="worksheet__read-text" dir="auto">
+    <p className="worksheet__read-text" dir={textDir(String(value))}>
       {String(value)}
     </p>
   )
@@ -298,16 +300,34 @@ function Field({ field, value, onChange }: { field: WorksheetField; value: Works
 
   switch (field.type) {
     case 'short':
+      // One line that wraps: a "short" answer that runs long stays in view. Enter moves to the next field.
+      return (
+        <label className="field worksheet__field">
+          {label}
+          <AutoTextarea
+            className="textarea worksheet__short"
+            rows={1}
+            autoComplete="off"
+            enterKeyHint="next"
+            value={value === undefined ? '' : String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => enterToNext(e, '.worksheet')}
+          />
+        </label>
+      )
     case 'number':
       return (
         <label className="field worksheet__field">
           {label}
           <input
             className="input"
-            type={field.type === 'number' ? 'number' : 'text'}
-            inputMode={field.type === 'number' ? 'decimal' : undefined}
+            type="number"
+            inputMode="decimal"
+            autoComplete="off"
+            enterKeyHint="next"
             value={value === undefined ? '' : String(value)}
             onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => enterToNext(e, '.worksheet')}
           />
         </label>
       )

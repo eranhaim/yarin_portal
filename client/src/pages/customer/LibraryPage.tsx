@@ -51,7 +51,7 @@ function Library({ plan }: { plan: MyPlan }) {
 
       <label className="library__search">
         <Icon name="search" size={18} />
-        <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש שיעור" aria-label="חיפוש שיעור" />
+        <input className="input" type="search" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="למשל: תמחור" aria-label="חיפוש שיעור" />
       </label>
 
       {plan.library.map((chapter, i) => {

@@ -1299,6 +1299,7 @@
   color: #fff;
   line-height: 1.7;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .worksheet__read-rows {
@@ -1482,6 +1483,18 @@
 
 .worksheet__table .textarea {
   font-size: 0.9rem;
+}
+
+/* A short answer looks like a one-line field, and wraps when it runs long. */
+.worksheet .worksheet__short {
+  min-height: 42px;
+}
+
+/* Phones: 16px in the cells, or iOS zooms in on each one. */
+@media (max-width: 760px) {
+  .worksheet__table .textarea {
+    font-size: 16px;
+  }
 }
 
 .worksheet__table td.worksheet__row-num {
@@ -2314,6 +2327,12 @@
   min-width: 0;
   font-family: ui-monospace, monospace;
   font-size: 0.82rem;
+}
+
+@media (max-width: 760px) {
+  .coaching-sync__url .input {
+    font-size: 16px;
+  }
 }
 
 .coaching-sync__apps,

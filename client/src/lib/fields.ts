@@ -111,3 +111,18 @@ export function sendOnEnter(e: KeyboardEvent<HTMLTextAreaElement>, send: () => v
     send()
   }
 }
+
+/**
+ * Enter in a one-line answer that wraps (a short AutoTextarea): no new line, the cursor moves to the next field
+ * of the same form (`scope`), like the "next" key of a phone keyboard. Shift+Enter still adds a line.
+ */
+export function enterToNext(e: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>, scope = 'form, [data-fields]') {
+  if (e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return
+  e.preventDefault()
+  const here = e.currentTarget
+  const root = here.closest(scope) ?? document.body
+  const fields = Array.from(
+    root.querySelectorAll<HTMLElement>('input:not([type="hidden"]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled])'),
+  ).filter((el) => el.getClientRects().length > 0)
+  fields[fields.indexOf(here) + 1]?.focus()
+}
