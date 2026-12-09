@@ -24,6 +24,7 @@ import { TaskPage } from './pages/customer/TaskPage'
 import { JoinPage } from './pages/JoinPage'
 import { LoginPage } from './pages/LoginPage'
 import { PasswordPage } from './pages/PasswordPage'
+import { PrivacyPage } from './pages/PrivacyPage'
 
 const RELOADED = 'admin-chunk-reload'
 
@@ -58,6 +59,8 @@ export default function App() {
       <Route path="/join/:code" element={<JoinPage />} />
       {/* After a temporary password: the customer chooses their own. */}
       <Route path="/password" element={<PasswordPage />} />
+      {/* The public privacy policy (Google asks for it for the calendar link). */}
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       {/* Customer area: the game */}
       <Route element={<CustomerLayout />}>

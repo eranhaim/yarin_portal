@@ -233,6 +233,15 @@
   text-align: center;
 }
 
+.login__legal {
+  margin-top: -6px;
+  font-size: 0.8rem;
+}
+
+.login__legal a {
+  color: inherit;
+}
+
 @media (max-width: 900px) {
   .login {
     grid-template-columns: 1fr;

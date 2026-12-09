@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { warmStreet } from '../components/city/assets'
@@ -166,6 +166,9 @@ export function LoginPage() {
             </button>
 
             <p className="login__help">אין לכם חשבון? פנו לירין כדי לקבל גישה.</p>
+            <p className="login__help login__legal">
+              <Link to="/privacy">מדיניות פרטיות</Link>
+            </p>
           </div>
         </form>
       </main>
