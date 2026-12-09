@@ -350,6 +350,9 @@ textarea {
 .select,
 .textarea {
   width: 100%;
+  /* A field never pushes past the screen or its column (a flex row, a table cell, a phone). */
+  min-width: 0;
+  max-width: 100%;
   min-height: 42px;
   padding: 9px 12px;
   border: var(--line);
@@ -361,21 +364,31 @@ textarea {
     box-shadow 0.15s ease;
 }
 
+/* A long option name ends with "…" instead of stretching the box. */
+.select {
+  text-overflow: ellipsis;
+}
+
 .input::placeholder,
 .textarea::placeholder {
   color: #a59a8b;
 }
 
-/* Emails, phone numbers and dates read left to right even in Hebrew. */
+/* Emails, phone numbers, links and dates read left to right even in Hebrew. */
 .input[type='email'],
 .input[type='tel'],
+.input[type='url'],
+.input[type='date'],
+.input[type='time'],
+.input[type='month'],
 .input[type='datetime-local'] {
   direction: ltr;
   text-align: right;
 }
 
 .input[type='email']::placeholder,
-.input[type='tel']::placeholder {
+.input[type='tel']::placeholder,
+.input[type='url']::placeholder {
   text-align: right;
 }
 
@@ -383,6 +396,15 @@ textarea {
   min-height: 84px;
   resize: vertical;
   line-height: 1.5;
+}
+
+/* A box that grows with its text (AutoTextarea, LongText): its rows set the empty height, and it has no
+   resize handle (the next letter would undo the drag). Two classes, to win in any load order. */
+.textarea.autotext,
+textarea.autotext {
+  min-height: 0;
+  resize: none;
+  overflow-y: hidden;
 }
 
 .input:focus,
@@ -411,6 +433,36 @@ textarea {
 .input-group__addon {
   position: absolute;
   inset-inline-end: 4px;
+}
+
+/* Phones: every field writes at 16px at least (smaller text makes iOS zoom in on the field and stay zoomed),
+   and stays inside the screen. Fields with their own smaller size set it again in their own file. */
+@media (max-width: 760px) {
+  .input,
+  .select,
+  .textarea,
+  input:is(:not([type]), [type='text'], [type='search'], [type='email'], [type='tel'], [type='url'], [type='number'], [type='password'], [type='date'], [type='time'], [type='datetime-local']),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+
+/* Touch screens: a finger needs a target of 40px at least. */
+@media (pointer: coarse) {
+  .input,
+  .select {
+    min-height: 44px;
+  }
+
+  .btn--sm {
+    height: 40px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .toggle {

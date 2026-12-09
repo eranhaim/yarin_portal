@@ -52,22 +52,54 @@
   resize: none;
 }
 
+/* A phone: the window takes the whole screen, and the keyboard takes about half of it. */
+@media (max-width: 640px) {
+  .longtext__big {
+    height: max(240px, calc(100dvh - 210px));
+    font-size: 16px;
+  }
+}
+
 .longtext__note {
   margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 0.85rem;
 }
 
+.longtext__under {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 3px;
+}
+
 .longtext__count {
   margin-inline-end: auto;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
   align-self: center;
 }
 
-/* Touch screens have no hover: the button stays visible. */
+.longtext__under .longtext__count {
+  margin-inline-end: 0;
+}
+
+.longtext__count.is-full {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Touch screens have no hover: the button stays visible, and it is big enough for a finger. */
 @media (hover: none) {
+  .longtext .longtext__input {
+    padding-inline-end: 44px;
+  }
+
   .longtext__expand {
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+    width: 40px;
+    height: 40px;
     opacity: 0.8;
   }
 }
