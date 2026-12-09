@@ -1,5 +1,5 @@
 import { CONTENT_STATS } from '../../../../lib/content'
-import type { ContentItem, ContentStat } from '../../../../lib/types'
+import type { ContentItem, ContentStat, SourceGroup, StudioData } from '../../../../lib/types'
 
 // The fields of the content card (the board item plus the studio fields of Yarin's items 5-12) and its draft.
 
@@ -59,3 +59,11 @@ export function changedFields(item: ContentItem, fields: ContentFields): Partial
 /** Words in a text (for the "about N seconds" hint: about 2.5 spoken words a second). */
 export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 export const spokenSeconds = (text: string) => Math.round(wordCount(text) / 2.5)
+
+/** The most sources one script stands on (as the server allows). */
+export const MAX_PICKS = 8
+
+/** The name of a source category ("כאבים"), from the categories that the server sent. */
+export function categoryLabel(studio: StudioData | null, group: SourceGroup, key: string): string {
+  return studio?.sources.categories[group].find((c) => c.key === key)?.label ?? key
+}

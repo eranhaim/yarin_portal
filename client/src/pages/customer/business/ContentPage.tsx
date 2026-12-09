@@ -601,6 +601,7 @@ export function ContentPage() {
           focus={dialog.focus}
           today={today}
           hooks={hooks}
+          phone={phone}
           onClose={() => setDialog(null)}
           onSave={(fields) => saveDialog(dialogItem, fields)}
           onDelete={() => removeItem(dialogItem!)}

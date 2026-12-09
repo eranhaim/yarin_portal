@@ -5,8 +5,8 @@ import { Modal } from '../../../components/Modal'
 import { ApiError, errorMessage } from '../../../lib/api'
 import { dayLabel, parseAmount } from '../../../lib/business'
 import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, CONTENT_STAT_LABEL, CONTENT_STATS, israelDayOf, nearDay, shortCount } from '../../../lib/content'
-import { GOAL_LABEL, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/studio'
-import type { ContentHook, ContentItem, ContentStage, ContentStat } from '../../../lib/types'
+import { GOAL_LABEL, loadStudio, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/studio'
+import type { ContentHook, ContentItem, ContentStage, ContentStat, StudioData } from '../../../lib/types'
 import { changedFields, draftOf, wordCount, type ContentFields, type Draft } from './studio/card'
 import { IdeaPart } from './studio/IdeaPart'
 import { DayField, StageSection } from './studio/parts'
@@ -30,6 +30,8 @@ type Props = {
   focus?: DialogFocus
   today: string
   hooks: ContentHook[]
+  /** A narrow screen: the sources fold above the script instead of a side panel. */
+  phone: boolean
   onClose: () => void
   /** Sends the fields (only the changed ones for an item that exists). Throws an ApiError when the server says no. */
   onSave: (fields: Partial<ContentFields>) => Promise<void>
@@ -50,18 +52,32 @@ const LINK = /^https?:\/\/\S+$/i
 const focusStage = (focus: DialogFocus | undefined, stage: ContentStage): ContentStage | null =>
   focus === 'script' ? 'script' : focus === 'shoot' ? 'shoot' : focus === 'stats' ? 'published' : focus === 'publish' ? (stage === 'published' ? 'published' : 'edit') : null
 
-export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSave, onDelete, onSaveHook }: Props) {
+export function ContentDialog({ item, preset, focus, today, hooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(item, preset))
   const [open, setOpen] = useState<Set<ContentStage>>(() => new Set([draft.stage, focusStage(focus, draft.stage) ?? draft.stage]))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // The method library and the customer's sources (loaded once a visit, shared by all the cards).
+  const [studio, setStudio] = useState<StudioData | null>(null)
+  const [studioError, setStudioError] = useState<string | null>(null)
 
   const scriptRef = useRef<HTMLTextAreaElement>(null)
   const shootRef = useRef<HTMLInputElement>(null)
   const publishRef = useRef<HTMLInputElement>(null)
   const statsRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let live = true
+    loadStudio().then(
+      (data) => live && setStudio(data),
+      (err) => live && setStudioError(errorMessage(err)),
+    )
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     // The dialog opens first (it focuses its first field); then the part that the button asked for gets the cursor.
@@ -177,7 +193,7 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
     idea: [draft.goal && GOAL_LABEL[draft.goal], CONTENT_FORMAT_LABEL[draft.format], draft.source.kind && SOURCE_LABEL[draft.source.kind], fitYes > 0 && `${fitYes}/3 כן`]
       .filter(Boolean)
       .join(' · '),
-    script: [draft.hook.trim() && `״${draft.hook.trim()}״`, words ? `${words} מילים` : 'עוד אין תסריט'].filter(Boolean).join(' · '),
+    script: [draft.hook.trim() && `״${draft.hook.trim()}״`, words ? `${words} מילים` : 'עוד אין תסריט', draft.picks.length > 0 && `${draft.picks.length} מקורות`].filter(Boolean).join(' · '),
     shoot: [draft.shootOn && `צילום ${nearDay(draft.shootOn, today)}`, `${draft.prep.length}/${PREP_ITEMS.length} מוכן`].filter(Boolean).join(' · '),
     edit: [draft.publishOn ? `פרסום ${nearDay(draft.publishOn, today)}` : 'בלי יום פרסום', draft.editNotes.trim() && 'יש הערות עריכה'].filter(Boolean).join(' · '),
     published: counted.length ? counted.map((k) => `${shortCount(Number(draft.stats[k]) || 0)} ${CONTENT_STAT_LABEL[k]}`).join(' · ') : 'עוד אין מספרים',
@@ -265,7 +281,7 @@ export function ContentDialog({ item, preset, focus, today, hooks, onClose, onSa
 
         <div className="stu-secs">
           {section('idea', <IdeaPart draft={draft} set={set} errors={errors} />)}
-          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} onSaveHook={onSaveHook} scriptRef={scriptRef} />)}
+          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} onSaveHook={onSaveHook} scriptRef={scriptRef} studio={studio} studioError={studioError} phone={phone} />)}
           {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} />)}
           {section(
             'edit',
