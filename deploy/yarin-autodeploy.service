@@ -1,0 +1,10 @@
+[Unit]
+Description=Yarin portal: deploy new commits of the live branch
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/deploy/projects/yarin-portal/deploy/auto-deploy.sh
+TimeoutStartSec=1500
+Nice=10
