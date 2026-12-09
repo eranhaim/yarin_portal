@@ -1,0 +1,308 @@
+/* The content studio (Yarin, items 5-12): the staged content card and its tools. Dark customer theme (customer.css). */
+
+.stu-card {
+  gap: 16px;
+}
+
+.stu-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.stu-steps .crm-stage-pick.is-done {
+  color: var(--text);
+}
+
+.stu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- Stage sections ---------- */
+
+.stu-secs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stu-sec {
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.stu-sec.is-open {
+  border-color: color-mix(in srgb, var(--stage) 45%, transparent);
+}
+
+.stu-sec__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stu-sec__head:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 14px;
+}
+
+.stu-sec__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--stage) 18%, transparent);
+  color: var(--stage);
+}
+
+.stu-sec__title {
+  flex-shrink: 0;
+  color: #fff;
+  font-weight: 700;
+}
+
+.stu-sec__sum {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stu-sec__later {
+  flex: 1;
+  color: var(--stage);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.stu-sec__head > svg:last-child {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.stu-sec__body {
+  padding: 4px 14px 16px;
+}
+
+/* ---------- Chips, yes/no, boxes ---------- */
+
+.stu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stu-chip:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.stu-chip.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: #fff;
+}
+
+.stu-chip.is-yes {
+  border-color: var(--biz);
+  background: color-mix(in srgb, var(--biz) 18%, transparent);
+  color: #fff;
+}
+
+.stu-chip.is-no {
+  border-color: var(--neon-pink);
+  background: color-mix(in srgb, var(--neon-pink) 16%, transparent);
+  color: #fff;
+}
+
+.stu-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.stu-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+}
+
+.stu-box legend {
+  padding: 0 6px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.stu-yesno {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stu-yesno__btns {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.stu-warn {
+  color: var(--warning);
+}
+
+/* ---------- The shoot ---------- */
+
+.stu-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stu-mode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.stu-mode input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stu-mode b {
+  color: #fff;
+}
+
+.stu-mode span {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.stu-mode.is-on,
+.stu-mcard.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+.stu-mode:has(input:focus-visible) {
+  box-shadow: var(--focus);
+}
+
+.stu-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stu-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.stu-checks input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stu-checks label:has(input:focus-visible) {
+  box-shadow: var(--focus);
+  border-radius: 6px;
+}
+
+.stu-checks svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.stu-checks .is-on {
+  color: #fff;
+}
+
+.stu-checks .is-on svg {
+  color: var(--biz);
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 760px) {
+  .stu-sec__head {
+    flex-wrap: wrap;
+  }
+
+  .stu-sec__sum,
+  .stu-sec__later {
+    order: 3;
+    flex-basis: 100%;
+    padding-inline-start: 40px;
+    white-space: normal;
+  }
+
+  .stu-sec__body {
+    padding: 4px 10px 14px;
+  }
+
+  .stu-modes,
+  .stu-checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stu-yesno {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

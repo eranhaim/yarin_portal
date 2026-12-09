@@ -32,7 +32,7 @@ import './content.css'
 type View = 'board' | 'calendar' | 'hooks' | 'results'
 type Toast = { text: string; action?: { label: string; run: () => void } }
 type DialogState = { id: string | null; preset?: Partial<ContentFields>; focus?: DialogFocus }
-type ItemResponse = { item: ContentItem }
+type ItemResponse = { item: ContentItem; existed?: boolean }
 type Quick = Partial<Pick<ContentFields, 'stage' | 'publishOn' | 'shootOn'>> & { toTop?: boolean }
 type Todo = { key: string; tone: 'late' | 'today' | 'soon' | 'numbers' | 'plan'; icon: IconName; tag: string; title: string; text: string; item?: ContentItem; action: TodoAction }
 /** What the button of a to-do does; it runs on the click (the list itself is only data). */
@@ -153,7 +153,7 @@ export function ContentPage() {
       stage === 'script' && !item.script
         ? { text: `${t} עבר לתסריטים`, action: { label: 'כתיבת התסריט', run: () => setDialog({ id: item.id, focus: 'script' }) } }
         : stage === 'shoot' && !item.shootOn
-          ? { text: `${t} מוכן לצילום. מתי מצלמים?`, action: { label: 'קביעת יום', run: () => setDialog({ id: item.id, focus: 'shoot' }) } }
+          ? { text: `${t} מוכן לצילום. מתי מצלמים?`, action: { label: 'הכנה לצילום', run: () => setDialog({ id: item.id, focus: 'shoot' }) } }
           : stage === 'published'
             ? { text: `${t} פורסם. בעוד יומיים רשמו כמה צפיות ופניות הוא הביא.`, action: undo }
             : { text: `${t}: ${CONTENT_STAGE_LABEL[stage]}`, action: undo }
@@ -176,6 +176,12 @@ export function ContentPage() {
       setToast({ text: `${quote(res.item.title)} נשמר` })
     } else {
       const res = await api<ItemResponse>('/me/content', { method: 'POST', body: fields })
+      // The idea bank has no duplicates: the same idea again points to the one that exists.
+      if (res.existed) {
+        setDialog({ id: res.item.id })
+        setToast({ text: `${quote(res.item.title)} כבר בבנק. פתחנו אותו.` })
+        return
+      }
       setItems((list) => [res.item, ...(list ?? [])])
       setToast({ text: `נוסף: ${quote(res.item.title)}` })
     }
@@ -218,11 +224,14 @@ export function ContentPage() {
     setAdding(true)
     setAddError(null)
     try {
-      const res = await api<ItemResponse>('/me/content', { method: 'POST', body: { title, format: add.format } })
-      setItems((list) => [res.item, ...(list ?? [])])
+      const res = await api<ItemResponse>('/me/content', { method: 'POST', body: { title, format: add.format, source: { kind: 'own', label: '' } } })
+      if (!res.existed) setItems((list) => [res.item, ...(list ?? [])])
       // The kind stays: a few ideas in a row are often of the same kind.
       setAdd((a) => ({ ...a, title: '' }))
-      setToast({ text: `נוסף לבנק: ${quote(res.item.title)}`, action: { label: 'עוד פרטים', run: () => setDialog({ id: res.item.id }) } })
+      setToast({
+        text: res.existed ? `${quote(res.item.title)} כבר בבנק` : `נוסף לבנק: ${quote(res.item.title)}`,
+        action: { label: res.existed ? 'פתיחה' : 'עוד פרטים', run: () => setDialog({ id: res.item.id }) },
+      })
       addTitle.current?.focus()
     } catch (err) {
       setAddError(errorMessage(err))

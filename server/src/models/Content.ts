@@ -19,6 +19,34 @@ export type ContentPlatform = (typeof CONTENT_PLATFORMS)[number]
 export const CONTENT_STATS = ['views', 'likes', 'comments', 'saves', 'shares', 'leads'] as const
 export type ContentStat = (typeof CONTENT_STATS)[number]
 
+/** What the piece of content is for (Yarin, item 5). '' = not chosen yet. */
+export const CONTENT_GOALS = ['', 'reach', 'trust', 'connect', 'leads', 'sale'] as const
+export type ContentGoal = (typeof CONTENT_GOALS)[number]
+
+/** Where the idea came from: the avatar, the "who am I" story, an idea method, a lesson, the AI, a model video, or them. */
+export const IDEA_SOURCES = ['', 'avatar', 'me', 'method', 'lesson', 'ai', 'model', 'own'] as const
+export type IdeaSource = (typeof IDEA_SOURCES)[number]
+
+/** The strategic concept of lesson 13. */
+export const CONTENT_CONCEPTS = ['', 'avatar', 'viral'] as const
+export type ContentConcept = (typeof CONTENT_CONCEPTS)[number]
+
+/** Before the shoot: general points, or the script word for word. */
+export const SCRIPT_MODES = ['', 'points', 'verbatim'] as const
+export type ScriptMode = (typeof SCRIPT_MODES)[number]
+
+/** The checklist before a shoot. */
+export const PREP_KEYS = ['script', 'hook', 'light', 'sound', 'phone', 'look', 'place', 'takes'] as const
+export type PrepKey = (typeof PREP_KEYS)[number]
+
+/** The three relevance questions of lesson 08: trust, connection, and would they share or save it. */
+export const FIT_KEYS = ['trust', 'connect', 'share'] as const
+export type FitKey = (typeof FIT_KEYS)[number]
+
+export const PICK_GROUPS = ['avatar', 'me'] as const
+export const MAX_PICKS = 8
+export const MAX_PARTS = 12
+
 export const MAX_CONTENT_ITEMS = 2000
 export const MAX_CONTENT_HOOKS = 500
 export const MAX_STAT = 1_000_000_000
@@ -26,6 +54,28 @@ export const MAX_STAT = 1_000_000_000
 const statField = { type: Number, min: 0, max: MAX_STAT, default: null }
 const statsSchema = new Schema(
   { views: statField, likes: statField, comments: statField, saves: statField, shares: statField, leads: statField },
+  { _id: false },
+)
+
+const fitSchema = new Schema({ trust: { type: Boolean, default: null }, connect: { type: Boolean, default: null }, share: { type: Boolean, default: null } }, { _id: false })
+
+/** A fact from the avatar or the "who am I" document that the script is built on: a copy, so it stays as it was. */
+const pickSchema = new Schema(
+  {
+    group: { type: String, enum: PICK_GROUPS, required: true },
+    category: { type: String, trim: true, maxlength: 40, default: '' },
+    text: { type: String, trim: true, maxlength: 600, required: true },
+  },
+  { _id: false },
+)
+
+/** One part of a writing template, with what the customer wrote in it. */
+const partSchema = new Schema(
+  {
+    title: { type: String, trim: true, maxlength: 120, default: '' },
+    question: { type: String, trim: true, maxlength: 1500, default: '' },
+    text: { type: String, trim: true, maxlength: 2000, default: '' },
+  },
   { _id: false },
 )
 
@@ -51,6 +101,30 @@ const contentItemSchema = new Schema(
     /** The day the numbers were written last. */
     statsOn: { type: String, match: DAY, default: null },
     notes: { type: String, trim: true, maxlength: 2000, default: '' },
+    // ---------- The studio card (Yarin, items 5-12; 2026-12-09). All optional, so the older items stay as they are. ----------
+    goal: { type: String, enum: CONTENT_GOALS, default: '' },
+    source: {
+      type: new Schema(
+        {
+          kind: { type: String, enum: IDEA_SOURCES, default: '' },
+          label: { type: String, trim: true, maxlength: 200, default: '' },
+        },
+        { _id: false },
+      ),
+      default: () => ({}),
+    },
+    fit: { type: fitSchema, default: () => ({}) },
+    concept: { type: String, enum: CONTENT_CONCEPTS, default: '' },
+    /** Items of the method library (models/MethodItem.ts). */
+    videoTypeId: { type: Schema.Types.ObjectId, default: null },
+    templateId: { type: Schema.Types.ObjectId, default: null },
+    hookTemplateId: { type: Schema.Types.ObjectId, default: null },
+    visualId: { type: Schema.Types.ObjectId, default: null },
+    parts: { type: [partSchema], default: [] },
+    picks: { type: [pickSchema], default: [] },
+    scriptMode: { type: String, enum: SCRIPT_MODES, default: '' },
+    prep: { type: [{ type: String, enum: PREP_KEYS }], default: [] },
+    editNotes: { type: String, trim: true, maxlength: 2000, default: '' },
     /** The order inside a board column (lower comes first). */
     rank: { type: Number, default: 0 },
   },
@@ -90,11 +164,33 @@ export function toContentItemView(item: ContentItemDoc) {
     stats,
     statsOn: item.statsOn ?? null,
     notes: item.notes,
+    goal: (item.goal ?? '') as ContentGoal,
+    source: { kind: (item.source?.kind ?? '') as IdeaSource, label: item.source?.label ?? '' },
+    fit: Object.fromEntries(FIT_KEYS.map((key) => [key, item.fit?.[key] ?? null])) as Record<FitKey, boolean | null>,
+    concept: (item.concept ?? '') as ContentConcept,
+    videoTypeId: item.videoTypeId?.toString() ?? null,
+    templateId: item.templateId?.toString() ?? null,
+    hookTemplateId: item.hookTemplateId?.toString() ?? null,
+    visualId: item.visualId?.toString() ?? null,
+    parts: (item.parts ?? []).map((p) => ({ title: p.title, question: p.question, text: p.text })),
+    picks: (item.picks ?? []).map((p) => ({ group: p.group as (typeof PICK_GROUPS)[number], category: p.category, text: p.text })),
+    scriptMode: (item.scriptMode ?? '') as ScriptMode,
+    prep: [...(item.prep ?? [])] as PrepKey[],
+    editNotes: item.editNotes ?? '',
     rank: item.rank,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   }
 }
+
+/** The same idea, written a little differently, is the same idea: no marks, case, punctuation or extra spaces. */
+export const ideaKey = (title: string) =>
+  title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u0591-\u05C7]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
 
 export const toContentHookView = (hook: ContentHookDoc) => ({ id: hook.id as string, text: hook.text, createdAt: hook.createdAt })
 

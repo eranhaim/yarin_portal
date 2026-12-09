@@ -4,15 +4,25 @@ import { z } from 'zod'
 import { israelDay } from '../../game/crm.ts'
 import { parseBody } from '../../http.ts'
 import {
+  CONTENT_CONCEPTS,
   CONTENT_FORMATS,
+  CONTENT_GOALS,
   CONTENT_PLATFORMS,
   CONTENT_STAGES,
   CONTENT_STATS,
   ContentHook,
   ContentItem,
+  FIT_KEYS,
+  ideaKey,
+  IDEA_SOURCES,
   MAX_CONTENT_HOOKS,
   MAX_CONTENT_ITEMS,
+  MAX_PARTS,
+  MAX_PICKS,
   MAX_STAT,
+  PICK_GROUPS,
+  PREP_KEYS,
+  SCRIPT_MODES,
   toContentHookView,
   toContentItemView,
   type ContentItemDoc,
@@ -26,6 +36,8 @@ export const contentRouter = Router()
 
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 const day = z.string().regex(DAY, 'תאריך לא תקין')
+
+const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'מזהה לא תקין')
 
 const stat = z.number().int('מספר שלם').min(0, 'לא פחות מאפס').max(MAX_STAT, 'המספר גבוה מדי').nullable()
 
@@ -46,6 +58,24 @@ const fields = {
     .regex(/^(https?:\/\/\S+)?$/i, 'הדביקו קישור מלא, שמתחיל ב־https://'),
   stats: z.object(Object.fromEntries(CONTENT_STATS.map((key) => [key, stat])) as Record<(typeof CONTENT_STATS)[number], typeof stat>).partial(),
   notes: z.string().trim().max(2000, 'עד 2,000 תווים'),
+  // The studio card (Yarin, items 5-12).
+  goal: z.enum(CONTENT_GOALS),
+  source: z.object({ kind: z.enum(IDEA_SOURCES), label: z.string().trim().max(200, 'עד 200 תווים') }),
+  fit: z.object(Object.fromEntries(FIT_KEYS.map((key) => [key, z.boolean().nullable()])) as Record<(typeof FIT_KEYS)[number], z.ZodNullable<z.ZodBoolean>>).partial(),
+  concept: z.enum(CONTENT_CONCEPTS),
+  videoTypeId: objectId.nullable(),
+  templateId: objectId.nullable(),
+  hookTemplateId: objectId.nullable(),
+  visualId: objectId.nullable(),
+  parts: z
+    .array(z.object({ title: z.string().trim().max(120), question: z.string().trim().max(1500), text: z.string().trim().max(2000, 'עד 2,000 תווים בחלק') }))
+    .max(MAX_PARTS, `עד ${MAX_PARTS} חלקים`),
+  picks: z
+    .array(z.object({ group: z.enum(PICK_GROUPS), category: z.string().trim().max(40), text: z.string().trim().min(1).max(600) }))
+    .max(MAX_PICKS, `עד ${MAX_PICKS} מקורות לתסריט אחד`),
+  scriptMode: z.enum(SCRIPT_MODES),
+  prep: z.array(z.enum(PREP_KEYS)).max(PREP_KEYS.length),
+  editNotes: z.string().trim().max(2000, 'עד 2,000 תווים'),
 }
 
 const createSchema = z.object(fields).partial().required({ title: true })
@@ -90,6 +120,16 @@ contentRouter.post('/content', async (req, res) => {
     res.status(400).json({ error: `אפשר לשמור עד ${MAX_CONTENT_ITEMS.toLocaleString('en-US')} פריטים. מחקו ישנים כדי להוסיף חדשים.` })
     return
   }
+  // The idea bank has no duplicates (Yarin, item 7): the same idea again opens the one that exists.
+  const key = ideaKey(body.title)
+  const same = (await ContentItem.find({ customerId }).select('title').limit(MAX_CONTENT_ITEMS)).find((i) => ideaKey(i.title) === key)
+  if (same) {
+    const existing = await ContentItem.findById(same._id)
+    if (existing) {
+      res.json({ item: toContentItemView(existing), existed: true })
+      return
+    }
+  }
   const today = israelDay()
   const stage = body.stage ?? 'idea'
   const statsWritten = Object.values(body.stats ?? {}).some((v) => v !== null && v !== undefined)
@@ -109,9 +149,10 @@ contentRouter.patch('/content/:id', async (req, res) => {
   if (!body) return
   const item = await findItem(String(req.params.id), res)
   if (!item) return
-  const { toTop, stats, stage, ...rest } = body
+  const { toTop, stats, stage, fit, ...rest } = body
   const today = israelDay()
   item.set(rest)
+  for (const key of FIT_KEYS) if (fit?.[key] !== undefined) item.set(`fit.${key}`, fit[key])
   if (stage && stage !== item.stage) {
     item.stage = stage
     if (stage === 'published') item.publishOn = publishedOn(rest.publishOn ?? item.publishOn, today)
