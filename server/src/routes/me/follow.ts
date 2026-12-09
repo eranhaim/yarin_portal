@@ -36,10 +36,12 @@ function notPractice(task: FollowTaskDoc, res: Response): boolean {
 
 /** The next meeting with Yarin and Oren (until two hours after it starts), or null. */
 async function nextMeetingOf(customer: CustomerDoc) {
-  const thread = await AdiThread.findOne({ customerId: customer._id }).select('nextMeetingAt nextMeetingWith')
+  const thread = await AdiThread.findOne({ customerId: customer._id }).select('nextMeetingAt nextMeetingWith meetUrl meetFor')
   const at = thread?.nextMeetingAt
   if (!at || at.getTime() < Date.now() - 2 * 3_600_000) return null
-  return { at, with: meetingGiver({ with: thread.nextMeetingWith || 'both' }) }
+  // The meeting's Google Meet link, made by the team's Google Calendar sync ('' until a calendar is linked).
+  const url = thread.meetUrl && thread.meetFor?.getTime() === at.getTime() ? thread.meetUrl : ''
+  return { at, with: meetingGiver({ with: thread.nextMeetingWith || 'both' }), url }
 }
 
 followRouter.get('/follow-tasks', async (_req, res) => {

@@ -212,6 +212,7 @@ adiRouter.get('/adi/customers/:id', async (req, res) => {
           blocks: thread.blocks.map((b) => ({ id: b._id.toString(), task: b.task, reason: b.reason, detail: b.detail, at: b.at, resolvedAt: b.resolvedAt })),
           nextMeetingAt: thread.nextMeetingAt && thread.nextMeetingAt.getTime() > Date.now() - 2 * 3_600_000 ? thread.nextMeetingAt : null,
           nextMeetingWith: thread.nextMeetingWith,
+          nextMeetingUrl: thread.meetUrl && thread.meetFor && thread.meetFor.getTime() === thread.nextMeetingAt?.getTime() ? thread.meetUrl : '',
           week: thread.week,
         }
       : null,

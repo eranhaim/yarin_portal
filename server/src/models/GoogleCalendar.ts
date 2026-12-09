@@ -24,6 +24,8 @@ const googleCalendarSchema = new Schema(
     events: { type: Number, default: 0 },
     /** Why the last sync failed, in Hebrew for the admin ('' = it worked). */
     lastError: { type: String, default: '', maxlength: 300 },
+    /** Google refused to make Google Meet links in this calendar: meetings go in without one. */
+    meetOff: { type: Boolean, default: false },
   },
   { timestamps: true },
 )

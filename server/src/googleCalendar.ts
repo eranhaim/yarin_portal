@@ -177,13 +177,24 @@ async function makeCalendar(token: string): Promise<string> {
 /** Google event ids use only a-v and 0-9: "sk", the customer id (hex) and the minute of the meeting (base 32). */
 export const eventIdOf = (customerId: string, at: Date) => `sk${customerId}${Math.round(at.getTime() / 60_000).toString(32)}`
 
-type Wanted = { id: string; customerId: string; body: Record<string, unknown>; start: number }
+type Wanted = {
+  id: string
+  customerId: string
+  body: Record<string, unknown>
+  start: number
+  /** The meeting's Google Meet, if a calendar already made one: its link and Google's conference data. */
+  meetUrl: string
+  meet: Record<string, unknown> | null
+}
 
 const forWho = (who: GoogleWho, withKey: string) => who === 'all' || withKey === 'both' || withKey === '' || withKey === who
 
 /** The events the calendar should hold now, for one admin's choice of meetings. */
 export async function wantedEvents(who: GoogleWho, site: string, now = Date.now()): Promise<Wanted[]> {
-  const threads = await AdiThread.find({ nextMeetingAt: { $gte: new Date(now - PAST_MS), $lte: new Date(now + AHEAD_MS) } }, { customerId: 1, nextMeetingAt: 1, nextMeetingWith: 1 })
+  const threads = await AdiThread.find(
+    { nextMeetingAt: { $gte: new Date(now - PAST_MS), $lte: new Date(now + AHEAD_MS) } },
+    { customerId: 1, nextMeetingAt: 1, nextMeetingWith: 1, meetUrl: 1, meetFor: 1, meetData: 1 },
+  )
   const chosen = threads.filter((t) => forWho(who, t.nextMeetingWith ?? ''))
   if (!chosen.length) return []
   const ids = chosen.map((t) => t.customerId)
@@ -216,10 +227,13 @@ export async function wantedEvents(who: GoogleWho, site: string, now = Date.now(
       .filter(Boolean)
       .join('\n')
     const id = eventIdOf(customerId, at)
+    const ownMeet = Boolean(t.meetUrl && t.meetFor && t.meetFor.getTime() === at.getTime())
     out.push({
       id,
       customerId,
       start: at.getTime(),
+      meetUrl: ownMeet ? (t.meetUrl ?? '') : '',
+      meet: ownMeet && t.meetData && typeof t.meetData === 'object' ? (t.meetData as Record<string, unknown>) : null,
       body: {
         id,
         summary: `פגישה: ${name} · ${WITH_HE[withKey] ?? 'ירין ואורן'}`,
@@ -237,7 +251,37 @@ export async function wantedEvents(who: GoogleWho, site: string, now = Date.now(
   return out
 }
 
-type GEvent = { id: string; summary?: string; description?: string; colorId?: string; status?: string; start?: { dateTime?: string } }
+type GConference = { entryPoints?: { entryPointType?: string; uri?: string }[]; createRequest?: unknown; [key: string]: unknown }
+type GEvent = {
+  id: string
+  summary?: string
+  description?: string
+  colorId?: string
+  status?: string
+  start?: { dateTime?: string }
+  hangoutLink?: string
+  conferenceData?: GConference
+}
+
+/** The Google Meet link of an event ('' = none yet: no Meet, or Google still makes it). */
+const meetLinkOf = (e: GEvent | undefined): string =>
+  e?.hangoutLink || e?.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri || ''
+
+/** Each meeting gets its own Meet (Yarin, 9 Dec: the meetings are in Google Meet). The request id makes it once. */
+const newMeet = (eventId: string) => ({ createRequest: { requestId: `meet-${eventId}`, conferenceSolutionKey: { type: 'hangoutsMeet' } } })
+
+/** Keeps a meeting's Meet on its thread: the portal shows the link, and the other team calendars copy the same Meet. */
+async function keepMeet(want: Wanted, event: GEvent): Promise<void> {
+  const url = meetLinkOf(event)
+  if (!url || want.meetUrl || !/^https:\/\/meet\.google\.com\//.test(url)) return
+  const at = new Date(want.start)
+  const { createRequest: _made, ...meet } = event.conferenceData ?? {}
+  await AdiThread.updateOne(
+    { customerId: want.customerId, nextMeetingAt: at, $or: [{ meetFor: { $ne: at } }, { meetUrl: '' }] },
+    { $set: { meetUrl: url.slice(0, 300), meetFor: at, meetData: event.conferenceData ? meet : null } },
+  )
+  want.meetUrl = url
+}
 
 async function listOurs(token: string, calendarId: string, now: number): Promise<GEvent[]> {
   const out: GEvent[] = []
@@ -255,8 +299,9 @@ async function listOurs(token: string, calendarId: string, now: number): Promise
   return out
 }
 
-const same = (have: GEvent, want: Wanted) =>
+const same = (have: GEvent, want: Wanted, meetOn: boolean) =>
   have.status !== 'cancelled' &&
+  (!meetOn || (meetLinkOf(have) !== '' && (!want.meetUrl || meetLinkOf(have) === want.meetUrl))) &&
   have.summary === want.body.summary &&
   (have.description ?? '') === want.body.description &&
   have.colorId === want.body.colorId &&
@@ -285,13 +330,36 @@ export async function syncCalendar(row: GoogleCalendarDoc, site: string, now = D
   const want = await wantedEvents((row.who ?? 'all') as GoogleWho, site, now)
   const path = (id = '') => `/calendars/${encodeURIComponent(calendarId)}/events${id ? `/${id}` : ''}`
   const byId = new Map(have.map((e) => [e.id, e]))
+  let meetOn = !row.meetOff
   for (const w of want) {
     const e = byId.get(w.id)
-    if (e && same(e, w)) continue
-    let call = e ? await gapi(token, 'PUT', path(w.id), w.body) : await gapi(token, 'POST', path(), w.body)
-    // An event with this id was there before (deleted in Google, or outside the list): bring it back.
-    if (call.status === 409) call = await gapi(token, 'PUT', path(w.id), w.body)
+    if (e && same(e, w, meetOn)) {
+      if (meetOn) await keepMeet(w, e)
+      continue
+    }
+    // The meeting's Meet: the one already made for it (in any team calendar), else this event's, else a new one.
+    const conference = meetOn ? (w.meet ?? (meetLinkOf(e) ? e?.conferenceData : null) ?? newMeet(w.id)) : null
+    const write = async (withMeet: boolean) => {
+      const body = withMeet && conference ? { ...w.body, conferenceData: conference } : w.body
+      const q = withMeet && conference ? '?conferenceDataVersion=1' : ''
+      let call = e ? await gapi(token, 'PUT', `${path(w.id)}${q}`, body) : await gapi(token, 'POST', `${path()}${q}`, body)
+      // An event with this id was there before (deleted in Google, or outside the list): bring it back.
+      if (call.status === 409) call = await gapi(token, 'PUT', `${path(w.id)}${q}`, body)
+      return call
+    }
+    let call = await write(meetOn)
+    if (meetOn && call.status === 400) {
+      // Google does not make Meet links in this calendar (an account without Meet): the meetings go in without one.
+      const plain = await write(false)
+      if (plain.status < 300) {
+        meetOn = false
+        await GoogleCalendar.updateOne({ _id: row._id }, { $set: { meetOff: true } })
+        console.warn('Google Calendar: no Meet links in this calendar', row.adminId, call.status)
+      }
+      call = plain
+    }
     if (call.status >= 300) throw failure(call, 'לא הצלחנו לכתוב פגישה ביומן')
+    if (meetOn) await keepMeet(w, call.json as GEvent)
   }
   const wanted = new Set(want.map((w) => w.id))
   for (const e of have) {

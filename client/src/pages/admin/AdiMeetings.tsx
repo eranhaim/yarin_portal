@@ -44,7 +44,7 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
         )}
       </div>
 
-      <NextMeeting at={upcoming} who={thread?.nextMeetingWith || 'both'} busy={busy !== null} onSave={(body) => run('next', () => api(`/admin/adi/customers/${customerId}`, { method: 'PATCH', body: { nextMeeting: body } }))} />
+      <NextMeeting at={upcoming} who={thread?.nextMeetingWith || 'both'} url={thread?.nextMeetingUrl ?? ''} busy={busy !== null} onSave={(body) => run('next', () => api(`/admin/adi/customers/${customerId}`, { method: 'PATCH', body: { nextMeeting: body } }))} />
 
       {error && <div className="alert alert--error">{error}</div>}
 
@@ -141,7 +141,7 @@ function Field({ label, text }: { label: string; text: string }) {
 }
 
 /** The next meeting: Adi tells the participant its time when asked, and prepares them the day before. */
-function NextMeeting({ at, who, busy, onSave }: { at: string | null; who: AdiOwner; busy: boolean; onSave: (body: { at: string; with: AdiOwner } | null) => Promise<void> }) {
+function NextMeeting({ at, who, url, busy, onSave }: { at: string | null; who: AdiOwner; url: string; busy: boolean; onSave: (body: { at: string; with: AdiOwner } | null) => Promise<void> }) {
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(israelInput(at))
   const [person, setPerson] = useState<AdiOwner>(who)
@@ -151,6 +151,11 @@ function NextMeeting({ at, who, busy, onSave }: { at: string | null; who: AdiOwn
       <div className="adi-next">
         <Icon name="clock" size={16} />
         <span>{at ? `הפגישה הבאה: ${formatDateTime(at)} עם ${WITH[who]}` : 'לא נקבעה פגישה הבאה'}</span>
+        {at && url && (
+          <a className="adm-link-btn" href={url} target="_blank" rel="noreferrer">
+            Google Meet
+          </a>
+        )}
         <button type="button" className="adm-link-btn" onClick={() => (setValue(israelInput(at)), setPerson(who), setOpen(true))} disabled={busy}>
           {at ? 'שינוי' : 'קביעה'}
         </button>

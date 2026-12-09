@@ -54,6 +54,11 @@ export function FollowCard() {
           </span>
         </Link>
       )}
+      {meeting?.url && new Date(meeting.at).getTime() - Date.now() < 86_400_000 && (
+        <a className="btn btn--sm btn--primary follow-card__join" href={meeting.url} target="_blank" rel="noreferrer">
+          <Icon name="external" size={14} /> הצטרפות לפגישה ב-Google Meet
+        </a>
+      )}
       {tasks.length > 0 && (
         <ul className="follow-card__list">
           {tasks.slice(0, SHOWN).map((t) => {

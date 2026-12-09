@@ -78,9 +78,18 @@ export function CoachingPage() {
         </Link>
         {nextMeeting && (
           <div className="coaching-next__cal">
+            {nextMeeting.url && (
+              <a className="btn btn--sm btn--primary" href={nextMeeting.url} target="_blank" rel="noreferrer">
+                <Icon name="external" size={14} /> הצטרפות לפגישה ב-Google Meet
+              </a>
+            )}
             <a
               className="btn btn--sm btn--ghost"
-              href={googleEventLink(`פגישת ליווי עם ${nextMeeting.with} (סקיל אורגני)`, nextMeeting.at, `${window.location.origin}/coaching`)}
+              href={googleEventLink(
+                `פגישת ליווי עם ${nextMeeting.with} (סקיל אורגני)`,
+                nextMeeting.at,
+                [nextMeeting.url && `הקישור לפגישה: ${nextMeeting.url}`, `${window.location.origin}/coaching`].filter(Boolean).join('\n'),
+              )}
               target="_blank"
               rel="noreferrer"
             >

@@ -910,7 +910,8 @@ export type CustomerBlockers = {
   tasks: BlockerTask[]
 }
 /** The next meeting with Yarin and Oren ("with" is already in Hebrew: "ירין", "אורן" or "ירין ואורן"). */
-export type NextMeeting = { at: string; with: string }
+/** url: the meeting's Google Meet link ('' until the team's Google Calendar made one). */
+export type NextMeeting = { at: string; with: string; url?: string }
 /** A past meeting, as the customer sees it ("הליווי האישי שלי"). */
 export type CoachingMeeting = {
   id: string
@@ -1347,6 +1348,8 @@ export type AdiCustomerView = {
     blocks: { id: string; task: string; reason: AdiBlockReason; detail: string; at: string; resolvedAt: string | null }[]
     nextMeetingAt: string | null
     nextMeetingWith: '' | AdiOwner
+    /** The meeting's Google Meet link ('' = none yet). */
+    nextMeetingUrl?: string
     week: { key: string; motivation: number | null; satisfaction: number | null; outreach: number | null; content: number | null; calls: number | null; deals: number | null; revenue: number | null; achievement: string; blocker: string } | null
   } | null
   messages: AdiMessageView[]

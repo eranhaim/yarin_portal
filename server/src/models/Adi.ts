@@ -71,6 +71,11 @@ const adiThreadSchema = new Schema(
     /** The next meeting with Yarin or Oren (set by them; Adi prepares the participant the day before). */
     nextMeetingAt: { type: Date, default: null },
     nextMeetingWith: { type: String, enum: ['', 'yarin', 'oren', 'both'], default: '' },
+    /** The Google Meet link of the next meeting (made by the Google Calendar sync); valid only while meetFor = nextMeetingAt. */
+    meetUrl: { type: String, default: '', maxlength: 300 },
+    meetFor: { type: Date, default: null },
+    /** Google's conference data of that Meet, so the calendars of the other team members get the same meeting. */
+    meetData: { type: Schema.Types.Mixed, default: null },
     /** Tasks that do not move, and why (what Adi found out in the conversation). */
     blocks: {
       type: [
