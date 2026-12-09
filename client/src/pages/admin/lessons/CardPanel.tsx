@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Icon, type IconName } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
 import { formatShortDateTime } from '../../../lib/format'
-import { partFilled, type CardContent, type CardExample, type CardExampleKey, type CardListKey, type CardPartKey, type CardReply, type CardTestView, type CardTextKey } from './types'
+import { BAR_LEVEL_KEYS, BAR_LEVELS, partFilled, type BarLevelKey, type CardContent, type CardListKey, type CardPartKey, type CardReply, type CardTestView, type CardTextKey } from './types'
 
 // The knowledge card of a lesson (Yarin, Dec 2026, item 18): the editor ("כרטיס ידע") and the check before the AI
 // reads it ("בדיקה ופרסום"). The page (LessonPage) holds the card and the unsaved edits, so moving between the tabs
@@ -24,12 +24,9 @@ const PARTS: Record<CardPartKey, PartMeta> = {
   principles: { label: 'עקרונות', hint: 'הרעיונות שמאחורי השיעור. שורה לכל עיקרון.', readers: ['coach', 'examiner'], placeholder: 'עיקרון אחד, במילים של השיעור' },
   methods: { label: 'שיטה ושלבים', hint: 'הצעדים, לפי הסדר.', readers: ['coach', 'examiner'], placeholder: 'שלב אחד', ordered: true },
   templates: { label: 'תבניות ונוסחאות', hint: 'משפטים להשלמה ומבנים, כמו שהם כתובים בחומר.', readers: ['coach', 'examiner'], placeholder: 'אני עוזר/ת ל... להשיג... בלי...' },
-  goodExamples: { label: 'תשובות טובות', hint: 'תשובה שעוברת את הרף, לעסק מומצא. בלי שמות ובלי פרטים של לקוחות אמיתיים.', readers: ['coach', 'examiner'], placeholder: 'התשובה, כמו שלקוח היה ממלא אותה' },
-  badExamples: { label: 'תשובות חלשות', hint: 'תשובה עם הטעות הנפוצה. איתה בודקים שהבוחן לא מאשר עבודה חלשה.', readers: ['coach', 'examiner'], placeholder: 'התשובה, כמו שלקוח היה ממלא אותה' },
   mistakes: { label: 'טעויות נפוצות', hint: 'הטעות, ואיך מכוונים ממנה. שורה לכל טעות.', readers: ['coach', 'examiner'], placeholder: 'הטעות ← איך מכוונים' },
   questions: { label: 'שאלות מנחות', hint: 'מה המאמן שואל כדי להביא את הלקוח לתשובה טובה.', readers: ['coach', 'examiner'], placeholder: 'שאלה אחת' },
   applyTasks: { label: 'משימות יישום', hint: 'מה הלקוח עושה עם השיעור בעסק שלו.', readers: ['coach', 'examiner'], placeholder: 'משימה אחת' },
-  approval: { label: 'קריטריונים לאישור', hint: 'דברים שאפשר לבדוק בעבודה שמאשרים. הרף, לא האידיאל.', readers: ['examiner'], placeholder: 'יש בעבודה...' },
   needs: { label: 'מה מביאים משיעורים קודמים', hint: 'למשל האווטאר או ההצעה. רק מה שהשיעור באמת נשען עליו.', readers: ['coach', 'examiner'], placeholder: 'האווטאר מהשיעור...' },
   forTeacher: { label: 'הנחיות למאמנים', hint: 'איך ללמד את השיעור, על מה להתעקש, ומה לא לעשות עדיין.', readers: ['coach'], placeholder: 'כשהלקוח...', max: 3000, rows: 4 },
   forExaminer: { label: 'הנחיות לבוחן', hint: 'על מה להסתכל קודם, ומה קו אדום.', readers: ['examiner'], placeholder: 'קודם בודקים ש...', max: 3000, rows: 4 },
@@ -38,14 +35,11 @@ const PARTS: Record<CardPartKey, PartMeta> = {
 
 const SECTIONS: { id: string; title: string; hint: string; parts: CardPartKey[] }[] = [
   { id: 'knowledge', title: 'המטרה והידע', hint: 'מה השיעור מלמד, ואיך עושים את זה.', parts: ['goal', 'principles', 'methods', 'templates'] },
-  { id: 'examples', title: 'דוגמאות לתשובה', hint: 'הבוחן לומד מהן איפה הרף, ואיתן בודקים אותו לפני פרסום.', parts: ['goodExamples', 'badExamples'] },
-  { id: 'guide', title: 'טעויות, שאלות ויישום', hint: 'מה שהמאמן צריך כדי להוביל את הלקוח בשיעור.', parts: ['mistakes', 'questions', 'applyTasks'] },
-  { id: 'check', title: 'אישור העבודה', hint: 'מתי עבודה של השיעור עוברת, ועל מה היא נשענת.', parts: ['approval', 'needs'] },
+  { id: 'guide', title: 'טעויות, שאלות ויישום', hint: 'מה שהמאמן צריך כדי להוביל את הלקוח בשיעור, ועל מה השיעור נשען.', parts: ['mistakes', 'questions', 'applyTasks', 'needs'] },
   { id: 'ai', title: 'הנחיות לכל חלק של ה-AI', hint: 'מילה אישית מכם לכל אחד מהם, רק לשיעור הזה.', parts: ['forTeacher', 'forExaminer', 'forAdi'] },
 ]
 
 const LIST_MAX = 20
-const EXAMPLE_MAX = 6
 
 function Readers({ readers }: { readers: Reader[] }) {
   return (
@@ -69,7 +63,7 @@ type EditorProps = {
   dirty: boolean
   onSave: () => Promise<boolean>
   onReply: (r: CardReply) => void
-  goTab: (t: 'materials' | 'test') => void
+  goTab: (t: 'materials' | 'test' | 'bar') => void
 }
 
 export function CardEditor({ reply, edit, onEdit, base, dirty, onSave, onReply, goTab }: EditorProps) {
@@ -198,7 +192,7 @@ export function CardEditor({ reply, edit, onEdit, base, dirty, onSave, onReply, 
                 <h3>{s.title}</h3>
                 <p className="adm-muted">{s.hint}</p>
               </header>
-              <div className={s.id === 'examples' ? 'lc-cs__pair' : 'lc-cs__parts'}>
+              <div className="lc-cs__parts">
                 {s.parts.map((p) => (
                   <Part key={p} k={p} edit={edit} set={set} maxForAdi={reply.maxForAdi} />
                 ))}
@@ -208,8 +202,18 @@ export function CardEditor({ reply, edit, onEdit, base, dirty, onSave, onReply, 
 
           <section className="adm-card lc-next">
             <div>
+              <b>קריטריונים ותשובות לדוגמה</b>
+              <p className="adm-muted">מה הבוחן חייב לבדוק, ותשובות בשלוש רמות עם משוב, נמצאים ב"רף ודוגמאות". הבוחן קורא אותם רק אחרי אישור.</p>
+            </div>
+            <button type="button" className="btn btn--soft" onClick={() => goTab('bar')}>
+              <Icon name="target" size={15} /> לרף ודוגמאות
+            </button>
+          </section>
+
+          <section className="adm-card lc-next">
+            <div>
               <b>הכרטיס מוכן?</b>
-              <p className="adm-muted">בדקו אותו כמו לקוח לדוגמה: הבוחן האמיתי בודק את הדוגמאות שכתבתם, ומאמן עונה לשאלה. אחרי בדיקה אחת אפשר לפרסם.</p>
+              <p className="adm-muted">בדקו אותו כמו לקוח לדוגמה: הבוחן האמיתי בודק תשובה מהרף, ומאמן עונה לשאלה. אחרי בדיקה אחת אפשר לפרסם.</p>
             </div>
             <button type="button" className="btn btn--primary" onClick={() => goTab('test')}>
               <Icon name="play" size={15} /> לבדיקה ופרסום
@@ -236,8 +240,6 @@ function Part({ k, edit, set, maxForAdi }: { k: CardPartKey; edit: CardContent; 
       <small className="lc-part__hint">{m.hint}</small>
       {typeof value === 'string' ? (
         <TextPart id={id} k={k as CardTextKey} value={value} meta={m} max={k === 'forAdi' ? maxForAdi : (m.max ?? 1500)} onChange={(v) => set(k as CardTextKey, v)} />
-      ) : k === 'goodExamples' || k === 'badExamples' ? (
-        <ExamplesEditor id={id} kind={k} items={edit[k]} placeholder={m.placeholder} onChange={(v) => set(k, v)} />
       ) : (
         <ListEditor id={id} items={edit[k as CardListKey]} placeholder={m.placeholder} ordered={m.ordered} onChange={(v) => set(k as CardListKey, v)} />
       )}
@@ -266,7 +268,23 @@ const unmark = (line: string) => line.replace(/^\s*(?:[-•*·–]|\d+[.)])\s*/,
  * A list of short lines. Enter opens the next line, Backspace on an empty line removes it, and pasting several lines
  * makes one item of each (a list copied from the Google Docs document).
  */
-function ListEditor({ id, items, placeholder, ordered, onChange }: { id: string; items: string[]; placeholder: string; ordered?: boolean; onChange: (v: string[]) => void }) {
+export function ListEditor({
+  id,
+  items,
+  placeholder,
+  ordered,
+  max = LIST_MAX,
+  lineMax = 1200,
+  onChange,
+}: {
+  id: string
+  items: string[]
+  placeholder: string
+  ordered?: boolean
+  max?: number
+  lineMax?: number
+  onChange: (v: string[]) => void
+}) {
   const refs = useRef<(HTMLTextAreaElement | null)[]>([])
   const focusNext = useRef<number | null>(null)
 
@@ -283,8 +301,8 @@ function ListEditor({ id, items, placeholder, ordered, onChange }: { id: string;
   const insert = (at: number, lines: string[], replace = false) => {
     const next = [...items]
     next.splice(at, replace ? 1 : 0, ...lines)
-    focusNext.current = Math.min(at + lines.length - 1, LIST_MAX - 1)
-    onChange(next.slice(0, LIST_MAX))
+    focusNext.current = Math.min(at + lines.length - 1, max - 1)
+    onChange(next.slice(0, max))
   }
   const remove = (i: number) => {
     focusNext.current = i > 0 ? i - 1 : items.length > 1 ? 0 : null
@@ -300,7 +318,7 @@ function ListEditor({ id, items, placeholder, ordered, onChange }: { id: string;
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>, i: number) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      if (items[i].trim() && items.length < LIST_MAX) insert(i + 1, [''])
+      if (items[i].trim() && items.length < max) insert(i + 1, [''])
     } else if (e.key === 'Backspace' && !items[i] && items.length > 0) {
       e.preventDefault()
       remove(i)
@@ -332,7 +350,7 @@ function ListEditor({ id, items, placeholder, ordered, onChange }: { id: string;
                 id={i === 0 ? id : undefined}
                 className="textarea lc-grow lc-list__line"
                 rows={1}
-                maxLength={1200}
+                maxLength={lineMax}
                 value={item}
                 placeholder={placeholder}
                 aria-label={`שורה ${i + 1}`}
@@ -356,40 +374,12 @@ function ListEditor({ id, items, placeholder, ordered, onChange }: { id: string;
           ))}
         </ol>
       )}
-      {items.length < LIST_MAX ? (
+      {items.length < max ? (
         <button type="button" id={items.length === 0 ? id : undefined} className="lc-add" onClick={() => insert(items.length, [''])}>
           <Icon name="plus" size={14} /> {items.length ? 'שורה נוספת' : 'הוספה'}
         </button>
       ) : (
-        <small className="adm-muted">הגעתם ל-{LIST_MAX} שורות.</small>
-      )}
-    </div>
-  )
-}
-
-function ExamplesEditor({ id, kind, items, placeholder, onChange }: { id: string; kind: CardExampleKey; items: CardExample[]; placeholder: string; onChange: (v: CardExample[]) => void }) {
-  const good = kind === 'goodExamples'
-  const edit = (i: number, patch: Partial<CardExample>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-  return (
-    <div className={`lc-exs lc-exs--${good ? 'good' : 'bad'}`}>
-      {items.map((x, i) => (
-        <div key={i} className="lc-ex">
-          <div className="lc-ex__head">
-            <b>
-              <Icon name={good ? 'check' : 'alert'} size={14} /> {good ? 'טובה' : 'חלשה'} {i + 1}
-            </b>
-            <button type="button" className="lc-icon" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`מחיקת דוגמה ${i + 1}`} title="מחיקה">
-              <Icon name="trash" size={14} />
-            </button>
-          </div>
-          <textarea id={i === 0 ? id : undefined} className="textarea lc-grow" rows={4} maxLength={3000} value={x.text} placeholder={placeholder} aria-label={`הדוגמה ${i + 1}`} onChange={(e) => edit(i, { text: e.target.value })} />
-          <input className="input" maxLength={600} value={x.why} placeholder={good ? 'למה היא עוברת, בשורה אחת' : 'מה חסר בה, בשורה אחת'} aria-label={`למה, דוגמה ${i + 1}`} onChange={(e) => edit(i, { why: e.target.value })} />
-        </div>
-      ))}
-      {items.length < EXAMPLE_MAX && (
-        <button type="button" id={items.length === 0 ? id : undefined} className="lc-add" onClick={() => onChange([...items, { text: '', why: '' }])}>
-          <Icon name="plus" size={14} /> {good ? 'הוספת תשובה טובה' : 'הוספת תשובה חלשה'}
-        </button>
+        <small className="adm-muted">הגעתם ל-{max} שורות.</small>
       )}
     </div>
   )
@@ -407,7 +397,7 @@ type CheckProps = {
   goTab: (t: 'card') => void
 }
 
-const SAMPLE_LABEL: Record<string, string> = { good: 'תשובה טובה', bad: 'תשובה חלשה', own: 'תשובה של הצוות' }
+const SAMPLE_LABEL: Record<string, string> = { excellent: 'תשובה מצוינת', partial: 'תשובה חלקית', weak: 'תשובה חלשה', good: 'תשובה טובה', bad: 'תשובה חלשה', own: 'תשובה של הצוות' }
 
 export function CardCheck({ reply, base, dirty, saving, onSave, onReply, goTab }: CheckProps) {
   const { card, coaches, ai } = reply
@@ -518,19 +508,19 @@ export function CardCheck({ reply, base, dirty, saving, onSave, onReply, goTab }
 
 function ExaminerTest({ reply, base, onReply }: { reply: CardReply; base: string; onReply: (r: CardReply) => void }) {
   const { card, ai } = reply
-  const { goodExamples: good, badExamples: bad } = card.draft
-  const [pick, setPick] = useState<string>(good.length ? 'good:0' : bad.length ? 'bad:0' : 'own')
+  const sets = reply.bar.draft.sets
+  const [pick, setPick] = useState<string>(sets.length ? 'excellent:0' : 'own')
   const [own, setOwn] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [sample, index] = pick.split(':') as ['good' | 'bad' | 'own', string | undefined]
+  const [sample, index] = pick.split(':') as [BarLevelKey | 'own', string | undefined]
   const last = card.tests.find((t) => t.kind === 'review' && t.hash === card.hash)
 
   const run = async () => {
     setBusy(true)
     setError('')
     try {
-      onReply(await api<CardReply>(`${base}/card/test`, { body: { kind: 'review', sample, index: Number(index ?? 0), text: sample === 'own' ? own : '' } }))
+      onReply(await api<CardReply>(`${base}/card/test`, { body: { kind: 'review', sample, set: Number(index ?? 0), text: sample === 'own' ? own : '' } }))
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -555,14 +545,15 @@ function ExaminerTest({ reply, base, onReply }: { reply: CardReply; base: string
         <h3>
           <Icon name="shield" size={17} /> הבוחן בודק תשובה לדוגמה
         </h3>
-        <p className="adm-muted">הבוחן האמיתי, עם הטיוטה, בודק תשובה כאילו לקוח הגיש אותה. תשובה טובה צריכה לעבור, וחלשה צריכה לחזור לתיקון.</p>
+        <p className="adm-muted">הבוחן האמיתי, עם הטיוטה והרף, בודק תשובה כאילו לקוח הגיש אותה. תשובה מצוינת צריכה לעבור; חלקית וחלשה צריכות לחזור.</p>
       </header>
       <div className="lc-picks" role="radiogroup" aria-label="מה הבוחן בודק">
-        {good.map((x, i) => option(`good:${i}`, `תשובה טובה ${i + 1}`, x.text, 'צריכה לעבור', 'good'))}
-        {bad.map((x, i) => option(`bad:${i}`, `תשובה חלשה ${i + 1}`, x.text, 'צריכה לחזור', 'bad'))}
+        {sets.flatMap((s, i) =>
+          BAR_LEVEL_KEYS.filter((k) => s[k].text).map((k) => option(`${k}:${i}`, `${BAR_LEVELS[k].label}${sets.length > 1 ? ` ${i + 1}` : ''}`, s[k].text, BAR_LEVELS[k].expect, k === 'excellent' ? 'good' : 'bad')),
+        )}
         {option('own', 'תשובה משלכם', '', '', 'own')}
       </div>
-      {!good.length && !bad.length && <small className="adm-muted">אין עדיין דוגמאות בכרטיס. כתבו תשובה משלכם, או הוסיפו דוגמאות בלשונית "כרטיס ידע".</small>}
+      {!sets.length && <small className="adm-muted">אין עדיין תשובות לדוגמה ברף. כתבו תשובה משלכם, או הוסיפו דוגמאות בלשונית "רף ודוגמאות".</small>}
       {sample === 'own' && <textarea className="textarea" rows={5} maxLength={6000} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="התשובה כמו שלקוח היה ממלא אותה במסך העבודה" aria-label="התשובה לבדיקה" />}
       <div className="lc-test__run">
         <button type="button" className="btn btn--primary btn--sm" disabled={!ai || busy || (sample === 'own' && own.trim().length < 10)} onClick={() => void run()}>
@@ -660,8 +651,8 @@ function TestResult({ t }: { t: CardTestView }) {
       {t.asExpected === false && (
         <p className="lc-result__why">
           {t.expectPass
-            ? 'התשובה הטובה לא עברה. בדקו שהקריטריונים לאישור לא מחמירים מדי, או שהתשובה באמת עומדת ברף.'
-            : 'התשובה החלשה עברה. הוסיפו לקריטריונים או להנחיות לבוחן את מה שחסר בה.'}
+            ? 'התשובה המצוינת לא עברה. בדקו שהקריטריונים ברף לא מחמירים מדי, או שהתשובה באמת עומדת ברף.'
+            : 'תשובה שצריכה לחזור עברה. הוסיפו לקריטריונים ברף או להנחיות לבוחן את מה שחסר בה.'}
         </p>
       )}
       {t.summary && <p>{t.summary}</p>}
@@ -704,7 +695,7 @@ function Publish({ reply, base, dirty, next, onReply }: { reply: CardReply; base
     <div className="lc-pub__go">
       <label className="field">
         <span className="field__label">מה השתנה (לא חובה)</span>
-        <input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: נוספו תשובות לדוגמה" disabled={!!blocked} />
+        <input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: נוספו טעויות נפוצות" disabled={!!blocked} />
       </label>
       <button type="button" className="btn btn--primary" disabled={busy || !!blocked} onClick={() => void publish()}>
         {busy ? <span className="spinner" /> : <Icon name="send" size={15} />} פרסום גרסה {next}

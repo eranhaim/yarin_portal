@@ -8,6 +8,10 @@ import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mong
 // - the knowledge card (item 18): what the lesson teaches, in parts that the team edits (principles, methods,
 //   templates, examples, mistakes, questions, approval criteria, and a word to each AI). The team works on a draft;
 //   the AI reads only the published card, and a card is published only after a test as a sample participant.
+// - the checking bar (Yarin, Dec 2026, on item 18): per task, the criteria that the examiner must check and sample
+//   answers at three levels (excellent, partial, weak), each with why it got that level and the feedback that the
+//   participant gets. The AI writes drafts; only a version that the team approved reaches the examiner, the draft of
+//   the team's check and the coaches.
 // One document per lesson (task). A new collection: nothing that exists changes.
 
 export const SOURCE_STATES = ['ok', 'private', 'mismatch', 'error'] as const
@@ -61,12 +65,10 @@ const compareSchema = new Schema(
   { _id: false },
 )
 
-/** The parts of a knowledge card, in the order that the team sees them. */
-export const CARD_LISTS = ['principles', 'methods', 'templates', 'mistakes', 'applyTasks', 'questions', 'approval', 'needs'] as const
+/** The parts of a knowledge card, in the order that the team sees them. The sample answers and the approval criteria
+ * are in the checking bar (below). */
+export const CARD_LISTS = ['principles', 'methods', 'templates', 'mistakes', 'applyTasks', 'questions', 'needs'] as const
 export const CARD_TEXTS = ['goal', 'forTeacher', 'forExaminer', 'forAdi'] as const
-export const CARD_EXAMPLES = ['goodExamples', 'badExamples'] as const
-
-const exampleSchema = new Schema({ text: { type: String, default: '' }, why: { type: String, default: '' } }, { _id: false })
 
 const cardContentSchema = new Schema(
   {
@@ -75,13 +77,9 @@ const cardContentSchema = new Schema(
     principles: { type: [String], default: [] },
     methods: { type: [String], default: [] },
     templates: { type: [String], default: [] },
-    /** Sample answers to the lesson's task: they teach the AI the bar, and they are the samples of the test. */
-    goodExamples: { type: [exampleSchema], default: [] },
-    badExamples: { type: [exampleSchema], default: [] },
     mistakes: { type: [String], default: [] },
     applyTasks: { type: [String], default: [] },
     questions: { type: [String], default: [] },
-    approval: { type: [String], default: [] },
     /** What the participant brings from earlier lessons (the avatar, the offer...). */
     needs: { type: [String], default: [] },
     /** Keys of the business facts that the lesson uses (see knowledge/facts.ts). */
@@ -108,8 +106,60 @@ const publishedSchema = new Schema(
   { _id: false },
 )
 
+// ---------- The checking bar ----------
+
+/** The three levels of a sample answer: passes, needs improvement, does not allow moving on. */
+export const BAR_LEVELS = ['excellent', 'partial', 'weak'] as const
+export type BarLevelKey = (typeof BAR_LEVELS)[number]
+
+const barLevelSchema = new Schema(
+  {
+    text: { type: String, default: '' },
+    /** Why it got this level. */
+    why: { type: String, default: '' },
+    /** The feedback that the participant gets on such an answer. */
+    feedback: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
+const barSetSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    /** The question of the work screen (or the part of the task) that the three answers answer. */
+    question: { type: String, default: '' },
+    /** The kind of business in the answers (invented: never a real participant). */
+    business: { type: String, default: '' },
+    excellent: { type: barLevelSchema, default: () => ({}) },
+    partial: { type: barLevelSchema, default: () => ({}) },
+    weak: { type: barLevelSchema, default: () => ({}) },
+  },
+  { _id: false },
+)
+
+const barContentSchema = new Schema(
+  {
+    /** What the examiner must check in every work of the task. */
+    criteria: { type: [String], default: [] },
+    sets: { type: [barSetSchema], default: [] },
+  },
+  { _id: false },
+)
+
+const barApprovedSchema = new Schema(
+  {
+    content: { type: barContentSchema, required: true },
+    version: { type: Number, required: true },
+    hash: { type: String, required: true },
+    at: { type: Date, required: true },
+    by: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
 export const CARD_TEST_KINDS = ['review', 'coach'] as const
-export const CARD_SAMPLES = ['good', 'bad', 'own'] as const
+/** A sample answer of the bar at one level, or the team's own answer. */
+export const CARD_SAMPLES = [...BAR_LEVELS, 'own'] as const
 
 const cardTestSchema = new Schema(
   {
@@ -130,6 +180,9 @@ const cardTestSchema = new Schema(
     summary: { type: String, default: '' },
     improvements: { type: [String], default: [] },
     reply: { type: String, default: '' },
+    /** review: the checking bar that the examiner read (its draft or approved hash), and the set of the sample. */
+    barHash: { type: String, default: '' },
+    set: { type: Number, default: null },
   },
   { _id: false },
 )
@@ -153,6 +206,18 @@ const lessonCardSchema = new Schema(
     versions: { type: [publishedSchema], default: [] },
     /** The last test runs, newest first (20 at most). */
     tests: { type: [cardTestSchema], default: [] },
+    /** The checking bar that the team works on, its hash, and who saved it last. */
+    barDraft: { type: barContentSchema, default: null },
+    barHash: { type: String, default: '' },
+    barAt: { type: Date, default: null },
+    barBy: { type: String, default: '' },
+    /** When the bot wrote the bar, and the hash of what it wrote: the same hash now means no person changed it. */
+    barAiAt: { type: Date, default: null },
+    barAiHash: { type: String, default: '' },
+    /** What the examiner, the draft of the team's check and the coaches read. */
+    barApproved: { type: barApprovedSchema, default: null },
+    /** Earlier approved bars, newest first (6 at most). */
+    barVersions: { type: [barApprovedSchema], default: [] },
   },
   { timestamps: true },
 )

@@ -7,6 +7,7 @@ import { forgetKnowledge } from '../ai/knowledge.ts'
 import { cleanWorksheet, worksheetFieldSchema, worksheetGuide, type Worksheet, type WorksheetField } from '../game/content.ts'
 import { fetchGoogleDocx, GoogleDocError, googleDocId } from '../gdocs.ts'
 import { Asset } from '../models/Asset.ts'
+import { barState } from './bars.ts'
 import { cardState } from './cards.ts'
 import { LessonNote } from '../models/Game.ts'
 import { GAP_KINDS, LessonCard, type GapKind, type LessonCardDoc, type SourceState } from '../models/LessonCard.ts'
@@ -16,7 +17,7 @@ import { Plan, type PlanDoc, type TaskDoc } from '../models/Plan.ts'
 // document open and the right one. The audit reads what exists (videos, files, the work screen, the lesson note);
 // nothing here changes customer data.
 
-export const MATERIAL_KEYS = ['video', 'slides', 'doc', 'worksheet', 'summary', 'transcript', 'method', 'standard', 'source', 'card'] as const
+export const MATERIAL_KEYS = ['video', 'slides', 'doc', 'worksheet', 'summary', 'transcript', 'method', 'standard', 'source', 'card', 'bar'] as const
 export type MaterialKey = (typeof MATERIAL_KEYS)[number]
 /** unchecked: only for the Google Docs link and the comparison with it, before the first check. */
 export type MaterialState = 'ok' | 'warn' | 'missing' | 'na' | 'unchecked'
@@ -124,7 +125,7 @@ export function compareView(card: LessonCardDoc | null): CompareView | null {
 /** A projection that says whether a text field is filled, without loading the text. */
 const filled = (path: string) => ({ $gt: [{ $strLenCP: { $ifNull: ['$' + path, ''] } }, 0] })
 
-function fieldCount(ws: unknown): number {
+export function fieldCount(ws: unknown): number {
   const sheet = ws as Worksheet | null
   return sheet?.sections?.reduce((n, s) => n + (s.fields?.length ?? 0), 0) ?? 0
 }
@@ -135,7 +136,7 @@ export async function auditPlan(plan: PlanDoc): Promise<LessonAudit[]> {
   const [assets, notes, cards] = await Promise.all([
     Asset.find({ planId: plan._id, taskId: { $in: taskIds } }, { taskId: 1, kind: 1, status: 1, fileName: 1 }),
     LessonNote.find({ taskId: { $in: taskIds } }, { taskId: 1, summary: 1, keyPoints: 1, hasMethod: filled('method'), hasReview: filled('review'), hasSlides: filled('slides'), transcriptCount: { $size: { $ifNull: ['$transcript', []] } } }).lean<NoteLike[]>(),
-    LessonCard.find({ taskId: { $in: taskIds } }, { 'source.text': 0, draft: 0, versions: 0, tests: 0, 'published.content': 0 }),
+    LessonCard.find({ taskId: { $in: taskIds } }, { 'source.text': 0, draft: 0, versions: 0, tests: 0, 'published.content': 0, barDraft: 0, barVersions: 0, 'barApproved.content': 0 }),
   ])
   const noteOf = new Map(notes.map((n) => [n.taskId.toString(), n]))
   // Without the heavy parts (the texts, the card's draft and history): the audit reads only the states.
@@ -203,6 +204,7 @@ function auditTask(plan: PlanDoc, chapter: string, chapterId: string, ci: number
   else if (compare.open > 0) items.source = { state: compare.coverage < 70 ? 'missing' : 'warn', note: `${compare.open} פריטים מהמסמך לא בפורטל (כיסוי ${compare.coverage}%)` }
   else items.source = { state: 'ok', note: `כיסוי ${compare.coverage}%` }
   items.card = diagnosis ? { state: 'na', note: '' } : cardState(card)
+  items.bar = diagnosis ? { state: 'na', note: '' } : barState(card)
 
   const counted = MATERIAL_KEYS.filter((k) => items[k].state !== 'na')
   return {

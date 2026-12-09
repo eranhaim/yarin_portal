@@ -93,7 +93,7 @@
 /* The summary of the plan: one tile per material, with how many lessons miss it. */
 .lc-sum {
   display: grid;
-  grid-template-columns: minmax(150px, 1.3fr) repeat(10, minmax(0, 1fr));
+  grid-template-columns: minmax(150px, 1.3fr) repeat(11, minmax(0, 1fr));
   gap: 8px;
 }
 .lc-sum__total {
@@ -221,7 +221,7 @@
 }
 .lc-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) repeat(10, 56px) 52px;
+  grid-template-columns: minmax(220px, 1fr) repeat(11, 52px) 52px;
   align-items: center;
   gap: 4px;
   padding: 8px 14px;
@@ -299,7 +299,7 @@ a.lc-row:hover {
 
 @media (max-width: 1180px) {
   .lc-sum {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .lc-sum__total {
     grid-column: 1 / -1;
@@ -1366,5 +1366,188 @@ button.lc-icon:focus-visible {
   }
   .lc-savebar {
     bottom: 84px;
+  }
+}
+
+/* ---------- The checking bar of a task (BarEditor) ---------- */
+.lb-one > header {
+  margin-bottom: 12px;
+}
+.lb-one > header h2 {
+  margin: 0 0 4px;
+}
+.lb-ed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lb-ed__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lb-ed__ai {
+  margin-inline-start: auto;
+}
+.lb-ed__aihint {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  font-size: 0.88rem;
+}
+.lb-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lb-h small,
+.lb-set__head label span,
+.lb-lvl__field span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.lb-set {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.lb-set__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.lb-set__head label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lb-set__n {
+  padding-bottom: 8px;
+}
+.lb-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.lb-lvl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius);
+  border-top: 3px solid var(--border);
+  background: var(--surface, #fafafa);
+}
+.lb-lvl--excellent {
+  border-top-color: var(--success);
+}
+.lb-lvl--partial {
+  border-top-color: var(--warning);
+}
+.lb-lvl--weak {
+  border-top-color: var(--danger);
+}
+.lb-lvl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.lb-lvl__head em {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-style: normal;
+}
+.lb-lvl__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lb-lvl__test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lb-tchip summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.lb-tchip__body {
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+.lb-tchip__body p {
+  margin: 0 0 4px;
+}
+.lb-ed__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.lb-ed__problems {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--warning);
+  font-size: 0.85rem;
+}
+.lb-ed__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lb-ed__notice {
+  color: var(--success);
+}
+.lb-vers summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+.lb-vers ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lb-vers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .lb-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lb-set__head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lb-set__head .lb-set__q,
+  .lb-set__head .lb-set__biz {
+    grid-column: 1 / -1;
+  }
+  .lb-set__n {
+    padding-bottom: 0;
+  }
+  .lb-ed__ai {
+    margin-inline-start: 0;
   }
 }

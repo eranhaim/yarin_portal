@@ -4,6 +4,7 @@ import { Icon } from '../../../components/Icon'
 import { api, errorMessage } from '../../../lib/api'
 import { formatShortDateTime } from '../../../lib/format'
 import type { LessonNote } from '../../../lib/types'
+import { BarEditor } from './BarEditor'
 import { CardCheck, CardEditor } from './CardPanel'
 import { GAP_LABEL, MATERIAL_KEYS, MATERIALS, sameCard, STATE_ICON, STATE_LABEL, type CardContent, type CardReply, type CompareView, type GapKind, type GapView, type LessonAudit, type MaterialKey } from './types'
 import './lessons.css'
@@ -12,10 +13,11 @@ import './lessons.css'
 // lesson's Google Docs document with what the portal holds.
 
 type Loaded = { lesson: LessonAudit | null; compare: CompareView | null; ai: boolean }
-type Tab = 'materials' | 'card' | 'test'
+type Tab = 'materials' | 'card' | 'bar' | 'test'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'materials', label: 'חומרים' },
   { key: 'card', label: 'כרטיס ידע' },
+  { key: 'bar', label: 'רף ודוגמאות' },
   { key: 'test', label: 'בדיקה ופרסום' },
 ]
 
@@ -34,7 +36,7 @@ export function LessonPage() {
   const asked = params.get('tab')
   const lesson = data?.lesson
   const hasCard = lesson ? lesson.items.card.state !== 'na' : true
-  const tab: Tab = hasCard && (asked === 'card' || asked === 'test') ? asked : 'materials'
+  const tab: Tab = hasCard && (asked === 'card' || asked === 'bar' || asked === 'test') ? asked : 'materials'
   const dirty = !!card && !!edit && !sameCard(edit, card.card.draft)
 
   const load = useCallback(() => {
@@ -140,7 +142,7 @@ export function LessonPage() {
           {hasCard && (
             <div className="adm-tabs lc-tabs" role="tablist" aria-label="אזורים בשיעור">
               {TABS.map((t) => {
-                const state = t.key === 'card' ? lesson.items.card.state : null
+                const state = t.key === 'card' || t.key === 'bar' ? lesson.items[t.key].state : null
                 return (
                   <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="adm-tab" onClick={() => goTab(t.key)}>
                     {t.label}
@@ -149,7 +151,7 @@ export function LessonPage() {
                         {lesson.done}/{lesson.total}
                       </small>
                     )}
-                    {state && state !== 'ok' && <i className={`lc-tabs__dot lc-tabs__dot--${state}`} aria-label={lesson.items.card.note} />}
+                    {state && state !== 'ok' && <i className={`lc-tabs__dot lc-tabs__dot--${state}`} aria-label={t.key === 'bar' || t.key === 'card' ? lesson.items[t.key].note : ''} />}
                     {t.key === 'test' && dirty && <i className="lc-tabs__dot lc-tabs__dot--unchecked" aria-label="יש שינויים שלא נשמרו" />}
                   </button>
                 )
@@ -163,7 +165,7 @@ export function LessonPage() {
                 <h2>מה יש ומה חסר</h2>
                 <ul>
                   {MATERIAL_KEYS.map((k) => (
-                    <MaterialRow key={k} k={k} lesson={lesson} editor={editor} base={base} planId={planId} taskId={taskId} onLesson={(l) => update({ lesson: l })} onCard={() => goTab('card')} />
+                    <MaterialRow key={k} k={k} lesson={lesson} editor={editor} base={base} planId={planId} taskId={taskId} onLesson={(l) => update({ lesson: l })} onCard={() => goTab(k === 'bar' ? 'bar' : 'card')} />
                   ))}
                 </ul>
               </section>
@@ -192,6 +194,23 @@ export function LessonPage() {
             </div>
           )}
           {tab === 'card' && card && edit && <CardEditor reply={card} edit={edit} onEdit={setEdit} base={base} dirty={dirty} onSave={saveCard} onReply={(r) => onReply(r)} goTab={goTab} />}
+          {tab === 'bar' && card && (
+            <section className="adm-card lb-one" aria-label="רף הבדיקה של המשימה">
+              <header>
+                <h2>רף הבדיקה ותשובות לדוגמה</h2>
+                <p className="adm-muted">מה הבוחן חייב לבדוק במשימה הזו, ותשובות בשלוש רמות עם הסבר ומשוב. רק רף מאושר מגיע לבוחן, לטיוטת הבדיקה של הצוות ולמאמנים.</p>
+              </header>
+              <BarEditor
+                base={base}
+                item={card.bar}
+                ai={card.ai}
+                onItem={(bar) => {
+                  setCard((c) => (c ? { ...c, bar } : c))
+                  setData((d) => (d?.lesson ? { ...d, lesson: { ...d.lesson, items: { ...d.lesson.items, bar: bar.state } } } : d))
+                }}
+              />
+            </section>
+          )}
           {tab === 'test' && card && <CardCheck reply={card} base={base} dirty={dirty} saving={saving} onSave={saveCard} onReply={(r) => onReply(r, !dirty)} goTab={goTab} />}
 
           {tab === 'card' && (dirty || notice) && (
@@ -260,6 +279,11 @@ function MaterialRow({ k, lesson, editor, base, planId, taskId, onLesson, onCard
             <Link to={editor} className={`btn btn--sm ${item.state === 'ok' ? 'btn--ghost' : 'btn--soft'}`}>
               <Icon name="external" size={14} /> {item.state === 'ok' ? 'בעורך' : toEditor[k]}
             </Link>
+          )}
+          {k === 'bar' && item.state !== 'na' && (
+            <button type="button" className={`btn btn--sm ${item.state === 'ok' ? 'btn--ghost' : item.state === 'missing' ? 'btn--primary' : 'btn--soft'}`} onClick={onCard}>
+              <Icon name="target" size={14} /> {item.state === 'missing' ? 'כתיבת הרף' : 'לרף'}
+            </button>
           )}
           {k === 'card' && item.state !== 'na' && (
             <button type="button" className={`btn btn--sm ${item.state === 'ok' ? 'btn--ghost' : item.state === 'missing' ? 'btn--primary' : 'btn--soft'}`} onClick={onCard}>
@@ -490,12 +514,12 @@ function SourcePanel({ lesson, compare, ai, base, cardDirty, onChange, onCardCha
 const GAP_TO_CARD: Record<GapKind, string> = {
   question: 'שאלות מנחות',
   template: 'תבניות ונוסחאות',
-  example: 'תשובות טובות',
+  example: 'רף הבדיקה: תשובה מצוינת',
   explanation: 'עקרונות',
   method: 'שיטה ושלבים',
   mistake: 'טעויות נפוצות',
   task: 'משימות יישום',
-  criterion: 'קריטריונים לאישור',
+  criterion: 'רף הבדיקה: קריטריונים',
 }
 
 type GapProps = { gap: GapView; base: string; cardDirty: boolean; onChange: (p: Partial<Loaded>) => void; onCardChanged: () => void }
@@ -543,7 +567,7 @@ function GapCard({ gap: g, base, cardDirty, onChange, onCardChanged }: GapProps)
               type="button"
               className={`btn btn--sm ${g.field ? 'btn--soft' : 'btn--primary'}`}
               disabled={busy !== null || cardDirty}
-              title={cardDirty ? 'שמרו קודם את השינויים בכרטיס הידע' : `ייכנס ל"${GAP_TO_CARD[g.kind]}" בטיוטת הכרטיס`}
+              title={cardDirty ? 'שמרו קודם את השינויים בכרטיס הידע' : `ייכנס ל"${GAP_TO_CARD[g.kind]}" בטיוטה`}
               onClick={() => void act('card')}
             >
               {busy === 'card' ? <span className="spinner" /> : <Icon name="cards" size={14} />} לכרטיס הידע

@@ -1,5 +1,7 @@
 import { isSkill, type SkillKey } from '../game/rules.ts'
+import { barCoachText, barStandardText, cleanBar } from '../knowledge/barText.ts'
 import { cardCoachText, cardMethodText, cardStandardText, cleanContent, joinParts } from '../knowledge/cardText.ts'
+import { approvedRulesText } from '../knowledge/rules.ts'
 import { LessonCard } from '../models/LessonCard.ts'
 import { KnowledgeItem, LessonNote, MAX_KNOWLEDGE_VERSIONS, type CoachPersona, type KnowledgeCategory, type KnowledgeItemDoc } from '../models/Game.ts'
 import { Plan } from '../models/Plan.ts'
@@ -33,12 +35,18 @@ async function allNotes(): Promise<Note[]> {
   const [plans, docs, cards] = await Promise.all([
     Plan.find(),
     LessonNote.find({ method: { $ne: '' } }, { taskId: 1, method: 1 }),
-    // The published knowledge cards (knowledge/cards.ts). A draft never reaches the coaches.
-    LessonCard.find({ published: { $ne: null } }, { taskId: 1, published: 1 }),
+    // The published knowledge cards (knowledge/cards.ts) and the approved checking bars (knowledge/bars.ts). A draft
+    // never reaches the coaches.
+    LessonCard.find({ $or: [{ published: { $ne: null } }, { barApproved: { $ne: null } }] }, { taskId: 1, published: 1, barApproved: 1 }),
   ])
   const tasks = new Map(plans.flatMap((plan) => plan.chapters.flatMap((c) => c.tasks.map((t) => [t._id.toString(), t] as const))))
   const methods = new Map(docs.map((d) => [d.taskId.toString(), d.method]))
-  const cardOf = new Map(cards.map((c) => [c.taskId.toString(), c.published ? cardCoachText(cleanContent(c.published.content)) : '']))
+  const cardOf = new Map(
+    cards.map((c) => [
+      c.taskId.toString(),
+      joinParts(c.published ? cardCoachText(cleanContent(c.published.content)) : '', c.barApproved ? barCoachText(cleanBar(c.barApproved.content)) : ''),
+    ]),
+  )
   // A lesson with a card comes first, so that of two copies of a lesson the one with the card is kept.
   const ids = [...new Set([...cardOf.keys(), ...methods.keys()])]
   const notes: Note[] = []
@@ -95,10 +103,24 @@ export async function methodOfTask(taskId: string): Promise<string> {
   return joinParts(note?.method ?? '', card ? cardMethodText(card) : '')
 }
 
-/** How Yarin checks the work of one lesson ('' = not written yet). See ai/reviewStandard.ts and the lesson card. */
+/**
+ * How Yarin checks the work of one lesson ('' = not written yet): the standard (ai/reviewStandard.ts), the task's
+ * approved checking bar (criteria and samples at three levels), the published card's word to the examiner, and the
+ * approved checking rules of the whole program. Only what the team approved.
+ */
 export async function standardOfTask(taskId: string): Promise<string> {
-  const [note, card] = await Promise.all([LessonNote.findOne({ taskId }, { review: 1 }), cardOfTask(taskId)])
-  return joinParts(note?.review ?? '', card ? cardStandardText(card) : '')
+  const [note, card, rules] = await Promise.all([
+    LessonNote.findOne({ taskId }, { review: 1 }),
+    LessonCard.findOne({ taskId, $or: [{ published: { $ne: null } }, { barApproved: { $ne: null } }] }, { published: 1, barApproved: 1 }),
+    approvedRulesText(),
+  ])
+  return joinParts(
+    note?.review ?? '',
+    card?.barApproved ? barStandardText(cleanBar(card.barApproved.content)) : '',
+    card?.published ? cardStandardText(cleanContent(card.published.content)) : '',
+    // Without a lesson standard there is nothing to apply the rules to.
+    note?.review || card?.barApproved || card?.published ? rules : '',
+  )
 }
 
 /** How much the brain holds now (for the admin page). */
