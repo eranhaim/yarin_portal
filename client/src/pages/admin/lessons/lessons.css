@@ -1,0 +1,545 @@
+/* ---------- "חומרי השיעורים" ---------- */
+
+.lc {
+  --lc-ok: var(--success);
+  --lc-ok-bg: var(--success-bg);
+  --lc-warn: var(--warning);
+  --lc-warn-bg: var(--warning-bg);
+  --lc-missing: var(--danger);
+  --lc-missing-bg: var(--danger-bg);
+  --lc-unchecked: var(--info);
+  --lc-unchecked-bg: var(--info-bg);
+}
+
+.lc__plan {
+  width: auto;
+  max-width: 280px;
+  height: 36px;
+}
+
+/* The state of one material: a small round mark. */
+.lc-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lc-cell--ok {
+  background: var(--lc-ok-bg);
+  color: var(--lc-ok);
+}
+.lc-cell--warn {
+  background: var(--lc-warn-bg);
+  color: var(--lc-warn);
+}
+.lc-cell--missing {
+  background: var(--lc-missing-bg);
+  color: var(--lc-missing);
+}
+.lc-cell--unchecked {
+  background: var(--lc-unchecked-bg);
+  color: var(--lc-unchecked);
+}
+.lc-cell--na {
+  background: var(--paper-3);
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.lc-chip--ok {
+  background: var(--lc-ok-bg);
+  color: var(--lc-ok);
+}
+.lc-chip--warn {
+  background: var(--lc-warn-bg);
+  color: var(--lc-warn);
+}
+.lc-chip--missing {
+  background: var(--lc-missing-bg);
+  color: var(--lc-missing);
+}
+.lc-chip--unchecked {
+  background: var(--lc-unchecked-bg);
+  color: var(--lc-unchecked);
+}
+.lc-chip--na {
+  background: var(--paper-3);
+  color: var(--text-muted);
+}
+
+.lc-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  overflow: hidden;
+}
+.lc-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+.lc-meter--big {
+  height: 10px;
+}
+
+/* The summary of the plan: one tile per material, with how many lessons miss it. */
+.lc-sum {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) repeat(9, minmax(0, 1fr));
+  gap: 8px;
+}
+.lc-sum__total {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+.lc-sum__total strong {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.lc-sum__total span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.lc-sum__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 84px;
+  padding: 10px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font: inherit;
+  cursor: pointer;
+}
+.lc-sum__tile:hover {
+  border-color: var(--ink-2);
+}
+.lc-sum__tile.is-on {
+  border-color: var(--ink);
+  background: var(--gold);
+}
+.lc-sum__tile.is-clear {
+  color: var(--text-muted);
+}
+.lc-sum__label {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.lc-sum__counts {
+  display: flex;
+  gap: 4px;
+}
+.lc-sum__ok {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--lc-ok-bg);
+  color: var(--lc-ok);
+}
+.lc-n {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+.lc-n--missing {
+  background: var(--lc-missing-bg);
+  color: var(--lc-missing);
+}
+.lc-n--warn {
+  background: var(--lc-warn-bg);
+  color: var(--lc-warn);
+}
+.lc-n--unchecked {
+  background: var(--lc-unchecked-bg);
+  color: var(--lc-unchecked);
+}
+
+.lc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.lc-bar .adm-search {
+  margin-inline-start: auto;
+}
+.lc-bar__only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lc-bar__only button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -8px;
+}
+
+/* The table: a row per lesson, a column per material. On a phone each row is a card. */
+.lc-table {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+.lc-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) repeat(9, 58px) 52px;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  text-decoration: none;
+}
+a.lc-row:hover {
+  background: var(--paper-2);
+}
+.lc-row > .lc-cell {
+  justify-self: center;
+}
+.lc-row--head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-top: 0;
+  background: var(--paper-2);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.lc-row__col {
+  text-align: center;
+}
+.lc-row__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 700;
+}
+.lc-row__title small {
+  flex: none;
+  min-width: 18px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.lc-row__done {
+  justify-self: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.lc-row__done.is-full {
+  color: var(--success);
+}
+.lc-cell__label {
+  display: none;
+}
+.lc-group__title {
+  padding: 10px 14px 6px;
+  border-top: 1px solid var(--border-strong);
+  background: var(--paper-2);
+  font-size: 0.95rem;
+}
+
+.lc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+  text-align: center;
+}
+.lc-empty--inline {
+  flex-direction: row;
+  justify-content: center;
+  padding: 16px;
+}
+
+@media (max-width: 1180px) {
+  .lc-sum {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .lc-sum__total {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .lc-row.lc-row--head {
+    display: none;
+  }
+  .lc-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 14px;
+  }
+  .lc-row__title {
+    flex: 1 0 100%;
+  }
+  .lc-row__done {
+    margin-inline-start: auto;
+  }
+  .lc-cell__label {
+    display: inline;
+  }
+  .lc-row .lc-cell--ok,
+  .lc-row .lc-cell--na {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .lc-sum {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lc-sum__tile {
+    min-height: 70px;
+  }
+  .lc-bar .adm-search {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  .lc__plan {
+    max-width: 100%;
+  }
+}
+
+/* ---------- One lesson ---------- */
+
+.lc-one__eyebrow {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.lc-mats ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lc-mat {
+  border-top: 1px solid var(--border);
+}
+.lc-mat:first-child {
+  border-top: 0;
+}
+.lc-mat__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.lc-mat__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lc-mat__text b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lc-mat__text small {
+  color: var(--text-muted);
+}
+.lc-mat__act {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.lc-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.lc-fix__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lc-fix__found {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.lc-fix__found small {
+  color: var(--text-muted);
+}
+
+.lc-src {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin-top: 80px;
+}
+.lc-src__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lc-src__head > div {
+  flex: 1 1 320px;
+}
+.lc-src__head h2 {
+  margin-bottom: 4px;
+  font-size: 1.35rem;
+}
+
+.lc-cover {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.lc-cover__num {
+  display: flex;
+  flex-direction: column;
+}
+.lc-cover__num strong {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.lc-cover__num span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.lc-cover p,
+.lc-cover small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.lc-gaps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lc-gaps__done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.lc-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.lc-gap--added,
+.lc-gap--ignored {
+  opacity: 0.75;
+}
+.lc-gap__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lc-gap blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  white-space: pre-line;
+}
+.lc-gap__tip {
+  margin: 0;
+}
+.lc-gap__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.lc-gap__field small {
+  color: var(--text-muted);
+}
+.lc-gap__field span {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  white-space: pre-line;
+}
+.lc-gap__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .lc-mat__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .lc-mat__act {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}

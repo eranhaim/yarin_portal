@@ -281,6 +281,72 @@
   color: var(--text-muted);
 }
 
+.side-card--lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.side-card--lesson h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.side-card--lesson p {
+  margin: 0;
+}
+
+.side-card--lesson ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.side-card__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.side-card__note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.watch__missing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 20px;
+  border: 1px dashed var(--line-c);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text-muted);
+}
+
+.watch__missing svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.watch__missing p {
+  margin: 0;
+}
+
+.watch__missing b {
+  color: var(--text);
+}
+
 .side-card--next {
   display: flex;
   flex-direction: column;

@@ -11,6 +11,8 @@ import { AdminNav, DRAWER_QUERY, type NavGroup } from './AdminNav'
 import { AdminsPage } from './AdminsPage'
 import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
+import { LessonPage } from './lessons/LessonPage'
+import { LessonsCenterPage } from './lessons/LessonsCenterPage'
 import { AlertsBell } from './AlertsBell'
 import { BroadcastFab } from './BroadcastFab'
 import { HelpFab } from '../../components/help/HelpFab'
@@ -270,6 +272,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       title: 'תוכן ולמידה',
       items: [
         { to: '/admin/plans', paths: ['/admin/plans'], label: 'תוכניות', icon: 'layers' },
+        { to: '/admin/lessons', paths: ['/admin/lessons'], label: 'חומרי השיעורים', icon: 'list' },
         { to: '/admin/brain', paths: ['/admin/brain'], label: 'המוח', icon: 'brain' },
         { to: '/admin/lab', paths: ['/admin/lab'], label: 'מאמנים', icon: 'shield' },
         { to: '/admin/hosts', paths: ['/admin/hosts'], label: 'דמויות', icon: 'sparkles' },
@@ -357,6 +360,8 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="follow" element={<FollowPage />} />
             <Route path="review-style" element={<ReviewStylePage />} />
             <Route path="inbox" element={<InboxPage />} />
+            <Route path="lessons" element={<LessonsCenterPage />} />
+            <Route path="lessons/:planId/:taskId" element={<LessonPage />} />
             <Route path="brain" element={<BrainPage />} />
             <Route path="lab" element={<LabPage />} />
             <Route path="leads" element={<LeadsPage onChange={loadLeads} prizes={refs.prizes} />} />

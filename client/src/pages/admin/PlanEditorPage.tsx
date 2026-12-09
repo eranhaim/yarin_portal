@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Board } from '../../components/Board'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
@@ -168,10 +168,12 @@ function ZoneSelect({
 
 export function PlanEditorPage() {
   const { id } = useParams()
-  return <PlanEditor key={id} id={id!} />
+  // "?task=<id>" (from "חומרי השיעורים"): that lesson opens, and the page scrolls to it.
+  const [search] = useSearchParams()
+  return <PlanEditor key={id} id={id!} focusTask={search.get('task')} />
 }
 
-function PlanEditor({ id }: { id: string }) {
+function PlanEditor({ id, focusTask }: { id: string; focusTask: string | null }) {
   const isNew = id === 'new'
   const navigate = useNavigate()
 
@@ -208,13 +210,18 @@ function PlanEditor({ id }: { id: string }) {
       .then(([p, , c]) => {
         const d = toDraft(p.plan)
         setSaved(p.plan)
-        setDraft(d)
+        setDraft(focusTask ? { ...d, chapters: d.chapters.map((c) => ({ ...c, tasks: c.tasks.map((t) => (t.id === focusTask ? { ...t, open: true } : t)) })) } : d)
         setSavedPayload(JSON.stringify(toPayload(d)))
         setCustomers(c.customers.filter((x) => x.plan?.id === p.plan.id))
       })
       .catch((err) => setError(errorMessage(err)))
       .finally(() => setLoading(false))
-  }, [id, isNew, loadAssets])
+  }, [id, isNew, loadAssets, focusTask])
+
+  useEffect(() => {
+    if (loading || !focusTask) return
+    document.getElementById(`task-${focusTask}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [loading, focusTask])
 
   const dirty = JSON.stringify(toPayload(draft)) !== savedPayload
 
@@ -503,7 +510,7 @@ function PlanEditor({ id }: { id: string }) {
                       const game = saved && task.id ? contentOf(saved, task.id) : null
                       const hasGame = Boolean(game?.worksheet || game?.quiz)
                       return (
-                        <li key={task.key} className={`adm-task${task.open ? ' is-open' : ''}`}>
+                        <li key={task.key} id={task.id ? `task-${task.id}` : undefined} className={`adm-task${task.open ? ' is-open' : ''}`}>
                           <div className="adm-task__row">
                             <span className="adm-task__num">{ti + 1}</span>
                             <input

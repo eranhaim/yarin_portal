@@ -34,6 +34,7 @@ import { calendarRouter } from './calendar.ts'
 import { googleCalendarRouter } from './googleCalendar.ts'
 import { coachUpdatesRouter } from './coachUpdates.ts'
 import { labRouter } from './lab.ts'
+import { lessonCenterRouter } from './lessonCenter.ts'
 import { lessonsRouter } from './lessons.ts'
 import { meetingDraftRouter } from './meetingDraft.ts'
 import { meetingPrepRouter } from './meetingPrep.ts'
@@ -134,6 +135,7 @@ adminRouter.use(reviewStyleRouter)
 adminRouter.use(brainRouter)
 adminRouter.use(labRouter)
 adminRouter.use(lessonsRouter)
+adminRouter.use(lessonCenterRouter)
 adminRouter.use(whatsappRouter)
 adminRouter.use(voicesRouter)
 adminRouter.use(dictationRouter)
