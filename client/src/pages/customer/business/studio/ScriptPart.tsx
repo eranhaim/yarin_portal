@@ -6,8 +6,9 @@ import type { ContentHook, StudioData } from '../../../../lib/types'
 import { spokenSeconds, wordCount, type Draft, type SetDraft } from './card'
 import { ScriptAi } from './ScriptAi'
 import { SourcesPanel } from './SourcesPanel'
+import { StructurePart } from './StructurePart'
 
-// Stage 2 of the card: the hook, the script and the call to action, with the customer's sources beside the script
+// Stage 2 of the card: the kind of video and the writing template (with its questions), the hook, the script and the call to action, with the customer's sources beside the script
 // (a side panel on a computer, a folding block on a phone) and the script assistant under it.
 
 type Props = {
@@ -43,6 +44,8 @@ export function ScriptPart({ draft, set, errors, hooks, onSaveHook, scriptRef, s
   return (
     <div className="stu-script">
       <div className="stu-stack stu-script__main">
+        <StructurePart draft={draft} set={set} library={studio?.library ?? []} errors={errors} />
+
         <div className="field">
           <label className="field__label" htmlFor="cnt-hook">
             הוק <small>(המשפט הראשון, שעוצר את הגלילה)</small>

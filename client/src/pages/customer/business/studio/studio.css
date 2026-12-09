@@ -189,6 +189,105 @@
   color: var(--warning);
 }
 
+/* ---------- The structure: video type, writing template and its questions (items 8, 11, 12) ---------- */
+
+.stu-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.9rem;
+}
+
+.stu-pick p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.stu-pick__tags {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.stu-pick__more > summary {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.stu-pick__more > p {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.stu-ex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stu-ex__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.stu-ex__link:hover {
+  border-color: var(--gold);
+  color: #fff;
+}
+
+.stu-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  font-size: 0.9rem;
+}
+
+.stu-confirm__btns {
+  display: flex;
+  gap: 6px;
+}
+
+.stu-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stu-part__q {
+  margin-top: -2px;
+  white-space: pre-line;
+}
+
+.stu-parts__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 /* ---------- The shoot ---------- */
 
 .stu-modes {

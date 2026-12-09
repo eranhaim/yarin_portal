@@ -300,7 +300,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, phone, 
         <div className="stu-secs">
           {section('idea', <IdeaPart draft={draft} set={set} errors={errors} />)}
           {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} onSaveHook={onSaveHook} scriptRef={scriptRef} studio={studio} studioError={studioError} phone={phone} />)}
-          {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} />)}
+          {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} library={studio?.library ?? []} />)}
           {section(
             'edit',
             <div className="stu-stack">

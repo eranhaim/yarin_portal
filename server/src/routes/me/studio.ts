@@ -125,13 +125,15 @@ async function methodText(ids: (string | null | undefined)[]): Promise<{ text: s
   if (!wanted.length) return { text: '', items: [] }
   const items = await MethodItem.find({ _id: { $in: wanted }, published: true })
   const parents = await MethodItem.find({ _id: { $in: items.flatMap((i) => (i.parentId ? [i.parentId as Types.ObjectId] : [])) }, published: true })
+  // The example videos are links (no use to the model); text examples stay.
+  const textExamples = (i: MethodItemDoc) => i.examples.filter((e) => !/^https?:\/\//i.test(e.trim()))
   const describe = (i: MethodItemDoc) =>
     [
       `### ${i.title}`,
       i.summary,
       i.body,
       ...i.steps.map((s) => `- ${s.title}${s.text ? `: ${s.text}` : ''}`),
-      ...(i.examples.length ? [`Examples: ${i.examples.join(' | ')}`] : []),
+      ...(textExamples(i).length ? [`Examples: ${textExamples(i).join(' | ')}`] : []),
     ]
       .filter(Boolean)
       .join('\n')
