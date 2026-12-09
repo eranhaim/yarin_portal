@@ -8,6 +8,7 @@ import { minutesLabel, missionLabel } from '../../lib/game'
 import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs, XpItem } from '../../lib/types'
 import { focusPath, type CustomerContext } from './customerContext'
 import { GameFeed, type Celebration } from './GameFeed'
+import { HelpFab } from '../../components/help/HelpFab'
 import './customer.css'
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -259,6 +260,7 @@ export function CustomerLayout() {
         )}
       </main>
 
+      {!view && <HelpFab side="customer" />}
       <GameFeed toasts={toasts} onToastDone={dropToast} celebration={celebration} onCelebrationDone={() => setCelebration(null)} look={look} plan={plan} />
     </div>
   )

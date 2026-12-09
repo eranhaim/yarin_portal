@@ -13,6 +13,7 @@ import { WhatsAppPage } from './WhatsAppPage'
 import { BrainPage } from './BrainPage'
 import { AlertsBell } from './AlertsBell'
 import { BroadcastFab } from './BroadcastFab'
+import { HelpFab } from '../../components/help/HelpFab'
 import { CalendarPage } from './CalendarPage'
 import { ControlPage } from './ControlPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
@@ -366,6 +367,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       </main>
       </div>
       <BroadcastFab />
+      <HelpFab side="admin" />
     </div>
   )
 }

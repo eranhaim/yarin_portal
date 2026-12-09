@@ -155,6 +155,77 @@ export async function aiText(options: {
   }
 }
 
+/** A tool the model can call during aiAgent. run() returns the text the model reads back. */
+export type AiTool = {
+  name: string
+  description: string
+  input_schema: Anthropic.Beta.BetaTool.InputSchema
+  run: (input: Record<string, unknown>) => string | Promise<string>
+}
+
+/**
+ * A short tool loop: the model calls our tools (search, read) and then answers in text.
+ * After maxRounds the tools are switched off (tool_choice none), so the model answers with what it has.
+ * Forced tool_choice (any/tool) is not used: current models reject it.
+ */
+export async function aiAgent(options: {
+  system: string | SystemPart[]
+  messages: AiMessage[]
+  tools: AiTool[]
+  effort: Effort
+  maxTokens?: number
+  maxRounds?: number
+}): Promise<{ text: string; toolCalls: { name: string; input: Record<string, unknown> }[] }> {
+  const api = requireClient()
+  const byName = new Map(options.tools.map((tool) => [tool.name, tool]))
+  const tools: Anthropic.Beta.BetaToolUnion[] = options.tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }))
+  const messages: AiMessage[] = [...options.messages]
+  const toolCalls: { name: string; input: Record<string, unknown> }[] = []
+  const maxRounds = options.maxRounds ?? 3
+  try {
+    for (let round = 0; round <= maxRounds; round++) {
+      const response = await api.beta.messages.create({
+        model: env.AI_MODEL,
+        max_tokens: options.maxTokens ?? 4000,
+        ...fallback(),
+        system: systemBlocks(options.system),
+        messages,
+        tools,
+        tool_choice: round < maxRounds ? { type: 'auto' } : { type: 'none' },
+        output_config: { effort: options.effort },
+      })
+      if (response.stop_reason === 'refusal') throw new AiError(422, 'הבוט לא יכול לעזור בבקשה הזו. נסו לנסח אחרת.')
+      const uses = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === 'tool_use')
+      if (response.stop_reason !== 'tool_use' || uses.length === 0) {
+        const text = response.content
+          .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+          .join('\n')
+          .trim()
+        if (!text) throw new AiError(502, 'הבוט לא החזיר תשובה. נסו שוב.')
+        return { text, toolCalls }
+      }
+      messages.push({ role: 'assistant', content: response.content })
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = await Promise.all(
+        uses.map(async (use) => {
+          const input = (use.input ?? {}) as Record<string, unknown>
+          toolCalls.push({ name: use.name, input })
+          const tool = byName.get(use.name)
+          if (!tool) return { type: 'tool_result' as const, tool_use_id: use.id, content: `Unknown tool: ${use.name}`, is_error: true }
+          try {
+            return { type: 'tool_result' as const, tool_use_id: use.id, content: (await tool.run(input)) || '(no results)' }
+          } catch (err) {
+            return { type: 'tool_result' as const, tool_use_id: use.id, content: err instanceof Error ? err.message : 'Tool failed', is_error: true }
+          }
+        }),
+      )
+      messages.push({ role: 'user', content: results })
+    }
+    throw new AiError(502, 'הבוט לא סיים את התשובה. נסו שוב.')
+  } catch (err) {
+    translateError(err)
+  }
+}
+
 /** Counts one AI request for the customer; throws when today's cap is used up. */
 export async function useAiQuota(customerId: Types.ObjectId): Promise<void> {
   const usage = await AiUsage.findOneAndUpdate(

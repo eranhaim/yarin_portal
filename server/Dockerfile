@@ -26,6 +26,8 @@ RUN mkdir /models && chown node:node /models
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+# The portal manual: the help assistant answers from it.
+COPY manual ./manual
 
 # Run as the unprivileged "node" user from the base image.
 USER node
