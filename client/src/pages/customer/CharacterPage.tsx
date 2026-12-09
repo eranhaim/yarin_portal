@@ -80,7 +80,7 @@ export function CharacterPage() {
         <span className="gta-eyebrow">הדמות שלכם בעיר</span>
         <h1 className="gta-title">עיצוב הדמות</h1>
         <p>בחרו את הדמות שהכי דומה לכם והלבישו אותה, או העלו תמונה והבוט יבחר בשבילכם.</p>
-        {plan && plan.league !== false && (
+        {plan && plan.league === true && (
           <Link to="/league/profile" className="btn btn--sm">
             <Icon name="medal" size={15} /> הכרטיס שלי בליגה: שם, תחום ומה אחרים רואים
           </Link>

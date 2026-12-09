@@ -77,8 +77,8 @@ const planSchema = new Schema(
     // true: the library shows every recorded lesson. false: only the lessons of open levels.
     libraryOpen: { type: Boolean, default: true },
     zones: { type: [zoneSchema], default: [] },
-    // The league of the plan (participants compete on behavior and progress). The team can turn it off.
-    league: { type: Boolean, default: true },
+    // The league of the plan (participants compete on behavior and progress). Off until the team turns it on.
+    league: { type: Boolean, default: false },
   },
   { timestamps: true },
 )
@@ -235,7 +235,7 @@ export function toPlanView(plan: PlanDoc) {
     title: plan.title,
     description: plan.description,
     libraryOpen: plan.libraryOpen,
-    league: plan.league !== false,
+    league: plan.league === true,
     zones: zonesOf(plan.zones),
     ownZones: (plan.zones ?? []).filter((z) => isZoneKey(z.key)).map((z) => ({ key: z.key as ZoneKey, title: z.title, goal: z.goal, outcome: z.outcome })),
     chapters: plan.chapters.map((chapter, i) => ({

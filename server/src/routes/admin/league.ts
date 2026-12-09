@@ -53,7 +53,7 @@ adminLeagueRouter.get('/league/plans/:planId', async (req, res) => {
   rows.sort((a, b) => (a.season.rank ?? Infinity) - (b.season.rank ?? Infinity) || b.all.score - a.all.score || a.name.localeCompare(b.name, 'he'))
   res.json({
     plan: { id: plan.id as string, title: plan.title },
-    on: plan.league !== false,
+    on: plan.league === true,
     season: state.season,
     tiers: TIERS,
     points: LEAGUE_POINTS,

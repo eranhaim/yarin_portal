@@ -168,7 +168,7 @@ export function CustomerLayout() {
             </span>
           </NavLink>
           <nav className="cx-top__nav" aria-label="ניווט ראשי">
-            {NAV.filter((item) => item.to !== '/league' || (plan && plan.league !== false)).map((item) => (
+            {NAV.filter((item) => item.to !== '/league' || (plan && plan.league === true)).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

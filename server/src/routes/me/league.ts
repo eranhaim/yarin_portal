@@ -44,7 +44,7 @@ leagueRouter.get('/league', async (_req, res) => {
     res.json({ on: false, reason: 'no-plan' })
     return
   }
-  if (plan.league === false) {
+  if (plan.league !== true) {
     res.json({ on: false, reason: 'off' })
     return
   }
@@ -100,7 +100,7 @@ leagueRouter.get('/players/:id', async (req, res) => {
   const customer = customerOf(res)
   const id = String(req.params.id)
   const plan = await planOf(customer)
-  if (!plan || plan.league === false) {
+  if (!plan || plan.league !== true) {
     res.status(404).json(CLOSED)
     return
   }
