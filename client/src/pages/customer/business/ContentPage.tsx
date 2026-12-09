@@ -380,6 +380,10 @@ export function ContentPage() {
           <p>שמרו כל רעיון והוק, כתבו תסריט, קבעו יום צילום ויום פרסום, ורשמו מה כל פוסט הביא. ככה תדעו מה לצלם עכשיו ומה עובד.</p>
         </div>
         <div className="tool-head__actions">
+          <Link className="btn btn--outline" to="/business/content/modeling">
+            <Icon name="video" size={17} />
+            דוגמנות סרטון
+          </Link>
           <button type="button" className="btn btn--game" onClick={() => setDialog({ id: null })} disabled={items.length >= max.items}>
             <Icon name="plus" size={17} />
             רעיון חדש
