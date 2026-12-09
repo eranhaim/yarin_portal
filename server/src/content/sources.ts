@@ -51,6 +51,9 @@ export const ME_CATEGORIES: Category[] = [
 
 export const CATEGORIES: Record<SourceGroup, Category[]> = { avatar: AVATAR_CATEGORIES, me: ME_CATEGORIES }
 
+export const GROUP_LABEL: Record<SourceGroup, string> = { avatar: 'אווטאר', me: 'מי אני' }
+export const categoryLabel = (group: SourceGroup, key: string) => CATEGORIES[group].find((c) => c.key === key)?.label ?? key
+
 const MAX_TEXT = 600
 const MAX_PER_CATEGORY = 30
 
@@ -182,4 +185,34 @@ export async function lessonIdeas(customer: CustomerDoc, planDoc?: PlanDoc | nul
     }
   }
   return out.slice(0, 200)
+}
+
+/** The offer document (what is sold, to whom, at what price): each answer of its worksheet, with its question. */
+export async function offerEntries(customer: CustomerDoc, planDoc?: PlanDoc | null): Promise<{ label: string; text: string }[]> {
+  const plan = planDoc !== undefined ? planDoc : customer.planId ? await Plan.findById(customer.planId) : null
+  if (!plan) return []
+  const tasks = learnerTasks(plan, customer).filter((task) => docSlotOf(task) === 'offer' && (task.worksheet as Worksheet | null)?.sections?.length)
+  if (!tasks.length) return []
+  const responses = await WorksheetResponse.find({ customerId: customer._id, taskId: { $in: tasks.map((t) => t._id) } }).select('taskId answers fileText')
+  const out: { label: string; text: string }[] = []
+  for (const task of tasks) {
+    const response = responses.find((r) => r.taskId.toString() === task._id.toString())
+    if (!response) continue
+    const answers = (response.answers ?? {}) as WorksheetAnswers
+    for (const section of (task.worksheet as Worksheet).sections) {
+      for (const field of section.fields) piecesOf(field, answers[field.id]).forEach((text) => out.push({ label: field.label.slice(0, 60), text: clip(text) }))
+    }
+    if (response.fileText?.trim()) paragraphsOf(response.fileText).forEach((text) => out.push({ label: task.title.slice(0, 60), text }))
+  }
+  return out.slice(0, 60)
+}
+
+/** The paragraphs of a handed-in Word file that say something (for ideas that quote the customer's own words). */
+export function paragraphsOf(text: string, max = 12): string[] {
+  return text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 25)
+    .slice(0, max)
+    .map(clip)
 }

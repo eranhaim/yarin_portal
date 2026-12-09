@@ -1,6 +1,6 @@
 import type { IconName } from '../components/Icon'
 import { api } from './api'
-import type { ContentConcept, ContentGoal, FitKey, IdeaSource, MethodItem, MethodKind, MethodTag, PrepKey, SourceGroup, StudioData } from './types'
+import type { ContentConcept, ContentItem, ContentGoal, FitKey, IdeaSource, MethodItem, MethodKind, MethodTag, PrepKey, SourceGroup, StudioData } from './types'
 
 // The content studio (Yarin, items 5-12): labels, and the method library and the customer's sources, loaded once.
 
@@ -111,3 +111,23 @@ export function linkedFirst(library: MethodItem[], kind: MethodKind, from: Metho
 
 /** A video type fits a concept when it is marked for it, for both, or for none. */
 export const fitsConcept = (item: MethodItem, concept: ContentConcept) => !concept || !item.concept || item.concept === 'both' || item.concept === concept
+
+/** The same idea, written a little differently, is the same idea (as the server's `ideaKey`). */
+export const ideaKey = (title: string) =>
+  title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[֑-ׇ]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** What the idea bank says after several ideas were added at once. */
+export type BulkResult = { items: ContentItem[]; skipped: number; full: boolean }
+
+export function addedText(res: BulkResult): string {
+  const n = res.items.length
+  const parts = [n === 1 ? 'רעיון אחד נוסף לבנק' : n ? `${n} רעיונות נוספו לבנק` : 'לא נוספו רעיונות']
+  if (res.skipped && !res.full) parts.push(res.skipped === 1 ? 'אחד כבר היה בבנק' : `${res.skipped} כבר היו בבנק`)
+  if (res.full) parts.push('הבנק מלא: מחקו רעיונות ישנים כדי להוסיף')
+  return `${parts.join('. ')}.`
+}

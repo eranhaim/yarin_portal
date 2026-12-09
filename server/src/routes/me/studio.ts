@@ -5,7 +5,8 @@ import { businessFile } from '../../ai/businessFile.ts'
 import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
 import { publishedLibrary } from '../../content/library.ts'
-import { CATEGORIES, contentSources, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
+import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
+import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas } from '../../content/sources.ts'
 import { parseBody } from '../../http.ts'
 import { ContentItem, FIT_KEYS, ideaKey, IDEA_SOURCES, MAX_CONTENT_ITEMS, MAX_PICKS, PICK_GROUPS, toContentItemView } from '../../models/Content.ts'
 import { MethodItem, type MethodItemDoc } from '../../models/MethodItem.ts'
@@ -16,8 +17,6 @@ import { customerOf, planOf } from './shared.ts'
 // own avatar and "who am I" material, the idea bank without duplicates, and the AI help for scripts, ideas and hooks.
 export const studioRouter = Router()
 
-const GROUP_LABEL: Record<SourceGroup, string> = { avatar: 'אווטאר', me: 'מי אני' }
-const categoryLabel = (group: SourceGroup, key: string) => CATEGORIES[group].find((c) => c.key === key)?.label ?? key
 
 studioRouter.get('/content/studio', async (_req, res) => {
   const customer = customerOf(res)
@@ -86,6 +85,34 @@ studioRouter.post('/content/ideas', async (req, res) => {
     ? await ContentItem.insertMany(adding.map((idea, i) => ({ customerId, title: idea.title, stage: 'idea', source: idea.source ?? { kind: '' as const, label: '' }, fit: { trust: idea.fit?.trust ?? null, connect: idea.fit?.connect ?? null, share: idea.fit?.share ?? null }, rank: top + i })))
     : []
   res.status(items.length ? 201 : 200).json({ items: items.map((item) => toContentItemView(item)), skipped: body.ideas.length - items.length, full: fresh.length > adding.length })
+})
+
+// ---------- Ready ideas from the customer's own material (made in the background) ----------
+
+studioRouter.get('/content/suggestions', async (req, res) => {
+  const customer = customerOf(res)
+  // The page asks with ?auto=1 when it opens: a run starts by itself when one is due. Polling only looks.
+  res.json(await suggestionsFor(customer, await planOf(customer), req.query.auto === '1' ? 'auto' : 'look'))
+})
+
+studioRouter.post('/content/suggestions/more', async (_req, res) => {
+  const customer = customerOf(res)
+  const view = await suggestionsFor(customer, await planOf(customer), 'more')
+  if (view.can !== 'yes') {
+    const why = { off: 'הצעות ה-AI לא זמינות כרגע.', private: 'כרגע ה-AI לא קורא את דפי העבודה, ולכן אין ממה להכין רעיונות.', empty: 'עוד אין לנו חומר מהאווטאר, ממי אני או מההצעה.' }
+    res.status(400).json({ error: why[view.can] })
+    return
+  }
+  res.json(view)
+})
+
+const dismissBody = z.object({ key: z.string().trim().min(1).max(200) })
+
+studioRouter.post('/content/suggestions/dismiss', async (req, res) => {
+  const body = parseBody(dismissBody, req, res)
+  if (!body) return
+  await dismissSuggestion(customerOf(res)._id, body.key)
+  res.json({ ok: true })
 })
 
 // ---------- AI help ----------

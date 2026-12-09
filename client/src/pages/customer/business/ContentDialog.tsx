@@ -6,12 +6,14 @@ import { ApiError, errorMessage } from '../../../lib/api'
 import { dayLabel, parseAmount } from '../../../lib/business'
 import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, CONTENT_STAT_LABEL, CONTENT_STATS, israelDayOf, nearDay, shortCount } from '../../../lib/content'
 import { GOAL_LABEL, loadStudio, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/studio'
+import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
 import type { ContentHook, ContentItem, ContentStage, ContentStat, StudioData } from '../../../lib/types'
 import { changedFields, draftOf, wordCount, type ContentFields, type Draft } from './studio/card'
 import { IdeaPart } from './studio/IdeaPart'
 import { DayField, StageSection } from './studio/parts'
 import { ScriptPart } from './studio/ScriptPart'
 import { ShootPart } from './studio/ShootPart'
+import { ReadyChips } from './studio/Suggestions'
 import './studio/studio.css'
 
 // The content card (Yarin, item 5): one card that grows with the stages of a piece of content. An idea needs one
@@ -27,6 +29,8 @@ type Props = {
   /** The item to change; null adds a new one with the `preset` fields. */
   item: ContentItem | null
   preset?: Partial<ContentFields>
+  /** The ready idea that the new card starts from. */
+  from?: Suggestion
   focus?: DialogFocus
   today: string
   hooks: ContentHook[]
@@ -52,8 +56,10 @@ const LINK = /^https?:\/\/\S+$/i
 const focusStage = (focus: DialogFocus | undefined, stage: ContentStage): ContentStage | null =>
   focus === 'script' ? 'script' : focus === 'shoot' ? 'shoot' : focus === 'stats' ? 'published' : focus === 'publish' ? (stage === 'published' ? 'published' : 'edit') : null
 
-export function ContentDialog({ item, preset, focus, today, hooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
+export function ContentDialog({ item, preset, from, focus, today, hooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(item, preset))
+  // A new card can start from a ready idea (Yarin, item 7): the pick fills the title, the source and the three questions.
+  const [picked, setPicked] = useState<Suggestion | null>(from ?? null)
   const [open, setOpen] = useState<Set<ContentStage>>(() => new Set([draft.stage, focusStage(focus, draft.stage) ?? draft.stage]))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -161,6 +167,7 @@ export function ContentDialog({ item, preset, focus, today, hooks, phone, onClos
     setError(null)
     try {
       await onSave(changes)
+      if (!item && picked) usedSuggestion(picked, fields.title)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setErrors(err.fields)
       setError(errorMessage(err))
@@ -181,6 +188,15 @@ export function ContentDialog({ item, preset, focus, today, hooks, phone, onClos
       setBusy(false)
       setConfirmDelete(false)
     }
+  }
+
+  const pick = (idea: Suggestion) => {
+    const { title, source, fit, notes } = suggestionFields(idea)
+    // The notes of the last pick give way to the new one; notes that the customer wrote stay.
+    const ownNotes = draft.notes.trim() && (!picked || draft.notes !== suggestionFields(picked).notes)
+    setDraft((d) => ({ ...d, title, source, fit, notes: ownNotes ? d.notes : notes }))
+    setErrors((e) => (e.title ? { ...e, title: '' } : e))
+    setPicked(idea)
   }
 
   const fieldError = (key: string) => (errors[key] ? <span className="field__error">{errors[key]}</span> : null)
@@ -251,6 +267,8 @@ export function ContentDialog({ item, preset, focus, today, hooks, phone, onClos
             הפריט יימחק עם התסריט והמספרים שלו.
           </p>
         )}
+
+        {!item && preset?.stage !== 'published' && <ReadyChips picked={picked} onPick={pick} />}
 
         <label className="field">
           <span className="field__label">הרעיון, במשפט אחד</span>

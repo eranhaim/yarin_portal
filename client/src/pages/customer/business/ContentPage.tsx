@@ -16,6 +16,8 @@ import {
   shortCount,
 } from '../../../lib/content'
 import { monthLabel } from '../../../lib/game'
+import { addedText, type BulkResult } from '../../../lib/studio'
+import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
 import type { ContentFormat, ContentHook, ContentItem, ContentStage } from '../../../lib/types'
 import { BusinessTabs } from './BusinessTabs'
 import { ContentBoard } from './ContentBoard'
@@ -23,6 +25,8 @@ import { ContentCalendar } from './ContentCalendar'
 import { ContentDialog, type ContentFields, type DialogFocus } from './ContentDialog'
 import { ContentHooks } from './ContentHooks'
 import { ContentResults } from './ContentResults'
+import { IdeaStudio } from './studio/IdeaStudio'
+import { ReadyStrip } from './studio/Suggestions'
 import './crm.css'
 import './content.css'
 
@@ -31,7 +35,7 @@ import './content.css'
 
 type View = 'board' | 'calendar' | 'hooks' | 'results'
 type Toast = { text: string; action?: { label: string; run: () => void } }
-type DialogState = { id: string | null; preset?: Partial<ContentFields>; focus?: DialogFocus }
+type DialogState = { id: string | null; preset?: Partial<ContentFields>; focus?: DialogFocus; from?: Suggestion }
 type ItemResponse = { item: ContentItem; existed?: boolean }
 type Quick = Partial<Pick<ContentFields, 'stage' | 'publishOn' | 'shootOn'>> & { toTop?: boolean }
 type Todo = { key: string; tone: 'late' | 'today' | 'soon' | 'numbers' | 'plan'; icon: IconName; tag: string; title: string; text: string; item?: ContentItem; action: TodoAction }
@@ -77,6 +81,7 @@ export function ContentPage() {
   const [allTodo, setAllTodo] = useState(false)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
+  const [ideaStudio, setIdeaStudio] = useState(false)
 
   const [add, setAdd] = useState({ title: '', format: 'reel' as ContentFormat })
   const [addError, setAddError] = useState<string | null>(null)
@@ -186,6 +191,21 @@ export function ContentPage() {
       setToast({ text: `נוסף: ${quote(res.item.title)}` })
     }
     setDialog(null)
+  }
+
+  /** A ready idea goes into the bank as it is. */
+  async function addSuggestion(idea: Suggestion) {
+    try {
+      const res = await api<ItemResponse>('/me/content', { method: 'POST', body: { ...suggestionFields(idea), format: 'reel' } })
+      usedSuggestion(idea, res.item.title)
+      if (!res.existed) setItems((list) => [res.item, ...(list ?? [])])
+      setToast({
+        text: res.existed ? `${quote(res.item.title)} כבר בבנק` : `נוסף לבנק: ${quote(res.item.title)}`,
+        action: { label: 'פתיחה', run: () => setDialog({ id: res.item.id }) },
+      })
+    } catch (err) {
+      setToast({ text: errorMessage(err) })
+    }
   }
 
   async function removeItem(item: ContentItem) {
@@ -393,6 +413,10 @@ export function ContentPage() {
             <Icon name="plus" size={17} />
             רעיון חדש
           </button>
+          <button type="button" className="btn btn--ghost-light" onClick={() => setIdeaStudio(true)} disabled={items.length >= max.items}>
+            <Icon name="bulb" size={17} />
+            אין לי רעיון לתוכן
+          </button>
         </div>
       </header>
 
@@ -488,6 +512,14 @@ export function ContentPage() {
         )
       )}
 
+      {/* ---------- Ideas that the system made from the customer's own material ---------- */}
+      <ReadyStrip
+        phone={phone}
+        disabled={items.length >= max.items}
+        onAdd={addSuggestion}
+        onOpen={(idea) => setDialog({ id: null, preset: { ...suggestionFields(idea), format: 'reel' }, from: idea })}
+      />
+
       {/* ---------- The work: quick add, then the board, the calendar, the hooks or the results ---------- */}
       <section ref={work} className="panel crm-list cnt-work" aria-label="התוכן">
         <form className="cnt-add" onSubmit={quickAdd} noValidate>
@@ -547,6 +579,10 @@ export function ContentPage() {
               <Icon name="bulb" size={28} />
               <b>עוד אין רעיונות</b>
               <p>התחילו מרעיון אחד: שאלה שלקוחות שואלים שוב ושוב, טעות שאתם רואים אצלם, או סיפור מהעבודה של השבוע. משפט אחד מספיק.</p>
+              <button type="button" className="btn btn--sm btn--ghost-light" onClick={() => setIdeaStudio(true)}>
+                <Icon name="bulb" size={15} />
+                אין לי רעיון? חמש שיטות למצוא
+              </button>
             </div>
           ) : (
             <>
@@ -598,6 +634,7 @@ export function ContentPage() {
           key={dialog.id ?? 'new'}
           item={dialogItem}
           preset={dialog.preset}
+          from={dialog.from}
           focus={dialog.focus}
           today={today}
           hooks={hooks}
@@ -606,6 +643,20 @@ export function ContentPage() {
           onSave={(fields) => saveDialog(dialogItem, fields)}
           onDelete={() => removeItem(dialogItem!)}
           onSaveHook={addHook}
+        />
+      )}
+
+      {ideaStudio && (
+        <IdeaStudio
+          taken={items.map((i) => i.title)}
+          onClose={() => setIdeaStudio(false)}
+          onAdded={(res: BulkResult, close) => {
+            setItems((old) => (old ? [...res.items, ...old] : old))
+            if (close) {
+              setIdeaStudio(false)
+              setToast({ text: addedText(res) })
+            }
+          }}
         />
       )}
 
