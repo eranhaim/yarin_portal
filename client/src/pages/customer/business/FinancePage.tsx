@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
 import {
+  bySourceOf,
   CRM_SOURCES,
   downloadCsv,
   goalFor,
@@ -48,6 +49,11 @@ type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
 type Meta = { current: string; earliest: string; saved: boolean; crm: Record<string, FinanceCrmMonth> }
 
 const MAX_LINES = 60
+/** The payments the customer chose not to put in the table now; the note comes back when they change. */
+const GAP_KEY = 'fin-sales-gap'
+/** An income line that is not one of the lines by source, with money in the month. */
+const isOtherIncome = (l: FinanceLine, month: string) => l.kind === 'income' && !CRM_SOURCES.some((s) => l.name === salesLineName(s)) && Boolean(l.values[month])
+type SalesFill = { month: string; bySource: Partial<Record<CrmSource, number>> }
 const HISTORY = 50
 const NOT_A_NUMBER = 'כותבים רק מספר, למשל 12,500'
 const KINDS: FinanceKind[] = ['income', 'fixed', 'expense', 'debt']
@@ -85,6 +91,7 @@ export function FinancePage() {
   const [notice, setNotice] = useState<{ text: string; undo?: boolean } | null>(null)
   const [history, setHistory] = useState({ undo: 0, redo: 0 })
   const [sales, setSales] = useState<FinanceSale[]>([])
+  const [gapSeen, setGapSeen] = useState(() => localStorage.getItem(GAP_KEY) ?? '')
 
   const docRef = useRef<Doc | null>(null)
   const editRef = useRef<Edit | null>(null)
@@ -633,42 +640,46 @@ export function FinancePage() {
   }
 
   /**
-   * The payments of a month by source go into the table: one income line per source ("מכירות · אינסטגרם"), set to
-   * the month's total. A source with no payment this month is emptied in its line. It can be undone.
+   * The payments of months by source go into the table: one income line per source ("מכירות · אינסטגרם"), set to the
+   * month's total. A source with no payment in a month is emptied in its line. One undo takes it all back.
    */
-  const fillFromSales = (month: string, bySource: Partial<Record<CrmSource, number>>) => {
+  const fillFromSales = (fills: SalesFill[]) => {
     const d = docRef.current
-    if (!d) return
+    if (!d || fills.length === 0) return
     const next = d.lines.map((l) => ({ ...l, values: { ...l.values } }))
     let skipped = 0
-    for (const source of CRM_SOURCES) {
-      const amount = bySource[source]
-      const name = salesLineName(source)
-      let line = next.find((l) => l.kind === 'income' && l.name === name)
-      if (!line) {
-        if (!amount) continue
-        if (next.length >= MAX_LINES) {
-          skipped += 1
-          continue
+    for (const { month, bySource } of fills) {
+      for (const source of CRM_SOURCES) {
+        const amount = bySource[source]
+        const name = salesLineName(source)
+        let line = next.find((l) => l.kind === 'income' && l.name === name)
+        if (!line) {
+          if (!amount) continue
+          if (next.length >= MAX_LINES) {
+            skipped += 1
+            continue
+          }
+          line = { id: newId(), kind: 'income', name, values: {} }
+          next.push(line)
         }
-        line = { id: newId(), kind: 'income', name, values: {} }
-        next.push(line)
+        if (amount) line.values[month] = amount
+        else delete line.values[month]
       }
-      if (amount) line.values[month] = amount
-      else delete line.values[month]
     }
     apply({ ...d, lines: ordered(next) })
-    const others = next.filter((l) => l.kind === 'income' && !CRM_SOURCES.some((s) => l.name === salesLineName(s)) && typeof l.values[month] === 'number')
+    const what = fills.length === 1 ? `התשלומים של ${monthLabel(fills[0]!.month)}` : `התשלומים של ${fills.length} חודשים`
+    const month = fills.find((f) => next.some((l) => isOtherIncome(l, f.month)))?.month
+    const others = month ? next.filter((l) => isOtherIncome(l, month)) : []
     setNotice({
       text:
         skipped > 0
-          ? `אין מקום לעוד שורות בטבלה (עד ${MAX_LINES}), ולכן ${skipped === 1 ? 'מקור אחד לא נכנס' : `${skipped} מקורות לא נכנסו`}. מחקו שורה שלא צריך ונסו שוב.`
-          : others.length > 0
-            ? `התשלומים של ${monthLabel(month)} נכנסו לטבלה לפי מקור. יש ב${monthLabel(month)} עוד ${others.length === 1 ? 'שורת הכנסה' : `${others.length} שורות הכנסה`} (${others
+          ? `אין מקום לעוד שורות בטבלה (עד ${MAX_LINES}), ולכן ${skipped === 1 ? 'מקור אחד לא נכנס' : 'כמה מקורות לא נכנסו'}. מחקו שורה שלא צריך ונסו שוב.`
+          : month && others.length > 0
+            ? `${what} נכנסו לטבלה לפי מקור. יש ב${monthLabel(month)} עוד ${others.length === 1 ? 'שורת הכנסה' : `${others.length} שורות הכנסה`} (${others
                 .slice(0, 2)
                 .map((l) => `״${l.name || 'בלי שם'}״`)
                 .join(', ')}): אם אותו כסף רשום גם שם, מחקו אותו משם כדי שלא ייספר פעמיים.`
-            : `התשלומים של ${monthLabel(month)} נכנסו לטבלה, שורה לכל מקור.`,
+            : `${what} נכנסו לטבלה, שורה לכל מקור.`,
       undo: true,
     })
   }
@@ -737,6 +748,24 @@ export function FinancePage() {
   const hasDebt = lines.some((l) => l.kind === 'debt')
   // Sums above the limit from before it (the 10 million ₪ bug): the server refuses to save them, so they are marked.
   const flagged = lines.flatMap((line) => months.filter((m) => Math.abs(line.values[m] ?? 0) > MAX_MONTH_MONEY).map((m) => ({ line, month: m })))
+
+  // No double entry: the payments of the CRM and the other income, by source, against the table's lines by source.
+  // A month that already has income in other lines is left to the customer (that money may be there already).
+  const gaps = months.flatMap((month) => {
+    const bySource: Partial<Record<CrmSource, number>> = {}
+    for (const s of bySourceOf(sales.filter((sale) => sale.on.startsWith(month)))) bySource[s.source] = Math.round(s.total)
+    const paid = sumOf(Object.values(bySource)) ?? 0
+    const inLine = (source: CrmSource) => Math.round(lines.find((l) => l.kind === 'income' && l.name === salesLineName(source))?.values[month] ?? 0)
+    if (paid <= 0 || CRM_SOURCES.every((source) => inLine(source) === (bySource[source] ?? 0))) return []
+    return [{ month, bySource, paid, mixed: lines.some((l) => isOtherIncome(l, month)) }]
+  })
+  const ready = gaps.filter((g) => !g.mixed)
+  const gapSign = ready.map((g) => `${g.month}:${g.paid}`).join('|')
+  const showGap = ready.length > 0 && gapSign !== gapSeen && save !== 'conflict'
+  const dismissGap = () => {
+    localStorage.setItem(GAP_KEY, gapSign)
+    setGapSeen(gapSign)
+  }
 
   const exportCsv = () => {
     const rows: (string | number | null)[][] = [['שורה', 'סוג', ...months.map(monthLabel), 'סה״כ']]
@@ -856,6 +885,39 @@ export function FinancePage() {
       </header>
 
       <FinanceSummary months={months} current={current} totals={totals} crm={meta.crm} goals={doc.goals} onGoal={setGoal} />
+
+      {showGap && (
+        <div className="fin-gap" role="status">
+          <Icon name="layers" size={18} />
+          <div className="fin-gap__text">
+            <b>יש תשלומים שעוד לא בטבלה</b>
+            <span>
+              {ready
+                .slice(-3)
+                .map((g) => `${monthLabel(g.month)}: ${shekels(g.paid)}`)
+                .join(' · ')}
+              {ready.length > 3 && ` ועוד ${ready.length - 3}`}. הם נרשמו ב־CRM או כהכנסה ממקור אחר. בלחיצה אחת הם נכנסים לטבלה, שורת הכנסה לכל מקור, בלי להקליד שוב.
+            </span>
+            {gaps.length > ready.length && (
+              <small>
+                ב{gaps
+                  .filter((g) => g.mixed)
+                  .map((g) => monthLabel(g.month))
+                  .join(', ')}{' '}
+                יש כבר הכנסות בשורות אחרות, ולכן לא נגענו בהם. אפשר להעביר אותם ב״מאיפה הגיע הכסף״ למטה.
+              </small>
+            )}
+          </div>
+          <div className="fin-gap__buttons">
+            <button type="button" className="btn btn--sm btn--game" onClick={() => fillFromSales(ready.map(({ month, bySource }) => ({ month, bySource })))}>
+              <Icon name="check" size={15} /> להכניס לטבלה
+            </button>
+            <button type="button" className="btn btn--sm btn--ghost-light" onClick={dismissGap}>
+              לא עכשיו
+            </button>
+          </div>
+        </div>
+      )}
 
       {flagged.length > 0 && (
         <div className="alert alert--error finance__alert" role="alert">
@@ -1130,7 +1192,7 @@ export function FinancePage() {
         tableIncome={(m) => totals[m]?.income}
         canFill={save !== 'conflict'}
         onChange={setSales}
-        onFill={fillFromSales}
+        onFill={(month, bySource) => fillFromSales([{ month, bySource }])}
       />
 
       <div className="fin-duo">

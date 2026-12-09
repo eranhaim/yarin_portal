@@ -145,7 +145,7 @@ export function FinanceSales({
         <form className="fin-debts__form fin-sales__form" onSubmit={submit} noValidate>
           <label className="field">
             <span className="field__label">סכום (₪)</span>
-            <input className="input" inputMode="decimal" dir="ltr" maxLength={20} autoFocus placeholder="1,200" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+            <input className="input" inputMode="decimal" enterKeyHint="done" dir="ltr" maxLength={20} autoFocus placeholder="1,200" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
           </label>
           <label className="field">
             <span className="field__label">מתי נכנס</span>
@@ -286,8 +286,8 @@ export function FinanceSales({
                           {sale.kind === 'crm' && sale.note && <small>{sale.note}</small>}
                           {sale.kind === 'other' && <small>נרשם ידנית</small>}
                         </th>
-                        <td>{CRM_SOURCE_LABEL[sale.source]}</td>
-                        <td>
+                        <td className="fin-sales__src">{CRM_SOURCE_LABEL[sale.source]}</td>
+                        <td className="fin-sales__amount">
                           <Money value={sale.amount} />
                         </td>
                         <td className="fin-sales__actions">
