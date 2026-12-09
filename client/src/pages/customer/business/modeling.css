@@ -1,0 +1,153 @@
+/* "דוגמנות סרטון" (PDF task 13): one column, made for the phone first. */
+.mdl .panel {
+  display: grid;
+  gap: 0.9rem;
+  margin-block-end: 1rem;
+}
+.mdl h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.mdl h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mdl-left {
+  margin: 0;
+  color: var(--text-muted);
+}
+.mdl-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.mdl-modes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  padding: 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mdl-modes button.is-on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.mdl-modes button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mdl-bar {
+  display: grid;
+  gap: 0.4rem;
+}
+.mdl-bar i {
+  display: block;
+  height: 10px;
+  border-radius: 99px;
+  background: linear-gradient(to left, var(--primary) var(--p), var(--border) var(--p));
+  transition: background 0.6s;
+}
+.mdl-working p {
+  margin: 0;
+  color: var(--text-muted);
+}
+.mdl-back {
+  justify-self: start;
+  margin-block-end: 0.75rem;
+}
+.mdl-summary {
+  margin: 0;
+  font-weight: 600;
+}
+.mdl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.mdl-facts {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+.mdl-facts dt {
+  font-weight: 700;
+  margin-block-start: 0.4rem;
+}
+.mdl-facts dd {
+  margin: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.mdl-facts q {
+  font-style: italic;
+}
+.mdl-beats {
+  margin: 0;
+  padding-inline-start: 1.3rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.mdl-copy {
+  display: grid;
+  gap: 0.8rem;
+}
+.mdl-copy ul,
+.mdl-script .alert ul {
+  margin: 0.3rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+.mdl-body {
+  min-height: 16rem;
+  line-height: 1.7;
+}
+.mdl-shots p {
+  margin: 0.3rem 0 0;
+  white-space: pre-line;
+}
+.mdl-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+.mdl-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.mdl-list button {
+  width: 100%;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mdl-list small {
+  color: var(--text-muted);
+}
+@media (min-width: 720px) {
+  .mdl-copy {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mdl-actions {
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+}
