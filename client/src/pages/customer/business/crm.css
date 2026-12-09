@@ -1201,8 +1201,8 @@ th[aria-sort] .crm-sort {
 
 /* ---------- The lead card: the lost reason, the log and the payments ---------- */
 
-.crm-dialog__reason {
-  max-width: 320px;
+.crm-dialog__reason .field__hint {
+  margin: 8px 0 0;
 }
 
 .crm-dialog__activity {
@@ -1586,6 +1586,72 @@ th[aria-sort] .crm-sort {
 .crm-mini tbody tr:last-child th,
 .crm-mini tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/* A post's title can be long: it gets cut, and the full title shows on hover. */
+.crm-mini--posts tbody th {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crm-mini__day {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+/* On a phone the small tables become cards: the name on top, the numbers two by two with their names. */
+@media (max-width: 560px) {
+  .crm-mini,
+  .crm-mini tbody {
+    display: block;
+    white-space: normal;
+  }
+
+  .crm-mini thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .crm-mini tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line-c);
+  }
+
+  .crm-mini tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .crm-mini tbody th,
+  .crm-mini tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .crm-mini tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .crm-mini--posts tbody th {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .crm-mini td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
 }
 
 /* ---------- Tablet and phone ---------- */

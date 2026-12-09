@@ -13,6 +13,9 @@ import {
   CRM_STATUS_ICON,
   CRM_STATUS_LABEL,
   CRM_STATUSES,
+  contentChoiceLabel,
+  contentIdOf,
+  type CrmContentChoice,
   dayLabel,
   formatAmount,
   israelDay,
@@ -38,9 +41,16 @@ export type LeadFields = {
   heat: CrmHeat | null
   stuck: string
   optOut: boolean
+  /** The post or video on the content board that brought the lead. */
+  contentId: string | null
 }
 
-type Draft = Omit<LeadFields, 'value' | 'followUpOn' | 'lostReason'> & { value: string; followUpOn: string; lostReason: CrmLostReason | '' }
+type Draft = Omit<LeadFields, 'value' | 'followUpOn' | 'lostReason' | 'contentId'> & {
+  value: string
+  followUpOn: string
+  lostReason: CrmLostReason | ''
+  contentId: string
+}
 
 type Props = {
   /** The lead to change; null adds a new one. */
@@ -54,6 +64,8 @@ type Props = {
   onDelete: () => Promise<void>
   /** Saves an entry of the log or a payment at once (a lead that exists). */
   send: SendActivity
+  /** The items of the content board, newest first, for "which content brought them". */
+  content: CrmContentChoice[]
 }
 
 const draftOf = (lead: CrmLead | null, today: string): Draft => ({
@@ -70,6 +82,7 @@ const draftOf = (lead: CrmLead | null, today: string): Draft => ({
   heat: lead?.heat ?? null,
   stuck: lead?.stuck ?? '',
   optOut: lead?.optOut ?? false,
+  contentId: (lead && contentIdOf(lead)) ?? '',
 })
 
 const QUICK_DAYS: { label: string; days: number }[] = [
@@ -78,7 +91,7 @@ const QUICK_DAYS: { label: string; days: number }[] = [
   { label: 'בשבוע הבא', days: 7 },
 ]
 
-export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete, send }: Props) {
+export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete, send, content }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(lead, today))
   const [seen, setSeen] = useState(lead?.status)
   if (lead && lead.status !== seen) {
@@ -123,11 +136,11 @@ export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete,
       heat: draft.heat,
       stuck: draft.stuck.trim(),
       optOut: draft.optOut,
+      contentId: draft.contentId || null,
     }
     // A lead that exists sends only what changed.
-    const changes = lead
-      ? (Object.fromEntries(Object.entries(fields).filter(([key, v]) => lead[key as keyof LeadFields] !== v)) as Partial<LeadFields>)
-      : fields
+    const was = (key: string) => (key === 'contentId' ? contentIdOf(lead!) : lead![key as keyof CrmLead])
+    const changes = lead ? (Object.fromEntries(Object.entries(fields).filter(([key, v]) => was(key) !== v)) as Partial<LeadFields>) : fields
     if (lead && Object.keys(changes).length === 0) {
       onClose()
       return
@@ -265,6 +278,26 @@ export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete,
             {fieldError('value')}
           </label>
 
+          {(content.length > 0 || draft.contentId) && (
+            <label className="field crm-dialog__wide">
+              <span className="field__label">
+                מאיזה תוכן הגיעו? <small>(לא חובה)</small>
+              </span>
+              <select className="select" value={draft.contentId} onChange={(e) => set('contentId', e.target.value)} aria-invalid={Boolean(errors.contentId)}>
+                <option value="">לא ידוע / לא מתוכן</option>
+                {draft.contentId && !content.some((c) => c.id === draft.contentId) && <option value={draft.contentId}>תוכן ישן או שנמחק</option>}
+                {content.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {contentChoiceLabel(c)}
+                    {c.published ? '' : ' (עוד לא עלה)'}
+                  </option>
+                ))}
+              </select>
+              {fieldError('contentId')}
+              <span className="field__hint">הפוסטים מלוח התוכן. ב״מה עובד״ רואים איזה תוכן מביא פניות ועסקאות.</span>
+            </label>
+          )}
+
           <label className="field">
             <span className="field__label">
               רמת חום <small>(איך הפנייה התחילה)</small>
@@ -303,18 +336,18 @@ export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete,
         </fieldset>
 
         {draft.status === 'lost' && (
-          <label className="field crm-dialog__reason">
-            <span className="field__label">למה זה לא נסגר?</span>
-            <select className="select" value={draft.lostReason} onChange={(e) => set('lostReason', e.target.value as CrmLostReason | '')}>
-              <option value="">לא ידוע</option>
-              {CRM_LOST_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {CRM_LOST_REASON_LABEL[r]}
-                </option>
+          <fieldset className="crm-dialog__stages crm-dialog__reason">
+            <legend className="field__label">למה זה לא נסגר?</legend>
+            <div className="crm-dialog__stage-row">
+              {[...CRM_LOST_REASONS, '' as const].map((r) => (
+                <label key={r || 'none'} className={`crm-stage-pick crm-stage-pick--lost${draft.lostReason === r ? ' is-on' : ''}`}>
+                  <input type="radio" name="crm-reason" value={r} checked={draft.lostReason === r} onChange={() => set('lostReason', r)} />
+                  {r ? CRM_LOST_REASON_LABEL[r] : 'לא ידוע'}
+                </label>
               ))}
-            </select>
-            <span className="field__hint">כשיש כמה פניות, תראו מה הסיבה שחוזרת הכי הרבה.</span>
-          </label>
+            </div>
+            <p className="field__hint">כשיש כמה פניות, תראו ב״מה עובד״ מה הסיבה שחוזרת הכי הרבה.</p>
+          </fieldset>
         )}
 
         <div className="crm-dialog__grid">

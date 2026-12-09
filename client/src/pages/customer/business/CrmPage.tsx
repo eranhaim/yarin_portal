@@ -12,6 +12,7 @@ import {
   CRM_SOURCES,
   CRM_STATUS_LABEL,
   CRM_STATUSES,
+  type CrmContentChoice,
   dayLabel,
   daysBetween,
   downloadCsv,
@@ -48,7 +49,7 @@ type SortKey = 'received' | 'name' | 'value' | 'follow'
 type Toast = { text: string; action?: { label: string; run: () => void } }
 /** `funnel` says that the numbers of the business metric changed. */
 type LeadResponse = { lead: CrmLead; funnel: boolean }
-type CrmResponse = { leads: CrmLead[]; today: string; max: number; plan?: SalesPlan | null; financeGoal?: number | null }
+type CrmResponse = { leads: CrmLead[]; today: string; max: number; plan?: SalesPlan | null; financeGoal?: number | null; content?: CrmContentChoice[] }
 
 const PAGE = 100
 const TODAY_SHOWN = 8
@@ -125,6 +126,8 @@ export function CrmPage() {
   /** The conversion calculator's saved goal, and the income goal of this month on the money page. */
   const [plan, setPlan] = useState<SalesPlan | null>(null)
   const [financeGoal, setFinanceGoal] = useState<number | null>(null)
+  /** The content board's items, so a lead can name the post that brought it. */
+  const [content, setContent] = useState<CrmContentChoice[]>([])
   const navigate = useNavigate()
 
   const [query, setQuery] = useState('')
@@ -163,6 +166,7 @@ export function CrmPage() {
         setMax(res.max)
         setPlan(res.plan ?? null)
         setFinanceGoal(res.financeGoal ?? null)
+        setContent(res.content ?? [])
       })
       .catch((err) => setLoadError(errorMessage(err)))
   }, [])
@@ -950,7 +954,7 @@ export function CrmPage() {
 
       <CrmPlan leads={leads} today={today} saved={plan} financeGoal={financeGoal} onSaved={setPlan} />
 
-      {leads.length > 0 && <CrmNumbers leads={leads} today={today} />}
+      {leads.length > 0 && <CrmNumbers leads={leads} today={today} content={content} />}
 
       <p className="tool-note">
         <Icon name="layers" size={18} />
@@ -970,6 +974,7 @@ export function CrmPage() {
           onOpenOther={(id) => setDialog({ id })}
           onDelete={() => removeLead(dialogLead!)}
           send={dialogLead ? activity(dialogLead) : async () => undefined}
+          content={content}
         />
       )}
 
