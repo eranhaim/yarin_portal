@@ -18,6 +18,7 @@ import type {
   FollowStatus,
 } from '../../lib/types'
 import { contentTypeOf, putFile } from '../../lib/upload'
+import { AutoTextarea } from '../AutoTextarea'
 import { Icon, type IconName } from '../Icon'
 import './businessDocs.css'
 
@@ -606,7 +607,18 @@ function AddForm({ slot, slots, listPath, docPath, onCancel, onDone }: AddProps)
         ) : (
           <label className="field" key="link">
             <span className="field__label">הקישור</span>
-            <input type="url" className="input ltr" dir="ltr" required placeholder="https://" value={url} disabled={busy} onChange={(e) => setUrl(e.target.value)} />
+            <input
+              type="url"
+              className="input"
+              inputMode="url"
+              autoComplete="url"
+              enterKeyHint="next"
+              required
+              placeholder="https://drive.google.com/..."
+              value={url}
+              disabled={busy}
+              onChange={(e) => setUrl(e.target.value)}
+            />
           </label>
         )}
         <label className="field">
@@ -633,7 +645,7 @@ function AddForm({ slot, slots, listPath, docPath, onCancel, onDone }: AddProps)
         </label>
         <label className="field bdocs__note-field">
           <span className="field__label">הערה (לא חובה)</span>
-          <textarea className="textarea" rows={2} maxLength={1000} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+          <AutoTextarea rows={2} maxLength={1000} value={note} disabled={busy} placeholder="למשל: הגרסה ששלחתי ללקוח הראשון" onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
 

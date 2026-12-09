@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
@@ -165,8 +166,7 @@ export function HomeworkPanel({ task, onPlan }: Props) {
           <span className="field__label">
             הערה לירין ואורן <small>(לא חובה)</small>
           </span>
-          <textarea
-            className="textarea"
+          <AutoTextarea
             rows={2}
             maxLength={1000}
             value={note}

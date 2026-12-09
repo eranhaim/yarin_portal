@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { api, errorMessage } from '../../lib/api'
+import { onModEnter } from '../../lib/fields'
 import { formatShortDateTime } from '../../lib/format'
 import { Icon } from '../../components/Icon'
 import { STATUS_LABEL, type ComplaintSide, type ComplaintStatus } from '../../components/complaints/status'
@@ -206,7 +208,15 @@ function ComplaintCard({ complaint: c, onSaved }: { complaint: Complaint; onSave
         </label>
         <label className="cmpl__note">
           <span>הערה{c.side === 'customer' ? ' (הלקוח רואה אותה רק כשהדיווח תוקן או נסגר)' : ''}</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="מה נעשה, או למה לא" />
+          <AutoTextarea
+            className="cmpl__note-text"
+            rows={1}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => onModEnter(e, () => !busy && dirty && void save())}
+            maxLength={1000}
+            placeholder="למשל: תיקנו את כפתור ההגשה, והוא עובד שוב"
+          />
         </label>
         <button type="button" className="btn btn--primary btn--sm" onClick={() => void save()} disabled={busy || !dirty}>
           {busy ? <span className="spinner" /> : <Icon name="check" size={15} />} שמירה

@@ -684,6 +684,17 @@
 /* ---------- Phone: the drawer is a full screen sheet, the tab is smaller ---------- */
 
 @media (max-width: 640px) {
+  /* 16px in the fields, or iOS zooms in on them. */
+  .help-chat__form textarea,
+  .help-search input,
+  .help-note-form input,
+  .help-note-form select,
+  .help-note-form textarea {
+    font-size: 16px;
+  }
+  .help-note-form__row {
+    grid-template-columns: 1fr;
+  }
   .help-panel {
     width: 100vw;
     border-right: 0;

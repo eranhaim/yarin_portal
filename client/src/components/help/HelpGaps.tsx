@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../lib/api'
+import { AutoTextarea } from '../AutoTextarea'
 import { Icon } from '../Icon'
 import { HelpMarkdown, type HelpSide } from './HelpMarkdown'
 
@@ -111,12 +112,12 @@ export function HelpGaps() {
         </label>
         <label>
           התשובה
-          <textarea value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={9} maxLength={6000} required placeholder={'1. נכנסים ל...\n2. לוחצים על **...**\n3. ...'} />
+          <AutoTextarea className="" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={9} maxLength={6000} required placeholder={'1. נכנסים ל...\n2. לוחצים על **...**\n3. ...'} />
         </label>
         <div className="help-note-form__row">
           <label>
             המסך (לא חובה)
-            <input value={draft.route} onChange={(e) => setDraft({ ...draft, route: e.target.value })} placeholder="/business/crm" dir="ltr" />
+            <input value={draft.route} onChange={(e) => setDraft({ ...draft, route: e.target.value })} placeholder="/business/crm" dir="ltr" autoCapitalize="off" spellCheck={false} />
           </label>
           <label>
             מילים נוספות לחיפוש

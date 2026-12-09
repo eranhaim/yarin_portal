@@ -400,6 +400,7 @@
   margin: 0;
   color: var(--text);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .bdoc__muted {
@@ -482,6 +483,7 @@
   margin: 2px 0 0;
   color: var(--text);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .bdoc__feedback {

@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api'
 import { dateTimeLabel, dayKey, dayLabel, discardChatUpload, linkParts, MAX_CHAT_FILE_BYTES, MAX_CHAT_FILES, timeLabel, uploadChatFile, type ChatUpload } from '../../lib/chat'
 import { formatBytes } from '../../lib/format'
 import type { ChatEvent, ChatFile, ChatMessage, ChatRoom } from '../../lib/types'
+import { AutoTextarea } from '../AutoTextarea'
 import { Avatar } from '../Avatar'
 import { Icon } from '../Icon'
 import { firstLine, KIND_META, readerKey, REPORT_REASONS } from './kinds'
@@ -373,14 +374,6 @@ export function ChatView({ base, room, me, canDeleteAny, bus, onSeen }: Props) {
     }
   }
 
-  // The box grows with the text, up to a limit.
-  useLayoutEffect(() => {
-    const el = textRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`
-  }, [text])
-
   // ---------- Deleting ----------
 
   const remove = useCallback(
@@ -610,7 +603,8 @@ export function ChatView({ base, room, me, canDeleteAny, bus, onSeen }: Props) {
           >
             <Icon name="trophy" size={19} />
           </button>
-          <textarea
+          {/* It grows with the text, up to its max-height in the CSS. */}
+          <AutoTextarea
             ref={textRef}
             className="cm-compose__text"
             value={text}
@@ -619,7 +613,6 @@ export function ChatView({ base, room, me, canDeleteAny, bus, onSeen }: Props) {
             onPaste={onPaste}
             rows={1}
             maxLength={4000}
-            dir="auto"
             placeholder={success ? 'ספרו על ההצלחה…' : `הודעה ל-# ${room.name}`}
             aria-label="הודעה"
           />

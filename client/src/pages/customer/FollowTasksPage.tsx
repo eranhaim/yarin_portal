@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
 import { Icon } from '../../components/Icon'
@@ -306,7 +307,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
               <span className="field__label">
                 מה עשיתם <small>(לא חובה כשיש קובץ)</small>
               </span>
-              <textarea className="textarea" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: תיקנתי את המחירון ושיניתי את הכותרת לפי ההערה" />
+              <AutoTextarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: תיקנתי את המחירון ושיניתי את הכותרת לפי ההערה" />
             </label>
             <div className="cx-homework__actions">
               <button type="button" className="btn btn--game" onClick={() => void handIn()} disabled={busy || uploading || !canHandIn}>

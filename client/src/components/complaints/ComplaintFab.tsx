@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../lib/api'
 import { formatShortDateTime } from '../../lib/format'
 import { runningEntry } from '../../lib/freshBuild'
+import { AutoTextarea } from '../AutoTextarea'
 import { Icon } from '../Icon'
 import { STATUS_LABEL, type ComplaintSide, type ComplaintStatus } from './status'
 import '../help/help.css'
@@ -137,7 +138,7 @@ function ReportForm({ side, path }: { side: ComplaintSide; path: string }) {
           <label className="report__label" htmlFor="report-text">
             מה לא עבד?
           </label>
-          <textarea
+          <AutoTextarea
             id="report-text"
             ref={inputRef}
             className="report__text"

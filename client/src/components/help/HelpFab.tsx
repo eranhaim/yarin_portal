@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../lib/api'
+import { sendOnEnter } from '../../lib/fields'
+import { AutoTextarea } from '../AutoTextarea'
 import { Icon } from '../Icon'
 import { HelpGaps } from './HelpGaps'
 import { HelpMarkdown, type HelpSide } from './HelpMarkdown'
@@ -246,12 +248,7 @@ function HelpChat(props: { side: HelpSide; path: string; onSection: (id: string)
     void ask(draft)
   }
 
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      void ask(draft)
-    }
-  }
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => sendOnEnter(e, () => !busy && draft.trim().length >= 2 && void ask(draft))
 
   const go = (route: string) => {
     onNavigate()
@@ -335,8 +332,9 @@ function HelpChat(props: { side: HelpSide; path: string; onSection: (id: string)
         )}
       </div>
       <form className="help-chat__form" onSubmit={submit}>
-        <textarea
+        <AutoTextarea
           ref={inputRef}
+          className=""
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
@@ -417,7 +415,7 @@ function HelpManual(props: { side: HelpSide; openId: string | null; onOpen: (id:
     <div className="help-manual">
       <label className="help-search">
         <Icon name="search" size={16} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="חיפוש במדריך" aria-label="חיפוש במדריך" />
+        <input type="search" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="למשל: איך מגישים עבודה" aria-label="חיפוש במדריך" />
         {query && (
           <button type="button" className="help-icon-btn" onClick={() => setQuery('')} aria-label="ניקוי החיפוש">
             <Icon name="x" size={14} />
