@@ -33,7 +33,8 @@ export function composerOf(work: WorkDetail): Composer {
 function fromDraft(draft: ReviewDraft): Composer {
   return {
     comments: draft.comments,
-    tasks: draft.tasks.map((t) => ({ on: true, title: t.title, description: t.description, priority: t.priority, dueAt: dayIn(t.dueInDays) })),
+    // The draft's ideas for follow-up tasks start off (Eran, 2026-12-09: no follow-up task reaches a customer by itself).
+    tasks: draft.tasks.map((t) => ({ on: false, title: t.title, description: t.description, priority: t.priority, dueAt: dayIn(t.dueInDays) })),
     fixes: draft.fixes,
     verdict: draft.verdict,
     points: draft.points,
@@ -201,7 +202,7 @@ export function CheckComposer({ work, value, onChange, onNote, onDraft }: Props)
       {value.tasks.length > 0 && (
         <div className="adm-check__tasks">
           <h4>משימות המשך שהטיוטה מציעה</h4>
-          <p>המסומנות נפתחות ללקוח יחד עם ההחלטה.</p>
+          <p>הן כבויות. רק משימה שסימנתם נפתחת ללקוח, יחד עם ההחלטה.</p>
           <ul>
             {value.tasks.map((t, i) => (
               <li key={i} className={t.on ? '' : 'is-off'}>

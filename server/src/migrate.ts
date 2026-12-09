@@ -6,7 +6,6 @@ import { Submission } from './models/Submission.ts'
 import { isMediaFile } from './game/work.ts'
 import { isWordFile } from './routes/me/shared.ts'
 import { guessDocSlot } from './docs/slots.ts'
-import { linkRecentMeetings } from './meetingTasks.ts'
 import { HOST_DEFAULTS } from './routes/public.ts'
 
 // Small, repeatable data fixes that run at startup.
@@ -20,12 +19,6 @@ export async function migrate(): Promise<void> {
     const saved = await getSetting<Record<string, unknown> | null>('hosts', null)
     if (saved) await putSetting('hosts', { yarin: HOST_DEFAULTS.yarin.look, oren: HOST_DEFAULTS.oren.look })
     await putSetting('migration:host-models', true)
-  }
-  // Meeting tasks became follow-up tasks (2026-12-07): the meetings of the last 30 days, once. Nothing is sent.
-  if (!(await getSetting('migration:meeting-follow-tasks', false))) {
-    const created = await linkRecentMeetings()
-    await putSetting('migration:meeting-follow-tasks', true)
-    if (created) console.log(`Linked ${created} meeting tasks to follow-up tasks`)
   }
   // "מסמכי העסק" (2026-12-07): every lesson gets its slot, guessed from its title, once. Yarin changes it in the
   // plan editor. Only tasks without a slot change.
