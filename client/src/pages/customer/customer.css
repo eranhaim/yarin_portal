@@ -570,11 +570,14 @@
     background: rgba(11, 14, 19, 0.96);
   }
 
+  /* Eight places share the width of a phone: each one gets an equal part. */
   .cx-top__link {
+    flex: 1 1 0;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
     height: auto;
-    padding: 5px 8px;
+    padding: 5px 2px;
     font-size: 0.68rem;
   }
 

@@ -26,6 +26,7 @@ import { InboxContext, useInboxPolling } from './inbox'
 import { InboxPage } from './InboxPage'
 import { LabPage } from './LabPage'
 import { LeadsPage } from './LeadsPage'
+import { LeagueAdminPage } from './LeagueAdminPage'
 import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
@@ -160,6 +161,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
   const chatTotal = Object.values(chatUnread).reduce((sum, n) => sum + n, 0)
   const [drafts, setDrafts] = useState(0)
   const [complaints, setComplaints] = useState(0)
+  const [leagueReports, setLeagueReports] = useState(0)
 
   // Automatic messages that wait for Yarin or Oran (PDF task 67): the badge on "הרשאות".
   const loadDrafts = useCallback(() => {
@@ -170,6 +172,10 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
     // Problem reports from the "תקלה" tab that nobody closed yet: the badge on "תקלות".
     api<{ waiting: number }>('/admin/complaints/count')
       .then((res) => setComplaints(res.waiting))
+      .catch(() => undefined)
+    // Reports on league profiles that the team did not handle yet: the badge on "ליגה".
+    api<{ waiting: number }>('/admin/league/reports/count')
+      .then((res) => setLeagueReports(res.waiting))
       .catch(() => undefined)
   }, [])
 
@@ -249,6 +255,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
         { to: worksTo, paths: ['/admin/works', '/admin/follow', '/admin/inbox', '/admin/review-style'], label: 'עבודות', icon: 'inbox', badge: unread, badgeLabel: `עבודות, ${unread} חדשות` },
         { to: '/admin/calendar', paths: ['/admin/calendar'], label: 'יומן', icon: 'calendar' },
         { to: '/admin/community', paths: ['/admin/community'], label: 'קהילה', icon: 'chat', badge: chatTotal, badgeLabel: `קהילה, ${chatTotal} הודעות חדשות` },
+        { to: '/admin/league', paths: ['/admin/league'], label: 'ליגה', icon: 'medal', badge: leagueReports, badgeLabel: `ליגה, ${leagueReports} פרופילים עם דיווח` },
       ],
     },
     {
@@ -286,7 +293,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       ],
     },
   ]
-  const waiting = unread + chatTotal + refTotal + drafts + complaints
+  const waiting = unread + chatTotal + refTotal + drafts + complaints + leagueReports
 
   return (
     <div className="adm">
@@ -362,6 +369,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="leads" element={<LeadsPage onChange={loadLeads} prizes={refs.prizes} />} />
             <Route path="rewards" element={<RewardsAdminPage onChange={loadLeads} prizes={refs.prizes} />} />
             <Route path="community" element={<AdminCommunityPage me={me} unreadByPlan={chatUnread} onRead={loadChat} />} />
+            <Route path="league" element={<LeagueAdminPage onChange={loadDrafts} />} />
             <Route path="hosts" element={<HostsPage />} />
             <Route path="admins" element={<AdminsPage me={me} />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />

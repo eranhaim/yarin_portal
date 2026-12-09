@@ -29,6 +29,7 @@ import { adminComplaintsRouter } from '../complaints.ts'
 import { blockersRouter } from './blockers.ts'
 import { followRouter } from './follow.ts'
 import { adminGameRouter } from './game.ts'
+import { adminLeagueRouter } from './league.ts'
 import { brainRouter } from './brain.ts'
 import { calendarRouter } from './calendar.ts'
 import { googleCalendarRouter } from './googleCalendar.ts'
@@ -141,6 +142,7 @@ adminRouter.use(meetingDraftRouter)
 adminRouter.use(adiRouter)
 adminRouter.use(broadcastsRouter)
 adminRouter.use(adminChatRouter)
+adminRouter.use(adminLeagueRouter)
 adminRouter.use(adminBusinessRouter)
 adminRouter.use(qualityRouter)
 adminRouter.use(adminRewardsRouter)

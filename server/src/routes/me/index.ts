@@ -15,6 +15,7 @@ import { helpRouter } from './help.ts'
 import { homeworkRouter } from './homework.ts'
 import { notebookRouter } from './notebook.ts'
 import { planRouter } from './plan.ts'
+import { leagueRouter } from './league.ts'
 import { profileRouter } from './profile.ts'
 import { progressRouter } from './progress.ts'
 import { requireCustomer } from './shared.ts'
@@ -38,6 +39,7 @@ meRouter.use(contentRouter)
 meRouter.use(boostsRouter)
 meRouter.use(coachRouter)
 meRouter.use(profileRouter)
+meRouter.use(leagueRouter)
 meRouter.use(chatRouter)
 meRouter.use(helpRouter)
 meRouter.use(meComplaintsRouter)

@@ -15,6 +15,9 @@ import { DiagnosisPage } from './pages/customer/DiagnosisPage'
 import { DocsPage } from './pages/customer/learning/DocsPage'
 import { NotebookPage } from './pages/customer/learning/NotebookPage'
 import { FollowTasksPage } from './pages/customer/FollowTasksPage'
+import { LeaguePage } from './pages/customer/league/LeaguePage'
+import { PlayerEditPage } from './pages/customer/league/PlayerEditPage'
+import { PlayerPage } from './pages/customer/league/PlayerPage'
 import { LearningPage } from './pages/customer/LearningPage'
 import { LevelPage } from './pages/customer/LevelPage'
 import { LibraryPage } from './pages/customer/LibraryPage'
@@ -87,6 +90,9 @@ export default function App() {
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
         <Route path="/community" element={<CommunityPage />} />
+        <Route path="/league" element={<LeaguePage />} />
+        <Route path="/league/profile" element={<PlayerEditPage />} />
+        <Route path="/players/:id" element={<PlayerPage />} />
         <Route path="/rewards" element={<RewardsPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/character" element={<CharacterPage />} />

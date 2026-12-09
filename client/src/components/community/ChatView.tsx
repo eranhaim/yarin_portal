@@ -1,5 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router'
 import { api, errorMessage } from '../../lib/api'
 import { dateTimeLabel, dayKey, dayLabel, discardChatUpload, linkParts, MAX_CHAT_FILE_BYTES, MAX_CHAT_FILES, timeLabel, uploadChatFile, type ChatUpload } from '../../lib/chat'
 import { formatBytes } from '../../lib/format'
@@ -27,6 +28,8 @@ type Props = {
   bus: EventTarget
   /** The reader saw the room up to its newest message. */
   onSeen: (roomId: string) => void
+  /** The names of customers open their card in the league (customers only, when the plan has the league). */
+  playerLinks?: boolean
 }
 
 type Pending = {
@@ -55,7 +58,7 @@ function merge(list: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
 
 const touchScreen = () => window.matchMedia('(pointer: coarse)').matches
 
-export function ChatView({ base, room, me, canDeleteAny, bus, onSeen }: Props) {
+export function ChatView({ base, room, me, canDeleteAny, bus, onSeen, playerLinks = false }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -529,6 +532,7 @@ export function ChatView({ base, room, me, canDeleteAny, bus, onSeen }: Props) {
                     grouped={grouped}
                     mine={mine}
                     myKey={myKey}
+                    playerHref={playerLinks && m.author.kind === 'customer' ? `/players/${m.author.id}` : null}
                     canDelete={mine || canDeleteAny}
                     canPin={isAdmin}
                     canReport={!isAdmin && !mine}
@@ -655,6 +659,8 @@ type RowProps = {
   mine: boolean
   /** The reader key of the viewer ("c:<id>" or "a:<id>"), to show their own cheer and join. */
   myKey: string
+  /** The league card of the writer, or null. */
+  playerHref: string | null
   canDelete: boolean
   canPin: boolean
   canReport: boolean
@@ -665,7 +671,7 @@ type RowProps = {
   onMediaLoad: () => void
 }
 
-const MessageRow = memo(function MessageRow({ message: m, grouped, mine, myKey, canDelete, canPin, canReport, onDelete, onAct, onReport, onOpen, onMediaLoad }: RowProps) {
+const MessageRow = memo(function MessageRow({ message: m, grouped, mine, myKey, playerHref, canDelete, canPin, canReport, onDelete, onAct, onReport, onOpen, onMediaLoad }: RowProps) {
   const [panel, setPanel] = useState<null | 'delete' | 'report'>(null)
   const [busy, setBusy] = useState(false)
   // On a phone (no hover) a tap on the message shows its tools.
@@ -713,7 +719,13 @@ const MessageRow = memo(function MessageRow({ message: m, grouped, mine, myKey, 
       <div className="cm-msg__body">
         {!grouped && (
           <header className="cm-msg__head">
-            <b>{m.author.name}</b>
+            {playerHref ? (
+              <Link to={playerHref} className="cm-msg__name" title="לכרטיס בליגה" onClick={(e) => e.stopPropagation()}>
+                <b>{m.author.name}</b>
+              </Link>
+            ) : (
+              <b>{m.author.name}</b>
+            )}
             {staff && <span className="cm-msg__staff">צוות</span>}
             {meta && (
               <span className={`cm-kind cm-kind--${m.kind}`}>
