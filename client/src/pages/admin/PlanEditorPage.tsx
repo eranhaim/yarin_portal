@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Board } from '../../components/Board'
 import { groupColor } from '../../lib/groups'
 import { Icon } from '../../components/Icon'
@@ -404,7 +405,7 @@ function PlanEditor({ id }: { id: string }) {
           </label>
           <label className="field">
             <span className="field__label">תיאור</span>
-            <textarea
+            <AutoTextarea
               className="textarea"
               rows={2}
               value={draft.description}
@@ -477,7 +478,7 @@ function PlanEditor({ id }: { id: string }) {
 
               {!chapter.collapsed && (
                 <div className="adm-level__body">
-                  <textarea
+                  <AutoTextarea
                     className="textarea"
                     rows={2}
                     value={chapter.description}
@@ -578,7 +579,7 @@ function PlanEditor({ id }: { id: string }) {
 
                           {task.open && (
                             <div className="adm-task__details">
-                              <textarea
+                              <AutoTextarea
                                 className="textarea"
                                 rows={3}
                                 value={task.description}
@@ -689,7 +690,7 @@ function PlanEditor({ id }: { id: string }) {
                       </label>
                       <label className="field">
                         <span className="field__label">המטרה של האזור</span>
-                        <textarea
+                        <AutoTextarea
                           className="textarea"
                           rows={2}
                           value={own.goal}
@@ -700,7 +701,7 @@ function PlanEditor({ id }: { id: string }) {
                       </label>
                       <label className="field">
                         <span className="field__label">התוצאה העסקית</span>
-                        <textarea
+                        <AutoTextarea
                           className="textarea"
                           rows={2}
                           value={own.outcome}

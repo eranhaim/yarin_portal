@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, israelDay } from '../../lib/format'
@@ -252,7 +253,7 @@ function TaskEdit({ task, busy, onUpdate, onRemove }: { task: TeamTask; busy: bo
       </div>
       <label className="tt__field">
         <span>הערה לצוות</span>
-        <textarea className="textarea" rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== task.note && onUpdate({ note })} placeholder="פרטים, קישור או מה כבר נעשה" />
+        <AutoTextarea className="textarea" rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== task.note && onUpdate({ note })} placeholder="פרטים, קישור או מה כבר נעשה" />
       </label>
       <div className="tt__foot">
         <small>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
+import { LongText } from '../../components/LongText'
 import { api, errorMessage } from '../../lib/api'
 import { formatDuration } from '../../lib/format'
 import { DOC_SLOT_KEYS, DOC_SLOT_META } from '../../lib/docSlots'
@@ -158,7 +160,7 @@ export function TaskGameContent({ planId, taskId, content, routes, onSaved }: Pr
       {source !== null && (
         <label className="field">
           <span className="field__label">חומר מהשיעור (לא חובה)</span>
-          <textarea
+          <AutoTextarea
             className="textarea"
             rows={5}
             value={source}
@@ -390,29 +392,29 @@ function LessonNoteEditor({ url }: { url: string }) {
         <div className="adm-lesson__body">
           <label className="field">
             <span className="field__label">השיעור בקצרה (ללקוח)</span>
-            <textarea className="textarea" rows={2} value={note.summary} onChange={(e) => setNote({ ...note, summary: e.target.value })} />
+            <AutoTextarea className="textarea" rows={2} value={note.summary} onChange={(e) => setNote({ ...note, summary: e.target.value })} />
           </label>
           <label className="field">
             <span className="field__label">נקודות עיקריות (שורה לכל נקודה)</span>
-            <textarea className="textarea" rows={5} value={note.keyPoints.join('\n')} onChange={(e) => setNote({ ...note, keyPoints: e.target.value.split('\n') })} />
+            <AutoTextarea className="textarea" rows={5} value={note.keyPoints.join('\n')} onChange={(e) => setNote({ ...note, keyPoints: e.target.value.split('\n') })} />
           </label>
-          <label className="field">
+          <div className="field">
             <span className="field__label">השיטה, כמו שאתם מלמדים אותה (למאמנים)</span>
-            <textarea className="textarea" rows={10} value={note.method} onChange={(e) => setNote({ ...note, method: e.target.value })} />
-          </label>
-          <label className="field">
+            <LongText label="השיטה, כמו שאתם מלמדים אותה" rows={10} value={note.method} onChange={(method) => setNote({ ...note, method })} />
+          </div>
+          <div className="field">
             <span className="field__label">איך בודקים את המשימה (הבוחן וטיוטת הבדיקה של ירין)</span>
-            <textarea
-              className="textarea"
+            <LongText
+              label="איך בודקים את המשימה"
               rows={12}
               value={note.review}
               placeholder={note.method ? 'הבוט כותב את זה לבד מתוך השיעור, תוך כמה דקות.' : 'קודם צריך את השיטה של השיעור.'}
-              onChange={(e) => setNote({ ...note, review: e.target.value })}
+              onChange={(review) => setNote({ ...note, review })}
             />
             <span className="field__hint">
               {note.reviewByHand ? 'כתבתם את זה בעצמכם, והבוט לא ישנה את זה.' : 'נכתב מתוך ההקלטה, המצגת ודף העבודה. אפשר לתקן. מה שתשמרו כאן נשאר שלכם.'} ריק = הבוט יכתוב שוב.
             </span>
-          </label>
+          </div>
           <p className="adm-muted">
             {note.captionLines > 0 ? `${note.captionLines} שורות כתוביות` : 'אין תמלול לשיעור הזה'}
             {note.moments.length > 0 && ` · רגעים: ${note.moments.map((m) => `${formatDuration(m.at)} ${m.title}`).join(', ')}`}

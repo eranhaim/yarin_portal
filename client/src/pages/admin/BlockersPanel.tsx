@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
@@ -375,7 +376,7 @@ function ReturnForm({ onSend, onCancel }: { onSend: (note: string) => Promise<vo
       <label className="visually-hidden" htmlFor={id}>
         מה לתקן
       </label>
-      <textarea id={id} className="textarea" rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="כתבו ללקוח מה לתקן" required />
+      <AutoTextarea id={id} className="textarea" rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="כתבו ללקוח מה לתקן" required />
       <div className="blk__return-actions">
         <button type="submit" className="btn btn--primary btn--sm" disabled={sending || !note.trim()}>
           {sending ? <span className="spinner" /> : <Icon name="send" size={15} />} שליחה ללקוח

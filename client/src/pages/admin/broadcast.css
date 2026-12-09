@@ -154,6 +154,12 @@
   height: 34px;
 }
 
+@media (pointer: coarse) {
+  .bc-inline .select {
+    height: 44px;
+  }
+}
+
 /* The preview looks like the participant's WhatsApp. */
 .bc-phone {
   display: flex;

@@ -435,6 +435,14 @@ textarea.autotext {
   inset-inline-end: 4px;
 }
 
+/* A table of numbers that is wider than a phone scrolls sideways inside its card, not the whole page.
+   (Tables of written answers turn into cards instead: see the worksheet.) */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 /* Phones: every field writes at 16px at least (smaller text makes iOS zoom in on the field and stay zoomed),
    and stays inside the screen. Fields with their own smaller size set it again in their own file. */
 @media (max-width: 760px) {

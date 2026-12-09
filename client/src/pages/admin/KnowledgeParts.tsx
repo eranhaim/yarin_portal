@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
@@ -130,17 +131,17 @@ export function RuleForm({
             <>
               <label className="field">
                 <span className="field__label">מה קרה (מה המשתתף כתב או שאל)</span>
-                <textarea className="textarea" rows={2} value={situation} maxLength={4000} onChange={(e) => setSituation(e.target.value)} />
+                <AutoTextarea className="textarea" rows={2} value={situation} maxLength={4000} onChange={(e) => setSituation(e.target.value)} />
               </label>
               <label className="field">
                 <span className="field__label">מה ה-AI ענה (לא חובה)</span>
-                <textarea className="textarea" rows={2} value={answer} maxLength={4000} onChange={(e) => setAnswer(e.target.value)} />
+                <AutoTextarea className="textarea" rows={2} value={answer} maxLength={4000} onChange={(e) => setAnswer(e.target.value)} />
               </label>
             </>
           )}
           <label className="field">
             <span className="field__label">מה הנכון? (התיקון או המשוב שלכם)</span>
-            <textarea
+            <AutoTextarea
               className="textarea"
               rows={3}
               value={correction}
@@ -178,7 +179,7 @@ export function RuleForm({
           </label>
           <label className="field">
             <span className="field__label">הכלל</span>
-            <textarea className="textarea" rows={6} value={text} maxLength={6000} onChange={(e) => setText(e.target.value)} />
+            <AutoTextarea className="textarea" rows={6} value={text} maxLength={6000} onChange={(e) => setText(e.target.value)} />
           </label>
           <CategoryPicker value={category} onChange={setCategory} disabled={busy !== null} />
           <AudiencePicker value={audience} onChange={setAudience} disabled={busy !== null} />

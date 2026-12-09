@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, ApiError, errorMessage } from '../../lib/api'
@@ -366,7 +367,7 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
           </h3>
           <label className="field">
             <span className="field__label visually-hidden">הנוסח של ההודעה</span>
-            <textarea
+            <AutoTextarea
               ref={area}
               className="textarea bc-text"
               rows={6}

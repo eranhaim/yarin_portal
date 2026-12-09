@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, errorMessage } from '../../lib/api'
@@ -327,7 +328,7 @@ function DraftFields({ value, onChange, idPrefix }: { value: HistoryDraft; onCha
       </label>
       <label className="field hist-fields__text" htmlFor={`${idPrefix}-text`}>
         <span className="field__label">הטקסט</span>
-        <textarea id={`${idPrefix}-text`} className="textarea" rows={5} value={value.text} maxLength={20_000} onChange={(e) => onChange({ text: e.target.value })} />
+        <AutoTextarea id={`${idPrefix}-text`} className="textarea" rows={5} value={value.text} maxLength={20_000} onChange={(e) => onChange({ text: e.target.value })} />
       </label>
     </div>
   )
@@ -528,7 +529,7 @@ function ImportDialog({ open, customerId, first, onClose, onSaved }: { open: boo
             <span className="field__label">
               הטקסט לייבוא <small>אפשר להדביק כאן סיכומים, משובים או ייצוא של צ׳אט WhatsApp. כל קובץ וקישור נוסף לסוף הטקסט.</small>
             </span>
-            <textarea
+            <AutoTextarea
               className="textarea hist-dialog__text"
               rows={12}
               value={text}

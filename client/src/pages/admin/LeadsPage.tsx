@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
@@ -229,30 +230,32 @@ function Funnel({ funnel }: { funnel: LeadFunnel }) {
 
 function OwnerTable({ funnel }: { funnel: LeadFunnel }) {
   return (
-    <table className="ref-table">
-      <thead>
-        <tr>
-          <th scope="col">אחראי</th>
-          <th scope="col">הפניות</th>
-          <th scope="col">קשר</th>
-          <th scope="col">פגישה</th>
-          <th scope="col">הצטרפו</th>
-          <th scope="col">המרה</th>
-        </tr>
-      </thead>
-      <tbody>
-        {funnel.owners.map((o) => (
-          <tr key={o.owner || 'none'}>
-            <th scope="row">{OWNER[o.owner]}</th>
-            <td>{o.total}</td>
-            <td>{o.contacted}</td>
-            <td>{o.meeting}</td>
-            <td>{o.joined}</td>
-            <td>{rate(o.joined, o.total)}</td>
+    <div className="table-scroll">
+      <table className="ref-table">
+        <thead>
+          <tr>
+            <th scope="col">אחראי</th>
+            <th scope="col">הפניות</th>
+            <th scope="col">קשר</th>
+            <th scope="col">פגישה</th>
+            <th scope="col">הצטרפו</th>
+            <th scope="col">המרה</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {funnel.owners.map((o) => (
+            <tr key={o.owner || 'none'}>
+              <th scope="row">{OWNER[o.owner]}</th>
+              <td>{o.total}</td>
+              <td>{o.contacted}</td>
+              <td>{o.meeting}</td>
+              <td>{o.joined}</td>
+              <td>{rate(o.joined, o.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -334,7 +337,7 @@ function LeadRow({ lead, busy, onSave }: { lead: AdminLead; busy: boolean; onSav
               setNote(null)
             }}
           >
-            <textarea className="input" rows={2} maxLength={2000} value={note} aria-label={`הערת צוות על ${lead.name}`} onChange={(e) => setNote(e.target.value)} autoFocus />
+            <AutoTextarea className="textarea" rows={2} maxLength={2000} value={note} aria-label={`הערת צוות על ${lead.name}`} onChange={(e) => setNote(e.target.value)} autoFocus />
             <span>
               <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
                 שמירה

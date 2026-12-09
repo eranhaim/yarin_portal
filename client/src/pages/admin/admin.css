@@ -1266,6 +1266,13 @@
   font-size: 0.875rem;
 }
 
+/* Phones: 16px, or iOS zooms in on the field. */
+@media (max-width: 760px) {
+  .adm-task__due .input {
+    font-size: 16px;
+  }
+}
+
 .adm-task__more {
   gap: 5px;
   font-variant-numeric: tabular-nums;
@@ -1534,6 +1541,12 @@
 .media__title-input {
   min-height: 34px;
   padding: 5px 8px;
+}
+
+@media (pointer: coarse) {
+  .media__title-input {
+    min-height: 44px;
+  }
 }
 
 .media__meta {
@@ -3878,6 +3891,12 @@
 .adi-template {
   font-size: 0.95rem;
   line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .adi-template {
+    font-size: 16px;
+  }
 }
 
 .adi-profile {
@@ -6435,13 +6454,6 @@
 .cup__said p {
   margin: 6px 0 0;
   white-space: pre-wrap;
-}
-
-.cup__input {
-  width: 100%;
-  min-height: 130px;
-  line-height: 1.55;
-  resize: vertical;
 }
 
 .cup__row {

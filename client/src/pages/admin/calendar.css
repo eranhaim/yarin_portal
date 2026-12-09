@@ -394,6 +394,12 @@
   font-size: 0.85rem;
 }
 
+@media (max-width: 760px) {
+  .acal-sync__url .input {
+    font-size: 16px;
+  }
+}
+
 .acal-sync__apps {
   display: flex;
   flex-wrap: wrap;

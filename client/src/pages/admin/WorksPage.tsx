@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Avatar } from '../../components/Avatar'
 import { FileBadge } from '../../components/FileList'
 import { Icon } from '../../components/Icon'
@@ -245,7 +246,7 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
       footer={
         work && (
           <div className="adm-decision">
-            <textarea className="textarea" rows={note.length > 160 ? 4 : 2} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="הערה ללקוח: מה טוב, ומה בדיוק לשפר" aria-label="הערה ללקוח" />
+            <AutoTextarea className="textarea" rows={2} maxShare={0.3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="הערה ללקוח: מה טוב, ומה בדיוק לשפר" aria-label="הערה ללקוח" />
             <div>
               <button type="button" className={`btn btn--primary${check.verdict === 'approve' ? ' is-suggested' : ''}`} disabled={busy !== null} onClick={() => void decide('approve')}>
                 {busy === 'approve' ? <span className="spinner" /> : <Icon name="check" size={16} />} אישור

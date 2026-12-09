@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
+import { sendOnEnter } from '../../lib/fields'
 import { formatDateTime } from '../../lib/format'
 import { CATEGORY } from '../../lib/knowledge'
 import type { AdiLevel, AdiMessageMode, AdiNewMessage, AdiOverview, AdiOwner, AdiRow, AdiSettings, AdiSlot, AdiTemplate, AdiTestResult, AdiTestSource, AdiTicket } from '../../lib/types'
@@ -395,7 +397,7 @@ function TestChat({ customers, ai, draftFirst }: { customers: AdiRow[]; ai: bool
         )}
         {error && <div className="alert alert--error">{error}</div>}
         <form className="adi-send" onSubmit={send}>
-          <textarea className="textarea" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="ההודעה של הלקוח…" onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), void send(e))} />
+          <AutoTextarea className="textarea" rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="ההודעה של הלקוח…" aria-label="ההודעה של הלקוח" maxShare={0.35} onKeyDown={(e) => sendOnEnter(e, () => busy === null && draft.trim() !== '' && void send(e))} />
           <button type="submit" className="btn btn--primary" disabled={busy !== null || !draft.trim()}>
             <Icon name="send" size={16} /> שליחה
           </button>
@@ -683,7 +685,7 @@ function SettingsForm({ data, onSaved }: { data: AdiOverview; onSaved: (s: AdiSe
             <span className="field__label">
               {TEMPLATE_LABEL[key].label} {TEMPLATE_LABEL[key].hint && <small>{TEMPLATE_LABEL[key].hint}</small>}
             </span>
-            <textarea className="textarea adi-template" rows={Math.min(14, draft.templates[key].split('\n').length + 1)} value={draft.templates[key]} onChange={(e) => setDraft({ ...draft, templates: { ...draft.templates, [key]: e.target.value } })} />
+            <AutoTextarea className="textarea adi-template" rows={3} value={draft.templates[key]} onChange={(e) => setDraft({ ...draft, templates: { ...draft.templates, [key]: e.target.value } })} />
           </label>
         ))}
       </section>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { contentTypeOf, putFile } from '../../lib/upload'
@@ -228,7 +229,7 @@ export function MeetingDraftBox({ customerId, day, person, onDraft }: { customer
               <span className="field__label">
                 התמלול של הפגישה <small>(מזום, מגוגל מיט או מכל אפליקציה. אפשר גם לבחור קובץ txt, vtt או srt)</small>
               </span>
-              <textarea className="textarea" rows={6} value={transcript} maxLength={200_000} onChange={(e) => setTranscript(e.target.value)} placeholder="מדביקים כאן את כל השיחה…" />
+              <AutoTextarea className="textarea" rows={6} value={transcript} maxLength={200_000} onChange={(e) => setTranscript(e.target.value)} placeholder="מדביקים כאן את כל השיחה…" />
               <input className="mdr__file" type="file" accept={TRANSCRIPT_FILES} onChange={(e) => readFile(e.target.files?.[0])} aria-label="קובץ תמלול" />
             </label>
           ) : (
