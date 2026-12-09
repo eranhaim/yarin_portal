@@ -1,12 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
-import { CRM_LOST_REASON_LABEL, CRM_LOST_REASONS, CRM_OPEN, CRM_SOURCE_LABEL, CRM_SOURCES, daysBetween, monthBefore } from '../../../lib/business'
+import {
+  contentIdOf,
+  CRM_LOST_REASON_LABEL,
+  CRM_LOST_REASONS,
+  CRM_OPEN,
+  CRM_SOURCE_LABEL,
+  CRM_SOURCES,
+  type CrmContentChoice,
+  dayLabel,
+  daysBetween,
+  monthBefore,
+} from '../../../lib/business'
 import { formatShekels, monthLabel, percent } from '../../../lib/game'
 import type { CrmLead, CrmLostReason, CrmSource } from '../../../lib/types'
 
-// What the CRM teaches: how many leads become deals, which source brings the deals, why deals do not close,
-// and the numbers of each month (the same numbers that go to the business metric).
+// What the CRM teaches: how many leads become deals, which source and which post brings the deals, why deals do not
+// close, and the numbers of each month (the same numbers that go to the business metric).
 
 type Period = 'month' | 'quarter' | 'year' | 'all'
 
@@ -18,6 +29,8 @@ const PERIODS: { key: Period; label: string }[] = [
 ]
 
 const MONTHS_SHOWN = 6
+/** The posts shown in "by content", the ones with the most leads first. */
+const CONTENT_SHOWN = 8
 
 /**
  * A lead counts as "talked" when it moved past "new" (and did not close as lost without any contact), reached a
@@ -41,7 +54,7 @@ function firstMonth(period: Period, month: string): string {
   }
 }
 
-export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }) {
+export function CrmNumbers({ leads, today, content = [] }: { leads: CrmLead[]; today: string; content?: CrmContentChoice[] }) {
   const [period, setPeriod] = useState<Period>('quarter')
   const month = today.slice(0, 7)
 
@@ -72,6 +85,23 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
       return row ? [{ source: s, ...row }] : []
     }).sort((a, b) => b.leads - a.leads || b.won - a.won)
 
+    // The posts that brought leads (the lead card says which one).
+    const byContent = new Map<string, { leads: number; won: number; value: number; collected: number }>()
+    for (const l of cohort) {
+      const id = contentIdOf(l)
+      if (!id) continue
+      const row = byContent.get(id) ?? { leads: 0, won: 0, value: 0, collected: 0 }
+      row.leads++
+      if (l.status === 'won') {
+        row.won++
+        row.value += l.value ?? 0
+      }
+      row.collected += l.collected
+      byContent.set(id, row)
+    }
+    const posts = [...byContent.entries()].map(([id, row]) => ({ id, ...row })).sort((a, b) => b.won - a.won || b.leads - a.leads || b.collected - a.collected)
+    const linked = posts.reduce((sum, p) => sum + p.leads, 0)
+
     const lost = cohort.filter((l) => l.status === 'lost')
     const reasons = [...CRM_LOST_REASONS, null]
       .map((r: CrmLostReason | null) => ({ reason: r, n: lost.filter((l) => l.lostReason === r).length }))
@@ -85,6 +115,8 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
       open: cohort.filter((l) => CRM_OPEN.includes(l.status)).length,
       steps,
       sources,
+      posts,
+      linked,
       lost: lost.length,
       reasons,
       averageDays: closeDays.length ? Math.round(closeDays.reduce((a, b) => a + b, 0) / closeDays.length) : null,
@@ -119,6 +151,7 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
     return keys.map((k) => ({ month: k, ...rows.get(k)! }))
   }, [leads, month])
 
+  const titles = useMemo(() => new Map(content.map((c) => [c.id, c])), [content])
   const top = Math.max(1, numbers.steps[0]!.value)
   const topReason = Math.max(1, ...numbers.reasons.map((r) => r.n))
   const overall = rate(numbers.steps[3]!.value, numbers.steps[0]!.value)
@@ -220,16 +253,70 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
                     {numbers.sources.map((s) => (
                       <tr key={s.source}>
                         <th scope="row">{CRM_SOURCE_LABEL[s.source]}</th>
-                        <td>{s.leads}</td>
-                        <td>{s.won}</td>
-                        <td>{percent(rate(s.won, s.leads))}</td>
-                        <td>{s.value ? formatShekels(s.value) : '—'}</td>
-                        <td>{s.collected ? formatShekels(s.collected) : '—'}</td>
+                        <td data-label="פניות">{s.leads}</td>
+                        <td data-label="נסגרו">{s.won}</td>
+                        <td data-label="אחוז סגירה">{percent(rate(s.won, s.leads))}</td>
+                        <td data-label="מחזור">{s.value ? formatShekels(s.value) : '—'}</td>
+                        <td data-label="נגבה">{s.collected ? formatShekels(s.collected) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <div className="crm-numbers__block crm-numbers__wide">
+              <h3 className="crm-numbers__sub">לפי תוכן</h3>
+              {numbers.posts.length === 0 ? (
+                <p className="crm-numbers__note">
+                  {content.length === 0 ? (
+                    <>
+                      כשיהיו פוסטים ב<Link to="/business/content">לוח התוכן</Link>, תוכלו לבחור בכרטיס של פנייה מאיזה פוסט היא הגיעה, ולראות כאן איזה תוכן מביא עסקאות.
+                    </>
+                  ) : (
+                    'בכרטיס של פנייה בחרו "מאיזה תוכן הגיעו?", ותראו כאן איזה פוסט מביא פניות ועסקאות.'
+                  )}
+                </p>
+              ) : (
+                <>
+                  <div className="crm-numbers__wrap">
+                    <table className="crm-mini crm-mini--posts">
+                      <thead>
+                        <tr>
+                          <th scope="col">תוכן</th>
+                          <th scope="col">פניות</th>
+                          <th scope="col">נסגרו</th>
+                          <th scope="col">מחזור</th>
+                          <th scope="col">נגבה</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {numbers.posts.slice(0, CONTENT_SHOWN).map((p) => {
+                          const post = titles.get(p.id)
+                          return (
+                            <tr key={p.id}>
+                              <th scope="row" title={post?.title}>
+                                {post ? post.title : 'תוכן ישן או שנמחק'}
+                                {post?.publishOn && <small className="crm-mini__day">{dayLabel(post.publishOn)}</small>}
+                              </th>
+                              <td data-label="פניות">{p.leads}</td>
+                              <td data-label="נסגרו">{p.won}</td>
+                              <td data-label="מחזור">{p.value ? formatShekels(p.value) : '—'}</td>
+                              <td data-label="נגבה">{p.collected ? formatShekels(p.collected) : '—'}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="crm-numbers__note">
+                    {numbers.linked === numbers.cohort
+                      ? 'לכל הפניות בתקופה יש תוכן.'
+                      : `${numbers.linked} מתוך ${numbers.cohort} פניות בתקופה מסומנות עם התוכן שהביא אותן.`}
+                    {numbers.posts.length > CONTENT_SHOWN && ` מוצגים ${CONTENT_SHOWN} הפוסטים המובילים.`}
+                  </p>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -256,11 +343,11 @@ export function CrmNumbers({ leads, today }: { leads: CrmLead[]; today: string }
               {months.map((m) => (
                 <tr key={m.month}>
                   <th scope="row">{monthLabel(m.month)}</th>
-                  <td>{m.leads}</td>
-                  <td>{m.meetings}</td>
-                  <td>{m.deals}</td>
-                  <td>{m.value ? formatShekels(m.value) : '—'}</td>
-                  <td>{m.collected ? formatShekels(m.collected) : '—'}</td>
+                  <td data-label="פניות">{m.leads}</td>
+                  <td data-label="פגישות והצעות">{m.meetings}</td>
+                  <td data-label="עסקאות">{m.deals}</td>
+                  <td data-label="מחזור">{m.value ? formatShekels(m.value) : '—'}</td>
+                  <td data-label="נגבה">{m.collected ? formatShekels(m.collected) : '—'}</td>
                 </tr>
               ))}
             </tbody>

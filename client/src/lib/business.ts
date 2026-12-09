@@ -294,6 +294,15 @@ export const CRM_LOST_REASON_LABEL: Record<CrmLostReason, string> = {
   other: 'סיבה אחרת',
 }
 
+/** A content item on the content board that a lead can point at ("came from this post"). The CRM page gets the list. */
+export type CrmContentChoice = { id: string; title: string; publishOn: string | null; platform: string; published: boolean }
+
+/** The content item that brought the lead. The field is newer than the shared lead type, so it is read here. */
+export const contentIdOf = (lead: CrmLead): string | null => (lead as CrmLead & { contentId?: string | null }).contentId ?? null
+
+/** The title and the publish day of a content item, for a menu. */
+export const contentChoiceLabel = (c: CrmContentChoice) => (c.publishOn ? `${c.title} · ${dayLabel(c.publishOn)}` : c.title)
+
 export const CRM_LOG_KINDS: CrmLogKind[] = ['call', 'meeting', 'message', 'followup']
 
 export const CRM_LOG_LABEL: Record<CrmLogKind, string> = {

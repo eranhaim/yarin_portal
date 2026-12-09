@@ -13,6 +13,60 @@
   flex: 1 1 260px;
 }
 
+/* ---------- Payments that are not in the table yet (no double entry) ---------- */
+
+.fin-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--biz) 35%, transparent);
+  border-radius: 12px;
+  background: rgba(95, 202, 146, 0.07);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.fin-gap > svg {
+  flex-shrink: 0;
+  color: var(--biz);
+}
+
+.fin-gap__text {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fin-gap__text b {
+  color: #fff;
+}
+
+.fin-gap__text small {
+  font-size: 0.82rem;
+}
+
+.fin-gap__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .fin-gap > svg {
+    display: none;
+  }
+
+  .fin-gap__buttons,
+  .fin-gap__buttons .btn {
+    flex: 1;
+  }
+}
+
 /* ---------- The bar above the table ---------- */
 
 .sheet-bar {
@@ -1327,5 +1381,78 @@ a.fin-sales__who {
   .fin-sales__pick,
   .fin-sales__pick .select {
     width: 100%;
+  }
+
+  /* The payments become cards: who (and the delete button) on top, then the day, the source and the sum. */
+  .fin-sales__table,
+  .fin-sales__table tbody {
+    display: block;
+  }
+
+  .fin-sales__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .fin-sales__table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'who who act'
+      'day src sum';
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line-c);
+  }
+
+  .fin-sales__table tbody th,
+  .fin-sales__table tbody td {
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .fin-sales__table tbody th {
+    grid-area: who;
+    min-width: 0;
+  }
+
+  .fin-sales__table tbody th small {
+    max-width: 100%;
+  }
+
+  .fin-sales__day {
+    grid-area: day;
+    font-size: 0.82rem;
+  }
+
+  .fin-sales__src {
+    grid-area: src;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+
+  .fin-sales__amount {
+    grid-area: sum;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .fin-sales__actions {
+    grid-area: act;
+    inline-size: auto;
+  }
+}
+
+/* Phone: inputs at 16px, so the phone does not zoom in on a field. */
+@media (max-width: 760px) {
+  .cx .finance .input,
+  .cx .finance .textarea,
+  .cx .finance .fin-sales__form .select,
+  .cx .finance .fin-debts__form .select {
+    font-size: 16px;
   }
 }

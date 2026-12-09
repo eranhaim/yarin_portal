@@ -21,6 +21,7 @@ import {
   type CrmLeadDoc,
   type CrmStatus,
 } from '../../models/Business.ts'
+import { ContentItem } from '../../models/Content.ts'
 import { customerOf } from './shared.ts'
 
 // The customer's CRM: the people who asked about their business, from the first message to a closed deal.
@@ -52,6 +53,8 @@ const fields = {
   notes: z.string().trim().max(2000, 'עד 2000 תווים'),
   receivedOn: z.string().regex(DAY, 'תאריך לא תקין'),
   lostReason: z.enum(CRM_LOST_REASONS).nullable(),
+  /** The content item that brought the lead (one of the customer's own). */
+  contentId: z.string().regex(/^[a-f\d]{24}$/i, 'התוכן לא נמצא').nullable(),
 }
 
 const createSchema = z.object({
@@ -68,6 +71,7 @@ const createSchema = z.object({
   notes: fields.notes.default(''),
   receivedOn: fields.receivedOn.optional(),
   lostReason: fields.lostReason.default(null),
+  contentId: fields.contentId.default(null),
 })
 
 const updateSchema = z
@@ -103,6 +107,20 @@ async function duplicateOf(customerId: Types.ObjectId, phone: string, except: st
 // A write answers at once and says only whether the numbers of the funnel changed (`funnel: true`).
 // The full game summary is slow to build, so the page asks for it once, after the last of a few quick moves.
 
+/** A lead can point only at the customer's own content. Answers 400 for any other id. */
+async function foreignContent(customerId: Types.ObjectId, contentId: string | null | undefined, res: Response): Promise<boolean> {
+  if (!contentId || (await ContentItem.exists({ _id: contentId, customerId }))) return false
+  res.status(400).json({ error: 'התוכן הזה לא נמצא בלוח התוכן שלכם', fields: { contentId: 'התוכן הזה לא נמצא בלוח התוכן שלכם' } })
+  return true
+}
+
+/** The content items a lead can point at, newest first: what the lead's card offers as "came from this post". */
+const MAX_CONTENT_CHOICES = 300
+async function contentChoices(customerId: Types.ObjectId) {
+  const items = await ContentItem.find({ customerId }, { title: 1, publishOn: 1, platform: 1, stage: 1 }).sort({ publishOn: -1, createdAt: -1 }).limit(MAX_CONTENT_CHOICES).lean()
+  return items.map((i) => ({ id: String(i._id), title: i.title, publishOn: i.publishOn ?? null, platform: i.platform, published: i.stage === 'published' }))
+}
+
 async function findLead(id: string, res: Response): Promise<CrmLeadDoc | null> {
   const lead = isValidObjectId(id) ? await CrmLead.findOne({ _id: id, customerId: customerOf(res)._id }) : null
   if (!lead) res.status(404).json({ error: 'הפנייה לא נמצאה' })
@@ -129,12 +147,13 @@ function financeGoal(goals: Map<string, number> | undefined, month: string): num
 crmRouter.get('/crm', async (_req, res) => {
   const customerId = customerOf(res)._id
   const today = israelDay()
-  const [leads, plan, sheet] = await Promise.all([
+  const [leads, plan, sheet, content] = await Promise.all([
     CrmLead.find({ customerId }).sort({ rank: 1, createdAt: -1 }).limit(MAX_CRM_LEADS),
     SalesPlan.findOne({ customerId }).lean(),
     FinanceSheet.findOne({ customerId }, { goals: 1 }),
+    contentChoices(customerId),
   ])
-  res.json({ leads: leads.map(toCrmLeadView), today, max: MAX_CRM_LEADS, plan: planView(plan), financeGoal: financeGoal(sheet?.goals, today.slice(0, 7)) })
+  res.json({ leads: leads.map(toCrmLeadView), today, max: MAX_CRM_LEADS, plan: planView(plan), financeGoal: financeGoal(sheet?.goals, today.slice(0, 7)), content })
 })
 
 // The conversion calculator: the customer saves the goal and the numbers behind it. Whole numbers only.
@@ -174,6 +193,7 @@ crmRouter.post('/crm', async (req, res) => {
     return
   }
   if (await duplicateOf(customer._id, body.phone, null, res)) return
+  if (await foreignContent(customer._id, body.contentId, res)) return
   const receivedOn = body.receivedOn ?? israelDay()
   // A lead added after the fact (already in a meeting, already closed) reached its steps on the day it came in.
   const steps = stepDays({ status: 'new', receivedOn, meetingOn: null, wonOn: null, lostOn: null }, body.status, receivedOn)
@@ -196,6 +216,7 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   if (!lead) return
   const { toTop, status, followedUp, ...rest } = body
   if (rest.phone !== undefined && rest.phone !== lead.phone && (await duplicateOf(lead.customerId, rest.phone, lead.id as string, res))) return
+  if (rest.contentId && rest.contentId !== String(lead.contentId ?? '') && (await foreignContent(lead.customerId, rest.contentId, res))) return
   const before = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value])
 
   lead.set(rest)
@@ -228,6 +249,13 @@ const logSchema = z.object({
   kind: z.enum(CRM_LOG_KINDS),
   on: z.string().regex(DAY, 'תאריך לא תקין'),
   note: z.string().trim().max(300, 'עד 300 תווים').default(''),
+  /**
+   * The next follow-up day, set in the same step (the list for today: "called, back in 3 days"). Null clears it;
+   * no key keeps the day that is there. Older pages do not send it.
+   */
+  next: z.string().regex(DAY, 'תאריך לא תקין').nullable().optional(),
+  /** False for a call that nobody answered: it goes into the log but does not move the lead to "talking". */
+  advance: z.boolean().default(true),
 })
 
 /** A call moves a new lead to "talking"; a meeting moves a new, talking or fit lead to "meeting". Never backwards. */
@@ -243,14 +271,21 @@ crmRouter.post('/crm/:id/log', async (req, res) => {
     res.status(400).json({ error: 'אפשר לרשום רק מה שכבר קרה', fields: { on: 'אפשר לרשום רק מה שכבר קרה' } })
     return
   }
+  const { next, advance, ...entry } = body
+  if (next && next < israelDay()) {
+    res.status(400).json({ error: 'היום הבא לא יכול להיות בעבר', fields: { next: 'היום הבא לא יכול להיות בעבר' } })
+    return
+  }
   if (lead.log.length >= MAX_CRM_LOG) lead.log.shift()
-  lead.log.push(body)
-  const step = STEP_OF_LOG[body.kind]
+  lead.log.push(entry)
+  // Somebody who asked not to get messages stays off the follow-up list.
+  if (next !== undefined) lead.followUpOn = lead.optOut ? null : next
+  const step = advance ? STEP_OF_LOG[entry.kind] : null
   const from = lead.status as CrmStatus
   let moved: CrmStatus | null = null
   if (step && ORDER.includes(from) && ORDER.indexOf(step) > ORDER.indexOf(from)) {
     // The step's day is the day of the call or meeting (not before the lead came in).
-    const day = body.on < lead.receivedOn ? lead.receivedOn : body.on
+    const day = entry.on < lead.receivedOn ? lead.receivedOn : entry.on
     lead.set(stepDays({ status: from, receivedOn: lead.receivedOn, meetingOn: lead.meetingOn ?? null, wonOn: lead.wonOn ?? null, lostOn: lead.lostOn ?? null }, step, day))
     lead.status = step
     lead.rank = await topRank(lead.customerId, step)

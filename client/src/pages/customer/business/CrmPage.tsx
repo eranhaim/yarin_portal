@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
 import {
@@ -12,6 +12,8 @@ import {
   CRM_SOURCES,
   CRM_STATUS_LABEL,
   CRM_STATUSES,
+  type CrmContentChoice,
+  contentChoiceLabel,
   dayLabel,
   daysBetween,
   downloadCsv,
@@ -32,6 +34,7 @@ import { CrmDialog, type LeadFields } from './CrmDialog'
 import { CrmNumbers } from './CrmNumbers'
 import { CrmPlan } from './CrmPlan'
 import { FollowUp, HeatSelect, HeatTag, PhoneActions, PhoneText, StageSelect, StatusTag } from './CrmParts'
+import { CrmOutcome, CrmStepSheet, type Outcome, type OutcomeNext, type SheetStatus } from './CrmStep'
 import './crm.css'
 
 // The CRM: everyone who asked about the business, from the first message to a closed deal.
@@ -47,10 +50,17 @@ type SortKey = 'received' | 'name' | 'value' | 'follow'
 type Toast = { text: string; action?: { label: string; run: () => void } }
 /** `funnel` says that the numbers of the business metric changed. */
 type LeadResponse = { lead: CrmLead; funnel: boolean }
+type CrmResponse = { leads: CrmLead[]; today: string; max: number; plan?: SalesPlan | null; financeGoal?: number | null; content?: CrmContentChoice[] }
 
 const PAGE = 100
 const TODAY_SHOWN = 8
 const VIEW_KEY = 'crm-view'
+/** The source of the last quick add: a few leads in a row often come from the same place. */
+const SOURCE_KEY = 'crm-add-source'
+const savedSource = (): CrmSource => {
+  const s = localStorage.getItem(SOURCE_KEY) as CrmSource | null
+  return s && CRM_SOURCES.includes(s) ? s : 'other'
+}
 /** How long the page waits after the last change before it asks for the new game summary. */
 const GAME_DELAY = 1500
 
@@ -60,12 +70,6 @@ const subscribePhone = (cb: () => void) => {
   return () => phoneQuery?.removeEventListener('change', cb)
 }
 const usePhone = () => useSyncExternalStore(subscribePhone, () => phoneQuery?.matches ?? false)
-
-const NEXT_DAYS: { label: string; days: number }[] = [
-  { label: 'מחר', days: 1 },
-  { label: '3 ימים', days: 3 },
-  { label: 'שבוע', days: 7 },
-]
 
 type Sort = { key: SortKey; dir: 1 | -1 }
 
@@ -129,6 +133,9 @@ export function CrmPage() {
   /** The conversion calculator's saved goal, and the income goal of this month on the money page. */
   const [plan, setPlan] = useState<SalesPlan | null>(null)
   const [financeGoal, setFinanceGoal] = useState<number | null>(null)
+  /** The content board's items, so a lead can name the post that brought it. */
+  const [content, setContent] = useState<CrmContentChoice[]>([])
+  const navigate = useNavigate()
 
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('open')
@@ -138,6 +145,10 @@ export function CrmPage() {
   const [sort, setSort] = useState<Sort>({ key: 'received', dir: -1 })
   const [limit, setLimit] = useState(PAGE)
   const [allToday, setAllToday] = useState(false)
+  /** The lead on today's list whose "what happened" panel is open. Undefined: the first one (the next to work on). */
+  const [openItem, setOpenItem] = useState<string | null | undefined>(undefined)
+  /** The short sheet after a stage change that needs one more detail (a deal value, a reason, a day). */
+  const [sheet, setSheet] = useState<{ id: string; status: SheetStatus } | null>(null)
 
   /** The open card: the id of a lead, or null for a new lead. */
   const [dialog, setDialog] = useState<{ id: string | null } | null>(() => {
@@ -147,7 +158,9 @@ export function CrmPage() {
   const [params, setParams] = useSearchParams()
   const [toast, setToast] = useState<Toast | null>(null)
 
-  const [add, setAdd] = useState({ name: '', phone: '', source: 'other' as CrmSource, heat: null as CrmHeat | null, want: '', value: '' })
+  const [add, setAdd] = useState({ name: '', phone: '', source: savedSource(), heat: null as CrmHeat | null, want: '', value: '', contentId: '' })
+  /** On a phone the quick add shows the name, the phone and the source; the rest opens on request. */
+  const [addMore, setAddMore] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
   /** The lead that already has the phone number of the quick add (the server refuses a second card). */
   const [addDuplicate, setAddDuplicate] = useState<string | null>(null)
@@ -155,13 +168,14 @@ export function CrmPage() {
   const addName = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    api<{ leads: CrmLead[]; today: string; max: number; plan?: SalesPlan | null; financeGoal?: number | null }>('/me/crm')
+    api<CrmResponse>('/me/crm')
       .then((res) => {
         setLeads(res.leads)
         setToday(res.today)
         setMax(res.max)
         setPlan(res.plan ?? null)
         setFinanceGoal(res.financeGoal ?? null)
+        setContent(res.content ?? [])
       })
       .catch((err) => setLoadError(errorMessage(err)))
   }, [])
@@ -252,21 +266,29 @@ export function CrmPage() {
     }
   }
 
+  /**
+   * A stage change. A deal, no deal, a booked call and a follow-up after the price open a short sheet for the one
+   * detail they need (the value and the money, the reason, the day), so nothing sends the customer to the full card.
+   */
   function move(lead: CrmLead, status: CrmStatus, toTop = false) {
     if (status === lead.status) return
     const moved = { ...lead, status, lostReason: null }
-    const open = () => setDialog({ id: lead.id })
     void quick(
       lead,
       { status, ...(toTop ? { toTop } : {}) },
-      status === 'won' && lead.value === null
-        ? { text: `${lead.name} נסגר/ה. כמה שווה העסקה?`, action: { label: 'הוספת סכום', run: open } }
-        : status === 'lost'
-          ? { text: `${lead.name} לא נסגר/ה. מה הסיבה?`, action: { label: 'בחירת סיבה', run: open } }
-          : status === 'followup' && !lead.followUpOn
-            ? { text: `${lead.name} בפולואפ אחרי מחיר. מתי לחזור?`, action: { label: 'קביעת יום', run: open } }
-          : { text: `השלב של ${lead.name}: ${CRM_STATUS_LABEL[status]}`, action: { label: 'ביטול', run: () => void quick(moved, { status: lead.status }) } },
+      { text: `השלב של ${lead.name}: ${CRM_STATUS_LABEL[status]}`, action: { label: 'ביטול', run: () => void quick(moved, { status: lead.status }) } },
     )
+    const dayAhead = lead.followUpOn !== null && lead.followUpOn >= today
+    if (status === 'won' || status === 'lost' || ((status === 'meeting' || status === 'followup') && !dayAhead)) setSheet({ id: lead.id, status })
+  }
+
+  /** Saves fields of a lead and gives the lead from the server. Throws when the server says no (the caller shows it). */
+  async function patch(lead: CrmLead, changes: Partial<LeadFields>): Promise<CrmLead> {
+    const { request, isLast } = send(lead.id, changes)
+    const res = await request
+    if (isLast()) replace(res.lead)
+    if (res.funnel) funnelChanged()
+    return res.lead
   }
 
   /** The log and the payments of a lead: they go in the lead's line, and the lead on the screen is the answer. */
@@ -279,50 +301,70 @@ export function CrmPage() {
       if (res.funnel) funnelChanged()
     }
 
-  /** The buttons of today's list. A follow-up that was done goes to the lead's history (Yarin: a history of follow-ups);
-   * undo puts the day back and removes that entry. */
-  function followUp(lead: CrmLead, day: string | null) {
-    const done = isDue(lead, today)
-    const before = new Set(lead.log.map((e) => e.id))
-    const moved = { ...lead, followUpOn: day }
-    const saved = quick(lead, { followUpOn: day, ...(done ? { followedUp: true } : {}) }, {
-      text: day ? `${done ? 'הפולואפ נרשם. ' : ''}נחזור אל ${lead.name} ב־${dayLabel(day)}` : `הפולואפ נרשם. ${lead.name} יצא/ה מהרשימה של היום`,
-      action: {
-        label: 'ביטול',
-        run: () =>
-          void (async () => {
-            const after = await saved
-            await quick(moved, { followUpOn: lead.followUpOn })
-            const entry = after?.log.find((e) => !before.has(e.id) && e.kind === 'followup')
-            if (entry) await activity(lead)(`/log/${entry.id}`, 'DELETE').catch(() => undefined)
-          })(),
-      },
+  /**
+   * What happened with a lead on today's list, and what comes next. The log entry and the next day go in one request
+   * (a call that nobody answered does not move the lead on). Undo removes the entry and puts the day and stage back.
+   */
+  async function record(lead: CrmLead, outcome: Outcome, note: string, next: OutcomeNext) {
+    const meeting = 'meeting' in next ? next.meeting : null
+    const said = outcome === 'noanswer' ? ['לא ענו', note].filter(Boolean).join(' · ') : note
+    const nextDay = 'day' in next ? next.day : meeting
+    const body = {
+      kind: meeting ? 'meeting' : outcome === 'message' ? 'message' : 'call',
+      on: today,
+      note: (meeting ? [`נקבעה שיחה ל־${dayLabel(meeting)}`, said].filter(Boolean).join(' · ') : said).slice(0, 300),
+      advance: outcome !== 'noanswer',
+      next: nextDay,
+    }
+    const { request, isLast } = send(lead.id, body, '/log', 'POST')
+    const res = await request
+    if (isLast()) replace(res.lead)
+    if (res.funnel) funnelChanged()
+    setOpenItem(undefined)
+    if ('status' in next) {
+      if (res.lead.status === next.status) setToast({ text: `נרשם. ${lead.name} יצא/ה מהרשימה של היום` })
+      else move(res.lead, next.status)
+      return
+    }
+    let after = res.lead
+    // A new lead that got an answer in a message is in the DM conversation now (a call moves it on the server).
+    if (outcome === 'message' && after.status === 'new') after = (await quick(after, { status: 'talking' })) ?? after
+    // A lead that did not close, back on the list on its day, books a call: it is in the funnel again.
+    if (meeting && (after.status === 'lost' || after.status === 'unfit')) after = (await quick(after, { status: 'meeting' })) ?? after
+    const stage = after.status !== lead.status ? ` · עבר/ה לשלב "${CRM_STATUS_LABEL[after.status]}"` : ''
+    setToast({
+      text: meeting
+        ? `נרשם: שיחה עם ${lead.name} ב־${meeting === today ? 'היום' : dayLabel(meeting)}${stage}`
+        : nextDay
+          ? `נרשם. נחזור אל ${lead.name} ${nextDay === israelDay(1) ? 'מחר' : `ב־${dayLabel(nextDay)}`}${stage}`
+          : `נרשם. ${lead.name} יצא/ה מהרשימה של היום${stage}`,
+      action: { label: 'ביטול', run: () => void undoRecord(lead, after) },
     })
   }
 
-  /** A new lead that waited got an answer: a message in the history moves it to "in the DM conversation". */
-  function answered(lead: CrmLead) {
-    const moved = { ...lead, status: 'talking' as CrmStatus }
-    void (async () => {
-      try {
-        await activity(lead)('/log', 'POST', { kind: 'message', on: today, note: '' })
-        await quick(lead, { status: 'talking' }, {
-          text: `${lead.name} עבר/ה לשלב "${CRM_STATUS_LABEL.talking}"`,
-          action: { label: 'ביטול', run: () => void quick(moved, { status: lead.status }) },
-        })
-      } catch (err) {
-        setToast({ text: errorMessage(err) })
-      }
-    })()
+  async function undoRecord(before: CrmLead, after: CrmLead) {
+    const added = after.log.find((e) => !before.log.some((b) => b.id === e.id))
+    try {
+      if (added) await activity(before)(`/log/${added.id}`, 'DELETE')
+      const back: Partial<LeadFields> = {}
+      if (after.followUpOn !== before.followUpOn) back.followUpOn = before.followUpOn
+      if (after.status !== before.status) back.status = before.status
+      if (Object.keys(back).length > 0) await quick(after, back)
+    } catch (err) {
+      setToast({ text: errorMessage(err) })
+    }
+  }
+
+  /** Money that came in, from the sheet of a new deal. It shows on the money page with the lead's source. */
+  async function pay(lead: CrmLead, amount: number, on: string) {
+    await activity(lead)('/payments', 'POST', { amount, on })
+    setToast({ text: `נרשם תשלום של ${formatShekels(amount)} מ־${lead.name}. הוא מופיע בדף הכספים.`, action: { label: 'לכספים', run: () => navigate('/business/money') } })
   }
 
   async function saveDialog(lead: CrmLead | null, fields: Partial<LeadFields>) {
     if (lead) {
-      const { request, isLast } = send(lead.id, fields)
-      const res = await request
-      if (isLast()) replace(res.lead)
-      if (res.funnel) funnelChanged()
-      setToast({ text: `הפרטים של ${res.lead.name} נשמרו` })
+      const saved = await patch(lead, fields)
+      setToast({ text: `הפרטים של ${saved.name} נשמרו` })
     } else {
       const res = await api<LeadResponse>('/me/crm', { method: 'POST', body: fields })
       setLeads((ls) => [res.lead, ...(ls ?? [])])
@@ -359,11 +401,12 @@ export function CrmPage() {
     try {
       const res = await api<LeadResponse>('/me/crm', {
         method: 'POST',
-        body: { name: add.name.trim(), phone: add.phone.trim(), source: add.source, heat: add.heat, want: add.want.trim(), value: value ?? null },
+        body: { name: add.name.trim(), phone: add.phone.trim(), source: add.source, heat: add.heat, want: add.want.trim(), value: value ?? null, contentId: add.contentId || null },
       })
       setLeads((ls) => [res.lead, ...(ls ?? [])])
       funnelChanged()
-      // The source and the heat stay: a few leads in a row often come from the same place.
+      // The source, the heat and the post stay: a few leads in a row often come from the same place.
+      localStorage.setItem(SOURCE_KEY, add.source)
       setAdd((a) => ({ ...a, name: '', phone: '', want: '', value: '' }))
       const visible = statusFilter === 'open' || statusFilter === 'all' || statusFilter === 'new' || statusFilter === 'waiting'
       if (!visible) setStatusFilter('open')
@@ -508,6 +551,9 @@ export function CrmPage() {
   const dialogLead = dialog?.id ? (leads?.find((l) => l.id === dialog.id) ?? null) : null
   const filtered = query.trim() !== '' || source !== 'all'
   const shownToday = allToday ? order : order.slice(0, TODAY_SHOWN)
+  // The panel of the next lead to work on is open by itself; after a lead is done, the next one opens.
+  const openId = openItem === undefined ? first?.id : openItem
+  const sheetLead = sheet ? (leads.find((l) => l.id === sheet.id) ?? null) : null
   // Yarin's views: today's follow-ups, leads that wait for an answer, booked calls, closed deals, leads that do not fit.
   const chips: StatusFilter[] = ['open', 'today', 'waiting', ...CRM_STATUSES, 'all']
   const CHIP: Partial<Record<StatusFilter, string>> = {
@@ -620,7 +666,7 @@ export function CrmPage() {
             {shownToday.map((lead) => {
               const isFollow = isDue(lead, today)
               return (
-                <li key={lead.id} className="crm-today__item">
+                <li key={lead.id} className={`crm-today__item${lead.id === openId ? ' is-open' : ''}`}>
                   <button type="button" className="crm-today__who" onClick={() => openRow(lead)}>
                     <b>{lead.name}</b>
                     <span>
@@ -634,32 +680,13 @@ export function CrmPage() {
                     <StatusTag status={lead.status} />
                   </span>
                   <PhoneActions lead={lead} />
-                  {isFollow ? (
-                    <div className="crm-today__next" role="group" aria-label={`מתי לחזור שוב אל ${lead.name}`}>
-                      <span className="crm-today__next-label">שוב בעוד</span>
-                      {NEXT_DAYS.map((n) => (
-                        <button key={n.days} type="button" className="crm-chip-btn" onClick={() => followUp(lead, israelDay(n.days))}>
-                          {n.label}
-                        </button>
-                      ))}
-                      <button type="button" className="crm-chip-btn crm-chip-btn--done" onClick={() => followUp(lead, null)}>
-                        <Icon name="check" size={14} />
-                        טיפלתי
-                      </button>
-                    </div>
+                  {lead.id === openId ? (
+                    <CrmOutcome key={lead.id} lead={lead} first={isFollow ? 'talked' : 'message'} onRecord={(outcome, note, next) => record(lead, outcome, note, next)} />
                   ) : (
-                    <div className="crm-today__next" role="group" aria-label={`מה עם ${lead.name}`}>
-                      <button type="button" className="crm-chip-btn crm-chip-btn--done" onClick={() => answered(lead)}>
-                        <Icon name="check" size={14} />
-                        עניתי
-                      </button>
-                      <button type="button" className="crm-chip-btn" onClick={() => followUp(lead, israelDay(1))}>
-                        מחר
-                      </button>
-                      <button type="button" className="crm-chip-btn" onClick={() => move(lead, 'unfit')}>
-                        לא מתאים
-                      </button>
-                    </div>
+                    <button type="button" className="crm-chip-btn crm-today__open" aria-expanded={false} onClick={() => setOpenItem(lead.id)}>
+                      <Icon name="edit" size={14} />
+                      מה היה?
+                    </button>
                   )}
                 </li>
               )
@@ -687,7 +714,7 @@ export function CrmPage() {
 
       {/* ---------- All the leads ---------- */}
       <section className="panel crm-list" aria-label="כל הפניות">
-        <form className="crm-add" onSubmit={quickAdd} noValidate>
+        <form className={`crm-add${addMore ? ' crm-add--more' : ''}`} onSubmit={quickAdd} noValidate>
           <span className="crm-add__title">
             <Icon name="plus" size={16} />
             הוספה מהירה
@@ -698,15 +725,20 @@ export function CrmPage() {
             placeholder="שם"
             aria-label="שם"
             maxLength={80}
+            autoComplete="off"
+            enterKeyHint="next"
             value={add.name}
             onChange={(e) => setAdd((a) => ({ ...a, name: e.target.value }))}
           />
           <input
             className="input crm-add__phone"
             type="tel"
+            inputMode="tel"
             placeholder="טלפון"
             aria-label="טלפון"
             maxLength={30}
+            autoComplete="off"
+            enterKeyHint="done"
             value={add.phone}
             onChange={(e) => setAdd((a) => ({ ...a, phone: e.target.value }))}
           />
@@ -717,26 +749,53 @@ export function CrmPage() {
               </option>
             ))}
           </select>
-          <HeatSelect className="select crm-add__heat" label="רמת חום" value={add.heat} onChange={(h) => setAdd((a) => ({ ...a, heat: h }))} />
+          <HeatSelect className="select crm-add__heat crm-add__extra" label="רמת חום" value={add.heat} onChange={(h) => setAdd((a) => ({ ...a, heat: h }))} />
           <input
-            className="input crm-add__want"
+            className="input crm-add__want crm-add__extra"
             placeholder="מה רוצים?"
             aria-label="מה רוצים"
             maxLength={300}
+            enterKeyHint="done"
             value={add.want}
             onChange={(e) => setAdd((a) => ({ ...a, want: e.target.value }))}
           />
           <input
-            className="input crm-add__value"
+            className="input crm-add__value crm-add__extra"
             inputMode="decimal"
             placeholder="שווי ₪"
             aria-label="שווי העסקה בשקלים"
+            enterKeyHint="done"
             value={add.value}
             onChange={(e) => setAdd((a) => ({ ...a, value: e.target.value }))}
           />
+          <button type="button" className="btn btn--sm btn--ghost-light crm-add__more" aria-expanded={addMore} onClick={() => setAddMore((m) => !m)}>
+            <Icon name={addMore ? 'chevronUp' : 'chevronDown'} size={15} />
+            {addMore ? 'פחות פרטים' : 'עוד פרטים'}
+          </button>
           <button type="submit" className="btn btn--primary crm-add__go" disabled={adding || leads.length >= max}>
             הוספה
           </button>
+          {content.length > 0 && (
+            <select
+              className="select crm-add__post crm-add__extra"
+              aria-label="מאיזה תוכן הגיעו"
+              value={add.contentId}
+              onChange={(e) => {
+                const id = e.target.value
+                const platform = content.find((c) => c.id === id)?.platform
+                // A post on Instagram or Facebook also says the source.
+                const from = platform === 'instagram' || platform === 'facebook' ? platform : null
+                setAdd((a) => ({ ...a, contentId: id, ...(from && a.source === 'other' ? { source: from } : {}) }))
+              }}
+            >
+              <option value="">מאיזה תוכן הגיעו? (לא חובה)</option>
+              {content.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {contentChoiceLabel(c)}
+                </option>
+              ))}
+            </select>
+          )}
           {addError && (
             <p className="field__error crm-add__error" role="alert">
               {addError}
@@ -937,7 +996,7 @@ export function CrmPage() {
 
       <CrmPlan leads={leads} today={today} saved={plan} financeGoal={financeGoal} onSaved={setPlan} />
 
-      {leads.length > 0 && <CrmNumbers leads={leads} today={today} />}
+      {leads.length > 0 && <CrmNumbers leads={leads} today={today} content={content} />}
 
       <p className="tool-note">
         <Icon name="layers" size={18} />
@@ -957,6 +1016,19 @@ export function CrmPage() {
           onOpenOther={(id) => setDialog({ id })}
           onDelete={() => removeLead(dialogLead!)}
           send={dialogLead ? activity(dialogLead) : async () => undefined}
+          content={content}
+        />
+      )}
+
+      {sheet && sheetLead && (
+        <CrmStepSheet
+          key={`${sheet.id}-${sheet.status}`}
+          lead={sheetLead}
+          status={sheet.status}
+          today={today}
+          onClose={() => setSheet(null)}
+          onFields={(changes) => patch(sheetLead, changes)}
+          onPay={(amount, on) => pay(sheetLead, amount, on)}
         />
       )}
 
