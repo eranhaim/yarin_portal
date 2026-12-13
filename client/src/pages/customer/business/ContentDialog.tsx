@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { HelpTip } from '../../../components/HelpTip'
 import { Icon } from '../../../components/Icon'
 import { LongText } from '../../../components/LongText'
 import { Modal } from '../../../components/Modal'
@@ -9,12 +10,15 @@ import { GOAL_LABEL, loadStudio, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/s
 import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
 import type { ContentHook, ContentItem, ContentStage, ContentStat, HookMeta, StudioData } from '../../../lib/types'
 import { changedFields, draftOf, wordCount, type ContentFields, type Draft } from './studio/card'
+import { GuideHelp, GuideHelpButton } from './studio/GuideHelp'
+import { GuideTour } from './studio/GuideTour'
 import { IdeaPart } from './studio/IdeaPart'
 import { DayField, StageSection } from './studio/parts'
 import { ScriptPart } from './studio/ScriptPart'
 import { ShootPart } from './studio/ShootPart'
 import { ReadyChips } from './studio/Suggestions'
 import './studio/studio.css'
+import './studio/guide.css'
 
 // The content card (Yarin, item 5): one card that grows with the stages of a piece of content. An idea needs one
 // sentence; the tools of each stage (strategy and script, the shoot, the editing, the numbers) open stage by stage.
@@ -53,6 +57,18 @@ const SECTION_TITLE: Record<ContentStage, string> = {
   published: 'אחרי הפרסום',
 }
 
+/** What the "?" next to each section header says. */
+const SECTION_HELP: Record<ContentStage, string> = {
+  idea: 'משפט אחד על הרעיון, המטרה של הסרטון והפורמט. מסמנים מאיפה הרעיון בא, ועונים על שלוש שאלות לפני שמצלמים: אמון, חיבור ושיתוף.',
+  script: 'בוחרים סוג סרטון ותבנית, ועונים על השאלות שלה. מכאן נבנים ההוק, התסריט והקריאה לפעולה. העוזר יכול להציע מהחומר שלכם, ושום דבר לא נכנס בלי אישור.',
+  shoot: 'יום צילום, קונספט ויזואלי, ואיך מחזיקים את הטקסט מול המצלמה. רשימת ההכנה עוזרת לא לשכוח אור, סאונד וטייקים.',
+  edit: 'הערות לעורך: איזה טייק הכי טוב, איפה לחתוך, כתוביות ומוזיקה. ויום הפרסום, כדי שהסרטון יופיע בלוח.',
+  published: 'אחרי שהפוסט יוצא, רושמים את המספרים שלו מהאפליקציה ואת הקישור. כך רואים מה עובד ומה כדאי לעשות שוב.',
+}
+
+/** The tour shows by itself once per customer, the first time a card opens (this browser). */
+const TOUR_SEEN = (user: string) => `yp:card-guide:${user}`
+
 const LINK = /^https?:\/\/\S+$/i
 
 const focusStage = (focus: DialogFocus | undefined, stage: ContentStage): ContentStage | null =>
@@ -70,6 +86,11 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
   // The method library and the customer's sources (loaded once a visit, shared by all the cards).
   const [studio, setStudio] = useState<StudioData | null>(null)
   const [studioError, setStudioError] = useState<string | null>(null)
+  // The guide: the 8-step tour and the help panel. The tour opens sections to show them; at the end the card's
+  // sections go back to how they were (the card's stage never changes).
+  const [tour, setTour] = useState(false)
+  const [help, setHelp] = useState(false)
+  const beforeTour = useRef<Set<ContentStage> | null>(null)
 
   const scriptRef = useRef<HTMLTextAreaElement>(null)
   const shootRef = useRef<HTMLInputElement>(null)
@@ -94,6 +115,42 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
     target.current.focus({ preventScroll: true })
     target.current.scrollIntoView({ block: 'center' })
   }, [focus])
+
+  const startTour = () => {
+    beforeTour.current = open
+    setHelp(false)
+    setTour(true)
+  }
+  const endTour = () => {
+    setTour(false)
+    if (beforeTour.current) setOpen(beforeTour.current)
+    beforeTour.current = null
+  }
+  const openStage = (stage: ContentStage) => setOpen((s) => (s.has(stage) ? s : new Set([...s, stage])))
+
+  // The first card a customer opens shows the tour by itself (once; a team member viewing the portal never gets it).
+  useEffect(() => {
+    const guide = studio?.guide
+    if (!guide || guide.team) return
+    let seen = true
+    try {
+      seen = Boolean(localStorage.getItem(TOUR_SEEN(guide.user)))
+    } catch {
+      // No storage (private mode): no automatic tour, the help button still has it.
+    }
+    if (seen) return
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(TOUR_SEEN(guide.user), new Date().toISOString())
+      } catch {
+        // Nothing to keep.
+      }
+      startTour()
+    }, 400)
+    return () => window.clearTimeout(timer)
+    // Only when the studio data arrives; startTour reads the sections that are open at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studio])
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -226,6 +283,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
       open={open.has(stage)}
       later={CONTENT_STAGES.indexOf(stage) > stageIndex}
       onToggle={() => toggle(stage)}
+      help={SECTION_HELP[stage]}
     >
       {body}
     </StageSection>
@@ -234,9 +292,11 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
   return (
     <Modal
       open
-      onClose={onClose}
+      // While the tour runs, Escape (or the close button) ends the tour, not the card.
+      onClose={tour ? endTour : onClose}
       size="xl"
       title={item ? item.title : preset?.stage === 'published' ? 'פוסט שכבר פורסם' : 'רעיון חדש'}
+      headerExtra={<GuideHelpButton onClick={() => setHelp(true)} />}
       footer={
         <>
           {item && (
@@ -286,8 +346,13 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
           {fieldError('title')}
         </label>
 
-        <fieldset className="crm-dialog__stages">
-          <legend className="field__label">שלב</legend>
+        <fieldset className="crm-dialog__stages" data-tour="stages">
+          <legend className="field__label">
+            שלב
+            <HelpTip label="השלבים של הכרטיס">
+              רעיון ← תסריט ← לצילום ← בעריכה ← פורסם. לוחצים על שלב כדי להעביר אליו את הכרטיס; הכלים שלו נפתחים למטה. את החלקים של כל שלב אפשר לפתוח גם לפני הזמן.
+            </HelpTip>
+          </legend>
           <div className="crm-dialog__stage-row stu-steps">
             {CONTENT_STAGES.map((s, i) => (
               <label key={s} className={`crm-stage-pick cnt-stage--${s}${draft.stage === s ? ' is-on' : ''}${i < stageIndex ? ' is-done' : ''}`}>
@@ -369,6 +434,9 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
             </div>,
           )}
         </div>
+
+        {tour && <GuideTour openStage={openStage} onClose={endTour} />}
+        <GuideHelp open={help} onClose={() => setHelp(false)} onStartTour={startTour} video={studio?.guide?.video ?? ''} team={studio?.guide?.team ?? false} />
 
         {item && (
           <p className="crm-dialog__steps">

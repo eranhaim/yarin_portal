@@ -1,0 +1,42 @@
+/* The guide video of the content card (method library). */
+
+.cg-set {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.cg-set .field {
+  margin: 0;
+}
+
+.cg-set .field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cg-set__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cg-set__row .input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cg-set__note {
+  color: var(--success);
+}
+
+.cg-set__note.is-error {
+  color: var(--danger);
+}

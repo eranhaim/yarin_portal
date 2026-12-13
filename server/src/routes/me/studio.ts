@@ -6,6 +6,7 @@ import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
 import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
 import { FILL_MODES, fillParts, mergeAnswer } from '../../content/scriptFill.ts'
+import { cardGuide } from '../../content/cardGuide.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
 import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
@@ -23,12 +24,13 @@ export const studioRouter = Router()
 studioRouter.get('/content/studio', async (_req, res) => {
   const customer = customerOf(res)
   const plan = await planOf(customer)
-  const [library, sources, ideas, titles, { ai }] = await Promise.all([
+  const [library, sources, ideas, titles, { ai }, guide] = await Promise.all([
     publishedLibrary(),
     contentSources(customer, plan),
     lessonIdeas(customer, plan),
     ContentItem.find({ customerId: customer._id }).select('title').limit(MAX_CONTENT_ITEMS),
     privacySettings(),
+    cardGuide(),
   ])
   const chapterOf = new Map(plan?.chapters.flatMap((c) => c.tasks.map((t) => [t._id.toString(), c._id.toString()] as const)) ?? [])
   const taken = new Set(titles.map((t) => ideaKey(t.title)))
@@ -48,6 +50,8 @@ studioRouter.get('/content/studio', async (_req, res) => {
     },
     lessonIdeas: newIdeas,
     ai: { works: aiWorks(), readsWorks: ai.works },
+    // The card's help panel: the team's guide video; `team` is an admin looking as the customer (they see where to set it).
+    guide: { video: guide.video, team: Boolean(res.locals.view), user: customer._id.toString() },
   })
 })
 

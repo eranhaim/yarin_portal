@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { HelpTip } from '../../../../components/HelpTip'
 import { Icon } from '../../../../components/Icon'
 import { israelDay } from '../../../../lib/business'
 import { CONTENT_STAGE_ICON } from '../../../../lib/content'
@@ -15,20 +16,32 @@ type SectionProps = {
   /** A stage after the item's stage: closed, with "open now". */
   later: boolean
   onToggle: () => void
+  /** A short explanation of the stage, behind a "?" next to the header. */
+  help?: ReactNode
   children: ReactNode
 }
 
-export function StageSection({ stage, title, summary, open, later, onToggle, children }: SectionProps) {
+export function StageSection({ stage, title, summary, open, later, onToggle, help, children }: SectionProps) {
+  const head = (
+    <button type="button" className="stu-sec__head" aria-expanded={open} onClick={onToggle}>
+      <span className="stu-sec__icon">
+        <Icon name={CONTENT_STAGE_ICON[stage]} size={16} />
+      </span>
+      <span className="stu-sec__title">{title}</span>
+      {!open && (later ? <span className="stu-sec__later">לפתוח עכשיו</span> : summary && <span className="stu-sec__sum">{summary}</span>)}
+      <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
+    </button>
+  )
   return (
     <section className={`stu-sec cnt-stage--${stage}${open ? ' is-open' : ''}${later ? ' is-later' : ''}`} id={`stu-sec-${stage}`}>
-      <button type="button" className="stu-sec__head" aria-expanded={open} onClick={onToggle}>
-        <span className="stu-sec__icon">
-          <Icon name={CONTENT_STAGE_ICON[stage]} size={16} />
-        </span>
-        <span className="stu-sec__title">{title}</span>
-        {!open && (later ? <span className="stu-sec__later">לפתוח עכשיו</span> : summary && <span className="stu-sec__sum">{summary}</span>)}
-        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} />
-      </button>
+      {help ? (
+        <div className="stu-sec__bar">
+          {head}
+          <HelpTip label={title.replace(/^\d+\.\s*/, '')}>{help}</HelpTip>
+        </div>
+      ) : (
+        head
+      )}
       {open && <div className="stu-sec__body">{children}</div>}
     </section>
   )

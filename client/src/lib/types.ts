@@ -1751,6 +1751,8 @@ export type StudioData = {
   }
   lessonIdeas: { text: string; from: string }[]
   ai: { works: boolean; readsWorks: boolean }
+  /** The content card's help: the team's guide video ('' for none); `team` is an admin looking as the customer. */
+  guide?: { video: string; team: boolean; user: string }
 }
 
 // ---------- "ההתקדמות שלי" (PDF task 10) ----------
