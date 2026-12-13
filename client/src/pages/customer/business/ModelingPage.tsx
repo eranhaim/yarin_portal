@@ -7,6 +7,7 @@ import { inspectVideo } from '../../../lib/media'
 import { isRunning, TYPE_LABELS, VISUAL_LABELS, type Modeling, type ModelingHome, type ModelingScript } from '../../../lib/modeling'
 import { contentTypeOf, putFile } from '../../../lib/upload'
 import { BusinessTabs } from './BusinessTabs'
+import { ModelingQuota } from './ModelingQuota'
 import './crm.css'
 import './modeling.css'
 
@@ -44,11 +45,17 @@ export function ModelingPage() {
           <p>העלו את הסרטון, או הדביקו את מה שנאמר בו. אנחנו ננתח את התסריט, ההוק, המבנה, הצילום והעריכה, ונבנה לכם גרסה אישית שמתאימה לעסק ולקהל היעד שלכם.</p>
         </div>
         <div className="tool-head__actions">
+          <Link className="btn btn--ghost mlib-open" to="/business/content/modeling/library">
+            <Icon name="layers" size={16} /> הספרייה שלי
+          </Link>
           <Link className="btn btn--ghost" to="/business/content">
             <Icon name="arrowLeft" size={16} /> חזרה לניהול תוכן
           </Link>
         </div>
       </header>
+
+      {/* The monthly limit (Stage 3); it reads the numbers again after every new analysis. */}
+      <ModelingQuota key={openId ?? 'home'} />
 
       {error && (
         <p className="alert alert--error" role="alert">

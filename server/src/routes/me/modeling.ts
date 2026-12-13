@@ -8,6 +8,7 @@ import { ffmpegAvailable } from '../../ai/media.ts'
 import { modelingSummary, modelingView, retryModeling, runModeling, saveAsContent, usedToday } from '../../ai/modeling.ts'
 import { speechMode } from '../../ai/speech.ts'
 import { israelDay } from '../../game/crm.ts'
+import { modelingGate } from '../../content/modelingUsage.ts'
 import { parseBody } from '../../http.ts'
 import { Modeling, MODELING_LIMITS } from '../../models/Modeling.ts'
 import { deleteObject, headObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
@@ -18,6 +19,8 @@ import { customerOf } from './shared.ts'
 // a new script for the business, edit it, and save it as a content card. Every modeling belongs to the signed-in
 // customer; one of someone else answers "not found".
 export const modelingRouter = Router()
+// The monthly limit and the cost lines (Stage 3): the logic is in content/modelingUsage.ts.
+modelingRouter.use('/modeling', modelingGate)
 
 const LIMIT_MESSAGE = `אפשר לדגמן עד ${MODELING_LIMITS.perDay} סרטונים ביום. מחר ממשיכים!`
 const MB = 1024 ** 2

@@ -1,0 +1,461 @@
+/* The cost view of the modeling (Stage 3): tiles, the limit, a sortable table per customer and a table per month.
+   On a phone every table row becomes a card with its labels. */
+
+.musage-month {
+  width: auto;
+  min-width: 160px;
+}
+
+.musage-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.musage-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warning);
+}
+
+.musage-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.musage-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.musage-tile__label {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.musage-tile b {
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.musage-tile b.is-missing {
+  padding-block: 0.3rem;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.musage-tile small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The limit of everyone ---------- */
+
+.musage-limit-card {
+  display: grid;
+  gap: 12px 24px;
+  align-items: end;
+}
+
+.musage-limit-card h2 {
+  margin-bottom: 4px;
+  font-size: 1.15rem;
+}
+
+.musage-limit-card p {
+  max-width: 640px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.musage-limit-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.musage-limit-card__row label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.musage-limit-card__row .input {
+  width: 120px;
+}
+
+.musage-form-note {
+  grid-column: 1 / -1;
+  color: var(--success);
+  font-size: 0.86rem;
+}
+
+.musage-form-note.is-error {
+  color: var(--danger);
+}
+
+@media (min-width: 900px) {
+  .musage-limit-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* ---------- The tables ---------- */
+
+.musage-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.musage-section h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.musage-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.musage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.musage-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.musage-search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.musage-search .input {
+  width: 220px;
+  max-width: 100%;
+  padding-inline-start: 34px;
+}
+
+.musage-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.musage-empty {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.musage .musage-table-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.musage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.musage-table th,
+.musage-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.musage-table .is-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.musage-table thead th {
+  background: var(--paper-2);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.musage-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.musage-table tbody th a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.musage-table tbody th a:hover {
+  text-decoration: underline;
+}
+
+.musage-table tbody th small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.musage-table tr.is-idle td {
+  color: var(--text-muted);
+}
+
+.musage-table tr.is-current > * {
+  background: var(--info-bg);
+}
+
+.musage-table tr.is-current .adm-link-btn {
+  font-weight: 700;
+}
+
+.musage-cost {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.musage-table tr.is-idle .musage-cost {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.musage-stack {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.musage-cache {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.musage-muted {
+  color: var(--text-muted);
+}
+
+.musage-sort {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.musage-sort svg {
+  opacity: 0.45;
+}
+
+.musage-table th[aria-sort='ascending'] .musage-sort,
+.musage-table th[aria-sort='descending'] .musage-sort {
+  color: var(--ink);
+}
+
+.musage-table th[aria-sort='ascending'] .musage-sort svg,
+.musage-table th[aria-sort='descending'] .musage-sort svg {
+  opacity: 1;
+}
+
+.musage-sort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.musage-limit__view {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.musage-limit__view > span {
+  display: grid;
+}
+
+.musage-own {
+  color: var(--warning);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.musage-limit .adm-link-btn,
+.musage-table tbody th .adm-link-btn {
+  align-self: center;
+}
+
+.musage-limit__edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  min-width: 210px;
+  white-space: normal;
+}
+
+.musage-limit__edit .input {
+  width: 84px;
+  min-height: 34px;
+  padding-block: 4px;
+}
+
+.musage-limit__edit .musage-form-note {
+  flex-basis: 100%;
+}
+
+@media (max-width: 1100px) {
+  .musage-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A phone: every row is a card, every cell a line with its label. */
+@media (max-width: 760px) {
+  .musage-tile {
+    padding: 12px;
+  }
+
+  .musage-tile b {
+    font-size: 1.3rem;
+  }
+
+  .musage-tools,
+  .musage-search,
+  .musage-search .input {
+    width: 100%;
+  }
+
+  .musage .musage-table-wrap {
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .musage-stack {
+    justify-items: end;
+  }
+
+  .musage-table,
+  .musage-table tbody,
+  .musage-table tr,
+  .musage-table th,
+  .musage-table td {
+    display: block;
+  }
+
+  .musage-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .musage-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .musage-table tbody tr {
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .musage-table tr.is-current {
+    border-color: var(--info);
+  }
+
+  .musage-table tr.is-current > * {
+    background: none;
+  }
+
+  .musage-table tbody th,
+  .musage-table tbody td {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 5px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .musage-table tbody th {
+    display: block;
+    padding-bottom: 8px;
+    font-size: 1rem;
+  }
+
+  .musage-table tbody td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+    font-weight: 400;
+  }
+
+  /* A customer with no use this month: only the name and the limit, so the list stays short. */
+  .musage-table:not(.musage-table--months) tbody tr.is-idle td:not(.musage-limit),
+  .musage-table--months tbody tr.is-idle td {
+    display: none;
+  }
+
+  .musage-table tbody tr.is-idle th {
+    padding-bottom: 0;
+    font-size: 0.95rem;
+  }
+
+  .musage-limit__edit {
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}

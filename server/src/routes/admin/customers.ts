@@ -12,6 +12,7 @@ import { deleteGameData } from '../../models/Game.ts'
 import { deletePlayerProfile } from '../../models/League.ts'
 import { deleteBusinessTools } from '../../models/Business.ts'
 import { deleteModelings } from '../../models/Modeling.ts'
+import { forgetModelingUse } from '../../content/modelingUsage.ts'
 import { Plan, planTaskIds, toPlanProgressView, type PlanDoc } from '../../models/Plan.ts'
 import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { deleteFollowTasks, FollowTask } from '../../models/FollowTask.ts'
@@ -162,6 +163,7 @@ customersRouter.delete('/:id', async (req, res) => {
   const keys = await deleteGameData(customer._id)
   await deleteBusinessTools(customer._id)
   await deleteModelings(customer._id)
+  await forgetModelingUse(customer.id as string)
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
   await deleteChatOfCustomer(customer.id as string)
   await deletePlayerProfile(customer._id)
