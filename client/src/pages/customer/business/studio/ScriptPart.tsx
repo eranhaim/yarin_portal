@@ -159,6 +159,8 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
               setWarehouse(false)
             }}
             onSave={(text, meta) => onSaveHook(text, meta)}
+            ai={studio?.ai ?? null}
+            card={{ title: draft.title, script: draft.script, videoTypeId: draft.videoTypeId, picks: draft.picks }}
           />
         )}
 
