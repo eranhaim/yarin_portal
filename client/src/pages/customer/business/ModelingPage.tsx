@@ -40,8 +40,8 @@ export function ModelingPage() {
       <header className="tool-head">
         <div className="tool-head__text">
           <span className="gta-eyebrow">דוגמנות סרטון</span>
-          <h1 className="gta-title">לוקחים סרטון שעבד, וכותבים אחד כזה לעסק שלכם</h1>
-          <p>מעלים סרטון קצר של מישהו אחר, או מדביקים את הטקסט שלו. מקבלים פירוק: למה הפתיחה עוצרת, מה המבנה ואיזה סוג סרטון זה. ואז תסריט חדש, עם אותו מבנה, על העסק שלכם.</p>
+          <h1 className="gta-title">{openId ? 'לוקחים סרטון שעבד, וכותבים אחד כזה לעסק שלכם' : 'מצאתם סרטון שאתם רוצים למדל?'}</h1>
+          <p>העלו את הסרטון, או הדביקו את מה שנאמר בו. אנחנו ננתח את התסריט, ההוק, המבנה, הצילום והעריכה, ונבנה לכם גרסה אישית שמתאימה לעסק ולקהל היעד שלכם.</p>
         </div>
         <div className="tool-head__actions">
           <Link className="btn btn--ghost" to="/business/content">
@@ -60,7 +60,7 @@ export function ModelingPage() {
         <ModelingView id={openId} onBack={() => open(null)} />
       ) : home ? (
         <>
-          <NewModeling home={home} onStarted={(id) => open(id)} />
+          <NewModeling home={home} first={params.get('mode') === 'text' ? 'text' : undefined} onStarted={(id) => open(id)} />
           {home.items.length > 0 && (
             <section className="panel mdl-list" aria-labelledby="mdl-list-title">
               <h2 id="mdl-list-title">הדוגמנויות שלכם</h2>
@@ -88,9 +88,12 @@ export function ModelingPage() {
   )
 }
 
-/** Step 1: a video or its text, and (optionally) the topic of the new video. */
-function NewModeling({ home, onStarted }: { home: ModelingHome; onStarted: (id: string) => void }) {
-  const [mode, setMode] = useState<'video' | 'text'>(home.video ? 'video' : 'text')
+/** A pasted text that is only a link: the server can't open links (yet), so it needs the words themselves. */
+const ONLY_LINK = /^\s*(https?:\/\/|www\.)\S+\s*$/i
+
+/** Step 1: a video or its text, and (optionally) the topic of the new video. `first` comes from the link (?mode=text). */
+function NewModeling({ home, first, onStarted }: { home: ModelingHome; first?: 'text'; onStarted: (id: string) => void }) {
+  const [mode, setMode] = useState<'video' | 'text'>(first ?? (home.video ? 'video' : 'text'))
   const [file, setFile] = useState<File | null>(null)
   const [text, setText] = useState('')
   const [topic, setTopic] = useState('')
@@ -144,28 +147,39 @@ function NewModeling({ home, onStarted }: { home: ModelingHome; onStarted: (id: 
   }
 
   if (!home.ai) return <p className="alert alert--info">הבינה המלאכותית לא זמינה כרגע. נסו שוב מאוחר יותר.</p>
-  const ready = mode === 'text' ? text.trim().length > 0 : Boolean(file)
+  const onlyLink = mode === 'text' && ONLY_LINK.test(text)
+  const ready = mode === 'text' ? text.trim().length > 0 && !onlyLink : Boolean(file)
   return (
     <form className="panel mdl-new" onSubmit={(e) => void submit(e)}>
-      <h2>דוגמנות חדשה</h2>
-      <p className="mdl-left">
-        {home.left > 0 ? `נשארו לכם היום ${home.left} מתוך ${home.limits.perDay} דוגמנויות.` : 'השתמשתם בכל הדוגמנויות של היום. מחר ממשיכים!'}
-      </p>
-      <div className="mdl-modes" role="radiogroup" aria-label="מה מביאים">
-        <button type="button" role="radio" aria-checked={mode === 'video'} className={mode === 'video' ? 'is-on' : ''} onClick={() => setMode('video')} disabled={!home.video}>
-          <Icon name="video" size={16} /> העלאת סרטון
+      <div className="mdl-new__head">
+        <h2>דוגמנות חדשה</h2>
+        <p className="mdl-left">
+          {home.left > 0 ? `נשארו לכם היום ${home.left} מתוך ${home.limits.perDay} דוגמנויות.` : 'השתמשתם בכל הדוגמנויות של היום. מחר ממשיכים!'}
+        </p>
+      </div>
+      <div className="mdl-modes" role="radiogroup" aria-label="מה יש לכם מהסרטון?">
+        <button type="button" role="radio" aria-checked={mode === 'video'} className={mode === 'video' ? 'is-on' : ''} onClick={() => setMode('video')} disabled={!home.video || busy}>
+          <Icon name="upload" size={20} />
+          <b>העלאת קובץ וידאו</b>
+          <small>{home.video ? 'עד 3 דקות. ננתח גם את הצילום והעריכה' : 'לא זמין כרגע'}</small>
         </button>
-        <button type="button" role="radio" aria-checked={mode === 'text'} className={mode === 'text' ? 'is-on' : ''} onClick={() => setMode('text')}>
-          <Icon name="file" size={16} /> הדבקת טקסט
+        <button type="button" role="radio" aria-checked={mode === 'text'} className={mode === 'text' ? 'is-on' : ''} onClick={() => setMode('text')} disabled={busy}>
+          <Icon name="file" size={20} />
+          <b>הדבקת תמלול</b>
+          <small>מה שנאמר בסרטון, או הכיתוב שמתחתיו</small>
         </button>
       </div>
-      {!home.video && <p className="field__hint">כרגע אי אפשר להעלות סרטונים. הדביקו את מה שנאמר בסרטון.</p>}
+      <p className="mdl-note">
+        <Icon name="alert" size={15} />
+        <span>
+          <b>יש לכם רק קישור מאינסטגרם או מטיקטוק?</b> עוד אין לנו אפשרות לקרוא קישור ישירות. שמרו את הסרטון לטלפון או למחשב והעלו אותו, או הדביקו את הטקסט שלו.
+        </span>
+      </p>
 
       {mode === 'video' ? (
         <label className="field">
           <span className="field__label">הסרטון (עד 3 דקות, עד {maxMb}MB)</span>
           <input className="input" type="file" accept="video/*" onChange={(e) => void pick(e.target.files?.[0] ?? null)} disabled={busy} />
-          <span className="field__hint">שמרו את הסרטון לטלפון או למחשב והעלו אותו כאן. אנחנו לא יכולים לפתוח קישורים.</span>
         </label>
       ) : (
         <div className="field">
@@ -178,7 +192,11 @@ function NewModeling({ home, onStarted }: { home: ModelingHome; onStarted: (id: 
             placeholder="הדביקו כאן את התמלול של הסרטון, או את מה שנאמר בו (אפשר גם את הכיתוב שמתחתיו)."
             disabled={busy}
           />
-          <span className="field__hint">קישור לבד לא מספיק: צריך את הטקסט עצמו.</span>
+          {onlyLink && (
+            <span className="field__error" role="alert">
+              זה קישור, ואנחנו עוד לא יכולים לפתוח אותו. הדביקו את המילים שנאמרות בסרטון, או העלו את הקובץ.
+            </span>
+          )}
         </div>
       )}
 
