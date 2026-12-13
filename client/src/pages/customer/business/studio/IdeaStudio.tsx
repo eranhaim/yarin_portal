@@ -163,7 +163,7 @@ export function IdeaStudio({ taken, onClose, onAdded }: Props) {
               </div>
             )}
             {view === 'lessons' && <LessonIdeas studio={studio} inBank={inBank} onBack={() => setView('')} onCollect={collect} />}
-            {method && <MethodTool key={method.id} method={method} studio={studio} inBank={inBank} onBack={() => setView('')} onCollect={collect} onSaved={(res) => onAdded(res, false)} />}
+            {method && <MethodTool key={method.id} method={method} studio={studio} inBank={inBank} unsaved={chosen.length} onBack={() => setView('')} onCollect={collect} onSaved={(res) => onAdded(res, false)} />}
             {view !== '' && view !== 'lessons' && !method && (
               <p className="stu-muted">
                 השיטה הזו כבר לא זמינה.{' '}
@@ -248,9 +248,45 @@ function MethodMenu({ methods, lessons, onPick }: { methods: MethodItem[]; lesso
 
 // ---------- Step 2: one method ----------
 
-type ToolProps = { method: MethodItem; studio: StudioData; inBank: Set<string>; onBack: () => void; onCollect: (ideas: NewCandidate[]) => number; onSaved: (res: BulkResult) => void }
+type ToolProps = {
+  method: MethodItem
+  studio: StudioData
+  inBank: Set<string>
+  /** How many chosen ideas in the list are not in the bank yet (they are lost when the customer leaves the page). */
+  unsaved: number
+  onBack: () => void
+  onCollect: (ideas: NewCandidate[]) => number
+  onSaved: (res: BulkResult) => void
+}
 
-function MethodTool({ method, studio, inBank, onBack, onCollect, onSaved }: ToolProps) {
+function MethodTool({ method, studio, inBank, unsaved, onBack, onCollect, onSaved }: ToolProps) {
+  // The journal asks its own questions (the steps), so its exercise is the tool itself.
+  const exercise = method.key !== 'weekly-journal' && method.steps.length > 0
+  const how = (exercise || method.body) && (
+    <div className="stu-method__how">
+      {exercise && (
+        <section>
+          <h4>התרגיל</h4>
+          <ol>
+            {method.steps.map((s, i) => (
+              <li key={i}>
+                <b>{s.title}</b>
+                {s.text && <span> {s.text}</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {method.body && (
+        <section className="stu-method__tip">
+          <h4>
+            <Icon name="compass" size={15} /> הכוונה
+          </h4>
+          <p>{method.body}</p>
+        </section>
+      )}
+    </div>
+  )
   const tool = (() => {
     switch (method.key) {
       case 'avatar-brainstorm':
@@ -262,13 +298,12 @@ function MethodTool({ method, studio, inBank, onBack, onCollect, onSaved }: Tool
       case 'daily-capture':
         return <CaptureTool inBank={inBank} onSaved={onSaved} />
       case 'modeling':
-        return <ModelTool method={method} studio={studio} onCollect={onCollect} />
+        // The AI modeling page is the main way; the manual exercise (and its explanation) waits in "מתקדם".
+        return <ModelTool method={method} studio={studio} onCollect={onCollect} unsaved={unsaved} how={how} />
       default:
         return <NoteTool method={method} studio={studio} onCollect={onCollect} />
     }
   })()
-  // The journal asks its own questions (the steps), so its exercise is the tool itself.
-  const exercise = method.key !== 'weekly-journal' && method.steps.length > 0
   return (
     <div className="stu-stack">
       <button type="button" className="stu-link stu-back" onClick={onBack}>
@@ -283,31 +318,7 @@ function MethodTool({ method, studio, inBank, onBack, onCollect, onSaved }: Tool
           {method.summary && <p>{method.summary}</p>}
         </div>
       </header>
-      {(exercise || method.body) && (
-        <div className="stu-method__how">
-          {exercise && (
-            <section>
-              <h4>התרגיל</h4>
-              <ol>
-                {method.steps.map((s, i) => (
-                  <li key={i}>
-                    <b>{s.title}</b>
-                    {s.text && <span> {s.text}</span>}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-          {method.body && (
-            <section className="stu-method__tip">
-              <h4>
-                <Icon name="compass" size={15} /> הכוונה
-              </h4>
-              <p>{method.body}</p>
-            </section>
-          )}
-        </div>
-      )}
+      {method.key !== 'modeling' && how}
       {tool}
     </div>
   )
@@ -627,7 +638,8 @@ function CaptureTool({ inBank, onSaved }: Pick<ToolProps, 'inBank' | 'onSaved'>)
   )
 }
 
-function ModelTool({ method, studio, onCollect }: Pick<ToolProps, 'method' | 'studio' | 'onCollect'>) {
+/** "מידול תוכן": the main way is the AI modeling page (a video file or its text); breaking a video down by hand is in "מתקדם". */
+function ModelTool({ method, studio, onCollect, unsaved, how }: Pick<ToolProps, 'method' | 'studio' | 'onCollect' | 'unsaved'> & { how: ReactNode }) {
   const [video, setVideo] = useState({ what: '', hook: '', shape: '', why: '' })
   const set = (key: keyof typeof video) => (text: string) => setVideo((v) => ({ ...v, [key]: text }))
   const note = [
@@ -641,36 +653,75 @@ function ModelTool({ method, studio, onCollect }: Pick<ToolProps, 'method' | 'st
   const label = `מידול: ${video.what.trim() || 'סרטון שעבד'}`.slice(0, 200)
   return (
     <>
-      <Block title="מפרקים את הסרטון">
-        <label className="field">
-          <span className="field__label">איזה סרטון?</span>
-          <input className="input" value={video.what} maxLength={200} placeholder="קישור, או תיאור קצר: מי, על מה" onChange={(e) => set('what')(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="field__label">מה ההוק? (המשפט או התמונה של השנייה הראשונה)</span>
-          <input className="input" value={video.hook} maxLength={300} onChange={(e) => set('hook')(e.target.value)} />
-        </label>
-        <div className="field">
-          <span className="field__label">מה המבנה?</span>
-          <LongText label="מה המבנה?" rows={2} maxLength={800} value={video.shape} placeholder="למשל: בעיה, טעות נפוצה, 3 טיפים, הזמנה לתגובה" onChange={set('shape')} />
+      <section className="stu-model" aria-labelledby="stu-model-title">
+        <span className="stu-model__icon" aria-hidden>
+          <Icon name="video" size={24} />
+        </span>
+        <h4 id="stu-model-title">מצאתם סרטון שאתם רוצים למדל?</h4>
+        <p>העלו את הסרטון, או הדביקו את מה שנאמר בו. אנחנו ננתח את התסריט, ההוק, המבנה, הצילום והעריכה, ונבנה לכם גרסה אישית שמתאימה לעסק ולקהל היעד שלכם.</p>
+        <ul className="stu-model__ways" aria-label="מה אפשר להביא">
+          <li>
+            <Icon name="upload" size={15} /> קובץ וידאו (עד 3 דקות)
+          </li>
+          <li>
+            <Icon name="file" size={15} /> או התמלול של הסרטון
+          </li>
+        </ul>
+        <Link className="btn btn--game btn--lg stu-model__go" to="/business/content/modeling">
+          <Icon name="sparkles" size={18} /> מתחילים מידול עם AI
+        </Link>
+        <Link className="stu-link stu-model__alt" to="/business/content/modeling?mode=text">
+          יש לי רק את הטקסט של הסרטון
+        </Link>
+        <p className="stu-model__note">
+          <Icon name="alert" size={14} /> קישור מאינסטגרם או מטיקטוק עוד לא נקרא ישירות. שמרו את הסרטון לטלפון והעלו אותו, או הדביקו את הטקסט שלו.
+        </p>
+        {unsaved > 0 && (
+          <p className="field__hint stu-warn" role="status">
+            {unsaved === 1 ? 'רעיון אחד שסימנתם עוד לא בבנק' : `${unsaved} רעיונות שסימנתם עוד לא בבנק`}. הוסיפו אותם לבנק לפני שעוברים לעמוד המידול.
+          </p>
+        )}
+      </section>
+
+      <details className="stu-adv">
+        <summary>
+          <Icon name="chevronDown" size={16} /> מתקדם: לפרק בעצמי
+        </summary>
+        <div className="stu-adv__body">
+          <p className="stu-muted">בלי לנתח את הסרטון עם AI: כותבים מה ראיתם בו, ומקבלים רעיונות על אותו עיקרון.</p>
+          {how}
+          <Block title="מפרקים את הסרטון">
+            <label className="field">
+              <span className="field__label">איזה סרטון?</span>
+              <input className="input" value={video.what} maxLength={200} placeholder="קישור, או תיאור קצר: מי, על מה" onChange={(e) => set('what')(e.target.value)} />
+            </label>
+            <label className="field">
+              <span className="field__label">מה ההוק? (המשפט או התמונה של השנייה הראשונה)</span>
+              <input className="input" value={video.hook} maxLength={300} onChange={(e) => set('hook')(e.target.value)} />
+            </label>
+            <div className="field">
+              <span className="field__label">מה המבנה?</span>
+              <LongText label="מה המבנה?" rows={2} maxLength={800} value={video.shape} placeholder="למשל: בעיה, טעות נפוצה, 3 טיפים, הזמנה לתגובה" onChange={set('shape')} />
+            </div>
+            <div className="field">
+              <span className="field__label">למה זה עבד? למה אנשים שמרו או שיתפו?</span>
+              <LongText label="למה זה עבד?" rows={2} maxLength={800} value={video.why} onChange={set('why')} />
+            </div>
+          </Block>
+          <Block title="אותו עיקרון, הסיפור שלכם">
+            <AiIdeas
+              studio={studio}
+              method={method}
+              label="AI: רעיונות שלי על אותו עיקרון"
+              ready={Boolean(video.why.trim() || video.shape.trim())}
+              why="כתבו קודם את המבנה, או למה זה עבד"
+              request={() => ({ note, sourceIds: [] })}
+              onCollect={onCollect}
+            />
+            <OwnIdea onAdd={(title) => onCollect([{ title, source: { kind: 'model', label } }])} />
+          </Block>
         </div>
-        <div className="field">
-          <span className="field__label">למה זה עבד? למה אנשים שמרו או שיתפו?</span>
-          <LongText label="למה זה עבד?" rows={2} maxLength={800} value={video.why} onChange={set('why')} />
-        </div>
-      </Block>
-      <Block title="אותו עיקרון, הסיפור שלכם">
-        <AiIdeas
-          studio={studio}
-          method={method}
-          label="AI: רעיונות שלי על אותו עיקרון"
-          ready={Boolean(video.why.trim() || video.shape.trim())}
-          why="כתבו קודם את המבנה, או למה זה עבד"
-          request={() => ({ note, sourceIds: [] })}
-          onCollect={onCollect}
-        />
-        <OwnIdea onAdd={(title) => onCollect([{ title, source: { kind: 'model', label } }])} />
-      </Block>
+      </details>
     </>
   )
 }
