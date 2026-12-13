@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { Icon } from '../../../../components/Icon'
 import { errorMessage } from '../../../../lib/api'
 import { HOOK_STYLE_LABEL, HOOK_STYLES } from '../../../../lib/studio'
-import type { ContentHook, HookMeta, HookStyle, MethodItem } from '../../../../lib/types'
+import type { ContentHook, HookMeta, HookStyle, MethodItem, StudioData } from '../../../../lib/types'
+import { HookAi, type HookAiCard } from './HookAi'
 import {
   byFamily,
   hasSignals,
@@ -22,6 +23,7 @@ import './hookWarehouse.css'
 // The hook warehouse ("מחסן ההוקים", Yarin's item 4): a side drawer (a full sheet on a phone) with the hooks that fit
 // this video, the whole library by family, the saved hooks and the customer's own. Search and Yarin's ten styles filter
 // every tab. "הכנסה" puts a hook in the field (the [blanks] to fill stay marked); the star keeps it in the hook bank.
+// Inside a content card the AI writes a version of a template for this video, and 5 variations of any hook (HookAi).
 
 type Props = {
   onClose: () => void
@@ -39,8 +41,10 @@ type Props = {
   insertLabel?: string
   onInsert: (hook: { text: string; templateId: string | null }) => void
   onSave: (text: string, meta: HookMeta) => Promise<unknown>
-  /** Stage 1: a version of the template written for this business. Without it the card shows the place, marked "soon". */
-  personalize?: (hook: WarehouseHook) => ReactNode
+  /** The AI of the studio; with `card`, each hook gets "התאמה לסרטון שלי" and "5 וריאציות". */
+  ai?: StudioData['ai'] | null
+  /** What the card sends to the AI (its idea, script, video type and picked sources). */
+  card?: HookAiCard | null
 }
 
 const TAB_LABEL: Record<WarehouseTab, string> = {
@@ -54,7 +58,7 @@ const TAB_ICON = { recommended: 'target', all: 'layers', saved: 'star', own: 'ed
 const MAX_BANK_TEXT = 200
 const PHONE = '(max-width: 760px)'
 
-export function HookWarehouse({ onClose, library, libraryError, hooks, written = [], context = null, current = '', insertLabel = 'הכנסה', onInsert, onSave, personalize }: Props) {
+export function HookWarehouse({ onClose, library, libraryError, hooks, written = [], context = null, current = '', insertLabel = 'הכנסה', onInsert, onSave, ai = null, card = null }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
@@ -125,7 +129,22 @@ export function HookWarehouse({ onClose, library, libraryError, hooks, written =
     }
   }
 
-  function card(h: WarehouseHook, showFamily: boolean) {
+  const bank = useMemo(() => new Set(hooks.map((h) => norm(h.text))), [hooks])
+  const withAi = Boolean(ai?.works && card)
+  const adaptBlocked = card && !norm(card.title) && !norm(card.script) && !card.picks.length ? 'כתבו קודם את הרעיון בכרטיס, כדי שההוק יתאים לו' : ''
+
+  /** Saves a hook that the AI wrote from the warehouse: it is the library's, with the template it came from. */
+  async function saveAi(text: string, templateId: string | null) {
+    setNote('')
+    try {
+      await onSave(norm(text), { origin: 'library', templateId })
+      setNote('נשמר בהוקים השמורים')
+    } catch (err) {
+      setNote(errorMessage(err))
+    }
+  }
+
+  function hookCard(h: WarehouseHook, showFamily: boolean) {
     const text = norm(h.text)
     const inUse = norm(current) !== '' && norm(current) === text
     const tooLong = text.length > MAX_BANK_TEXT
@@ -176,16 +195,17 @@ export function HookWarehouse({ onClose, library, libraryError, hooks, written =
             <Icon name="star" size={18} />
           </button>
         </div>
-        {h.template &&
-          (personalize ? (
-            <div className="hw-personal">{personalize(h)}</div>
-          ) : (
-            <div className="hw-personal is-soon" aria-disabled="true">
-              <Icon name="sparkles" size={14} />
-              <span>גרסה מותאמת אליכם</span>
-              <small>בקרוב: ההוק ייכתב לפי העסק והקהל שלכם</small>
-            </div>
-          ))}
+        {withAi && card && (
+          <HookAi
+            hook={h}
+            card={card}
+            adaptBlocked={adaptBlocked}
+            insertLabel={insertLabel}
+            onInsert={onInsert}
+            onSave={saveAi}
+            isSaved={(t) => bank.has(norm(t))}
+          />
+        )}
       </li>
     )
   }
@@ -287,13 +307,22 @@ export function HookWarehouse({ onClose, library, libraryError, hooks, written =
           <div className="hw__styles" role="group" aria-label="סינון לפי סגנון">
             <button type="button" className={`hw-chip${style === '' ? ' is-on' : ''}`} aria-pressed={style === ''} onClick={() => setStyle('')}>
               כל הסגנונות
+              <small>{lists[tab].filter((h) => matches(h, query)).length}</small>
             </button>
             {HOOK_STYLES.map((s) => {
               const n = styleCount(s)
               return (
-                <button key={s} type="button" className={`hw-chip${style === s ? ' is-on' : ''}${n === 0 ? ' is-empty' : ''}`} aria-pressed={style === s} onClick={() => setStyle((v) => (v === s ? '' : s))}>
+                <button
+                  key={s}
+                  type="button"
+                  className={`hw-chip${style === s ? ' is-on' : ''}${n === 0 ? ' is-empty' : ''}`}
+                  aria-pressed={style === s}
+                  aria-label={`${HOOK_STYLE_LABEL[s]}: ${n ? `${n} הוקים` : 'אין הוקים בסגנון הזה כאן'}`}
+                  title={n ? undefined : 'אין הוקים בסגנון הזה בחלק הזה של המחסן'}
+                  onClick={() => setStyle((v) => (v === s ? '' : s))}
+                >
                   {HOOK_STYLE_LABEL[s]}
-                  {n > 0 && <small>{n}</small>}
+                  <small aria-hidden="true">{n}</small>
                 </button>
               )
             })}
@@ -322,6 +351,11 @@ export function HookWarehouse({ onClose, library, libraryError, hooks, written =
         </div>
 
         <div className="hw__body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
+          {card && ai && !ai.works && (
+            <p className="hw__lead hw__lead--off">
+              <Icon name="sparkles" size={13} /> ההתאמה והווריאציות עם AI לא זמינות כרגע. אפשר לבחור הוק ולהשלים את ה[סוגריים] לבד.
+            </p>
+          )}
           {needsLibrary && libraryError ? (
             <p className="field__error" role="alert">
               {libraryError}
@@ -341,13 +375,14 @@ export function HookWarehouse({ onClose, library, libraryError, hooks, written =
                   <h3>{g.family?.title ?? 'בלי משפחה'}</h3>
                   {g.family?.summary && <p>{g.family.summary}</p>}
                 </header>
-                <ul className="hw-list">{g.hooks.map((h) => card(h, false))}</ul>
+                <ul className="hw-list">{g.hooks.map((h) => hookCard(h, false))}</ul>
               </section>
             ))
           ) : (
             <>
+              {tab === 'recommended' && withAi && <p className="hw__lead hw__lead--ai">ליד כל הוק: ״התאמה לסרטון שלי״ כותב אותו לפי הרעיון והמקורות שבחרתם, ו״5 וריאציות״ נותן ניסוחים נוספים.</p>}
               {tab === 'recommended' && <p className="hw__lead">לפי סוג הסרטון, התבנית, המטרה והמילים של הרעיון והמקורות שבחרתם.</p>}
-              <ul className="hw-list">{shown.map((h) => card(h, true))}</ul>
+              <ul className="hw-list">{shown.map((h) => hookCard(h, true))}</ul>
             </>
           )}
         </div>

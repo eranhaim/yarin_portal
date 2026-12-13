@@ -234,7 +234,8 @@
   z-index: 1;
   margin: -14px -18px 10px;
   padding: 12px 18px 8px;
-  background: linear-gradient(180deg, var(--panel-2) 75%, transparent);
+  background: var(--panel-2);
+  box-shadow: 0 10px 12px -10px rgb(0 0 0 / 0.55);
 }
 
 .hw-family + .hw-family .hw-family__head {
@@ -397,16 +398,153 @@
   font-size: 0.8rem;
 }
 
-.hw-personal.is-soon {
+/* ---------- AI: a version for this video and 5 variations (HookAi) ---------- */
+
+.hw-ai {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--gold) 28%, transparent);
+  background: color-mix(in srgb, var(--gold) 4%, transparent);
+}
+
+.hw-ai.is-open {
+  border-style: solid;
+}
+
+.hw-ai__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hw-ai__go {
+  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+  color: #f5d692;
+}
+
+.hw-ai__hint {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.hw-ai__area:empty {
+  display: none;
+}
+
+.hw-ai__results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hw-ai__results h4 {
+  margin: 2px 0 0;
+  color: #f5d692;
+  font-size: 0.82rem;
+}
+
+.hw-ai__results h4:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 4px;
+}
+
+.hw-ai__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-ai__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.hw-ai__text {
+  margin: 0;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.hw-ai__why {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.hw-ai__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hw-ai__save.is-on {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  color: var(--gold);
+}
+
+.hw-ai__nested {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--gold) 30%, transparent);
+}
+
+.hw-ai__nested .hw-ai__item {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.hw-ai__ghost {
+  height: 54px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  background-size: 200% 100%;
+  animation: hw-ghost 1.2s linear infinite;
+}
+
+.hw-ai__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #f3a3a3;
+  font-size: 0.8rem;
+}
+
+.hw-ai__thin {
+  margin: 0;
   color: var(--text-muted);
 }
 
-.hw-personal.is-soon span {
-  font-weight: 700;
+.hw-ai__questions {
+  color: var(--text-muted);
+  font-size: 0.78rem;
 }
 
-.hw-personal.is-soon small {
-  opacity: 0.8;
+.hw-ai__questions ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.hw__lead--ai {
+  color: #f5d692;
+}
+
+.hw__lead--off {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* ---------- Empty and notes ---------- */
@@ -556,6 +694,24 @@
     width: 44px;
     height: 44px;
   }
+
+  /* Touch targets: the style chips and the AI buttons are at least 44px high on a phone. */
+  .hw-chip {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .hw-ai__bar .crm-quick-days__btn,
+  .hw-ai__actions .crm-quick-days__btn,
+  .hw-ai__actions .btn,
+  .hw-ai__error .crm-quick-days__btn {
+    min-height: 44px;
+  }
+
+  .hw-ai__actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
 }
 
 @keyframes hw-up {
@@ -567,7 +723,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hw[open],
-  .hw-card--ghost {
+  .hw-card--ghost,
+  .hw-ai__ghost {
     animation: none;
   }
 }

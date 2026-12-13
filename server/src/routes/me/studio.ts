@@ -3,7 +3,7 @@ import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
-import { hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
+import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
 import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas } from '../../content/sources.ts'
@@ -234,8 +234,10 @@ studioRouter.post('/content/ai/ideas', async (req, res) => {
 })
 
 const hookBody = z.object({
-  mode: z.enum(['sharpen', 'adapt']),
+  mode: z.enum(HOOK_MODES),
   hook: z.string().trim().max(300).default(''),
+  /** The name of the hook's style (Yarin's ten styles), for "variations". */
+  style: z.string().trim().max(40).default(''),
   title: z.string().trim().max(120).default(''),
   script: z.string().trim().max(6000).default(''),
   templateId: objectId.nullable().default(null),
@@ -254,7 +256,12 @@ studioRouter.post('/content/ai/hook', async (req, res) => {
     res.status(400).json({ error: 'בחרו תבנית הוק מהמחסן' })
     return
   }
-  if (!body.title && !body.script && !body.picks.length) {
+  if (body.mode === 'variations' && !body.hook) {
+    res.status(400).json({ error: 'בחרו הוק, ואז נכתוב לו וריאציות' })
+    return
+  }
+  // Variations can work from the hook alone; sharpening and adapting need the idea of the card.
+  if (body.mode !== 'variations' && !body.title && !body.script && !body.picks.length) {
     res.status(400).json({ error: 'כתבו קודם את הרעיון בכרטיס, כדי שההוק יתאים לו' })
     return
   }
@@ -264,7 +271,7 @@ studioRouter.post('/content/ai/hook', async (req, res) => {
     const [template, videoType] = await Promise.all([methodText([body.templateId]), methodText([body.videoTypeId])])
     const out = await hookHelp(
       { business: ctx.business },
-      { mode: body.mode, hook: body.hook, title: body.title, script: body.script, template: template.text, videoType: videoType.text, picks: ctx.readsWorks ? body.picks : [] },
+      { mode: body.mode, hook: body.hook, style: body.style, title: body.title, script: body.script, template: template.text, videoType: videoType.text, picks: ctx.readsWorks ? body.picks : [] },
     )
     res.json(out)
   } catch (err) {

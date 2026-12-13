@@ -167,25 +167,44 @@ const hookSchema = z.object({
         change: z.string().describe('One short Hebrew sentence: how it differs from the original (in "sharpen") or what was adapted in the template (in "adapt").'),
       }),
     )
-    .describe('3 options.'),
+    .describe('3 options. In "variations" mode: 5 options.'),
   visual: z.string().describe('One Hebrew sentence: a visual hook for the first second (what is seen on screen), built on the idea. Empty if nothing fits.'),
   questions: z.array(z.string()).describe('Up to 2 Hebrew questions about facts that would make the hook stronger and are missing.'),
 })
 export type HookHelp = z.infer<typeof hookSchema>
 
+export const HOOK_MODES = ['sharpen', 'adapt', 'variations'] as const
+export type HookHelpMode = (typeof HOOK_MODES)[number]
+export const HOOK_VARIATIONS = 5
+
+/** The options without repeats (the same words up to spaces and punctuation), and without the original hook. */
+function distinct<T extends { text: string }>(options: T[], original: string): T[] {
+  const key = (t: string) => t.replace(/[\s.,!?״"'׳:;…-]+/g, '')
+  const seen = new Set([key(original)].filter(Boolean))
+  return options.filter((o) => {
+    const k = key(o.text)
+    if (!k || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
+
 export async function hookHelp(
   ctx: StudioContext,
-  input: { mode: 'sharpen' | 'adapt'; hook: string; template: string; title: string; script: string; videoType: string; picks: Pick[] },
+  input: { mode: HookHelpMode; hook: string; template: string; style: string; title: string; script: string; videoType: string; picks: Pick[] },
 ): Promise<HookHelp> {
   const principles = HOOK_PRINCIPLES.map((p) => `- ${p.key} (${p.label}): ${p.hint}`).join('\n')
-  const task =
-    input.mode === 'sharpen'
-      ? `Task: check the participant's hook by the program's principles, and suggest 3 sharper alternatives. Keep the meaning and their facts. A hook may not promise what the video does not give, and may not include a number, a result or a proof that is not in the material.\nThe principles:\n${principles}`
-      : `Task: adapt the hook template from the program's hook warehouse to this participant's idea, message and audience. Give 3 adaptations that keep the structure of the template, and fill its [brackets] only with facts from the material; a bracket that has no fact stays as a [placeholder]. In "checks" return an empty list.\nThe principles to keep in mind:\n${principles}`
+  const tasks: Record<HookHelpMode, string> = {
+    sharpen: `Task: check the participant's hook by the program's principles, and suggest 3 sharper alternatives. Keep the meaning and their facts. A hook may not promise what the video does not give, and may not include a number, a result or a proof that is not in the material.\nThe principles:\n${principles}`,
+    adapt: `Task: adapt the hook template from the program's hook warehouse to this participant's idea, message and audience. Give 3 adaptations that keep the structure of the template, and fill its [brackets] only with facts from the material; a bracket that has no fact stays as a [placeholder]. In "checks" return an empty list.\nThe principles to keep in mind:\n${principles}`,
+    variations: `Task: write 5 variations of the hook in <hook>. Each variation keeps the same hook style${input.style ? ` (${input.style})` : ''} and the same promise, but uses different words, a different opening or a different rhythm, so that the 5 are clearly different from each other and from the original. Keep every [placeholder] of the original that the material does not fill; fill a bracket only with a fact from the material. Each variation is one short spoken Hebrew sentence (up to 25 words). In "why" say in one sentence what this variation does; in "change" say how it differs from the original. In "checks" return an empty list, and leave "visual" empty.\nThe principles to keep in mind:\n${principles}`,
+  }
+  const task = tasks[input.mode]
   const content = join(
     block('idea', input.title),
     block('video_type', input.videoType),
     block('hook_template', input.template),
+    block('hook_style', input.style),
     block('hook', input.hook),
     block('picked_sources', picksText(input.picks)),
     block('script', input.script.slice(0, 2500)),
@@ -193,8 +212,10 @@ export async function hookHelp(
   const out = await aiJson({ schema: hookSchema, system: system(ctx, task), messages: [{ role: 'user', content: content || '(empty)' }], effort: 'medium', maxTokens: 3000 })
   return {
     checks: input.mode === 'sharpen' ? out.checks.slice(0, HOOK_PRINCIPLES.length).map((c) => ({ ...c, note: trim(c.note, 300) })) : [],
-    options: out.options.slice(0, 3).map((o) => ({ text: trim(o.text, 300), why: trim(o.why, 300), change: trim(o.change, 300) })),
-    visual: trim(out.visual, 300),
+    options: distinct(out.options.map((o) => ({ text: trim(o.text, 300), why: trim(o.why, 300), change: trim(o.change, 300) })), input.hook)
+      .filter((o) => o.text)
+      .slice(0, input.mode === 'variations' ? HOOK_VARIATIONS : 3),
+    visual: input.mode === 'variations' ? '' : trim(out.visual, 300),
     questions: out.questions.slice(0, 2).map((q) => trim(q, 300)),
   }
 }
