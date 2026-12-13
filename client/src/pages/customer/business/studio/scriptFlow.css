@@ -1,0 +1,509 @@
+/* The script system (Yarin, items 4 and 5): part states, the progress meter, the focused questions, the review of the
+   assistant's proposal (before / after) and the versions. */
+
+/* ---------- State of a part ---------- */
+
+.sf-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.sf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.sf-badge > span[aria-hidden] {
+  font-size: 0.7rem;
+}
+
+.sf-badge--done {
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.sf-badge--needs {
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.sf-badge--missing {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* ---------- Progress ---------- */
+
+.sf-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sf-progress__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.sf-progress__counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.sf-progress__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sf-progress__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-progress__bar > span {
+    transition: none;
+  }
+}
+
+/* ---------- The focused question of a part ---------- */
+
+.sf-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning-bg) 55%, transparent);
+}
+
+.sf-fix--missing {
+  border-inline-start-color: var(--danger);
+  background: color-mix(in srgb, var(--danger-bg) 45%, transparent);
+}
+
+.sf-fix__q {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.sf-fix__q svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+.sf-fix__open {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--info);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-fix__open:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.sf-fix__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-fix__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- The review of a proposal ---------- */
+
+.sf-review-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sf-review-wrap:focus {
+  outline: none;
+}
+
+.sf-notice {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.sf-notice:empty {
+  display: none;
+}
+
+.sf-after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--learn, var(--info)) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--learn, var(--info)) 6%, transparent);
+}
+
+.sf-review__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-review__head h5 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sf-review__head h5:focus-visible {
+  border-radius: 4px;
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.sf-review__count {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sf-review__all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-review__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-change {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sf-change__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.sf-change__head h6 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.sf-change__after {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.sf-change__why {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.sf-change__moved,
+.sf-change__q {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.sf-change__moved {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.sf-change__moved svg,
+.sf-change__q svg {
+  flex: none;
+  margin-top: 4px;
+}
+
+.sf-change__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-diff__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sf-diff__col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sf-diff__col--after {
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  background: var(--success-bg);
+}
+
+.sf-diff__tag {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sf-diff__text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sf-diff__text del {
+  border-radius: 3px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.sf-diff__text ins {
+  border-radius: 3px;
+  background: var(--success-bg);
+  color: var(--success);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sf-diff__empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+@media (max-width: 640px) {
+  .sf-diff__cols {
+    grid-template-columns: 1fr;
+  }
+
+  .sf-review {
+    padding: 10px 8px;
+  }
+
+  .sf-change__btns .btn,
+  .sf-review__all .btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
+/* ---------- Versions ---------- */
+
+.sf-ver {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-ver__new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-ver__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sf-ver__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sf-ver__toggle:hover {
+  border-color: var(--line-strong, var(--border-strong));
+}
+
+.sf-ver__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.sf-ver__body {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sf-ver__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sf-ver__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sf-ver__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sf-ver__label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.sf-ver__time {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.sf-ver__btns {
+  display: inline-flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.sf-ver__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.88rem;
+}
+
+.sf-ver__preview p {
+  margin: 0;
+}
+
+.sf-ver__parts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.sf-ver__script {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -4,12 +4,15 @@ import { LongText } from '../../../../components/LongText'
 import { api, errorMessage } from '../../../../lib/api'
 import type { StudioData } from '../../../../lib/types'
 import { categoryLabel, type Draft, type SetDraft } from './card'
+import type { FilledPart, ScriptFlow } from './scriptFlow'
 
 // The script assistant (Yarin, item 6): it suggests connections between the picked sources, writes a first draft
-// or improves the customer's script. It uses only what was picked and written; a missing fact becomes a question
-// and a [placeholder], and the customer's answers go with the next request.
+// or improves the customer's script. It uses only what was picked and written; a missing fact becomes a question,
+// and the customer's answers go with the next request.
+// With a writing template (the script system, items 4 and 5) it does not write a separate draft: it fills or improves
+// the template's parts, as a proposal that the customer approves part by part (scriptFlow.ts, ScriptDiff.tsx).
 
-type Mode = 'connect' | 'draft' | 'improve'
+type Mode = 'connect' | 'draft' | 'improve' | 'fill' | 'parts'
 type Result = {
   mode: Mode
   connections: { title: string; uses: string[]; why: string; hook: string }[]
@@ -23,6 +26,7 @@ type Props = {
   draft: Draft
   set: SetDraft
   studio: StudioData | null
+  flow?: ScriptFlow
 }
 
 const MODES: { mode: Mode; label: string; icon: 'route' | 'edit' | 'sparkles' }[] = [
@@ -31,7 +35,14 @@ const MODES: { mode: Mode; label: string; icon: 'route' | 'edit' | 'sparkles' }[
   { mode: 'improve', label: 'שפרו את התסריט', icon: 'sparkles' },
 ]
 
-export function ScriptAi({ draft, set, studio }: Props) {
+/** With a template: the assistant works on the template's parts. */
+const PART_MODES: typeof MODES = [
+  { mode: 'connect', label: 'הציעו חיבורים', icon: 'route' },
+  { mode: 'fill', label: 'מלאו את השאלות', icon: 'edit' },
+  { mode: 'parts', label: 'שפרו את החלקים', icon: 'sparkles' },
+]
+
+export function ScriptAi({ draft, set, studio, flow }: Props) {
   const [busy, setBusy] = useState<Mode | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -50,16 +61,39 @@ export function ScriptAi({ draft, set, studio }: Props) {
     )
   }
 
+  const onParts = Boolean(flow && draft.templateId && draft.parts.length)
+  const answered = draft.parts.some((p) => p.text.trim())
   const blocked: Record<Mode, string> = {
     connect: !studio.ai.readsWorks ? 'העוזר לא קורא כרגע את דפי העבודה' : draft.picks.length ? '' : 'בחרו קודם מקור אחד לפחות',
     draft: draft.title.trim() || draft.picks.length || draft.script.trim() ? '' : 'כתבו קודם את הרעיון',
     improve: draft.script.trim() ? '' : 'כתבו קודם טיוטה, גם קצרה',
+    fill: draft.title.trim() || draft.picks.length || answered ? '' : 'כתבו קודם את הרעיון',
+    parts: answered ? '' : 'ענו קודם על שאלה אחת לפחות',
   }
 
   async function ask(mode: Mode) {
     setBusy(mode)
     setError('')
     try {
+      if (mode === 'fill' || mode === 'parts') {
+        const out = await api<{ parts: FilledPart[]; notes: string[] }>('/me/content/ai/fill', {
+          method: 'POST',
+          body: {
+            mode: mode === 'fill' ? 'fill' : 'improve',
+            title: draft.title,
+            hook: draft.hook,
+            cta: draft.cta,
+            note: answers,
+            picks: draft.picks,
+            parts: draft.parts.map((p) => ({ title: p.title, question: p.question.slice(0, 600), text: p.text })),
+            videoTypeId: draft.videoTypeId,
+            templateId: draft.templateId,
+          },
+        })
+        flow?.receive(mode === 'fill' ? 'fill' : 'improve', out.parts, out.notes)
+        setResult(null)
+        return
+      }
       const out = await api<Omit<Result, 'mode'>>('/me/content/ai/script', {
         method: 'POST',
         body: {
@@ -86,6 +120,8 @@ export function ScriptAi({ draft, set, studio }: Props) {
 
   function takeScript(how: 'replace' | 'add') {
     if (!result) return
+    // The script that goes is kept as a version first (on a card that was saved).
+    if (how === 'replace' && draft.script.trim()) void flow?.keep('לפני העוזר')
     setUndo(draft.script)
     set('script', how === 'replace' || !draft.script.trim() ? result.script : `${draft.script.trim()}\n\n${result.script}`)
   }
@@ -105,7 +141,7 @@ export function ScriptAi({ draft, set, studio }: Props) {
         <p>משתמש רק במה שבחרתם ובמה שכתבתם. כשחסר פרט, הוא שואל ולא ממציא.</p>
       </div>
       <div className="stu-ai__btns">
-        {MODES.map(({ mode, label, icon }) => (
+        {(onParts ? PART_MODES : MODES).map(({ mode, label, icon }) => (
           <button key={mode} type="button" className="btn btn--sm btn--ghost" disabled={Boolean(busy) || Boolean(blocked[mode])} title={blocked[mode] || undefined} onClick={() => ask(mode)}>
             {busy === mode ? <span className="spinner" aria-hidden /> : <Icon name={icon} size={14} />}
             {label}
@@ -113,6 +149,7 @@ export function ScriptAi({ draft, set, studio }: Props) {
         ))}
       </div>
       {!draft.picks.length && <p className="field__hint">טיפ: בחרו מקורות בפאנל, ואז ״הציעו חיבורים״ ימצא זוויות שמחברות בין הקהל לבינכם.</p>}
+      {onParts && <p className="field__hint">העוזר כותב לתוך השאלות של התבנית. כל שינוי מופיע כהצעה ליד השאלות, ואתם מאשרים חלק חלק.</p>}
       {busy && <p className="field__hint">העוזר חושב, זה לוקח כמה שניות…</p>}
       {error && <p className="field__error">{error}</p>}
 
@@ -147,7 +184,7 @@ export function ScriptAi({ draft, set, studio }: Props) {
             <div className="stu-ai__card">
               <h5>{result.mode === 'improve' ? 'הגרסה המשופרת' : 'טיוטה ראשונה'}</h5>
               <p className="stu-ai__script">{result.script}</p>
-              <p className="field__hint">מה שבסוגריים מרובעים [ ] חסר: השלימו מהחיים שלכם, או מחקו.</p>
+              {/(«?חסר:|\[)/.test(result.script) && <p className="field__hint">מה שמסומן ״חסר״ צריך פרט מהחיים שלכם: השלימו אותו, או מחקו.</p>}
               <div className="stu-ai__btns">
                 <button type="button" className="btn btn--sm btn--primary" onClick={() => takeScript('replace')}>
                   <Icon name="check" size={14} />

@@ -8,6 +8,8 @@ import { spokenSeconds, wordCount, type Draft, type SetDraft } from './card'
 import { HookWarehouse } from './HookWarehouse'
 import { blanks, norm, type HookContext } from './warehouse'
 import { ScriptAi } from './ScriptAi'
+import { useScriptFlow } from './scriptFlow'
+import { ScriptVersions } from './ScriptVersions'
 import { SourcesPanel } from './SourcesPanel'
 import { StructurePart } from './StructurePart'
 
@@ -23,12 +25,15 @@ type Props = {
   pastHooks?: string[]
   onSaveHook: (text: string, meta?: HookMeta) => Promise<unknown>
   scriptRef: Ref<HTMLTextAreaElement>
+  /** The card's id (null for a new card): the versions of the script are kept on it. */
+  itemId?: string | null
   studio: StudioData | null
   studioError: string | null
   phone: boolean
 }
 
-export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, studio, studioError, phone }: Props) {
+export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, itemId = null, studio, studioError, phone }: Props) {
+  const flow = useScriptFlow(draft, set, itemId)
   const [hookSaved, setHookSaved] = useState(false)
   const [hookError, setHookError] = useState('')
   const [warehouse, setWarehouse] = useState(false)
@@ -89,7 +94,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
   return (
     <div className="stu-script">
       <div className="stu-stack stu-script__main">
-        <StructurePart draft={draft} set={set} library={studio?.library ?? []} errors={errors} />
+        <StructurePart draft={draft} set={set} library={studio?.library ?? []} errors={errors} flow={flow} />
 
         <div className="field">
           <label className="field__label" htmlFor="cnt-hook">
@@ -188,6 +193,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
           ) : (
             <span className="field__hint">{words ? `${words} מילים, בערך ${spokenSeconds(draft.script)} שניות מול המצלמה.` : 'אפשר גם נקודות קצרות. המטרה: לדעת מה אומרים מול המצלמה.'}</span>
           )}
+          <ScriptVersions flow={flow} />
         </div>
 
         <label className="field">
@@ -198,7 +204,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
           {errors.cta && <span className="field__error">{errors.cta}</span>}
         </label>
 
-        <ScriptAi draft={draft} set={set} studio={studio} />
+        <ScriptAi draft={draft} set={set} studio={studio} flow={flow} />
       </div>
       {!phone && <aside className="stu-script__side">{sources}</aside>}
     </div>

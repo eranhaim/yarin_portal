@@ -55,7 +55,7 @@ const scriptSchema = z.object({
       }),
     )
     .describe('Only in "connect" mode: 2-4 ways to combine an audience item with a personal item. Otherwise empty.'),
-  script: z.string().describe('In "draft" and "improve" modes: the script in Hebrew, spoken language, with [placeholders] for missing facts. Otherwise empty.'),
+  script: z.string().describe('In "draft" and "improve" modes: the script in Hebrew, spoken language. No square brackets: where a fact is missing, write «חסר: ...» with a few words about what is missing, and ask about it in "questions". Otherwise empty.'),
   notes: z.array(z.string()).describe('Up to 4 short Hebrew notes: what you did and why, or what to check.'),
   questions: z.array(z.string()).describe('Up to 4 short Hebrew questions about facts that are missing. Empty when nothing is missing.'),
 })
@@ -65,7 +65,7 @@ const SCRIPT_TASK: Record<ScriptHelpMode, string> = {
   connect:
     'Task: suggest 2-4 connections between the picked sources, as content angles. The strongest connections combine something of the audience (a pain, a belief, a mistake, a desire) with something of the creator (an experience, a failure, a turning point, a value). Use only the picked sources. If only one side was picked, suggest angles from it and ask in "questions" for the other side.',
   draft:
-    'Task: write a first script draft for a short video (about 30-60 seconds spoken, unless the card says otherwise), built on the picked sources, the idea, the hook, and the parts of the writing template when there are any (keep their order and what the participant wrote in them). Spoken Hebrew, short lines. Use [placeholders] for every fact that is missing.',
+    'Task: write a first script draft for a short video (about 30-60 seconds spoken, unless the card says otherwise), built on the picked sources, the idea, the hook, and the parts of the writing template when there are any (keep their order and what the participant wrote in them). Spoken Hebrew, short lines. In this task, do not use the square-bracket placeholders of the truth rules: where a fact is missing, write «חסר: ...» with a few words about what is missing, and ask about it in "questions".',
   improve:
     'Task: improve the participant\'s script: clearer, shorter, more spoken, a stronger opening and one clear call to action. Keep their story, their facts and their words; do not add new facts. Explain the main changes in "notes".',
 }
