@@ -90,6 +90,23 @@ const savedPartsSchema = new Schema(
   { _id: false },
 )
 
+/** The most script versions a card keeps (the oldest goes first). */
+export const MAX_SCRIPT_VERSIONS = 20
+
+/** A snapshot of the card's script work (the template answers, the script and the hook), taken before the assistant's
+ *  text goes in, before a restore, or when the customer saves a version. Restoring one never loses the current text. */
+const scriptVersionSchema = new Schema(
+  {
+    label: { type: String, trim: true, maxlength: 60, default: '' },
+    templateId: { type: Schema.Types.ObjectId, default: null },
+    parts: { type: [partSchema], default: [] },
+    script: { type: String, trim: true, maxlength: 6000, default: '' },
+    hook: { type: String, trim: true, maxlength: 300, default: '' },
+    createdAt: { type: Date, default: () => new Date() },
+  },
+  { _id: true },
+)
+
 const contentItemSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
@@ -133,6 +150,8 @@ const contentItemSchema = new Schema(
     visualId: { type: Schema.Types.ObjectId, default: null },
     parts: { type: [partSchema], default: [] },
     savedParts: { type: [savedPartsSchema], default: [] },
+    /** The script versions (newest last). Not part of the card's view: they load on demand. */
+    scriptVersions: { type: [scriptVersionSchema], default: [] },
     picks: { type: [pickSchema], default: [] },
     scriptMode: { type: String, enum: SCRIPT_MODES, default: '' },
     prep: { type: [{ type: String, enum: PREP_KEYS }], default: [] },
@@ -224,3 +243,15 @@ export const toContentHookView = (hook: ContentHookDoc) => ({
 export async function deleteContent(customerId: Types.ObjectId): Promise<void> {
   await Promise.all([ContentItem.deleteMany({ customerId }), ContentHook.deleteMany({ customerId })])
 }
+
+export type ScriptVersionDoc = NonNullable<ContentItemDoc['scriptVersions']>[number]
+
+export const toScriptVersionView = (v: ScriptVersionDoc) => ({
+  id: String(v._id),
+  label: v.label,
+  templateId: v.templateId?.toString() ?? null,
+  parts: (v.parts ?? []).map((p) => ({ title: p.title, question: p.question, text: p.text })),
+  script: v.script,
+  hook: v.hook,
+  createdAt: v.createdAt,
+})

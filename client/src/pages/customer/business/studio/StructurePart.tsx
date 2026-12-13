@@ -5,6 +5,9 @@ import { byId, GEAR_LABEL, ofKind } from '../../../../lib/studio'
 import type { ContentPart, MethodItem } from '../../../../lib/types'
 import type { Draft, SetDraft } from './card'
 import { PartHelp } from './PartHelp'
+import { PartFix, ScriptProgress, StateBadge } from './PartStatus'
+import { ScriptDiff } from './ScriptDiff'
+import { partState, type ScriptFlow } from './scriptFlow'
 import { TemplatePicker } from './TemplatePicker'
 
 // Yarin's items 8, 11 and 12 on the content card: the kind of video, the writing template and the visual concept,
@@ -78,9 +81,9 @@ function restore(item: MethodItem, saved: ContentPart[]): ContentPart[] {
 
 const hasText = (parts: ContentPart[]) => parts.some((p) => p.text.trim())
 
-type Props = { draft: Draft; set: SetDraft; library: MethodItem[]; errors: Record<string, string> }
+type Props = { draft: Draft; set: SetDraft; library: MethodItem[]; errors: Record<string, string>; flow?: ScriptFlow }
 
-export function StructurePart({ draft, set, library, errors }: Props) {
+export function StructurePart({ draft, set, library, errors, flow }: Props) {
   /** A template that waits for "replace" (the answers on the card would go); undefined = none. */
   const [pending, setPending] = useState<string | null | undefined>(undefined)
   const [note, setNote] = useState('')
@@ -193,12 +196,16 @@ export function StructurePart({ draft, set, library, errors }: Props) {
 
       {draft.parts.length > 0 && (
         <>
+          {flow && <ScriptProgress parts={draft.parts} flow={flow} />}
           <ol className="stu-parts">
             {draft.parts.map((p, i) => (
               <li key={i} className="field stu-part">
-                <label className="field__label" htmlFor={`stu-part-${i}`}>
-                  {p.title}
-                </label>
+                <div className="sf-part-head">
+                  <label className="field__label" htmlFor={`stu-part-${i}`}>
+                    {p.title}
+                  </label>
+                  {flow && <StateBadge state={partState(p, flow.flags[i])} />}
+                </div>
                 {p.question && (
                   <span className="field__hint stu-part__q" id={`stu-part-q-${i}`}>
                     {p.question}
@@ -213,8 +220,9 @@ export function StructurePart({ draft, set, library, errors }: Props) {
                   placeholder="התשובה שלכם, במילים שלכם"
                   onChange={(e) => answer(i, e.target.value)}
                 />
-                <PartHelp index={i} draft={draft} template={template} onAnswer={(text) => answer(i, text)} />
                 {errors[`parts.${i}.text`] && <span className="field__error">{errors[`parts.${i}.text`]}</span>}
+                <PartHelp index={i} draft={draft} template={template} onAnswer={(text) => answer(i, text)} />
+                {flow && <PartFix draft={draft} index={i} flow={flow} />}
               </li>
             ))}
           </ol>
@@ -223,8 +231,9 @@ export function StructurePart({ draft, set, library, errors }: Props) {
               <Icon name="copy" size={14} />
               העתקה לתסריט
             </button>
-            <span className="field__hint">{note || 'או ״כתבו טיוטה״ בעוזר שלמטה: הוא כותב תסריט מהתשובות.'}</span>
+            <span className="field__hint">{note || 'או ״מלאו את השאלות״ בעוזר שלמטה: הוא מציע טקסט לכל חלק, ואתם מאשרים.'}</span>
           </div>
+          {flow && <ScriptDiff draft={draft} flow={flow} />}
         </>
       )}
     </fieldset>

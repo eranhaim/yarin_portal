@@ -5,6 +5,7 @@ import { businessFile } from '../../ai/businessFile.ts'
 import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
 import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
+import { FILL_MODES, fillParts, mergeAnswer } from '../../content/scriptFill.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
 import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
@@ -375,6 +376,77 @@ studioRouter.post('/content/ai/part', async (req, res) => {
     })
     // Each option shows where it came from, in words the customer knows.
     res.json({ ...out, mapped })
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+// ---------- One central script (Stage 1, items 4 and 5) ----------
+// With a writing template, the assistant proposes a text for each part of it (the customer approves part by part on the
+// client; nothing is saved here), and marks each part as complete, needs work or missing, with a focused question.
+
+const fillPart = z.object({ title: z.string().trim().max(120), question: z.string().trim().max(600).default(''), text: z.string().trim().max(2000).default('') })
+
+const fillBody = z.object({
+  mode: z.enum(FILL_MODES),
+  title: z.string().trim().max(120).default(''),
+  hook: z.string().trim().max(300).default(''),
+  cta: z.string().trim().max(300).default(''),
+  note: z.string().trim().max(3000).default(''),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  parts: z.array(fillPart).min(1).max(12),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId,
+})
+
+studioRouter.post('/content/ai/fill', async (req, res) => {
+  const body = parseBody(fillBody, req, res)
+  if (!body) return
+  if (body.mode === 'improve' && !body.parts.some((p) => p.text)) {
+    res.status(400).json({ error: 'כתבו קודם תשובה בחלק אחד לפחות, ואז נשפר' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    const picks: Pick[] = ctx.readsWorks ? body.picks : []
+    if (body.mode === 'fill' && !picks.length && !body.parts.some((p) => p.text) && !body.title && !body.note) {
+      res.status(400).json({ error: 'אין עדיין ממה למלא: כתבו את הרעיון בכרטיס, בחרו מקור, או ענו על שאלה אחת' })
+      return
+    }
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const out = await fillParts(ctx.business, { ...body, picks, method: method.text })
+    res.json(out)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+const mergeBody = z.object({
+  title: z.string().trim().max(120).default(''),
+  hook: z.string().trim().max(300).default(''),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  parts: z.array(fillPart).min(1).max(12),
+  index: z.number().int().min(0).max(11),
+  question: z.string().trim().max(300).default(''),
+  answer: z.string().trim().min(1, 'כתבו תשובה').max(1500),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId.nullable().default(null),
+})
+
+studioRouter.post('/content/ai/merge', async (req, res) => {
+  const body = parseBody(mergeBody, req, res)
+  if (!body) return
+  if (body.index >= body.parts.length) {
+    res.status(400).json({ error: 'החלק הזה לא נמצא בתבנית' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const out = await mergeAnswer(ctx.business, { ...body, picks: ctx.readsWorks ? body.picks : [], method: method.text })
+    res.json(out)
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }

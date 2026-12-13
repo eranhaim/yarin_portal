@@ -21,12 +21,14 @@ import {
   MAX_PARTS,
   MAX_SAVED_TEMPLATES,
   MAX_PICKS,
+  MAX_SCRIPT_VERSIONS,
   MAX_STAT,
   PICK_GROUPS,
   PREP_KEYS,
   SCRIPT_MODES,
   toContentHookView,
   toContentItemView,
+  toScriptVersionView,
   type ContentItemDoc,
   type ContentStage,
 } from '../../models/Content.ts'
@@ -116,7 +118,7 @@ const publishedOn = (publishOn: string | null | undefined, today: string) => (pu
 contentRouter.get('/content', async (_req, res) => {
   const customerId = customerOf(res)._id
   const [items, hooks] = await Promise.all([
-    ContentItem.find({ customerId }).sort({ rank: 1, createdAt: -1 }).limit(MAX_CONTENT_ITEMS),
+    ContentItem.find({ customerId }).select('-scriptVersions').sort({ rank: 1, createdAt: -1 }).limit(MAX_CONTENT_ITEMS),
     ContentHook.find({ customerId }).sort({ createdAt: -1 }).limit(MAX_CONTENT_HOOKS),
   ])
   res.json({ items: items.map(toContentItemView), hooks: hooks.map(toContentHookView), today: israelDay(), max: { items: MAX_CONTENT_ITEMS, hooks: MAX_CONTENT_HOOKS } })
@@ -229,4 +231,51 @@ contentRouter.delete('/content/hooks/:id', async (req, res) => {
     return
   }
   res.json({ ok: true })
+})
+
+// ---------- Script versions (Yarin, the script system: "היסטוריית גרסאות") ----------
+
+const versionSchema = z.object({
+  label: z.string().trim().max(60).default(''),
+  templateId: z.string().regex(/^[a-f\d]{24}$/i).nullable().default(null),
+  parts: z.array(part).max(MAX_PARTS).default([]),
+  script: z.string().trim().max(6000).default(''),
+  hook: z.string().trim().max(300).default(''),
+})
+
+const versionsOf = (item: ContentItemDoc) => [...(item.scriptVersions ?? [])].reverse().map(toScriptVersionView)
+
+contentRouter.get('/content/:id/versions', async (req, res) => {
+  const item = await findItem(String(req.params.id), res)
+  if (!item) return
+  res.json({ versions: versionsOf(item) })
+})
+
+/** Keeps a snapshot (newest first in the answer). The same text as the newest version is not kept twice. */
+contentRouter.post('/content/:id/versions', async (req, res) => {
+  const body = parseBody(versionSchema, req, res)
+  if (!body) return
+  const item = await findItem(String(req.params.id), res)
+  if (!item) return
+  if (!body.script && !body.hook && !body.parts.some((p) => p.text)) {
+    res.json({ versions: versionsOf(item), kept: false })
+    return
+  }
+  const last = item.scriptVersions?.at(-1)
+  const same =
+    last &&
+    last.script === body.script &&
+    last.hook === body.hook &&
+    (last.templateId?.toString() ?? null) === body.templateId &&
+    JSON.stringify((last.parts ?? []).map((p) => [p.title, p.text])) === JSON.stringify(body.parts.map((p) => [p.title, p.text]))
+  if (same) {
+    res.json({ versions: versionsOf(item), kept: false })
+    return
+  }
+  const updated = await ContentItem.findOneAndUpdate(
+    { _id: item._id, customerId: item.customerId },
+    { $push: { scriptVersions: { $each: [{ ...body, createdAt: new Date() }], $slice: -MAX_SCRIPT_VERSIONS } } },
+    { new: true },
+  )
+  res.status(201).json({ versions: updated ? versionsOf(updated) : [], kept: true })
 })
