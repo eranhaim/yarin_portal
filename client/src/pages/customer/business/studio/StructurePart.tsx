@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AutoTextarea } from '../../../../components/AutoTextarea'
+import { HelpTip } from '../../../../components/HelpTip'
 import { Icon } from '../../../../components/Icon'
 import { byId, GEAR_LABEL, ofKind } from '../../../../lib/studio'
 import type { ContentPart, MethodItem } from '../../../../lib/types'
@@ -147,7 +148,7 @@ export function StructurePart({ draft, set, library, errors, flow }: Props) {
 
   return (
     <fieldset className="stu-box stu-structure">
-      <legend className="field__label">המבנה של הסרטון</legend>
+      <legend className="field__label">המבנה של הסרטון<HelpTip label="סוג הסרטון והתבנית">סוג הסרטון אומר מה הסרטון עושה. התבנית נותנת שאלות קצרות לפי הסדר: עונים עליהן, ומהתשובות נבנה התסריט.</HelpTip></legend>
 
       <MethodPick label="סוג הסרטון" items={ofKind(library, 'videoType')} value={draft.videoTypeId} onChange={(id) => set('videoTypeId', id)} />
 

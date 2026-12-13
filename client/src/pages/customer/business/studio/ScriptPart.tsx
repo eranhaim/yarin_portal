@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
+import { HelpTip } from '../../../../components/HelpTip'
 import { Icon } from '../../../../components/Icon'
 import { LongText } from '../../../../components/LongText'
 import { errorMessage } from '../../../../lib/api'
@@ -125,7 +126,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
 
         <div className="field">
           <label className="field__label" htmlFor="cnt-hook">
-            הוק <small>(המשפט הראשון, שעוצר את הגלילה)</small>
+            הוק <small>(המשפט הראשון, שעוצר את הגלילה)</small><HelpTip label="הוק">המשפט הראשון שאומרים, והוא מחליט אם יגללו הלאה. ב״מחסן ההוקים״ יש תבניות לפי סגנון: בוחרים אחת וממלאים את החסר במילים שלכם.</HelpTip>
           </label>
           <div className="cnt-dialog__hook">
             <input
@@ -207,7 +208,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
         )}
 
         <div className="field">
-          <span className="field__label">תסריט</span>
+          <span className="field__label">תסריט<HelpTip label="תסריט">כל מה שאומרים מול המצלמה, לפי הסדר. אפשר מילה במילה או נקודות קצרות. ״גרסאות״ שומר את השלבים, ו״פתיחה בחלון גדול״ נוחה לקריאה.</HelpTip></span>
           <LongText
             ref={scriptRef}
             label="תסריט"
@@ -226,9 +227,12 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor="cnt-cta">
-            קריאה לפעולה <small>(מה הצופים עושים בסוף)</small>
-          </label>
+          <span className="field__label">
+            <label htmlFor="cnt-cta">
+              קריאה לפעולה <small>(מה הצופים עושים בסוף)</small>
+            </label>
+            <HelpTip label="קריאה לפעולה">משפט אחד שאומר לצופים מה לעשות עכשיו: לכתוב מילה בתגובות, לשלוח הודעה או לשמור את הסרטון. אחת, וברורה.</HelpTip>
+          </span>
           <input id="cnt-cta" className="input" value={draft.cta} maxLength={300} placeholder="למשל: כתבו לי ״מדריך״ בתגובות" onChange={(e) => set('cta', e.target.value)} />
           {errors.cta && <span className="field__error">{errors.cta}</span>}
           <CtaPick draft={draft} set={set} ai={studio ? studio.ai.works : null} />

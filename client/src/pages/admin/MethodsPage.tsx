@@ -5,6 +5,7 @@ import { Modal } from '../../components/Modal'
 import { ApiError, api, errorMessage } from '../../lib/api'
 import { FORMAT_GROUP, GEAR_LABEL, GEAR_TAGS, groupTemplates, HOOK_STYLE_LABEL, HOOK_STYLES, KIND_LABEL, METHOD_KINDS, STORY_GROUP, templateCategory } from '../../lib/studio'
 import type { HookStyle, MethodConcept, MethodItem, MethodKind, MethodTag } from '../../lib/types'
+import { CardGuideSetting } from './CardGuideSetting'
 import { StepSources } from './StepSources'
 import './methods.css'
 
@@ -126,6 +127,8 @@ export function MethodsPage() {
           <Icon name="plus" size={17} /> {label.one} חדש
         </button>
       </header>
+
+      <CardGuideSetting />
 
       {error && (
         <div className="alert alert--error" role="alert">

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { adminOf } from '../../auth/admin.ts'
+import { cardGuide, GUIDE_VIDEO_MAX, isGuideVideo, saveCardGuide } from '../../content/cardGuide.ts'
 import { parseBody } from '../../http.ts'
 import { SOURCE_KEYS } from '../../content/sources.ts'
 import { logAction } from '../../models/ActionLog.ts'
@@ -49,6 +50,28 @@ function tidy<T extends Partial<z.infer<typeof updateSchema>>>(body: T): T {
   if (out.tags) out.tags = [...new Set(out.tags)]
   return out
 }
+
+// The guide video of the content card (Yarin's video in the card's help panel). Empty: the panel shows no video.
+const guideSchema = z.object({
+  video: z
+    .string()
+    .trim()
+    .max(GUIDE_VIDEO_MAX, `עד ${GUIDE_VIDEO_MAX} תווים`)
+    .refine((v) => v === '' || isGuideVideo(v), 'הדביקו קישור https מיוטיוב, מווימאו, או קובץ וידאו מהאחסון שלנו'),
+})
+
+methodsRouter.get('/methods/guide', async (_req, res) => {
+  res.json(await cardGuide())
+})
+
+methodsRouter.put('/methods/guide', async (req, res) => {
+  const body = parseBody(guideSchema, req, res)
+  if (!body) return
+  const admin = adminOf(res)
+  await saveCardGuide({ video: body.video })
+  await logAction({ kind: 'knowledge', actor: admin.name, actorId: admin.id, text: body.video ? 'כרטיס התוכן: עודכן סרטון ההדרכה' : 'כרטיס התוכן: הוסר סרטון ההדרכה', result: 'done', detail: '' })
+  res.json(await cardGuide())
+})
 
 methodsRouter.get('/methods', async (_req, res) => {
   const items = await MethodItem.find().sort({ kind: 1, order: 1, createdAt: 1 }).limit(MAX_METHOD_ITEMS)
