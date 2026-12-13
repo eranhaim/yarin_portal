@@ -32,6 +32,41 @@
   margin-bottom: 16px;
 }
 
+/* The writing templates, in their categories (the customer's picker shows the same groups, in the same order). */
+.mth-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mth-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mth-section__head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.mth-section__head h2 small {
+  margin-inline-start: 4px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mth-section__order {
+  display: flex;
+  gap: 2px;
+}
+
 .mth-list {
   display: flex;
   flex-direction: column;

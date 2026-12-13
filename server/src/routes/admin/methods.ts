@@ -15,6 +15,8 @@ const text = (max: number) => z.string().trim().max(max, `עד ${max.toLocaleStr
 const fields = {
   title: z.string().trim().min(1, 'כתבו שם').max(L.title, `עד ${L.title} תווים`),
   summary: text(L.summary),
+  category: text(L.category),
+  note: text(L.note),
   body: text(L.body),
   steps: z.array(z.object({ title: text(L.stepTitle), text: text(L.stepText) })).max(L.steps, `עד ${L.steps} חלקים`),
   examples: z.array(text(L.example)).max(L.examples, `עד ${L.examples} דוגמאות`),

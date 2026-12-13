@@ -4,16 +4,18 @@ import { Icon } from '../../../../components/Icon'
 import { byId, GEAR_LABEL, ofKind } from '../../../../lib/studio'
 import type { ContentPart, MethodItem } from '../../../../lib/types'
 import type { Draft, SetDraft } from './card'
+import { TemplatePicker } from './TemplatePicker'
 
 // Yarin's items 8, 11 and 12 on the content card: the kind of video, the writing template and the visual concept,
 // each with the team's description and the example videos. A template turns into its questions on the card: the
 // answers stay with the item, and one button puts them into the script (or the script assistant uses them).
+// Switching template keeps the answers: the ones of the template that goes wait on the card (savedParts), and come
+// back when the customer picks that template again.
 
 /** The server's limits for a card's parts (models/Content.ts). */
 const MAX_PARTS = 12
+const MAX_SAVED_TEMPLATES = 8
 const SCRIPT_MAX = 6000
-/** The storytelling templates are lesson 06; the other templates are formats. */
-const STORY_LESSON = '06'
 
 const isLink = (text: string) => /^https?:\/\/\S+$/i.test(text.trim())
 
@@ -60,30 +62,60 @@ export function MethodPick({ label, items, value, onChange, showTags }: { label:
 
 const partsOf = (item: MethodItem): ContentPart[] => item.steps.slice(0, MAX_PARTS).map((s) => ({ title: s.title.slice(0, 120), question: s.text.slice(0, 1500), text: '' }))
 
+/** The template's questions as they are now, with the answers that were saved for it (matched by the part's name).
+ *  An answer whose part the team removed since stays at the end, so nothing that the customer wrote is lost. */
+function restore(item: MethodItem, saved: ContentPart[]): ContentPart[] {
+  const used = new Set<number>()
+  const parts = partsOf(item).map((p) => {
+    const i = saved.findIndex((s, j) => !used.has(j) && s.title === p.title)
+    if (i < 0) return p
+    used.add(i)
+    return { ...p, text: saved[i]!.text }
+  })
+  return [...parts, ...saved.filter((s, j) => !used.has(j) && s.text.trim())].slice(0, MAX_PARTS)
+}
+
+const hasText = (parts: ContentPart[]) => parts.some((p) => p.text.trim())
+
 type Props = { draft: Draft; set: SetDraft; library: MethodItem[]; errors: Record<string, string> }
 
 export function StructurePart({ draft, set, library, errors }: Props) {
   /** A template that waits for "replace" (the answers on the card would go); undefined = none. */
   const [pending, setPending] = useState<string | null | undefined>(undefined)
   const [note, setNote] = useState('')
+  /** What happened to the answers on the last switch of template. */
+  const [moved, setMoved] = useState('')
   const templates = ofKind(library, 'writingTemplate')
-  const stories = templates.filter((t) => t.lesson === STORY_LESSON)
-  const formats = templates.filter((t) => t.lesson !== STORY_LESSON)
   const template = byId(library, draft.templateId)
-  const written = draft.parts.some((p) => p.text.trim())
+  const written = hasText(draft.parts)
   const answers = draft.parts.map((p) => p.text.trim()).filter(Boolean)
+  const saved = new Set(draft.savedParts.filter((s) => hasText(s.parts)).map((s) => s.templateId))
 
   function apply(id: string | null) {
     const item = byId(library, id)
+    const back = item ? draft.savedParts.find((s) => s.templateId === item.id) : undefined
+    // The answers of the template that goes wait on the card (newest first); the ones of the template that comes are used.
+    const rest = draft.savedParts.filter((s) => s.templateId !== draft.templateId && s.templateId !== item?.id)
+    const keep = draft.templateId && written ? [{ templateId: draft.templateId, parts: draft.parts }, ...rest] : rest
     set('templateId', item ? item.id : null)
-    set('parts', item ? partsOf(item) : [])
+    set('parts', item ? (back ? restore(item, back.parts) : partsOf(item)) : [])
+    set('savedParts', keep.slice(0, MAX_SAVED_TEMPLATES))
     setPending(undefined)
+    const from = template?.title ?? 'התבנית הקודמת'
     setNote('')
+    setMoved(
+      back && hasText(back.parts)
+        ? 'התשובות שכתבתם בתבנית הזאת חזרו.'
+        : draft.templateId && written
+          ? `התשובות של „${from}” נשמרו בכרטיס. בוחרים בה שוב, והן חוזרות.`
+          : '',
+    )
   }
 
   function choose(id: string | null) {
     if (id === draft.templateId) return
-    if (written) setPending(id)
+    // Answers without a template have nowhere to wait (older cards): ask before they go.
+    if (written && !draft.templateId) setPending(id)
     else apply(id)
   }
 
@@ -115,33 +147,13 @@ export function StructurePart({ draft, set, library, errors }: Props) {
       <MethodPick label="סוג הסרטון" items={ofKind(library, 'videoType')} value={draft.videoTypeId} onChange={(id) => set('videoTypeId', id)} />
 
       {templates.length > 0 && (
-        <div className="field">
-          <label className="field__label" htmlFor="stu-template">
-            תבנית כתיבה <small>(שאלות שעוזרות לבנות את הסיפור)</small>
-          </label>
-          <select id="stu-template" className="select" value={draft.templateId ?? ''} onChange={(e) => choose(e.target.value || null)}>
-            <option value="">בלי תבנית</option>
-            {stories.length > 0 && (
-              <optgroup label="תבניות סטוריטלינג (שיעור 6)">
-                {stories.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {formats.length > 0 && (
-              <optgroup label="מבנים לתסריט">
-                {formats.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
+        <>
+          <TemplatePicker templates={templates} value={draft.templateId} saved={saved} onChange={choose} />
           {draft.templateId && !template && <span className="field__hint">התבנית הזאת כבר לא בספרייה. התשובות שכתבתם נשארו כאן.</span>}
-        </div>
+          <span className="field__hint stu-tp__moved" role="status">
+            {moved}
+          </span>
+        </>
       )}
 
       {pending !== undefined && (
@@ -156,6 +168,13 @@ export function StructurePart({ draft, set, library, errors }: Props) {
             </button>
           </span>
         </div>
+      )}
+
+      {template?.note && (
+        <p className="stu-tp__note" role="note">
+          <Icon name="flag" size={16} />
+          <span>{template.note}</span>
+        </p>
       )}
 
       {template && (

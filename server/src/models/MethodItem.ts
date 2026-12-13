@@ -17,7 +17,7 @@ export const METHOD_TAGS = ['tripod', 'mic', 'helper', 'edit', 'home', 'outdoor'
 export type MethodTag = (typeof METHOD_TAGS)[number]
 
 export const MAX_METHOD_ITEMS = 1500
-export const METHOD_LIMITS = { title: 300, summary: 600, body: 6000, stepTitle: 120, stepText: 1500, steps: 30, example: 1000, examples: 20, point: 300, points: 12, links: 40 } as const
+export const METHOD_LIMITS = { title: 300, category: 60, note: 300, summary: 600, body: 6000, stepTitle: 120, stepText: 1500, steps: 30, example: 1000, examples: 20, point: 300, points: 12, links: 40 } as const
 
 const stepSchema = new Schema(
   {
@@ -35,6 +35,12 @@ const methodItemSchema = new Schema(
     title: { type: String, trim: true, required: true, maxlength: METHOD_LIMITS.title },
     /** One or two lines: what it is, or what it is for. */
     summary: { type: String, trim: true, maxlength: METHOD_LIMITS.summary, default: '' },
+    /** A writing template's group in the customer's picker ("תיעוד מסע וימים"). Free text that the team writes; '' = the
+     *  old grouping (lesson 06 = the storytelling templates, the rest = the script formats), so older items stay where they were. */
+    category: { type: String, trim: true, maxlength: METHOD_LIMITS.category, default: '' },
+    /** A short tip that the customer sees in a callout when they pick the item ("up to once a week"). The body is the long
+     *  explanation and stays folded, so a tip that must be seen gets its own field. */
+    note: { type: String, trim: true, maxlength: METHOD_LIMITS.note, default: '' },
     /** The full explanation: when to use it, how, and what to watch. */
     body: { type: String, trim: true, maxlength: METHOD_LIMITS.body, default: '' },
     /** The parts of a template with their guiding questions, the steps of an exercise, or creation guidance. */
@@ -71,6 +77,8 @@ export function toMethodView(item: MethodItemDoc, team = false) {
     key: item.key,
     title: item.title,
     summary: item.summary,
+    category: item.category ?? '',
+    note: item.note ?? '',
     body: item.body,
     steps: item.steps.map((s) => ({ title: s.title, text: s.text })),
     examples: [...item.examples],

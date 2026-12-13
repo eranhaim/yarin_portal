@@ -5,7 +5,7 @@ import type { ContentItem, ContentStat, SourceGroup, StudioData } from '../../..
 
 type Studio = Pick<
   ContentItem,
-  'goal' | 'source' | 'fit' | 'concept' | 'videoTypeId' | 'templateId' | 'hookTemplateId' | 'visualId' | 'parts' | 'picks' | 'scriptMode' | 'prep' | 'editNotes'
+  'goal' | 'source' | 'fit' | 'concept' | 'videoTypeId' | 'templateId' | 'hookTemplateId' | 'visualId' | 'parts' | 'savedParts' | 'picks' | 'scriptMode' | 'prep' | 'editNotes'
 >
 
 export type ContentFields = Pick<ContentItem, 'title' | 'stage' | 'format' | 'platform' | 'hook' | 'script' | 'cta' | 'shootOn' | 'publishOn' | 'link' | 'notes'> &
@@ -39,6 +39,7 @@ export function draftOf(item: ContentItem | null, preset: Partial<ContentFields>
     hookTemplateId: from.hookTemplateId ?? null,
     visualId: from.visualId ?? null,
     parts: from.parts ?? [],
+    savedParts: from.savedParts ?? [],
     picks: from.picks ?? [],
     scriptMode: from.scriptMode ?? '',
     prep: from.prep ?? [],
