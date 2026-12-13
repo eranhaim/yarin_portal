@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
 import { logAction } from '../../models/ActionLog.ts'
-import { MAX_METHOD_ITEMS, METHOD_CONCEPTS, METHOD_KINDS, METHOD_LIMITS as L, METHOD_TAGS, MethodItem, toMethodView } from '../../models/MethodItem.ts'
+import { HOOK_STYLES, MAX_METHOD_ITEMS, METHOD_CONCEPTS, METHOD_KINDS, METHOD_LIMITS as L, METHOD_TAGS, MethodItem, toMethodView } from '../../models/MethodItem.ts'
 
 // The method library in the admin: Yarin and Oran add, edit, order and publish the material of the content tools.
 export const methodsRouter = Router()
@@ -24,6 +24,7 @@ const fields = {
   parentId: objectId.nullable(),
   links: z.array(objectId).max(L.links),
   tags: z.array(z.enum(METHOD_TAGS)).max(METHOD_TAGS.length),
+  style: z.enum(HOOK_STYLES),
   lesson: text(10),
   published: z.boolean(),
 }

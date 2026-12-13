@@ -135,11 +135,18 @@ contentItemSchema.index({ customerId: 1, publishOn: 1 })
 export type ContentItemDoc = HydratedDocument<InferSchemaType<typeof contentItemSchema>>
 export const ContentItem = model('ContentItem', contentItemSchema)
 
+export const CONTENT_HOOK_ORIGINS = ['own', 'library'] as const
+export type ContentHookOrigin = (typeof CONTENT_HOOK_ORIGINS)[number]
+
 /** The hook bank: strong first lines, kept for the days without ideas. */
 const contentHookSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     text: { type: String, trim: true, required: true, maxlength: 200 },
+    /** Where the hook came from: the customer's own words, or a template of the method library as it is. Old hooks are 'own'. */
+    origin: { type: String, enum: CONTENT_HOOK_ORIGINS, default: 'own' },
+    /** The hook template that it came from (also kept when the customer rewrote it). */
+    templateId: { type: Schema.Types.ObjectId, default: null },
   },
   { timestamps: true },
 )
@@ -192,7 +199,13 @@ export const ideaKey = (title: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-export const toContentHookView = (hook: ContentHookDoc) => ({ id: hook.id as string, text: hook.text, createdAt: hook.createdAt })
+export const toContentHookView = (hook: ContentHookDoc) => ({
+  id: hook.id as string,
+  text: hook.text,
+  origin: (hook.origin ?? 'own') as ContentHookOrigin,
+  templateId: hook.templateId?.toString() ?? null,
+  createdAt: hook.createdAt,
+})
 
 /** Removes a deleted customer's content board. */
 export async function deleteContent(customerId: Types.ObjectId): Promise<void> {

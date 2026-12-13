@@ -18,7 +18,7 @@ import {
 import { monthLabel } from '../../../lib/game'
 import { addedText, type BulkResult } from '../../../lib/studio'
 import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
-import type { ContentFormat, ContentHook, ContentItem, ContentStage } from '../../../lib/types'
+import type { ContentFormat, ContentHook, ContentItem, ContentStage, HookMeta } from '../../../lib/types'
 import { BusinessTabs } from './BusinessTabs'
 import { ContentBoard } from './ContentBoard'
 import { ContentCalendar } from './ContentCalendar'
@@ -216,8 +216,8 @@ export function ContentPage() {
     setToast({ text: `${quote(item.title)} נמחק` })
   }
 
-  async function addHook(text: string) {
-    const res = await api<{ hook: ContentHook }>('/me/content/hooks', { method: 'POST', body: { text } })
+  async function addHook(text: string, meta: HookMeta = {}) {
+    const res = await api<{ hook: ContentHook }>('/me/content/hooks', { method: 'POST', body: { text, ...meta } })
     setHooks((hs) => [res.hook, ...hs.filter((h) => h.id !== res.hook.id)])
     return res.hook
   }
@@ -230,7 +230,7 @@ export function ContentPage() {
   async function deleteHook(hook: ContentHook) {
     await api<{ ok: boolean }>(`/me/content/hooks/${hook.id}`, { method: 'DELETE' })
     setHooks((hs) => hs.filter((h) => h.id !== hook.id))
-    setToast({ text: 'ההוק נמחק', action: { label: 'ביטול', run: () => void addHook(hook.text).catch((err) => setToast({ text: errorMessage(err) })) } })
+    setToast({ text: 'ההוק נמחק', action: { label: 'ביטול', run: () => void addHook(hook.text, { origin: hook.origin, templateId: hook.templateId }).catch((err) => setToast({ text: errorMessage(err) })) } })
   }
 
   async function quickAdd(e: FormEvent) {
@@ -396,6 +396,8 @@ export function ContentPage() {
   const next = items.filter((i) => i.stage !== 'published' && i.publishOn && i.publishOn >= today).sort((a, b) => a.publishOn!.localeCompare(b.publishOn!))[0]
 
   const searched = view === 'board' ? items.filter((i) => matchesContent(i, query)) : items
+  // The hooks that the customer wrote on their cards: the hook warehouse shows them under "שכתבתי בעצמי".
+  const pastHooks = [...new Set(items.map((i) => i.hook.trim()).filter(Boolean))]
   const dialogItem = dialog?.id ? (items.find((i) => i.id === dialog.id) ?? null) : null
 
   return (
@@ -613,12 +615,13 @@ export function ContentPage() {
         {view === 'hooks' && (
           <ContentHooks
             hooks={hooks}
+            pastHooks={pastHooks}
             items={items}
             max={max.hooks}
             onAdd={addHook}
             onEdit={editHook}
             onDelete={deleteHook}
-            onUse={(text) => setDialog({ id: null, preset: { hook: text } })}
+            onUse={(text, templateId = null) => setDialog({ id: null, preset: { hook: text, hookTemplateId: templateId } })}
             onToast={(text) => setToast({ text })}
           />
         )}
@@ -642,6 +645,7 @@ export function ContentPage() {
           focus={dialog.focus}
           today={today}
           hooks={hooks}
+          pastHooks={pastHooks}
           phone={phone}
           onClose={() => setDialog(null)}
           onSave={(fields) => saveDialog(dialogItem, fields)}
