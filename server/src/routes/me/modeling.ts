@@ -5,11 +5,13 @@ import { z } from 'zod'
 import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { kindOf } from '../../ai/files.ts'
 import { ffmpegAvailable } from '../../ai/media.ts'
-import { modelingSummary, modelingView, retryModeling, runModeling, saveAsContent, usedToday } from '../../ai/modeling.ts'
+import { CARD_FIELDS, cardPreview, fillCard, modelingSummary, modelingView, retryModeling, runModeling, upgradeModeling, usedToday } from '../../ai/modeling.ts'
+import { ALTERNATIVE_LABELS, tidyPlan, writeAlternative, writePlan } from '../../ai/modelingDeep.ts'
 import { speechMode } from '../../ai/speech.ts'
 import { israelDay } from '../../game/crm.ts'
 import { parseBody } from '../../http.ts'
-import { Modeling, MODELING_LIMITS } from '../../models/Modeling.ts'
+import { Customer } from '../../models/Customer.ts'
+import { ALTERNATIVE_KINDS, Modeling, MODELING_LIMITS, PLAN_LIMITS, SEEN_KEYS } from '../../models/Modeling.ts'
 import { deleteObject, headObject, signedUploadUrl, storageEnabled } from '../../storage.ts'
 import { safeFileName } from '../../uploads.ts'
 import { customerOf } from './shared.ts'
@@ -41,14 +43,38 @@ const createSchema = z.discriminatedUnion('source', [
   }),
 ])
 
+const cell = z.string().trim().max(PLAN_LIMITS.cell, `עד ${PLAN_LIMITS.cell} תווים`)
+const planList = z.array(z.string().trim().max(PLAN_LIMITS.line)).max(PLAN_LIMITS.list)
+const planSchema = z.object({
+  rows: z.array(z.object({ time: z.string().trim().max(20), say: cell, shoot: cell, screen: cell, edit: cell })).max(PLAN_LIMITS.rows, `עד ${PLAN_LIMITS.rows} שורות`),
+  where: cell,
+  opening: cell,
+  editor: z.string().trim().max(800, 'עד 800 תווים'),
+  prepare: planList,
+  gear: planList,
+  broll: planList,
+  emphasize: planList,
+  pauses: planList,
+})
+
+/** What the customer can change by hand: their script, its points, the shooting plan, and what they saw in the reference. */
 const editSchema = z
   .object({
     title: z.string().trim().max(120, 'עד 120 תווים'),
     hook: z.string().trim().max(300, 'עד 300 תווים'),
     body: z.string().trim().max(6000, 'עד 6,000 תווים'),
     cta: z.string().trim().max(300, 'עד 300 תווים'),
+    shots: z.string().trim().max(1000, 'עד 1,000 תווים'),
+    points: z.string().trim().max(2000, 'עד 2,000 תווים'),
+    mode: z.enum(['verbatim', 'points']),
+    plan: planSchema,
+    /** Only the known keys are kept. */
+    seen: z.record(z.string().max(40), z.string().trim().max(300, 'עד 300 תווים')),
   })
   .partial()
+const SCRIPT_FIELDS = ['title', 'hook', 'body', 'cta', 'shots', 'points', 'mode'] as const
+
+const AI_OFF = 'הבינה המלאכותית לא זמינה כרגע. נסו שוב מאוחר יותר.'
 
 /** Whether the video option works here (else only the text option is shown). */
 async function videoReady(): Promise<boolean> {
@@ -85,7 +111,7 @@ modelingRouter.post('/modeling', async (req, res) => {
   if (!body) return
   const customer = customerOf(res)
   if (!aiWorks()) {
-    res.status(503).json({ error: 'הבינה המלאכותית לא זמינה כרגע. נסו שוב מאוחר יותר.' })
+    res.status(503).json({ error: AI_OFF })
     return
   }
   if ((await usedToday(customer._id)) >= MODELING_LIMITS.perDay) {
@@ -182,7 +208,7 @@ modelingRouter.get('/modeling/:id', async (req, res) => {
   if (m) res.json({ modeling: modelingView(m) })
 })
 
-/** The customer's changes to the new script. */
+/** The customer's changes: the script, its points, the shooting plan, and what they saw in the reference. */
 modelingRouter.patch('/modeling/:id', async (req, res) => {
   const body = parseBody(editSchema, req, res)
   if (!body) return
@@ -192,17 +218,116 @@ modelingRouter.patch('/modeling/:id', async (req, res) => {
     res.status(409).json({ error: 'התסריט עוד לא מוכן.' })
     return
   }
-  for (const [field, value] of Object.entries(body)) if (value !== undefined) m.set(`script.${field}`, value)
+  for (const field of SCRIPT_FIELDS) if (body[field] !== undefined) m.set(`script.${field}`, body[field])
+  if (body.plan) m.set('plan', body.plan)
+  if (body.seen) {
+    for (const [key, value] of Object.entries(body.seen)) {
+      if (!SEEN_KEYS.includes(key)) continue
+      if (value) m.set(`seen.${key}`, value)
+      else m.set(`seen.${key}`, undefined)
+    }
+  }
   await m.save()
   res.json({ modeling: modelingView(m) })
 })
 
-/** Saves the script as a card in the "script" column of the content board (again: updates that card). */
-modelingRouter.post('/modeling/:id/content', async (req, res) => {
+/** Counts one AI request and finds the customer; answers the error itself when the AI is off or the quota is used up. */
+async function aiFor(m: { customerId: Parameters<typeof useAiQuota>[0] }, res: Response) {
+  if (!aiWorks()) {
+    res.status(503).json({ error: AI_OFF })
+    return null
+  }
+  try {
+    await useAiQuota(m.customerId)
+  } catch (err) {
+    if (sendAiError(err, res)) return null
+    throw err
+  }
+  const customer = await Customer.findById(m.customerId)
+  if (!customer) res.status(404).json({ error: 'החשבון לא נמצא' })
+  return customer
+}
+
+/** One of the thirteen alternatives to the customer's script. It is kept next to the script; the script itself changes only when the customer takes it. */
+modelingRouter.post('/modeling/:id/alternatives', async (req, res) => {
+  const body = parseBody(z.object({ kind: z.enum(ALTERNATIVE_KINDS) }), req, res)
+  if (!body) return
+  const m = await findModeling(req.params.id, res)
+  if (!m) return
+  if (m.status !== 'ready' || !m.script?.body.trim()) {
+    res.status(409).json({ error: 'כדי לקבל חלופה צריך קודם תסריט.' })
+    return
+  }
+  const customer = await aiFor(m, res)
+  if (!customer) return
+  try {
+    const items = await writeAlternative(m, customer, body.kind)
+    if (items.length === 0) {
+      res.status(502).json({ error: `לא הצלחנו לכתוב את "${ALTERNATIVE_LABELS[body.kind]}". נסו שוב.` })
+      return
+    }
+    // The script may have been edited while the AI wrote: only the alternatives are saved here.
+    const kept = (m.alternatives ?? []).filter((alt) => alt.kind !== body.kind).map((alt) => alt.toObject())
+    const fresh = await Modeling.findOneAndUpdate({ _id: m._id }, { $set: { alternatives: [...kept, { kind: body.kind, items, at: new Date() }] } }, { new: true })
+    res.json({ modeling: modelingView(fresh ?? m) })
+  } catch (err) {
+    if (sendAiError(err, res)) return
+    throw err
+  }
+})
+
+/** A new shooting plan (and general points) for the script as it is now. Only a proposal: the customer approves it on the page. */
+modelingRouter.post('/modeling/:id/plan', async (req, res) => {
+  const m = await findModeling(req.params.id, res)
+  if (!m) return
+  if (m.status !== 'ready' || !m.script?.body.trim()) {
+    res.status(409).json({ error: 'כדי לבנות תוכנית צילום צריך קודם תסריט.' })
+    return
+  }
+  const customer = await aiFor(m, res)
+  if (!customer) return
+  try {
+    const out = await writePlan(m, customer)
+    res.json({ plan: tidyPlan(out.plan), points: out.points.trim().slice(0, 2000) })
+  } catch (err) {
+    if (sendAiError(err, res)) return
+    throw err
+  }
+})
+
+/** An older modeling gets the full breakdown and a shooting plan from its saved text. The customer's script stays as it is. */
+modelingRouter.post('/modeling/:id/upgrade', async (req, res) => {
+  const m = await findModeling(req.params.id, res)
+  if (!m) return
+  if (!modelingView(m).canUpgrade) {
+    res.status(409).json({ error: 'אין מה לשדרג בדוגמנות הזו.' })
+    return
+  }
+  if (!(await aiFor(m, res))) return
+  await upgradeModeling(m)
+  res.status(202).json({ modeling: modelingView(m) })
+})
+
+/** What "fill the card" would change, field by field, before anything is written. */
+modelingRouter.get('/modeling/:id/card', async (req, res) => {
   const m = await findModeling(req.params.id, res)
   if (!m) return
   try {
-    const item = await saveAsContent(m)
+    res.json(await cardPreview(m))
+  } catch (err) {
+    if (sendAiError(err, res)) return
+    throw err
+  }
+})
+
+/** Fills the content card with the fields that the customer approved (a new card in the "script" column when there is none). */
+modelingRouter.post('/modeling/:id/content', async (req, res) => {
+  const body = parseBody(z.object({ fields: z.array(z.enum(CARD_FIELDS)).max(CARD_FIELDS.length).optional() }), req, res)
+  if (!body) return
+  const m = await findModeling(req.params.id, res)
+  if (!m) return
+  try {
+    const item = await fillCard(m, body.fields ?? null)
     res.json({ modeling: modelingView(m), item })
   } catch (err) {
     if (sendAiError(err, res)) return
@@ -219,7 +344,7 @@ modelingRouter.post('/modeling/:id/retry', async (req, res) => {
     return
   }
   if (!aiWorks()) {
-    res.status(503).json({ error: 'הבינה המלאכותית לא זמינה כרגע. נסו שוב מאוחר יותר.' })
+    res.status(503).json({ error: AI_OFF })
     return
   }
   try {

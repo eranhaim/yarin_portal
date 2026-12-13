@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { listen, MAX_RECORDING_SECONDS, plainText, withTimes, type Heard } from './speech.ts'
+import { listen, MAX_RECORDING_SECONDS, plainText, withTimes, type Heard, type Segment } from './speech.ts'
 
 // Reads pictures, videos and recordings for the AI: ffmpeg makes small images and contact sheets, and speech.ts
 // writes down what is said. Both are optional: without them the examiner says openly which files it could not open.
@@ -73,6 +73,8 @@ export type MediaReading = {
   delivery: string
   /** The recording was longer than what was read. */
   cut: boolean
+  /** What is said, piece by piece with its times (empty when nobody speaks or speech recognition is off). */
+  segments: Segment[]
 }
 
 export async function probe(url: string): Promise<{ seconds: number; video: boolean; audio: boolean }> {
@@ -86,7 +88,10 @@ export async function probe(url: string): Promise<{ seconds: number; video: bool
 }
 
 /** One video or recording: frames and speech. A whole call is read with "long" (its transcript carries times). */
-export async function readMedia(url: string, options: { long?: boolean; camera?: boolean; onProgress?: (share: number) => void } = {}): Promise<MediaReading> {
+export async function readMedia(
+  url: string,
+  options: { long?: boolean; camera?: boolean; speakers?: boolean; anyLanguage?: boolean; onProgress?: (share: number) => void } = {},
+): Promise<MediaReading> {
   const info = await probe(url)
   const limit = options.long ? MAX_RECORDING_SECONDS : MAX_SECONDS
   const seconds = Math.min(info.seconds || limit, limit)
@@ -111,16 +116,18 @@ export async function readMedia(url: string, options: { long?: boolean; camera?:
     }
     let transcript: string | null = null
     let delivery = ''
+    let segments: Segment[] = []
     if (info.audio) {
-      const heard = await listen(url, { dir, seconds, safe: [...SAFE_INPUT, ...FORMATS], speakers: options.long, onProgress: options.onProgress })
+      const heard = await listen(url, { dir, seconds, safe: [...SAFE_INPUT, ...FORMATS], speakers: options.speakers ?? options.long, anyLanguage: options.anyLanguage, onProgress: options.onProgress })
       transcript = heard && (options.long ? withTimes(heard) : plainText(heard))
+      segments = heard?.segments ?? []
       // Calls are judged on what is said; videos also on how it is said.
       if (heard && !options.long) {
         const raw = join(dir, 'speech.raw')
         delivery = deliveryOf(heard, Math.min(info.seconds || seconds, seconds), existsSync(raw) ? await readFile(raw) : null)
       }
     } else transcript = ''
-    return { seconds: info.seconds, sheets, transcript, delivery, cut: info.seconds > seconds + 1 }
+    return { seconds: info.seconds, sheets, transcript, delivery, cut: info.seconds > seconds + 1, segments }
   })
 }
 

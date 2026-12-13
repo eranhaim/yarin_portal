@@ -140,11 +140,12 @@ function hear(file: string, speakers: boolean, onProgress?: (share: number) => v
 
 // ---------- The service ----------
 
-async function apiPiece(file: string, offset: number): Promise<Segment[]> {
+async function apiPiece(file: string, offset: number, anyLanguage = false): Promise<Segment[]> {
   const form = new FormData()
   form.append('file', new Blob([new Uint8Array(await readFile(file))], { type: 'audio/mpeg' }), 'audio.mp3')
   form.append('model', env.SPEECH_API_MODEL)
-  form.append('language', 'he')
+  // Hebrew by default; a reference video of another creator can be in any language (the service finds it).
+  if (!anyLanguage) form.append('language', 'he')
   form.append('response_format', 'verbose_json')
   const res = await fetch(env.SPEECH_API_URL!, { method: 'POST', headers: { Authorization: `Bearer ${env.SPEECH_API_KEY!}` }, body: form, signal: AbortSignal.timeout(5 * 60_000) })
   if (!res.ok) throw new Error(`speech service: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
@@ -159,7 +160,7 @@ async function apiPiece(file: string, offset: number): Promise<Segment[]> {
  */
 export async function listen(
   input: string,
-  options: { dir: string; seconds: number; safe: readonly string[]; speakers?: boolean; onProgress?: (share: number) => void },
+  options: { dir: string; seconds: number; safe: readonly string[]; speakers?: boolean; anyLanguage?: boolean; onProgress?: (share: number) => void },
 ): Promise<Heard | null> {
   if (!(await speechReady())) return null
   const seconds = Math.max(1, options.seconds)
@@ -182,7 +183,7 @@ export async function listen(
       await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(at), '-t', '600', '-i', whole, '-b:a', '40k', part], limits)
       // A few hundred bytes are only a header: the recording ended before its stated length.
       if ((await stat(part)).size < 2000) break
-      segments.push(...(await apiPiece(part, at)))
+      segments.push(...(await apiPiece(part, at, options.anyLanguage)))
       options.onProgress?.(Math.min(1, (at + 600) / seconds))
     }
     return { segments: segments.filter((s) => s.text), shares: [] }
