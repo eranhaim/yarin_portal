@@ -411,6 +411,20 @@
   color: #fff;
 }
 
+.cx-plan-switch {
+  max-width: 190px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--cream-line);
+  border-radius: 10px;
+  background-color: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 .cx-top__user {
   display: flex;
   align-items: center;

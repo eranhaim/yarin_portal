@@ -5,7 +5,7 @@ import { forgetKnowledge } from '../../ai/knowledge.ts'
 import { parseBody } from '../../http.ts'
 import { Asset, deleteAssets } from '../../models/Asset.ts'
 import { ChatRoom, deleteRooms } from '../../models/Chat.ts'
-import { Customer } from '../../models/Customer.ts'
+import { COUNT_BY_PLAN, Customer, hasPlan } from '../../models/Customer.ts'
 import { LessonNote } from '../../models/Game.ts'
 import { ZONE_KEYS, ZONES } from '../../game/zones.ts'
 import { Plan, planTaskIds, toPlanView, type PlanDoc } from '../../models/Plan.ts'
@@ -103,10 +103,7 @@ async function findPlan(id: string, res: Response): Promise<PlanDoc | null> {
 plansRouter.get('/', async (_req, res) => {
   const [plans, usage] = await Promise.all([
     Plan.find().sort({ updatedAt: -1 }),
-    Customer.aggregate<{ _id: Types.ObjectId; count: number }>([
-      { $match: { planId: { $ne: null } } },
-      { $group: { _id: '$planId', count: { $sum: 1 } } },
-    ]),
+    Customer.aggregate<{ _id: Types.ObjectId; count: number }>(COUNT_BY_PLAN),
   ])
   const customersByPlan = new Map(usage.map((u) => [u._id.toString(), u.count]))
   res.json({
@@ -125,7 +122,7 @@ plansRouter.get('/', async (_req, res) => {
 plansRouter.get('/:id', async (req, res) => {
   const plan = await findPlan(req.params.id, res)
   if (!plan) return
-  const customerCount = await Customer.countDocuments({ planId: plan._id })
+  const customerCount = await Customer.countDocuments(hasPlan(plan._id))
   res.json({ plan: { ...toPlanView(plan), zoneCatalog: ZONES, customerCount } })
 })
 
@@ -149,20 +146,20 @@ plansRouter.put('/:id', async (req, res) => {
   const taskIds = [...planTaskIds(plan)].map((id) => new Types.ObjectId(id))
   await deleteAssets(await Asset.find({ planId: plan._id, taskId: { $ne: null, $nin: taskIds } }))
 
-  const customerCount = await Customer.countDocuments({ planId: plan._id })
+  const customerCount = await Customer.countDocuments(hasPlan(plan._id))
   res.json({ plan: { ...toPlanView(plan), zoneCatalog: ZONES, customerCount } })
 })
 
 plansRouter.delete('/:id', async (req, res) => {
   const plan = await findPlan(req.params.id, res)
   if (!plan) return
-  const customerCount = await Customer.countDocuments({ planId: plan._id })
+  const customerCount = await Customer.countDocuments(hasPlan(plan._id))
   if (customerCount > 0) {
     res.status(409).json({
       error:
         customerCount === 1
-          ? 'התוכנית משויכת ללקוח אחד. שייכו לו תוכנית אחרת קודם.'
-          : `התוכנית משויכת ל-${customerCount} לקוחות. שייכו להם תוכנית אחרת קודם.`,
+          ? 'התוכנית משויכת ללקוח אחד. הסירו אותה ממנו קודם.'
+          : `התוכנית משויכת ל-${customerCount} לקוחות. הסירו אותה מהם קודם.`,
     })
     return
   }

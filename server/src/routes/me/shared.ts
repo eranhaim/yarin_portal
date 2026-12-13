@@ -12,7 +12,7 @@ import { googleDocCopyUrl, googleDocId } from '../../gdocs.ts'
 import { bottleneckLabel, stageLabel, TRACKS } from '../../game/tracks.ts'
 import { award, revoke } from '../../game/xp.ts'
 import { Asset, toAssetView, type AssetView } from '../../models/Asset.ts'
-import { Customer, setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
+import { assignedPlans, Customer, setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
 import { Diagnosis, getSetting, LessonNote, QuizAttempt, WatchProgress, WorksheetResponse, type WorkWay } from '../../models/Game.ts'
 import { Plan, toPlanProgressView, type PlanDoc, type TaskView } from '../../models/Plan.ts'
 import { Submission, toSubmissionView, type SubmissionView } from '../../models/Submission.ts'
@@ -158,10 +158,17 @@ export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: str
 
 /** The customer's plan: progress, media, homework and game state for every task, and the one thing to do now. */
 export async function planView(customer: CustomerDoc, plan: PlanDoc) {
-  const [facts, notes] = await Promise.all([
+  const others = assignedPlans(customer).map((p) => p.planId)
+  const [facts, notes, titles] = await Promise.all([
     loadFacts(customer, plan),
     LessonNote.find({ planId: plan._id }, { transcript: { $slice: 1 }, method: 0 }),
+    others.length > 1 ? Plan.find({ _id: { $in: others } }, { title: 1 }) : Promise.resolve([plan]),
   ])
+  // Every plan the customer has (the active one first): with more than one, the customer switches between them.
+  const plans = others.flatMap((id) => {
+    const p = titles.find((t) => t.id === id)
+    return p ? [{ id, title: p.title, active: id === plan.id }] : []
+  })
   const [assetViews, submissionViews] = await Promise.all([
     Promise.all(facts.assets.map(toAssetView)),
     Promise.all(facts.submissions.map(toSubmissionView)),
@@ -291,6 +298,7 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
     library,
     focus,
     examinerOn: facts.examinerOn,
+    plans,
     route: {
       diagnosed: facts.diagnosisDone,
       track: track ? { key: track.key, label: track.label, focus: track.focus } : null,

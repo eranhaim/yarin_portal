@@ -12,7 +12,7 @@ import { award } from '../../game/xp.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { parseBody } from '../../http.ts'
 import { Asset } from '../../models/Asset.ts'
-import { setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
+import { activatePlan, assignedPlans, setTaskStatus, type CustomerDoc } from '../../models/Customer.ts'
 import { LessonNote, TaskBrief, WatchProgress } from '../../models/Game.ts'
 import { type TaskView } from '../../models/Plan.ts'
 import { customerOf, findTask, flowOf, openTask, planOf, planView, skillOf, syncTask, syncTaskXp } from './shared.ts'
@@ -26,6 +26,21 @@ planRouter.get('/plan', async (_req, res) => {
   // Showing up counts: a few points for the first visit of the day (streaks are built from these). An admin's view
   // as the customer is not a visit.
   if (!isViewOnly()) await award(customer._id, { skill: 'mindset', points: XP.dailyVisit, refKey: `visit:${dayKey()}`, label: 'הגעתם היום' })
+  res.json({ plan: plan ? await planView(customer, plan) : null })
+})
+
+/** The customer switches to another of their plans. Progress of every plan stays. */
+planRouter.put('/plan/active', async (req, res) => {
+  const body = parseBody(z.object({ planId: z.string() }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  if (!assignedPlans(customer).some((p) => p.planId === body.planId)) {
+    res.status(404).json({ error: 'התוכנית הזאת לא פתוחה לכם' })
+    return
+  }
+  activatePlan(customer, body.planId)
+  await customer.save()
+  const plan = await planOf(customer)
   res.json({ plan: plan ? await planView(customer, plan) : null })
 })
 

@@ -109,10 +109,10 @@ function CustomerDetail({ id }: { id: string }) {
     [progress],
   )
 
-  const loadProgress = useCallback(async () => {
-    const res = await api<{ plan: PlanProgress | null }>(`/admin/customers/${id}/plan`)
+  const loadProgress = useCallback(async (planId?: string) => {
+    const res = await api<{ plan: PlanProgress | null }>(`/admin/customers/${id}/plan${planId ? `?planId=${planId}` : ''}`)
     setProgress(res.plan)
-    setOpenChapter((current) => current ?? res.plan?.chapters[res.plan.level.index]?.id ?? null)
+    setOpenChapter((current) => (planId ? (res.plan?.chapters[res.plan.level.index]?.id ?? null) : (current ?? res.plan?.chapters[res.plan.level.index]?.id ?? null)))
   }, [id])
 
   useEffect(() => {
@@ -120,7 +120,7 @@ function CustomerDetail({ id }: { id: string }) {
       api<{ customer: AdminCustomer }>(`/admin/customers/${id}`),
       api<{ plans: PlanListItem[] }>('/admin/plans'),
       api<{ submissions: Submission[] }>(`/admin/customers/${id}/submissions`),
-      loadProgress(),
+      loadProgress(undefined),
     ])
       .then(([c, p, s]) => {
         setCustomer(c.customer)
@@ -147,34 +147,58 @@ function CustomerDetail({ id }: { id: string }) {
     return () => window.removeEventListener('hashchange', go)
   }, [loaded, showTab])
 
-  const assignPlan = async (planId: string) => {
+  // A customer can have several plans (2026-12-13). The page shows one of them; the active plan is what the
+  // customer sees now. Progress is kept for every plan, so adding, switching and removing lose nothing.
+  const showProgress = (plan: PlanProgress | null) => {
+    setProgress(plan)
+    setOpenChapter(plan?.chapters[plan.level.index]?.id ?? null)
+  }
+
+  const changePlans = async (path: string, method: 'POST' | 'PUT' | 'DELETE', body?: Record<string, unknown>) => {
     if (!customer) return
-    if (customer.plan && !window.confirm(`להחליף את התוכנית? ההתקדמות ב„${customer.plan.title}” תתאפס.`)) return
     try {
-      const res = await api<{ customer: AdminCustomer; plan: PlanProgress | null }>(`/admin/customers/${customer.id}/plan`, {
-        method: 'PUT',
-        body: { planId: planId || null },
-      })
+      const res = await api<{ customer: AdminCustomer; plan: PlanProgress | null }>(`/admin/customers/${customer.id}/${path}`, { method, body })
       setCustomer(res.customer)
-      setProgress(res.plan)
-      setOpenChapter(res.plan?.chapters[0]?.id ?? null)
+      showProgress(res.plan)
     } catch (err) {
       setError(errorMessage(err))
     }
+  }
+
+  const addPlan = (planId: string) => planId && void changePlans('plans', 'POST', { planId })
+  const makeActive = (planId: string) => void changePlans('plan', 'PUT', { planId })
+  const removePlan = (plan: { id: string; title: string }) => {
+    if (!window.confirm(`להסיר את „${plan.title}” מהלקוח? ההתקדמות בה נשמרת, ותחזור אם תשייכו אותה שוב.`)) return
+    void changePlans(`plans/${plan.id}`, 'DELETE')
+  }
+  const viewPlan = (planId: string) => {
+    if (planId === progress?.id) return
+    loadProgress(planId).catch((err) => setError(errorMessage(err)))
+  }
+
+  /** Puts a new progress view of the shown plan on the page, and its numbers on the plan list. */
+  const applyProgress = (plan: PlanProgress) => {
+    setProgress(plan)
+    setCustomer((c) =>
+      c
+        ? {
+            ...c,
+            plan: c.plan?.id === plan.id ? { ...c.plan, ...plan.summary, level: plan.level } : c.plan,
+            plans: c.plans.map((p) => (p.id === plan.id ? { ...p, ...plan.summary } : p)),
+          }
+        : c,
+    )
   }
 
   const setStatus = async (taskId: string, status: TaskStatus) => {
     if (!customer) return
     setBusyTask(taskId)
     try {
-      const res = await api<{ plan: PlanProgress }>(`/admin/customers/${customer.id}/plan/tasks/${taskId}`, {
+      const res = await api<{ plan: PlanProgress }>(`/admin/customers/${customer.id}/plan/tasks/${taskId}?planId=${progress?.id ?? ''}`, {
         method: 'PATCH',
         body: { status },
       })
-      setProgress(res.plan)
-      setCustomer((c) =>
-        c?.plan ? { ...c, plan: { ...c.plan, ...res.plan.summary, level: res.plan.level } } : c,
-      )
+      applyProgress(res.plan)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -187,9 +211,8 @@ function CustomerDetail({ id }: { id: string }) {
     if (!customer) return
     setBusyTask(busyId)
     try {
-      const res = await api<{ plan: PlanProgress }>(`/admin/customers/${customer.id}/plan/${path}`, { method: 'PUT', body })
-      setProgress(res.plan)
-      setCustomer((c) => (c?.plan ? { ...c, plan: { ...c.plan, ...res.plan.summary, level: res.plan.level } } : c))
+      const res = await api<{ plan: PlanProgress }>(`/admin/customers/${customer.id}/plan/${path}?planId=${progress?.id ?? ''}`, { method: 'PUT', body })
+      applyProgress(res.plan)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -403,22 +426,50 @@ function CustomerDetail({ id }: { id: string }) {
                 <div className="adm-card__head">
                   <div>
                     <h2>תוכנית</h2>
-                    <p>השלבים והמשימות שהלקוח עובר באפליקציה.</p>
+                    <p>ללקוח יכולות להיות כמה תוכניות. הפעילה היא מה שהוא רואה עכשיו, והוא יכול לעבור ביניהן בעצמו.</p>
                   </div>
                   <select
                     className="select adm-plan-select"
-                    value={customer.plan?.id ?? ''}
-                    onChange={(e) => void assignPlan(e.target.value)}
-                    aria-label="התוכנית המשויכת"
+                    value=""
+                    onChange={(e) => addPlan(e.target.value)}
+                    aria-label="הוספת תוכנית ללקוח"
+                    disabled={plans.every((p) => customer.plans.some((own) => own.id === p.id))}
                   >
-                    <option value="">ללא תוכנית</option>
-                    {plans.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
+                    <option value="">+ הוספת תוכנית</option>
+                    {plans
+                      .filter((p) => !customer.plans.some((own) => own.id === p.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
                   </select>
                 </div>
+
+                {customer.plans.length > 0 && (
+                  <ul className="adm-plan-list" aria-label="התוכניות של הלקוח">
+                    {customer.plans.map((p) => (
+                      <li key={p.id} className={`adm-plan-chip${progress?.id === p.id ? ' is-shown' : ''}`}>
+                        <button type="button" className="adm-plan-chip__main" onClick={() => viewPlan(p.id)} aria-pressed={progress?.id === p.id} title="להציג את ההתקדמות בתוכנית הזאת">
+                          <b>{p.title}</b>
+                          <small>
+                            {p.completed}/{p.total} משימות
+                          </small>
+                        </button>
+                        {p.active ? (
+                          <span className="adm-plan-chip__active">פעילה</span>
+                        ) : (
+                          <button type="button" className="btn btn--ghost btn--sm" onClick={() => makeActive(p.id)}>
+                            להפוך לפעילה
+                          </button>
+                        )}
+                        <button type="button" className="icon-btn" onClick={() => removePlan(p)} aria-label={`הסרת ${p.title}`} title="הסרה מהלקוח">
+                          <Icon name="trash" size={16} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 {customer.plan && progress ? (
                   <div className="adm-stats">

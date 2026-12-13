@@ -14,7 +14,7 @@ import { cardContentBody, MAX_FOR_ADI } from '../../knowledge/cardText.ts'
 import { addToDraft, CardError, cardView, coachesOf, publishCard, restoreVersion, saveDraft, testCard, testViews, writeCard } from '../../knowledge/cards.ts'
 import { addGapToWorksheet, auditPlan, auditTaskOf, checkPlanSources, checkSource, compareSource, compareView, CompareError, fieldCount } from '../../knowledge/materials.ts'
 import { logAction } from '../../models/ActionLog.ts'
-import { Customer } from '../../models/Customer.ts'
+import { COUNT_BY_PLAN, Customer } from '../../models/Customer.ts'
 import { COACH_PERSONAS, LessonNote } from '../../models/Game.ts'
 import { approveRules, rulesView, saveRules } from '../../knowledge/rules.ts'
 import { CARD_LISTS, LessonCard, type GapKind, type LessonCardDoc } from '../../models/LessonCard.ts'
@@ -38,9 +38,9 @@ async function findLesson(planId: string, taskId: string, res: Response) {
 lessonCenterRouter.get('/lesson-center', async (req, res) => {
   const [plans, counts] = await Promise.all([
     Plan.find({}, { title: 1, chapters: 1 }).sort({ createdAt: 1 }),
-    Customer.aggregate<{ _id: unknown; n: number }>([{ $match: { planId: { $ne: null } } }, { $group: { _id: '$planId', n: { $sum: 1 } } }]),
+    Customer.aggregate<{ _id: unknown; count: number }>(COUNT_BY_PLAN),
   ])
-  const customersOf = new Map(counts.map((c) => [String(c._id), c.n]))
+  const customersOf = new Map(counts.map((c) => [String(c._id), c.count]))
   const list = plans.map((p) => ({ id: p.id as string, title: p.title, lessons: p.chapters.reduce((n, c) => n + c.tasks.length, 0), customers: customersOf.get(p.id as string) ?? 0 }))
   const wanted = typeof req.query.planId === 'string' ? req.query.planId : ''
   const chosen = plans.find((p) => p.id === wanted) ?? [...plans].sort((a, b) => (customersOf.get(b.id as string) ?? 0) - (customersOf.get(a.id as string) ?? 0))[0]

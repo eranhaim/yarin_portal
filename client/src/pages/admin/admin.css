@@ -776,6 +776,61 @@
   width: min(280px, 100%);
 }
 
+/* The customer's plans: one chip each. The shown plan has a frame; the active one has a tag. */
+.adm-plan-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-plan-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--cream-line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.adm-plan-chip.is-shown {
+  border-color: var(--g3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g3) 30%, transparent);
+}
+
+.adm-plan-chip__main {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.adm-plan-chip__main:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.adm-plan-chip__main small {
+  opacity: 0.7;
+}
+
+.adm-plan-chip__active {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #2e9e5b 15%, transparent);
+  color: #1f7a43;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .adm-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

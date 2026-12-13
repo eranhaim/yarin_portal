@@ -42,6 +42,15 @@ const holdSchema = new Schema(
   { _id: false },
 )
 
+/** One plan given to the customer. A customer can have several plans (for example the business program and a sales course). */
+const assignedPlanSchema = new Schema(
+  {
+    planId: { type: Schema.Types.ObjectId, ref: 'Plan', required: true },
+    assignedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+)
+
 const customerSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
@@ -73,8 +82,11 @@ const customerSchema = new Schema(
     bottleneck: { type: String, default: null },
     routeBy: { type: String, enum: ['diagnosis', 'admin', null], default: null },
 
+    // planId is the active plan: the one the customer sees now (map, missions, league). plans holds every plan the
+    // customer has, the active one included. Progress is kept by task id, so it stays when the active plan changes.
     planId: { type: Schema.Types.ObjectId, ref: 'Plan', default: null, index: true },
     planAssignedAt: { type: Date, default: null },
+    plans: { type: [assignedPlanSchema], default: [] },
     taskProgress: { type: [taskProgressSchema], default: [] },
     openedChapters: { type: [openedChapterSchema], default: [] },
     skippedTasks: { type: [skippedTaskSchema], default: [] },
@@ -110,8 +122,50 @@ export async function toCustomerView(c: CustomerDoc) {
   }
 }
 
+/** Mongo filter: customers who have this plan (active or not). */
+export const hasPlan = (planId: unknown): { $or: Record<string, unknown>[] } => ({ $or: [{ planId }, { 'plans.planId': planId }] })
+
+/** Aggregation stages that count customers for each plan they have (active or not). */
+export const COUNT_BY_PLAN = [
+  { $project: { ids: { $setUnion: [{ $ifNull: ['$plans.planId', []] }, { $cond: [{ $ifNull: ['$planId', false] }, ['$planId'], []] }] } } },
+  { $unwind: '$ids' },
+  { $group: { _id: '$ids', count: { $sum: 1 } } },
+]
+
+/** Every plan the customer has, the active one first. Customers from before 2026-12-13 have only planId. */
+export function assignedPlans(c: CustomerDoc): { planId: string; assignedAt: Date | null }[] {
+  const list: { planId: string; assignedAt: Date | null }[] = (c.plans ?? []).map((p) => ({ planId: p.planId.toString(), assignedAt: p.assignedAt ?? null }))
+  const active = c.planId?.toString()
+  if (active && !list.some((p) => p.planId === active)) list.unshift({ planId: active, assignedAt: c.planAssignedAt ?? null })
+  return list.sort((a, b) => Number(b.planId === active) - Number(a.planId === active))
+}
+
+/** Gives the customer a plan (if new) and makes it the active one. Progress of all plans stays. */
+export function activatePlan(c: CustomerDoc, planId: string): void {
+  const list = assignedPlans(c)
+  let entry = list.find((p) => p.planId === planId)
+  if (!entry) {
+    entry = { planId, assignedAt: new Date() }
+    list.push(entry)
+  }
+  c.set('plans', list.map((p) => ({ planId: p.planId, assignedAt: p.assignedAt ?? new Date() })))
+  c.set('planId', planId)
+  c.planAssignedAt = entry.assignedAt ?? new Date()
+}
+
+/** Takes a plan away (null = all of them). The progress stays, so the plan comes back as it was if it is given again. */
+export function removePlan(c: CustomerDoc, planId: string | null): void {
+  const rest = planId ? assignedPlans(c).filter((p) => p.planId !== planId) : []
+  c.set('plans', rest.map((p) => ({ planId: p.planId, assignedAt: p.assignedAt ?? new Date() })))
+  if (!planId || c.planId?.toString() === planId) {
+    const next = rest[0]
+    c.set('planId', next ? next.planId : null)
+    c.planAssignedAt = next ? (next.assignedAt ?? new Date()) : null
+  }
+}
+
 /** The customer as the admin sees it (adds private fields and a plan summary). */
-export async function toAdminView(c: CustomerDoc, plan: PlanDoc | null) {
+export async function toAdminView(c: CustomerDoc, plan: PlanDoc | null, others: PlanDoc[] = []) {
   return {
     ...(await toCustomerView(c)),
     notes: c.notes,
@@ -121,6 +175,10 @@ export async function toAdminView(c: CustomerDoc, plan: PlanDoc | null) {
     createdAt: c.createdAt,
     route: { track: c.track ?? null, stage: c.stage ?? null, bottleneck: c.bottleneck ?? null, by: c.routeBy ?? null },
     plan: plan ? planSummary(c, plan) : null,
+    plans: assignedPlans(c).flatMap((a) => {
+      const p = a.planId === plan?.id ? plan : others.find((o) => o.id === a.planId)
+      return p ? [{ id: p.id as string, title: p.title, assignedAt: a.assignedAt, active: a.planId === c.planId?.toString(), ...progressSummary(p, c) }] : []
+    }),
   }
 }
 

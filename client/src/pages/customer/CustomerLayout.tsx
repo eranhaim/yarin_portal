@@ -106,6 +106,20 @@ export function CustomerLayout() {
     [refreshGame],
   )
 
+  // A customer with several plans switches here. Every page loads again, on the map of the new plan.
+  const [switching, setSwitching] = useState(false)
+  const switchPlan = async (planId: string) => {
+    if (!plan || planId === plan.id) return
+    setSwitching(true)
+    try {
+      await api(`/me/plan/active`, { method: 'PUT', body: { planId } })
+      window.location.assign('/map')
+    } catch (err) {
+      setSwitching(false)
+      setError(errorMessage(err))
+    }
+  }
+
   const applyPlan = useCallback(
     (next: MyPlan | null) => {
       setPlan(next)
@@ -192,6 +206,22 @@ export function CustomerLayout() {
           </nav>
           {me && (
             <div className="cx-top__user">
+              {plan && plan.plans.length > 1 && (
+                <select
+                  className="cx-plan-switch"
+                  value={plan.id}
+                  onChange={(e) => void switchPlan(e.target.value)}
+                  disabled={Boolean(view) || switching}
+                  aria-label="התוכנית שאני עובד עליה"
+                  title={view ? 'במצב צפייה אי אפשר להחליף תוכנית' : 'מעבר בין התוכניות שלי'}
+                >
+                  {plan.plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              )}
               {game && plan && (
                 <>
                   <NavLink to="/learning" className="cx-meter cx-meter--learn" title="התקדמות בלמידה">

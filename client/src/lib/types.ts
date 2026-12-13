@@ -57,6 +57,9 @@ export type CustomerPlanSummary = {
   level: LevelInfo
 }
 
+/** One of the customer's plans. The active one is what the customer sees now. */
+export type AssignedPlan = { id: string; title: string; assignedAt: string | null; active: boolean; total: number; started: number; completed: number }
+
 export type AdminCustomer = CustomerSelf & {
   notes: string
   gender: 'male' | 'female' | null
@@ -67,6 +70,7 @@ export type AdminCustomer = CustomerSelf & {
   createdAt: string
   route: { track: TrackKey | null; stage: StageKey | null; bottleneck: BottleneckKey | null; by: 'diagnosis' | 'admin' | null }
   plan: CustomerPlanSummary | null
+  plans: AssignedPlan[]
 }
 
 export type PlanTask = {
@@ -275,6 +279,8 @@ export type MyPlan = Omit<PlanProgress, 'chapters'> & {
   library: { id: string; title: string; open: boolean; lessons: LibraryLesson[] }[]
   focus: Focus
   examinerOn: boolean
+  /** Every plan the customer has, the active one first. */
+  plans: { id: string; title: string; active: boolean }[]
   route: { diagnosed: boolean; track: { key: TrackKey; label: string; focus: string } | null; stage: string | null; bottleneck: string | null }
 }
 
