@@ -1,0 +1,303 @@
+/* "בדקו את התסריט שלי" (Stage 2): the button, then three cards: what works, what to strengthen, improvements. */
+
+.sr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-c, var(--border));
+}
+
+.sr__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.sr__go {
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.sr__go:not(:disabled):hover {
+  background: color-mix(in srgb, var(--success) 22%, transparent);
+}
+
+.sr .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+.sr__hint {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.sr__out {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sr__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.sr__changed,
+.sr__notice {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 8px);
+  font-size: 0.84rem;
+}
+
+.sr__changed {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--warning);
+}
+
+.sr__notice {
+  background: color-mix(in srgb, var(--learn) 10%, transparent);
+  color: var(--text);
+}
+
+/* ---------- The three cards ---------- */
+
+.sr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-c, var(--border));
+  border-inline-start-width: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sr-card h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #fff;
+  font-size: 0.94rem;
+}
+
+.sr-card h5 small {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.sr-card--good {
+  border-inline-start-color: var(--success);
+}
+
+.sr-card--good h5 > svg {
+  color: var(--success);
+}
+
+.sr-card--gap {
+  border-inline-start-color: var(--warning);
+}
+
+.sr-card--gap h5 > svg {
+  color: var(--warning);
+}
+
+.sr-card--fix {
+  border-inline-start-color: var(--learn);
+}
+
+.sr-card--fix h5 > svg {
+  color: var(--learn);
+}
+
+.sr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.sr-list li > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sr-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.sr-ai {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--learn) 16%, transparent);
+  color: var(--learn);
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+/* The target of a point: a small button that leads to the field. */
+.sr-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--line-c, var(--border));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sr-target:hover,
+.sr-target:focus-visible {
+  border-color: color-mix(in srgb, var(--learn) 50%, transparent);
+  color: #fff;
+}
+
+/* ---------- Improvements ---------- */
+
+.sr-fixes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-c, var(--border));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sr-fix.is-done {
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+
+.sr-fix__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.sr-fix__head .sr-ai {
+  margin-inline-start: 0;
+}
+
+.sr-fix__head .sr-target {
+  margin-inline-start: auto;
+}
+
+.sr-fix__why {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.sr-fix__diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sr-fix__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.sr-apply {
+  border-color: color-mix(in srgb, var(--learn) 45%, transparent);
+}
+
+.sr-done,
+.sr-wait,
+.sr-stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+
+.sr-done {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.sr-wait {
+  color: var(--warning);
+}
+
+.sr-stale {
+  color: var(--text-muted);
+}
+
+.sr-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+  font-size: 0.86rem;
+}
+
+.sr-ask b {
+  color: var(--warning);
+}
+
+.sr-ask ol {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.sr-ask span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}

@@ -20,7 +20,7 @@ export type PartFlag = { text: string; status: AiStatus; question: string }
 
 /** A proposed new text for one part. */
 export type Change = { index: number; title: string; before: string; after: string; why: string; status: AiStatus; question: string }
-export type ProposalKind = 'fill' | 'improve' | 'merge'
+export type ProposalKind = 'fill' | 'improve' | 'merge' | 'review'
 export type Proposal = { kind: ProposalKind; templateId: string | null; changes: Change[]; notes: string[]; local: boolean }
 
 export type ScriptVersion = { id: string; label: string; templateId: string | null; parts: ContentPart[]; script: string; hook: string; createdAt: string }
@@ -200,9 +200,11 @@ export function useScriptFlow(draft: Draft, set: SetDraft, itemId: string | null
     }
     setProposal((old) => {
       // A new answer for one part joins the proposal that waits; a new fill replaces it.
-      const rest = old && old.templateId === d.templateId && kind === 'merge' ? old.changes.filter((c) => !changes.some((n) => n.index === c.index)) : []
+      // An answer for one part and an improvement from the review join the proposal that waits.
+      const joins = kind === 'merge' || kind === 'review'
+      const rest = old && old.templateId === d.templateId && joins ? old.changes.filter((c) => !changes.some((n) => n.index === c.index)) : []
       if (!rest.length) kept.current = false
-      return { kind, templateId: d.templateId, changes: [...rest, ...changes].sort((a, b) => a.index - b.index), notes: kind === 'merge' && old ? old.notes : notes, local }
+      return { kind, templateId: d.templateId, changes: [...rest, ...changes].sort((a, b) => a.index - b.index), notes: joins && old ? old.notes : notes, local }
     })
     setFocusTick((t) => t + 1)
   }
