@@ -18,6 +18,7 @@ import {
   MAX_CONTENT_HOOKS,
   MAX_CONTENT_ITEMS,
   MAX_PARTS,
+  MAX_SAVED_TEMPLATES,
   MAX_PICKS,
   MAX_STAT,
   PICK_GROUPS,
@@ -40,6 +41,8 @@ const day = z.string().regex(DAY, 'תאריך לא תקין')
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'מזהה לא תקין')
 
 const stat = z.number().int('מספר שלם').min(0, 'לא פחות מאפס').max(MAX_STAT, 'המספר גבוה מדי').nullable()
+
+const part = z.object({ title: z.string().trim().max(120), question: z.string().trim().max(1500), text: z.string().trim().max(2000, 'עד 2,000 תווים בחלק') })
 
 const fields = {
   title: z.string().trim().min(1, 'מה הרעיון?').max(120, 'עד 120 תווים'),
@@ -68,8 +71,9 @@ const fields = {
   hookTemplateId: objectId.nullable(),
   visualId: objectId.nullable(),
   parts: z
-    .array(z.object({ title: z.string().trim().max(120), question: z.string().trim().max(1500), text: z.string().trim().max(2000, 'עד 2,000 תווים בחלק') }))
+    .array(part)
     .max(MAX_PARTS, `עד ${MAX_PARTS} חלקים`),
+  savedParts: z.array(z.object({ templateId: objectId, parts: z.array(part).max(MAX_PARTS) })).max(MAX_SAVED_TEMPLATES),
   picks: z
     .array(z.object({ group: z.enum(PICK_GROUPS), category: z.string().trim().max(40), text: z.string().trim().min(1).max(600) }))
     .max(MAX_PICKS, `עד ${MAX_PICKS} מקורות לתסריט אחד`),

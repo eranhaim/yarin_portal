@@ -131,6 +131,7 @@ async function methodText(ids: (string | null | undefined)[]): Promise<{ text: s
     [
       `### ${i.title}`,
       i.summary,
+      i.note,
       i.body,
       ...i.steps.map((s) => `- ${s.title}${s.text ? `: ${s.text}` : ''}`),
       ...(textExamples(i).length ? [`Examples: ${textExamples(i).join(' | ')}`] : []),

@@ -102,6 +102,34 @@ export function reloadStudio(): Promise<StudioData> {
 export const ofKind = (library: MethodItem[], kind: MethodKind) => library.filter((m) => m.kind === kind)
 export const byId = (library: MethodItem[], id: string | null) => (id ? (library.find((m) => m.id === id) ?? null) : null)
 
+// ---------- Writing template categories ----------
+
+/** The groups of the templates that have no category yet (as before categories existed): lesson 06 is the storytelling. */
+export const STORY_LESSON = '06'
+export const STORY_GROUP = 'תבניות סטוריטלינג (שיעור 6)'
+export const FORMAT_GROUP = 'מבנים לתסריט'
+
+/** The group of a writing template: its category, or the old grouping by lesson. */
+export const templateCategory = (item: Pick<MethodItem, 'category' | 'lesson'>) => item.category.trim() || (item.lesson === STORY_LESSON ? STORY_GROUP : FORMAT_GROUP)
+
+/** What a template is for: its summary, or (when the team wrote none) its first questions. */
+export function templatePurpose(item: MethodItem): string {
+  if (item.summary.trim()) return item.summary.trim()
+  const parts = item.steps.map((s) => s.title.trim()).filter(Boolean)
+  if (!parts.length) return ''
+  return `${parts.slice(0, 3).join(' · ')}${parts.length > 3 ? ' …' : ''}`
+}
+
+/** The templates by group. The groups keep the team's order: a group comes where its first template is in the list. */
+export function groupTemplates(items: MethodItem[]): { name: string; items: MethodItem[] }[] {
+  const groups = new Map<string, MethodItem[]>()
+  for (const item of [...items].sort((a, b) => a.order - b.order)) {
+    const name = templateCategory(item)
+    groups.set(name, [...(groups.get(name) ?? []), item])
+  }
+  return [...groups].map(([name, items]) => ({ name, items }))
+}
+
 /** The items of a kind, the ones that `from` links to first (marked `linked`). */
 export function linkedFirst(library: MethodItem[], kind: MethodKind, from: MethodItem | null): { item: MethodItem; linked: boolean }[] {
   const links = new Set(from?.links ?? [])

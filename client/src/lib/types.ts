@@ -1674,6 +1674,8 @@ export type ContentItem = {
   hookTemplateId: string | null
   visualId: string | null
   parts: ContentPart[]
+  /** The answers of the other templates that were tried on this card (they come back when the template is picked again). */
+  savedParts: { templateId: string; parts: ContentPart[] }[]
   picks: SourcePick[]
   scriptMode: ScriptMode
   prep: PrepKey[]
@@ -1707,6 +1709,10 @@ export type MethodItem = {
   key: string
   title: string
   summary: string
+  /** A writing template's group in the customer's picker; '' = the old grouping (see `templateCategory`). */
+  category: string
+  /** A short tip for the customer, shown in a callout when the item is picked. */
+  note: string
   body: string
   steps: { title: string; text: string }[]
   examples: string[]

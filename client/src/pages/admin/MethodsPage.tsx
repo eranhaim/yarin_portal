@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon'
 import { LongText } from '../../components/LongText'
 import { Modal } from '../../components/Modal'
 import { ApiError, api, errorMessage } from '../../lib/api'
-import { GEAR_LABEL, GEAR_TAGS, KIND_LABEL, METHOD_KINDS } from '../../lib/studio'
+import { FORMAT_GROUP, GEAR_LABEL, GEAR_TAGS, groupTemplates, KIND_LABEL, METHOD_KINDS, STORY_GROUP, templateCategory } from '../../lib/studio'
 import type { MethodConcept, MethodItem, MethodKind, MethodTag } from '../../lib/types'
 import './methods.css'
 
@@ -33,6 +33,8 @@ export function MethodsPage() {
   const [items, setItems] = useState<MethodItem[] | null>(null)
   const [kind, setKind] = useState<MethodKind>('videoType')
   const [family, setFamily] = useState('')
+  /** The writing templates of one category only; '' = all, in their groups. */
+  const [category, setCategory] = useState('')
   const [editing, setEditing] = useState<Editing | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,7 +46,10 @@ export function MethodsPage() {
 
   const all = items ?? []
   const families = all.filter((m) => m.kind === 'hookFamily')
-  const shown = all.filter((m) => m.kind === kind && (kind !== 'hookTemplate' || !family || m.parentId === family))
+  const shown = all.filter(
+    (m) => m.kind === kind && (kind !== 'hookTemplate' || !family || m.parentId === family) && (kind !== 'writingTemplate' || !category || templateCategory(m) === category),
+  )
+  const templateGroups = groupTemplates(all.filter((m) => m.kind === 'writingTemplate'))
   const titleOf = (id: string | null) => all.find((m) => m.id === id)?.title ?? ''
 
   const put = (item: MethodItem) => setItems((list) => (list?.some((m) => m.id === item.id) ? list.map((m) => (m.id === item.id ? item : m)) : [...(list ?? []), item]))
@@ -59,19 +64,39 @@ export function MethodsPage() {
     }
   }
 
-  async function move(item: MethodItem, by: -1 | 1) {
-    const list = all.filter((m) => m.kind === item.kind).sort((a, b) => a.order - b.order)
-    const i = list.findIndex((m) => m.id === item.id)
-    const j = i + by
-    if (j < 0 || j >= list.length) return
-    ;[list[i], list[j]] = [list[j]!, list[i]!]
+  /** Saves a new order of a kind (the list of all its items, in the new order). */
+  async function saveOrder(kind: MethodKind, list: MethodItem[]) {
     const ordered = list.map((m, n) => ({ ...m, order: n }))
     setItems((all) => all?.map((m) => ordered.find((o) => o.id === m.id) ?? m) ?? all)
     try {
-      await api('/admin/methods/order', { method: 'PUT', body: { kind: item.kind, ids: ordered.map((m) => m.id) } })
+      await api('/admin/methods/order', { method: 'PUT', body: { kind, ids: ordered.map((m) => m.id) } })
     } catch (err) {
       setError(errorMessage(err))
     }
+  }
+
+  /** One place up or down. A writing template moves inside its category (the customer sees the categories as groups). */
+  async function move(item: MethodItem, by: -1 | 1) {
+    const list = all.filter((m) => m.kind === item.kind).sort((a, b) => a.order - b.order)
+    const peers = item.kind === 'writingTemplate' ? list.filter((m) => templateCategory(m) === templateCategory(item)) : list
+    const k = peers.findIndex((m) => m.id === item.id)
+    const other = peers[k + by]
+    if (!other) return
+    const i = list.indexOf(peers[k]!)
+    const j = list.indexOf(other)
+    ;[list[i], list[j]] = [list[j]!, list[i]!]
+    // The templates of a category stay together, in the order of the categories.
+    await saveOrder(item.kind, item.kind === 'writingTemplate' ? groupTemplates(list.map((m, n) => ({ ...m, order: n }))).flatMap((g) => g.items) : list)
+  }
+
+  /** A whole category of writing templates, one place up or down (the customer's picker shows them in this order). */
+  async function moveCategory(name: string, by: -1 | 1) {
+    const groups = [...templateGroups]
+    const i = groups.findIndex((g) => g.name === name)
+    const j = i + by
+    if (i < 0 || j < 0 || j >= groups.length) return
+    ;[groups[i], groups[j]] = [groups[j]!, groups[i]!]
+    await saveOrder('writingTemplate', groups.flatMap((g) => g.items))
   }
 
   async function remove(item: MethodItem) {
@@ -82,6 +107,8 @@ export function MethodsPage() {
 
   const label = KIND_LABEL[kind]
   const sorted = [...shown].sort((a, b) => a.order - b.order)
+  /** The writing templates show in their categories; the other kinds in one list. */
+  const sections: { name: string | null; items: MethodItem[] }[] = kind === 'writingTemplate' ? groupTemplates(sorted) : [{ name: null, items: sorted }]
   const starters = all.filter((m) => m.starter).length
 
   return (
@@ -122,6 +149,7 @@ export function MethodsPage() {
             onClick={() => {
               setKind(k)
               setFamily('')
+              setCategory('')
             }}
           >
             <Icon name={KIND_LABEL[k].icon} size={15} />
@@ -147,6 +175,20 @@ export function MethodsPage() {
         </label>
       )}
 
+      {kind === 'writingTemplate' && templateGroups.length > 1 && (
+        <label className="field mth-family">
+          <span className="field__label">קטגוריה</span>
+          <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">כל הקטגוריות</option>
+            {templateGroups.map((g) => (
+              <option key={g.name} value={g.name}>
+                {g.name} ({g.items.length})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {!items ? (
         !error && (
           <div className="page-loader">
@@ -160,37 +202,70 @@ export function MethodsPage() {
           <p>הוסיפו את הראשון. הלקוחות יראו אותו אחרי שתפרסמו.</p>
         </div>
       ) : (
-        <ol className="mth-list">
-          {sorted.map((m, i) => (
-            <li key={m.id} className={`mth-row${m.published ? '' : ' is-draft'}`}>
-              <div className="mth-row__order">
-                <button type="button" className="icon-btn" aria-label="למעלה" disabled={i === 0 || family !== ''} onClick={() => void move(m, -1)}>
-                  <Icon name="chevronUp" size={16} />
-                </button>
-                <button type="button" className="icon-btn" aria-label="למטה" disabled={i === sorted.length - 1 || family !== ''} onClick={() => void move(m, 1)}>
-                  <Icon name="chevronDown" size={16} />
-                </button>
-              </div>
-              <button type="button" className="mth-row__main" onClick={() => setEditing({ kind: m.kind, item: m })}>
-                <b>{m.title}</b>
-                {m.summary && <span>{m.summary}</span>}
-                <span className="mth-row__tags">
-                  {m.starter && <span className="chip chip--warn">טקסט זמני</span>}
-                  {m.key && <span className="chip">כלי קבוע</span>}
-                  {m.parentId && <span className="chip">{titleOf(m.parentId)}</span>}
-                  {m.concept && <span className="chip">{CONCEPTS.find((c) => c.value === m.concept)?.label}</span>}
-                  {m.links.length > 0 && <span className="chip">{m.links.length} קישורים</span>}
-                  {m.steps.length > 0 && <span className="chip">{m.steps.length} שלבים</span>}
-                  {m.lesson && <span className="chip">שיעור {m.lesson}</span>}
-                </span>
-              </button>
-              <button type="button" className={`btn btn--sm ${m.published ? 'btn--ghost' : 'btn--primary'}`} onClick={() => void togglePublish(m)}>
-                <Icon name={m.published ? 'eyeOff' : 'eye'} size={15} />
-                {m.published ? 'הסתרה' : 'פרסום'}
-              </button>
-            </li>
-          ))}
-        </ol>
+        <div className="mth-sections">
+          {sections.map((sec) => {
+            const g = sec.name === null ? -1 : templateGroups.findIndex((x) => x.name === sec.name)
+            return (
+              <section key={sec.name ?? 'all'} className="mth-section" aria-label={sec.name ?? undefined}>
+                {sec.name !== null && (
+                  <header className="mth-section__head">
+                    <h2>
+                      {sec.name} <small>{sec.items.length}</small>
+                    </h2>
+                    {!category && templateGroups.length > 1 && (
+                      <span className="mth-section__order">
+                        <button type="button" className="icon-btn" aria-label={`הקטגוריה „${sec.name}” למעלה`} disabled={g <= 0} onClick={() => void moveCategory(sec.name!, -1)}>
+                          <Icon name="chevronUp" size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`הקטגוריה „${sec.name}” למטה`}
+                          disabled={g < 0 || g === templateGroups.length - 1}
+                          onClick={() => void moveCategory(sec.name!, 1)}
+                        >
+                          <Icon name="chevronDown" size={16} />
+                        </button>
+                      </span>
+                    )}
+                  </header>
+                )}
+                <ol className="mth-list">
+                  {sec.items.map((m, i) => (
+                    <li key={m.id} className={`mth-row${m.published ? '' : ' is-draft'}`}>
+                      <div className="mth-row__order">
+                        <button type="button" className="icon-btn" aria-label="למעלה" disabled={i === 0 || family !== ''} onClick={() => void move(m, -1)}>
+                          <Icon name="chevronUp" size={16} />
+                        </button>
+                        <button type="button" className="icon-btn" aria-label="למטה" disabled={i === sec.items.length - 1 || family !== ''} onClick={() => void move(m, 1)}>
+                          <Icon name="chevronDown" size={16} />
+                        </button>
+                      </div>
+                      <button type="button" className="mth-row__main" onClick={() => setEditing({ kind: m.kind, item: m })}>
+                        <b>{m.title}</b>
+                        {m.summary && <span>{m.summary}</span>}
+                        <span className="mth-row__tags">
+                          {m.starter && <span className="chip chip--warn">טקסט זמני</span>}
+                          {m.key && <span className="chip">כלי קבוע</span>}
+                          {m.parentId && <span className="chip">{titleOf(m.parentId)}</span>}
+                          {m.concept && <span className="chip">{CONCEPTS.find((c) => c.value === m.concept)?.label}</span>}
+                          {m.links.length > 0 && <span className="chip">{m.links.length} קישורים</span>}
+                          {m.steps.length > 0 && <span className="chip">{m.steps.length} שלבים</span>}
+                          {m.note && <span className="chip">הערה ללקוח</span>}
+                          {m.lesson && <span className="chip">שיעור {m.lesson}</span>}
+                        </span>
+                      </button>
+                      <button type="button" className={`btn btn--sm ${m.published ? 'btn--ghost' : 'btn--primary'}`} onClick={() => void togglePublish(m)}>
+                        <Icon name={m.published ? 'eyeOff' : 'eye'} size={15} />
+                        {m.published ? 'הסתרה' : 'פרסום'}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )
+          })}
+        </div>
       )}
 
       {editing && (
@@ -231,6 +306,8 @@ const lines = (text: string) =>
 function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDelete }: EditorProps) {
   const [title, setTitle] = useState(item?.title ?? '')
   const [summary, setSummary] = useState(item?.summary ?? '')
+  const [category, setCategory] = useState(item?.category ?? '')
+  const [note, setNote] = useState(item?.note ?? '')
   const [body, setBody] = useState(item?.body ?? '')
   const [steps, setSteps] = useState(item?.steps.length ? item.steps : [])
   const [examples, setExamples] = useState(item?.examples.join('\n') ?? '')
@@ -251,6 +328,9 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
   const label = KIND_LABEL[kind]
   const linkable = all.filter((m) => m.kind === 'writingTemplate' || m.kind === 'hookFamily')
   const families = all.filter((m) => m.kind === 'hookFamily')
+  const isTemplate = kind === 'writingTemplate'
+  /** The categories that exist, to pick from (a new one is typed). */
+  const categories = [...new Set([...groupTemplates(all.filter((m) => m.kind === 'writingTemplate')).map((g) => g.name), STORY_GROUP, FORMAT_GROUP])]
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -261,6 +341,7 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
     const fields = {
       title,
       summary,
+      ...(isTemplate ? { category: category.trim(), note } : {}),
       body,
       steps: steps.filter((s) => s.title.trim() || s.text.trim()),
       examples: lines(examples),
@@ -363,10 +444,34 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
         )}
 
         <label className="field">
-          <span className="field__label">{kind === 'videoType' ? 'המטרה, במשפט' : kind === 'hookTemplate' ? 'למה זה עובד, במשפט' : 'במשפט אחד'}</span>
+          <span className="field__label">{kind === 'videoType' ? 'המטרה, במשפט' : kind === 'hookTemplate' ? 'למה זה עובד, במשפט' : isTemplate ? 'למה התבנית טובה, במשפט' : 'במשפט אחד'}</span>
           <input className="input" value={summary} maxLength={600} onChange={(e) => setSummary(e.target.value)} />
           {err('summary')}
         </label>
+
+        {isTemplate && (
+          <>
+            <label className="field">
+              <span className="field__label">קטגוריה</span>
+              <input className="input" list="mth-categories" value={category} maxLength={60} placeholder={templateCategory({ category: '', lesson })} onChange={(e) => setCategory(e.target.value)} />
+              <datalist id="mth-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <span className="field__hint">
+                הלקוח רואה את התבניות בקבוצות לפי הקטגוריה. בוחרים מהרשימה או כותבים שם חדש. ריק: לפי השיעור (שיעור 06 ב„{STORY_GROUP}”, השאר ב„{FORMAT_GROUP}”).
+              </span>
+              {err('category')}
+            </label>
+            <label className="field">
+              <span className="field__label">הערה ללקוח (לא חובה)</span>
+              <input className="input" value={note} maxLength={300} placeholder="למשל: כדאי לא להשתמש בה יותר מדי פעמים ברצף" onChange={(e) => setNote(e.target.value)} />
+              <span className="field__hint">מופיעה בתיבה בולטת כשהלקוח בוחר בתבנית, וגם ליד שמה ברשימה.</span>
+              {err('note')}
+            </label>
+          </>
+        )}
 
         <div className="field">
           <span className="field__label">{kind === 'videoType' ? 'מתי משתמשים' : kind === 'cameraDrill' ? 'ההסבר: למה זה קורה' : 'הסבר'}</span>

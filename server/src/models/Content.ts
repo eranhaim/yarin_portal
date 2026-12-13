@@ -46,6 +46,8 @@ export type FitKey = (typeof FIT_KEYS)[number]
 export const PICK_GROUPS = ['avatar', 'me'] as const
 export const MAX_PICKS = 8
 export const MAX_PARTS = 12
+/** The answers of the other templates that the customer tried on a card: switching template never loses them. */
+export const MAX_SAVED_TEMPLATES = 8
 
 export const MAX_CONTENT_ITEMS = 2000
 export const MAX_CONTENT_HOOKS = 500
@@ -75,6 +77,15 @@ const partSchema = new Schema(
     title: { type: String, trim: true, maxlength: 120, default: '' },
     question: { type: String, trim: true, maxlength: 1500, default: '' },
     text: { type: String, trim: true, maxlength: 2000, default: '' },
+  },
+  { _id: false },
+)
+
+/** The answers of a template that the card does not show now: they come back when the customer picks it again. */
+const savedPartsSchema = new Schema(
+  {
+    templateId: { type: Schema.Types.ObjectId, required: true },
+    parts: { type: [partSchema], default: [] },
   },
   { _id: false },
 )
@@ -121,6 +132,7 @@ const contentItemSchema = new Schema(
     hookTemplateId: { type: Schema.Types.ObjectId, default: null },
     visualId: { type: Schema.Types.ObjectId, default: null },
     parts: { type: [partSchema], default: [] },
+    savedParts: { type: [savedPartsSchema], default: [] },
     picks: { type: [pickSchema], default: [] },
     scriptMode: { type: String, enum: SCRIPT_MODES, default: '' },
     prep: { type: [{ type: String, enum: PREP_KEYS }], default: [] },
@@ -173,6 +185,7 @@ export function toContentItemView(item: ContentItemDoc) {
     hookTemplateId: item.hookTemplateId?.toString() ?? null,
     visualId: item.visualId?.toString() ?? null,
     parts: (item.parts ?? []).map((p) => ({ title: p.title, question: p.question, text: p.text })),
+    savedParts: (item.savedParts ?? []).map((s) => ({ templateId: s.templateId.toString(), parts: s.parts.map((p) => ({ title: p.title, question: p.question, text: p.text })) })),
     picks: (item.picks ?? []).map((p) => ({ group: p.group as (typeof PICK_GROUPS)[number], category: p.category, text: p.text })),
     scriptMode: (item.scriptMode ?? '') as ScriptMode,
     prep: [...(item.prep ?? [])] as PrepKey[],

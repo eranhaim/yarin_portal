@@ -249,6 +249,231 @@
   color: #fff;
 }
 
+/* The writing template picker: categories as sections, the purpose of each template, search and a category filter.
+   It opens in place under its button (no floating layer), so a phone scrolls it like the rest of the card. */
+
+.stu-tp__trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stu-tp__trigger:hover,
+.stu-tp__trigger.is-open {
+  border-color: var(--gold);
+}
+
+.stu-tp__trigger:focus-visible,
+.stu-tp__opt:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.stu-tp__now {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stu-tp__now b {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stu-tp__now small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.stu-tp__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.stu-tp__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stu-tp__search {
+  position: relative;
+  display: block;
+}
+
+.stu-tp__search > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  color: #647285;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.stu-tp__search .input {
+  padding-inline-start: 36px;
+}
+
+.stu-tp__cats small {
+  opacity: 0.65;
+  font-weight: 500;
+}
+
+.stu-tp__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.stu-tp__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stu-tp__group-name {
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 2px;
+  background: var(--panel-2);
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.stu-tp__opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stu-tp__opt:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.stu-tp__opt.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.stu-tp__opt b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-strong);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.stu-tp__opt b svg {
+  color: var(--gold);
+}
+
+.stu-tp__opt > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.stu-tp__opt--none {
+  border-style: dashed;
+  border-color: var(--line-c);
+}
+
+.stu-tp__opt > .stu-tp__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.stu-tp__mark {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.stu-tp__mark--note {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.stu-tp__empty {
+  margin: 0;
+  padding: 12px 4px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.stu-tp__moved:empty {
+  display: none;
+}
+
+/* The template's tip for the customer ("up to once a week"): it must be seen, so it is not folded. */
+.stu-tp__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.stu-tp__note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 .stu-confirm {
   display: flex;
   flex-wrap: wrap;
