@@ -6,7 +6,8 @@ import { AutoDraft } from '../models/AutoDraft.ts'
 import { Plan } from '../models/Plan.ts'
 import { WhatsAppMessage, type WhatsAppKind } from '../models/WhatsApp.ts'
 import { holdForApproval, levelFor } from '../privacy.ts'
-import { chatIdOf, ownChat, sendText, WhatsAppError, whatsappConfigured } from './greenApi.ts'
+import { chatIdOf, ownChat, PartialDelivery, WhatsAppError, whatsappConfigured } from './greenApi.ts'
+import { sendWithFile, storedFileOf, type StoredFile } from './sendFile.ts'
 import { texts } from './texts.ts'
 
 // WhatsApp messages: every message goes into a queue (one document, with a unique key), and a loop sends them.
@@ -91,6 +92,8 @@ type Outgoing = {
   redact?: string
   /** Not before this time. */
   notBefore?: Date
+  /** A file that goes with the text (the text becomes its caption when it fits). */
+  file?: StoredFile | null
 }
 
 /** Puts a message in the queue (once per key). Returns false when it is not sent (off, no number, ...). */
@@ -110,6 +113,7 @@ export async function enqueue(message: Outgoing, settings?: WhatsAppSettings): P
         toName: message.toName,
         customerId: message.customerId ?? null,
         text: message.text,
+        file: message.file ?? null,
         urgent: Boolean(message.urgent),
         reply: Boolean(message.reply),
         redact: message.redact ?? '',
@@ -130,12 +134,12 @@ async function adminChats(s: WhatsAppSettings): Promise<{ phone: string; name: s
   return ownChatCache.chat ? [{ phone: ownChatCache.chat, name: 'המספר המחובר' }] : []
 }
 
-/** One message to each admin number. Urgent ones go out also at night. */
-export async function notifyAdmins(kind: WhatsAppKind, key: string, text: string, urgent = false): Promise<void> {
+/** One message to each admin number (with a file, when given). Urgent ones go out also at night. */
+export async function notifyAdmins(kind: WhatsAppKind, key: string, text: string, urgent = false, file: StoredFile | null = null): Promise<void> {
   if (!whatsappConfigured) return
   const s = await whatsappSettings()
   if (!s.enabled || (kind !== 'test' && !s.kinds[kind])) return
-  for (const admin of await adminChats(s)) await enqueue({ key: `${key}:${chatIdOf(admin.phone)}`, kind, phone: admin.phone, toName: admin.name, text, urgent }, s)
+  for (const admin of await adminChats(s)) await enqueue({ key: `${key}:${chatIdOf(admin.phone)}`, kind, phone: admin.phone, toName: admin.name, text, urgent, file }, s)
 }
 
 /** The linked account's own chat id (cached for an hour), so Adi never talks to herself. */
@@ -188,10 +192,18 @@ async function sendDue(): Promise<void> {
         continue
       }
       try {
-        message.providerId = await sendText(message.chatId, message.text)
+        try {
+          message.providerId = await sendWithFile(message.chatId, message.text, storedFileOf(message.file))
+          message.error = ''
+        } catch (err) {
+          // The file went out and its text did not: never again (the file would come twice).
+          if (!(err instanceof PartialDelivery)) throw err
+          message.providerId = err.providerId
+          message.error = 'הקובץ נשלח, אבל הטקסט שאחריו לא נשלח'
+          console.warn(`WhatsApp message ${message.kind}: ${err.message}`)
+        }
         message.status = 'sent'
         message.sentAt = new Date()
-        message.error = ''
         if ((message.kind === 'adi' || message.kind === 'welcome') && message.customerId) {
           const { AdiThread } = await import('../models/Adi.ts')
           await AdiThread.updateOne({ customerId: message.customerId }, { $set: { lastOutboundAt: message.sentAt } })

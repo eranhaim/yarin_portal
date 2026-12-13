@@ -8,8 +8,9 @@ import { AdiMessage, AdiThread } from './models/Adi.ts'
 import { Broadcast, type BroadcastDoc } from './models/Broadcast.ts'
 import { Customer, type CustomerDoc } from './models/Customer.ts'
 import { WhatsAppMessage } from './models/WhatsApp.ts'
-import { chatIdOf, sendText, WhatsAppError, whatsappConfigured } from './whatsapp/greenApi.ts'
+import { chatIdOf, PartialDelivery, WhatsAppError, whatsappConfigured } from './whatsapp/greenApi.ts'
 import { ERRORS, israelTime, linkedChat, nextAllowed, whatsappSettings } from './whatsapp/notify.ts'
+import { sendWithFile, storedFileOf } from './whatsapp/sendFile.ts'
 
 // A message from Yarin or Oran to all the participants, sent by Adi on WhatsApp (the same linked account, the same
 // Green API call and the same outbox record as Adi's own messages). The outbox loop sends its messages one after
@@ -33,6 +34,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export const normalizeText = (text: string) => text.replace(/\r\n?/g, '\n').trim()
 /** The same words with other spaces or line breaks are the same message. */
 export const textHash = (text: string) => createHash('sha256').update(normalizeText(text).replace(/\s+/g, ' ')).digest('hex')
+/** The message's hash: its text and, when there is one, its file (a test with another file opens nothing). */
+export const messageHash = (text: string, fileKey?: string | null) =>
+  fileKey ? createHash('sha256').update(`${textHash(text)}\nfile:${fileKey}`).digest('hex') : textHash(text)
+/** How a message with a file shows in Adi's conversation and in the log ("📎 name" and the text). */
+export const withFileLine = (text: string, file: { name: string } | null | undefined) => (file ? `📎 ${file.name}${text ? `\n${text}` : ''}` : text)
 
 /** The message as this participant gets it: their first name, and the words for their gender. */
 export function renderFor(text: string, c: CustomerDoc): string {
@@ -178,7 +184,7 @@ async function finish(b: BroadcastDoc): Promise<void> {
     actor: done.by,
     actorId: done.byId,
     to: `${c.total} משתתפים`,
-    text: done.text,
+    text: withFileLine(done.text, done.attachment),
     result: c.sent > 0 ? 'done' : 'failed',
     detail: `נשלחה ל-${c.sent} מתוך ${c.total}${c.failed ? ` · ${c.failed} נכשלו` : ''}${c.skipped ? ` · ${c.skipped} דולגו` : ''}`,
   })
@@ -219,7 +225,7 @@ async function work(id: string): Promise<void> {
     const s = await whatsappSettings()
     if (!whatsappConfigured || !s.enabled || !s.kinds.adi) {
       await close(b, 'failed', 'הודעות הוואטסאפ של עדי כבויות בהגדרות. השאר לא נשלחו.', 'skipped')
-      await logAction({ kind: 'broadcast', actor: 'המערכת', to: b.by, text: b.text, result: 'failed', detail: 'הודעות הוואטסאפ של עדי כבויות' })
+      await logAction({ kind: 'broadcast', actor: 'המערכת', to: b.by, text: withFileLine(b.text, b.attachment), result: 'failed', detail: 'הודעות הוואטסאפ של עדי כבויות' })
       return
     }
     if (broadcastQuietAt(new Date())) return pause(b)
@@ -240,7 +246,7 @@ async function sendOne(b: BroadcastDoc, customerId: Types.ObjectId, name: string
   const { c, why } = await whyNotNow(customerId, linked)
   if (!c || why) {
     await setRecipient(b, customerId, 'skipped', EXCLUDED[why ?? 'missing'])
-    await logAction({ kind: 'broadcast', actor: b.by, actorId: b.byId, customerId, to: c?.name ?? name, text: b.text, result: 'skipped', detail: EXCLUDED[why ?? 'missing'] })
+    await logAction({ kind: 'broadcast', actor: b.by, actorId: b.byId, customerId, to: c?.name ?? name, text: withFileLine(b.text, b.attachment), result: 'skipped', detail: EXCLUDED[why ?? 'missing'] })
     return 'skipped'
   }
 
@@ -253,33 +259,50 @@ async function sendOne(b: BroadcastDoc, customerId: Types.ObjectId, name: string
 
   const chatId = chatIdOf(c.phone)!
   const text = renderFor(b.text, c)
+  const file = storedFileOf(b.attachment)
   let providerId = ''
+  let partial: PartialDelivery | null = null
   try {
-    providerId = await sendText(chatId, text)
+    providerId = await sendWithFile(chatId, text, file)
   } catch (err) {
-    const kind = err instanceof WhatsAppError ? err.kind : 'other'
-    // A network error or a timeout: the message may have arrived. An answer with an error code: it did not.
-    const unknown = kind === 'other' && !/HTTP \d/.test(err instanceof Error ? err.message : '')
-    const reason = unknown ? NETWORK : `${ERRORS[kind]}. לא נשלחה שוב.`
-    await setRecipient(b, customerId, 'failed', reason)
-    await WhatsAppMessage.create({ key, kind: 'adi', chatId, toName: c.name, customerId: c._id, text, status: 'failed', tries: 1, error: ERRORS[kind] }).catch(() => undefined)
-    console.warn(`Broadcast message not sent: ${err instanceof Error ? err.message : err}`)
-    if (kind === 'other') return 'failed'
-    // The plan's limit, a wrong token or an account that is not linked: the next ones would fail too.
-    const note = `${ERRORS[kind]}. השליחה נעצרה; השאר לא נשלחו.`
-    await close(b, 'failed', note, 'failed')
-    await logAction({ kind: 'broadcast', actor: 'המערכת', to: b.by, text: b.text, result: 'failed', detail: note })
-    return 'fatal'
+    if (err instanceof PartialDelivery) {
+      // The file arrived and the text after it did not: the participant has the message (never sent again).
+      partial = err
+      providerId = err.providerId
+    } else {
+      const kind = err instanceof WhatsAppError ? err.kind : 'other'
+      // A network error or a timeout: the message may have arrived. An answer with an error code: it did not.
+      const unknown = kind === 'other' && !/HTTP \d/.test(err instanceof Error ? err.message : '')
+      const reason = unknown ? NETWORK : `${ERRORS[kind]}. לא נשלחה שוב.`
+      await setRecipient(b, customerId, 'failed', reason)
+      await WhatsAppMessage.create({ key, kind: 'adi', chatId, toName: c.name, customerId: c._id, text, file, status: 'failed', tries: 1, error: ERRORS[kind] }).catch(() => undefined)
+      console.warn(`Broadcast message not sent: ${err instanceof Error ? err.message : err}`)
+      if (kind === 'other') return 'failed'
+      // The plan's limit, a wrong token or an account that is not linked: the next ones would fail too.
+      const note = `${ERRORS[kind]}. השליחה נעצרה; השאר לא נשלחו.`
+      await close(b, 'failed', note, 'failed')
+      await logAction({ kind: 'broadcast', actor: 'המערכת', to: b.by, text: withFileLine(b.text, b.attachment), result: 'failed', detail: note })
+      return 'fatal'
+    }
   }
 
   // Out: first the status (no second send, whatever happens next), then the records that the admins see.
   const now = new Date()
-  await setRecipient(b, customerId, 'sent')
-  await WhatsAppMessage.create({ key, kind: 'adi', chatId, toName: c.name, customerId: c._id, text, status: 'sent', tries: 1, providerId, sentAt: now, sendAfter: now }).catch(
+  const textLost = partial ? `הקובץ נשלח, אבל הטקסט שאחריו לא נשלח (${ERRORS[partial.cause instanceof WhatsAppError ? partial.cause.kind : 'other']}).` : ''
+  await setRecipient(b, customerId, 'sent', textLost)
+  await WhatsAppMessage.create({ key, kind: 'adi', chatId, toName: c.name, customerId: c._id, text, file, status: 'sent', tries: 1, providerId, sentAt: now, sendAfter: now, error: textLost }).catch(
     (err) => console.warn('Broadcast outbox record not saved', err instanceof Error ? err.message : err),
   )
-  await AdiMessage.create({ customerId: c._id, role: 'team', kind: 'broadcast', text, by: b.by, outboxKey: key, at: now })
+  await AdiMessage.create({ customerId: c._id, role: 'team', kind: 'broadcast', text: withFileLine(text, file), by: b.by, outboxKey: key, at: now })
   await AdiThread.updateOne({ customerId: c._id }, { $set: { lastOutboundAt: now }, $setOnInsert: { customerId: c._id } }, { upsert: true })
+  // The plan's limit, a wrong token or an account that is not linked, on the text after the file: the next ones would fail too.
+  const lostKind = partial?.cause instanceof WhatsAppError ? partial.cause.kind : 'other'
+  if (partial && lostKind !== 'other') {
+    const note = `${ERRORS[lostKind]}. השליחה נעצרה; השאר לא נשלחו.`
+    await close(b, 'failed', note, 'failed')
+    await logAction({ kind: 'broadcast', actor: 'המערכת', to: b.by, text: withFileLine(b.text, b.attachment), result: 'failed', detail: note })
+    return 'fatal'
+  }
   return 'sent'
 }
 
@@ -289,7 +312,7 @@ export async function stopBroadcast(b: BroadcastDoc, by: string, byId: string): 
   await close(b, 'stopped', note, 'skipped')
   const done = await Broadcast.findById(b._id)
   const c = done ? countsOf(done) : null
-  await logAction({ kind: 'broadcast', actor: by, actorId: byId, to: `${b.recipients.length} משתתפים`, text: b.text, result: 'skipped', detail: `${note}${c ? ` · נשלחה ל-${c.sent} מתוך ${c.total}` : ''}` })
+  await logAction({ kind: 'broadcast', actor: by, actorId: byId, to: `${b.recipients.length} משתתפים`, text: withFileLine(b.text, b.attachment), result: 'skipped', detail: `${note}${c ? ` · נשלחה ל-${c.sent} מתוך ${c.total}` : ''}` })
 }
 
 /**

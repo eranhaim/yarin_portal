@@ -5,6 +5,8 @@ import { Modal } from '../../components/Modal'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import type { BroadcastAudience, BroadcastRecipientStatus, BroadcastStatus, BroadcastView, BroadcastWindow } from '../../lib/types'
+import { AttachmentMedia, BroadcastAttach } from './BroadcastAttach'
+import { KIND_ICON, KIND_LABEL, type Draft } from './broadcastFile'
 import './broadcast.css'
 
 // "הודעה לכל המשתתפים" (Yarin, 2026-12-08): a button on every admin page. Yarin or Oran write one message, Adi
@@ -52,6 +54,8 @@ export function BroadcastFab() {
   // The draft and its request id stay when the dialog closes; a new id only after a message went out.
   const [text, setText] = useState('')
   const [requestId, setRequestId] = useState(newRequestId)
+  // The attached file stays with the draft too. After a send it belongs to that message (kept for the history).
+  const [draft, setDraft] = useState<Draft | null>(null)
   const fab = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
 
@@ -62,6 +66,10 @@ export function BroadcastFab() {
 
   const sent = useCallback(() => {
     setText('')
+    setDraft((old) => {
+      if (old?.local) URL.revokeObjectURL(old.local)
+      return null
+    })
     setRequestId(newRequestId())
   }, [])
 
@@ -70,14 +78,22 @@ export function BroadcastFab() {
       <button ref={fab} type="button" className="bc-fab" aria-label={TITLE} title={TITLE} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Icon name="megaphone" size={24} />
       </button>
-      {open && <BroadcastDialog text={text} onText={setText} requestId={requestId} onSent={sent} onClose={() => setOpen(false)} />}
+      {open && <BroadcastDialog text={text} onText={setText} draft={draft} onDraft={setDraft} requestId={requestId} onSent={sent} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-type Props = { text: string; onText: (text: string) => void; requestId: string; onSent: () => void; onClose: () => void }
+type Props = {
+  text: string
+  onText: (text: string) => void
+  draft: Draft | null
+  onDraft: (draft: Draft | null) => void
+  requestId: string
+  onSent: () => void
+  onClose: () => void
+}
 
-function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
+function BroadcastDialog({ text, onText, draft, onDraft, requestId, onSent, onClose }: Props) {
   const [audience, setAudience] = useState<BroadcastAudience | null>(null)
   const [history, setHistory] = useState<BroadcastView[]>([])
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
@@ -87,6 +103,9 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
   const [previewId, setPreviewId] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
   const [testedText, setTestedText] = useState<string | null>(null)
+  // The file of the last test: a test with another file (or none) does not open the real send.
+  const [testedKey, setTestedKey] = useState<string | null>(null)
+  const [attaching, setAttaching] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
@@ -128,7 +147,9 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
   const trimmed = text.trim()
   const max = audience?.max ?? 2000
   const tooLong = trimmed.length > max
-  const tested = testedText !== null && sameText(testedText) === sameText(text)
+  const fileKey = draft?.file.key ?? null
+  const tested = testedText !== null && sameText(testedText) === sameText(text) && testedKey === fileKey
+  const hasContent = Boolean(trimmed) || Boolean(draft)
 
   // The live preview comes from the server: the same template code as Adi's own messages.
   useEffect(() => {
@@ -146,6 +167,12 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
   }, [text, trimmed, sampleId])
   const shown = trimmed && sample ? preview : null
   const unknown = shown?.unknown ?? null
+  // WhatsApp shows a caption under a video, a picture or a PDF (up to 1024 characters). A voice message has none:
+  // then the text goes as a second message right after the file (the server makes the same choice).
+  const captionMax = audience?.captionMax ?? 1024
+  const captionFits = Boolean(draft) && draft?.file.kind !== 'audio' && (shown?.text ?? trimmed).length <= captionMax
+  const separate = Boolean(draft) && Boolean(trimmed) && !captionFits
+  const attachmentInput = draft ? { key: draft.file.key, name: draft.file.name } : null
 
   const insert = (token: string, caret: number) => {
     const el = area.current
@@ -183,9 +210,12 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
     setError(null)
     setNotice(null)
     try {
-      const res = await api<{ sent: number }>('/admin/broadcasts/test', { body: { text, customerId: sample.id } })
+      const res = await api<{ sent: number }>('/admin/broadcasts/test', { body: { text, customerId: sample.id, attachment: attachmentInput } })
       setTestedText(text)
-      setNotice(`הבדיקה נשלחה לצוות (${res.sent === 1 ? 'מספר אחד' : `${res.sent} מספרים`}) כפי שהיא תיראה אצל ${sample.name}. בדקו אותה בוואטסאפ, ואז שלחו לכולם.`)
+      setTestedKey(fileKey)
+      setNotice(
+        `הבדיקה נשלחה לצוות (${res.sent === 1 ? 'מספר אחד' : `${res.sent} מספרים`}) כפי שהיא תיראה אצל ${sample.name}${draft ? `, עם ה${KIND_LABEL[draft.file.kind]}` : ''}. בדקו אותה בוואטסאפ, ואז שלחו לכולם.`,
+      )
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -199,7 +229,9 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
     setError(null)
     setNotice(null)
     try {
-      await api('/admin/broadcasts', { body: { requestId, text, customerIds: chosen.map((r) => r.id), confirmCount: Number(typed) } })
+      await api('/admin/broadcasts', {
+        body: { requestId, text, attachment: attachmentInput, customerIds: chosen.map((r) => r.id), confirmCount: Number(typed) },
+      })
       setNotice(`ההודעה יוצאת עכשיו ל-${count} משתתפים, אחת אחת. אפשר לסגור את החלון: השליחה ממשיכה בשרת.`)
       setConfirming(false)
       setTyped('')
@@ -250,9 +282,11 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
           ? 'הודעה אחרת לכל המשתתפים עוד נשלחת.'
           : audience.window.reason === 'quiet' && closed
             ? closed
-            : !trimmed
-              ? 'כתבו את ההודעה.'
-              : tooLong
+            : attaching
+              ? 'מחכים לסוף ההעלאה או ההקלטה.'
+              : !hasContent
+                ? 'כתבו את ההודעה, או צרפו סרטון, הקלטה, תמונה או קובץ.'
+                : tooLong
                 ? `ההודעה ארוכה מדי: עד ${max} תווים.`
                 : unknown
                   ? `${unknown} לא מוכר.`
@@ -261,7 +295,7 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
                     : !tested
                       ? 'קודם שלחו בדיקה לצוות (אחרי כל שינוי בנוסח צריך בדיקה חדשה).'
                       : null
-  const canTest = Boolean(audience?.configured && audience.testOn && trimmed && !tooLong && !unknown && sample && !busy)
+  const canTest = Boolean(audience?.configured && audience.testOn && hasContent && !attaching && !tooLong && !unknown && sample && !busy)
   const minutes = audience ? Math.max(1, Math.ceil((count * audience.perMessageMs) / 60_000)) : 0
 
   const footer = (
@@ -394,6 +428,17 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
             </button>
             <span className="adm-muted bc-small">למשל {'{מוכן|מוכנה}'}: המילה הראשונה לגברים, השנייה לנשים.</span>
           </div>
+          <BroadcastAttach
+            draft={draft}
+            onDraft={(next) => {
+              onDraft(next)
+              setConfirming(false)
+            }}
+            max={audience?.fileMax ?? 100_000_000}
+            enabled={audience?.files ?? true}
+            onError={setError}
+            onBusy={setAttaching}
+          />
           {unknown && (
             <p className="bc-warn" role="alert">
               {unknown} לא מוכר, והוא היה נשלח כמו שהוא. אפשר להשתמש ב: {(audience?.placeholders ?? []).join(' ')}
@@ -420,9 +465,28 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
             )}
           </div>
           <div className="bc-phone">
-            <p className="bc-bubble" aria-live="polite">
-              {shown?.text || <span className="adm-muted">ההודעה, כפי שהמשתתף/ת יקבל/ו אותה, תופיע כאן.</span>}
-            </p>
+            {draft && (
+              <div className={`bc-bubble bc-bubble--media bc-bubble--${draft.file.kind}`}>
+                <AttachmentMedia file={draft.file} src={draft.local ?? draft.file.url} />
+                {captionFits && trimmed && (
+                  <p className="bc-bubble__caption" aria-live="polite">
+                    {shown?.text ?? ''}
+                  </p>
+                )}
+              </div>
+            )}
+            {(!draft || separate) && (
+              <p className="bc-bubble" aria-live="polite">
+                {shown?.text || <span className="adm-muted">ההודעה, כפי שהמשתתף/ת יקבל/ו אותה, תופיע כאן.</span>}
+              </p>
+            )}
+            {separate && (
+              <span className="bc-phone__note">
+                {draft?.file.kind === 'audio'
+                  ? 'להודעה קולית אין כיתוב בוואטסאפ: הטקסט יישלח כהודעה נפרדת מיד אחרי ההקלטה.'
+                  : `הטקסט ארוך מ-${captionMax} תווים, ולכן הוא יישלח כהודעה נפרדת מיד אחרי הקובץ.`}
+              </span>
+            )}
             <span className="bc-phone__from">מאת: עדי (הוואטסאפ של התוכנית)</span>
           </div>
         </section>
@@ -497,6 +561,11 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
                 <li key={b.id} className="bc-item">
                   <div className="bc-item__head">
                     <span className={`chip chip--${STATUS[b.status].tone}`}>{STATUS[b.status].label}</span>
+                    {b.attachment && (
+                      <span className="bc-item__media" title={b.attachment.name}>
+                        <Icon name={KIND_ICON[b.attachment.kind]} size={14} /> {KIND_LABEL[b.attachment.kind]}
+                      </span>
+                    )}
                     <span className="adm-muted bc-small">
                       {formatDateTime(b.createdAt)} · {b.by}
                     </span>
@@ -515,8 +584,13 @@ function BroadcastDialog({ text, onText, requestId, onSent, onClose }: Props) {
                   {b.status === 'paused' && b.holdUntil && <p className="bc-small">ממשיכה לבד ב-{formatDateTime(b.holdUntil)}.</p>}
                   {b.note && <p className="adm-muted bc-small">{b.note}</p>}
                   <details className="bc-details">
-                    <summary>הנוסח ומי קיבל</summary>
-                    <p className="bc-item__text">{b.text}</p>
+                    <summary>{b.attachment ? 'הנוסח, הקובץ ומי קיבל' : 'הנוסח ומי קיבל'}</summary>
+                    {b.attachment && (
+                      <div className="bc-item__file">
+                        <AttachmentMedia file={b.attachment} src={b.attachment.url} />
+                      </div>
+                    )}
+                    {b.text && <p className="bc-item__text">{b.text}</p>}
                     <ul className="bc-list">
                       {b.recipients.map((r) => (
                         <li key={r.customerId}>

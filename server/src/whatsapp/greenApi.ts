@@ -1,4 +1,5 @@
 import { env } from '../env.ts'
+import type { GreenCall } from './filePayload.ts'
 
 // A small client for Green API (green-api.com), which sends WhatsApp messages from a linked WhatsApp account.
 // Every request is {host}/waInstance{idInstance}/{method}/{apiTokenInstance}. The token is part of the address,
@@ -18,7 +19,7 @@ export class WhatsAppError extends Error {
   }
 }
 
-async function call<T>(method: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, body?: unknown, timeoutMs = 20_000): Promise<T> {
   if (!whatsappConfigured) throw new WhatsAppError('auth', 'WhatsApp is not configured')
   let res: Response
   try {
@@ -26,7 +27,7 @@ async function call<T>(method: string, body?: unknown): Promise<T> {
       method: body === undefined ? 'GET' : 'POST',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
     throw new WhatsAppError('other', `Green API ${method}: ${err instanceof Error ? err.name : 'network error'}`)
@@ -55,6 +56,41 @@ export async function ownChat(): Promise<string | null> {
 export async function sendText(chatId: string, message: string): Promise<string> {
   const out = await call<{ idMessage?: string }>('sendMessage', { chatId, message, linkPreview: false })
   return out.idMessage ?? ''
+}
+
+/** Sends a file that Green API downloads from `urlFile` (see filePayload.ts for the rules); returns the message id. */
+export async function sendFileByUrl(body: { chatId: string; urlFile: string; fileName: string; caption?: string }): Promise<string> {
+  // Green API downloads the file during the call: a large video needs more than a text's 20 seconds.
+  const out = await call<{ idMessage?: string }>('sendFileByUrl', body, 120_000)
+  return out.idMessage ?? ''
+}
+
+/** A message in two parts (a file, then its text) where the first part went out and a later one did not. */
+export class PartialDelivery extends Error {
+  readonly providerId: string
+  constructor(providerId: string, cause: unknown) {
+    super(`Only part of the message was sent: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    this.providerId = providerId
+  }
+}
+
+/**
+ * Makes the calls of one message in order (deliveryCalls). Returns the first message id. An error in the first
+ * call is thrown as it is (nothing arrived); an error after it is a PartialDelivery (the file arrived, so the
+ * message must never be sent again).
+ */
+export async function deliver(calls: GreenCall[]): Promise<string> {
+  let first = ''
+  for (const [i, c] of calls.entries()) {
+    try {
+      const id = c.method === 'sendFileByUrl' ? await sendFileByUrl(c.body) : await sendText(c.body.chatId, c.body.message)
+      if (i === 0) first = id
+    } catch (err) {
+      if (i === 0) throw err
+      throw new PartialDelivery(first, err)
+    }
+  }
+  return first
 }
 
 // ---------- Incoming messages (HTTP API polling: the instance has no webhook address) ----------

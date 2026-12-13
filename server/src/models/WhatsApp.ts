@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mongoose'
+import { storedFileSchema } from './StoredFile.ts'
 
 // One WhatsApp message: waiting to be sent, sent, or failed. The key makes each message unique, so the same
 // event never sends twice (for example "decision:<work>:<time>" or "monthly:<customer>:2026-11").
@@ -15,7 +16,10 @@ const whatsAppMessageSchema = new Schema(
     /** Who it is for, as the admins see it (a customer's name, "Yarin", ...). */
     toName: { type: String, default: '', maxlength: 120 },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', default: null, index: true },
-    text: { type: String, required: true, maxlength: 4000 },
+    /** May be empty only when a file goes out alone. */
+    text: { type: String, default: '', maxlength: 4000 },
+    /** A file sent with the text (the test send of a message to everyone). */
+    file: { type: storedFileSchema, default: null },
     status: { type: String, enum: ['queued', 'sent', 'failed'], default: 'queued' },
     /** Not before this time (quiet hours, or a retry). */
     sendAfter: { type: Date, default: () => new Date() },
