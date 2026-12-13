@@ -1,0 +1,780 @@
+/* The result of a modeling (the upgrade of 2026-12-13). Made for the phone first: one column, tables that turn into
+   cards, and nothing that scrolls sideways. A wide screen gets two columns and real tables. */
+
+.mdr {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.mdl .mdr .panel {
+  margin-block-end: 0;
+  min-width: 0;
+}
+/* The way back is a small button at the start of the line, not a bar across the page. */
+.mdl > .mdl-back {
+  align-self: flex-start;
+}
+.mdr-stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.mdr p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mdr h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+/* A plain chip is dark on dark in the customer's theme: here it takes the colour of the text around it. */
+.mdr .chip:not([class*='chip--']) {
+  border-color: var(--border-strong, var(--border));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+}
+.mdr .chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 26px;
+  white-space: normal;
+}
+.mdr-hint {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.mdr-plain {
+  line-height: 1.6;
+}
+.mdr-none {
+  color: var(--text-muted);
+}
+.mdr-off {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.mdr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+.mdr-head h2,
+.mdr-head h3 {
+  margin: 0;
+}
+.mdr-save {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  min-height: 1.2em;
+}
+.mdr-save--error {
+  color: var(--danger);
+}
+.mdr-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+.mdr-actions--wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+.mdr-actions--wrap .btn {
+  flex: 1 1 8.5rem;
+}
+.mdr-list {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.4rem;
+  line-height: 1.55;
+}
+
+/* ---------- The tabs: a row that wraps, never scrolls ---------- */
+.mdr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.mdr-tabs button,
+.mdr-switch button,
+.mdr-mode button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.mdr-tabs button:hover,
+.mdr-switch button:hover,
+.mdr-mode button:hover {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.mdr-tabs button.is-on,
+.mdr-switch button.is-on,
+.mdr-mode button.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+}
+.mdr-tabs button:focus-visible,
+.mdr-switch button:focus-visible,
+.mdr-mode button:focus-visible,
+.mdr-alts__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------- The two scripts ---------- */
+/* On a phone: one script at a time, and the switch stays under the top bar while the script scrolls. */
+.mdr-switch {
+  position: sticky;
+  top: 66px;
+  z-index: 20;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg, #10141b) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+/* With the "now" bar under the top bar, the switch stops under both. */
+.cx:has(.focus-bar) .mdr-switch {
+  top: 122px;
+}
+.mdr-switch button {
+  flex: 1 1 0;
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  border-color: transparent;
+}
+.mdr-pair {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+/* (Three classes, to win over ".mdl .panel" whatever the order of the style sheets.) */
+.mdr .mdr-pair .mdr-pair__col {
+  display: none;
+  align-content: start;
+}
+.mdr .mdr-pair .mdr-pair__col.is-shown {
+  display: grid;
+}
+.mdr-read {
+  display: grid;
+  gap: 0.9rem;
+}
+.mdr-read > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.mdr-read__label {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.mdr-read__body {
+  white-space: pre-line;
+  line-height: 1.75;
+}
+.mdr-questions {
+  display: grid;
+  gap: 0.2rem;
+}
+.mdr-questions ul {
+  margin: 0.3rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+.mdr-mode {
+  display: flex;
+  gap: 0.4rem;
+}
+.mdr-mode button {
+  flex: 1 1 0;
+  min-height: 40px;
+  font-size: 0.92rem;
+}
+
+/* ---------- The alternatives ---------- */
+.mdr-alts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+}
+.mdr-alts__btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mdr-alts__btn svg {
+  flex: none;
+  color: var(--gold);
+}
+.mdr-alts__btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.mdr-alts__btn.is-ready {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+}
+.mdr-alts__btn.is-ready svg {
+  color: var(--success);
+}
+.mdr-alts__btn.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+.mdr-alts__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mdr-alt {
+  display: grid;
+  gap: 0.7rem;
+  padding-block-start: 0.4rem;
+  border-block-start: 1px solid var(--border);
+}
+.mdr-alt__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.mdr-alt__items li {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  min-width: 0;
+}
+.mdr-alt__items .mdr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+/* ---------- Approval windows (before and after) ---------- */
+.mdr-fill {
+  display: grid;
+  gap: 0.9rem;
+}
+.mdr-fill__row {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  opacity: 0.6;
+  min-width: 0;
+}
+.mdr-fill__row.is-on {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--border));
+}
+.mdr-fill__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 32px;
+  cursor: pointer;
+}
+.mdr-fill__pick input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--gold);
+}
+.mdr-fill__pick small {
+  color: var(--text-muted);
+}
+.mdr-pre {
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font: inherit;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The breakdown ---------- */
+.mdr-hooks {
+  display: grid;
+  gap: 0.7rem;
+}
+.mdr-hook {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  min-width: 0;
+  line-height: 1.55;
+}
+.mdr-hook h3 {
+  margin: 0;
+}
+.mdr-hook h3 svg {
+  color: var(--gold);
+}
+.mdr-hook__what {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.mdr-quote {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mdr-he {
+  display: block;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.mdr-principle {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.85rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  line-height: 1.6;
+}
+.mdr-facts {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+.mdr-facts > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.mdr-facts dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.mdr-facts dd {
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.mdr-facts--grid > div {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.mdr-why {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.mdr-why li {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  line-height: 1.55;
+}
+.mdr-why__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.6rem;
+}
+
+/* ---------- Filming, editing, delivery: a name and what is known about it ---------- */
+.mdr-rows {
+  display: grid;
+  margin: 0;
+}
+.mdr-rows__row {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem 0;
+  border-block-start: 1px solid var(--border);
+  min-width: 0;
+}
+.mdr-rows__row:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+.mdr-rows dt {
+  font-weight: 700;
+}
+.mdr-rows dd {
+  margin: 0;
+  line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mdr-unknown {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  min-width: 0;
+}
+.mdr-unknown__tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 0.6rem;
+  border: 1px dashed var(--border-strong, var(--border));
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.mdr-unknown__field {
+  width: 100%;
+}
+.mdr-unknown__note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.mdr-unknown__note--error {
+  color: var(--danger);
+}
+
+/* ---------- Tables. On a phone each row is a card, and each cell carries its own name. ---------- */
+.mdr-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.mdr-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mdr-table tbody {
+  display: grid;
+  gap: 0.6rem;
+}
+.mdr-table tr {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.mdr-table td {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0;
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.mdr-table td::before {
+  content: attr(data-label);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.mdr-table td.mdr-table__time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mdr-table td.mdr-table__time small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.mdr-table td.mdr-table__del::before {
+  content: none;
+}
+.mdr-table td.mdr-table__del {
+  justify-items: start;
+}
+.mdr-table--plan td.mdr-table__time .input {
+  flex: 1 1 8rem;
+  width: auto;
+}
+.mdr-unsure {
+  margin-block-start: 0.3rem;
+  justify-self: start;
+  white-space: normal;
+  height: auto;
+  min-height: 24px;
+}
+.mdr-add {
+  justify-self: start;
+}
+.mdr-screen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.mdr-screen li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.mdr-screen__at {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.mdr-plan-fields {
+  display: grid;
+  gap: 0.8rem;
+}
+
+/* ---------- The progress: Yarin's eight steps ---------- */
+.mdr-working__note {
+  margin: 0;
+  color: var(--text-muted);
+}
+.mdr-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.mdr-steps__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 30px;
+  color: var(--text-muted);
+}
+.mdr-steps__item.is-now {
+  color: inherit;
+  font-weight: 600;
+}
+.mdr-steps__item.is-done {
+  color: inherit;
+}
+.mdr-steps__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+}
+.mdr-steps__item.is-done .mdr-steps__mark {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+.mdr-steps__item.is-now .mdr-steps__mark {
+  border-color: var(--gold);
+}
+.mdr-steps__mark .spinner {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.mdr-upgrade {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  line-height: 1.55;
+}
+
+/* What the printer gets (see below): not on the screen. */
+.mdr-print {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .mdr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .mdr-actions--wrap .btn {
+    flex: 0 1 auto;
+  }
+  .mdr-tabs button {
+    flex: 0 1 auto;
+  }
+  .mdr-alts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mdr-hooks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mdr-facts--grid,
+  .mdr-plan-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mdr-plan-fields__wide {
+    grid-column: 1 / -1;
+  }
+  .mdr-rows__row {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .mdr-upgrade {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  /* Real tables. */
+  .mdr-table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    display: table-header-group;
+  }
+  .mdr-table tbody {
+    display: table-row-group;
+  }
+  .mdr-table tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .mdr-table th {
+    padding: 0.55rem 0.7rem;
+    border-block-end: 2px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    text-align: start;
+  }
+  .mdr-table td,
+  .mdr-table td.mdr-table__time {
+    display: table-cell;
+    padding: 0.65rem 0.7rem;
+    border-block-end: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .mdr-table td::before {
+    content: none;
+  }
+  .mdr-table th:first-child {
+    width: 6.5rem;
+  }
+  .mdr-table th:nth-child(2) {
+    width: 22%;
+  }
+  .mdr-table--transcript th:nth-child(2),
+  .mdr-table--plan th:nth-child(2) {
+    width: auto;
+  }
+  .mdr-table--plan th:first-child {
+    width: 7.5rem;
+  }
+  .mdr-table--plan th:last-child {
+    width: 3.2rem;
+  }
+  .mdr-table--plan td {
+    padding: 0.4rem 0.3rem;
+  }
+  .mdr-table--plan td.mdr-table__time .input {
+    width: 100%;
+  }
+  .mdr-table__del-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Two scripts next to each other, and no switch. */
+@media (min-width: 960px) {
+  .mdr-switch {
+    display: none;
+  }
+  .mdr-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .mdr .mdr-pair .mdr-pair__col {
+    display: grid;
+  }
+  .mdr-alts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Printing from the shooting plan gives the plan alone, as plain dark text on white. */
+@media print {
+  body:has(#mdr-panel-plan:not([hidden]) .mdr-print) *:not(:has(.mdr-print)):not(.mdr-print) {
+    display: none !important;
+  }
+  body:has(#mdr-panel-plan:not([hidden]) .mdr-print),
+  body:has(#mdr-panel-plan:not([hidden]) .mdr-print) *:has(.mdr-print) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  #mdr-panel-plan:not([hidden]) .mdr-print {
+    display: block;
+    margin: 0;
+    padding: 12mm;
+    background: #fff;
+    color: #000;
+    font: 12pt/1.7 var(--font-ui, sans-serif);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    direction: rtl;
+    text-align: right;
+  }
+}
