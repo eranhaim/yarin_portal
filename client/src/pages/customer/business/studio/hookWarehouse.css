@@ -97,7 +97,7 @@
   border-bottom: 1px solid var(--line-c);
 }
 
-.hw__search {
+.hw__tools .hw__search {
   flex: none;
 }
 

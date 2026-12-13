@@ -177,7 +177,7 @@ export function StructurePart({ draft, set, library, errors }: Props) {
         </p>
       )}
 
-      {template && (
+      {template && (template.summary || template.body || template.examples.some(isLink)) && (
         <div className="stu-pick">
           {template.summary && <p>{template.summary}</p>}
           <ExampleLinks item={template} />
