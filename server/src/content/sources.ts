@@ -51,6 +51,9 @@ export const ME_CATEGORIES: Category[] = [
 
 export const CATEGORIES: Record<SourceGroup, Category[]> = { avatar: AVATAR_CATEGORIES, me: ME_CATEGORIES }
 
+/** The keys of the source categories ("avatar:pains"), to map a template's question to the material that answers it. */
+export const SOURCE_KEYS = (Object.keys(CATEGORIES) as SourceGroup[]).flatMap((g) => CATEGORIES[g].map((c) => `${g}:${c.key}`))
+
 export const GROUP_LABEL: Record<SourceGroup, string> = { avatar: 'אווטאר', me: 'מי אני' }
 export const categoryLabel = (group: SourceGroup, key: string) => CATEGORIES[group].find((c) => c.key === key)?.label ?? key
 

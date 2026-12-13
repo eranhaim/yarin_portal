@@ -26,6 +26,48 @@ export const SOURCE_LABEL: Record<Exclude<IdeaSource, ''>, string> = {
 
 export const GROUP_LABEL: Record<SourceGroup, string> = { avatar: 'האווטאר', me: 'מי אני' }
 
+/** The kinds of the customer's material (server: content/sources.ts), for the team's mapping of a template's questions. */
+export const SOURCE_OPTIONS: { group: SourceGroup; label: string; items: { key: string; label: string }[] }[] = [
+  {
+    group: 'avatar',
+    label: 'הקהל (האווטאר)',
+    items: [
+      { key: 'avatar:pains', label: 'כאבים' },
+      { key: 'avatar:situations', label: 'סיטואציות אמיתיות' },
+      { key: 'avatar:limiting', label: 'אמונות מגבילות' },
+      { key: 'avatar:mistakes', label: 'טעויות' },
+      { key: 'avatar:bridges', label: 'גשרים' },
+      { key: 'avatar:advancing', label: 'אמונות מקדמות' },
+      { key: 'avatar:desires', label: 'רצונות' },
+      { key: 'avatar:goals', label: 'מטרות' },
+    ],
+  },
+  {
+    group: 'me',
+    label: 'אני (מי אני)',
+    items: [
+      { key: 'me:past', label: 'חוויות עבר' },
+      { key: 'me:hardships', label: 'קשיים' },
+      { key: 'me:wants', label: 'רצונות' },
+      { key: 'me:blockers', label: 'חסמים' },
+      { key: 'me:failures', label: 'כישלונות' },
+      { key: 'me:wins', label: 'הישגים' },
+      { key: 'me:turning', label: 'נקודות מפנה' },
+      { key: 'me:values', label: 'ערכים' },
+      { key: 'me:goals', label: 'מטרות' },
+    ],
+  },
+]
+
+/** "avatar:pains" -> "האווטאר · כאבים". */
+export function sourceKeyLabel(key: string): string {
+  for (const g of SOURCE_OPTIONS) {
+    const item = g.items.find((i) => i.key === key)
+    if (item) return `${GROUP_LABEL[g.group]} · ${item.label}`
+  }
+  return key
+}
+
 export const CONCEPT_LABEL: Record<Exclude<ContentConcept, ''>, string> = { avatar: 'אווטארי', viral: 'ויראלי' }
 
 /** The three relevance questions of lesson 08. */

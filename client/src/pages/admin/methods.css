@@ -155,6 +155,85 @@
   gap: 8px;
 }
 
+/* A question's mapping to the kinds of the customer's material (writing templates). */
+.mth-src {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -2px;
+  font-size: 0.85rem;
+}
+
+.mth-src > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 32px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mth-src[open] > summary,
+.mth-src > summary b {
+  color: var(--ink);
+}
+
+.mth-src__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mth-src__label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.mth-src__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mth-src__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 11px;
+  border: var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.mth-src__chip:hover {
+  border-color: var(--ink);
+}
+
+.mth-src__chip.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.mth-src__chip:focus-visible,
+.mth-src > summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mth-src__clear {
+  align-self: flex-start;
+}
+
 .mth-step__n {
   padding-top: 10px;
   color: var(--text-muted);

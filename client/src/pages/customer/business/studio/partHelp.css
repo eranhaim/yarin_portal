@@ -1,0 +1,220 @@
+/* Help under one question of the writing template (PartHelp.tsx). */
+
+.ph {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ph__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ph__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.ph__btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+.ph__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ph__btn--main {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+.ph__btn--quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--text-muted);
+}
+
+.ph__btn:focus-visible,
+.ph__link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.ph__spin {
+  width: 14px;
+  height: 14px;
+}
+
+.ph__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.ph__status:empty {
+  display: none;
+}
+
+.ph__link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ph__where {
+  color: var(--learn);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.ph__opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph__opt,
+.ph__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.ph__opt.is-asking,
+.ph__preview {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+.ph__text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ph__from {
+  color: var(--learn);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.ph__label {
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ph__use {
+  align-self: flex-start;
+}
+
+.ph__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 0.84rem;
+}
+
+.ph__notes,
+.ph__missing {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.ph__notes li::before {
+  content: '• ';
+}
+
+.ph__missing li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ph__missing svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--gold);
+}
+
+@media (max-width: 560px) {
+  .ph__btn {
+    flex: 1 1 calc(50% - 6px);
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .ph__ask .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* The sources panel marks the kinds of material that the team mapped to the question in focus. */
+.stu-src__focus {
+  margin: 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.stu-src__cat.is-mapped h5 {
+  color: var(--gold);
+}
+
+.stu-src__cat.is-mapped h5::before {
+  content: '★ ';
+}
+
+.stu-src__tabs .is-mapped::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}

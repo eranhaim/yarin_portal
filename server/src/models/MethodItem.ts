@@ -21,12 +21,15 @@ export const HOOK_STYLES = ['', 'curiosity', 'provocation', 'emotion', 'pain', '
 export type HookStyle = (typeof HOOK_STYLES)[number]
 
 export const MAX_METHOD_ITEMS = 1500
-export const METHOD_LIMITS = { title: 300, category: 60, note: 300, summary: 600, body: 6000, stepTitle: 120, stepText: 1500, steps: 30, example: 1000, examples: 20, point: 300, points: 12, links: 40 } as const
+export const METHOD_LIMITS = { title: 300, category: 60, note: 300, summary: 600, body: 6000, stepTitle: 120, stepText: 1500, steps: 30, stepSources: 20, example: 1000, examples: 20, point: 300, points: 12, links: 40 } as const
 
 const stepSchema = new Schema(
   {
     title: { type: String, trim: true, maxlength: METHOD_LIMITS.stepTitle, default: '' },
     text: { type: String, trim: true, maxlength: METHOD_LIMITS.stepText, default: '' },
+    /** A writing template's question: the kinds of the customer's material that answer it ("avatar:pains", "me:wins").
+     *  The customer's help under the question suggests from these first; empty = all the material. */
+    sources: { type: [{ type: String, trim: true, maxlength: 30 }], default: [] },
   },
   { _id: false },
 )
@@ -86,7 +89,7 @@ export function toMethodView(item: MethodItemDoc, team = false) {
     category: item.category ?? '',
     note: item.note ?? '',
     body: item.body,
-    steps: item.steps.map((s) => ({ title: s.title, text: s.text })),
+    steps: item.steps.map((s) => ({ title: s.title, text: s.text, sources: [...(s.sources ?? [])] })),
     examples: [...item.examples],
     pros: [...item.pros],
     cons: [...item.cons],

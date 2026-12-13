@@ -4,9 +4,10 @@ import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
+import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
-import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas } from '../../content/sources.ts'
+import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
 import { parseBody } from '../../http.ts'
 import { ContentItem, FIT_KEYS, ideaKey, IDEA_SOURCES, MAX_CONTENT_ITEMS, MAX_PICKS, PICK_GROUPS, toContentItemView } from '../../models/Content.ts'
 import { MethodItem, type MethodItemDoc } from '../../models/MethodItem.ts'
@@ -274,6 +275,106 @@ studioRouter.post('/content/ai/hook', async (req, res) => {
       { mode: body.mode, hook: body.hook, style: body.style, title: body.title, script: body.script, template: template.text, videoType: videoType.text, picks: ctx.readsWorks ? body.picks : [] },
     )
     res.json(out)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+// ---------- Help under one question of a writing template (the script system, items 1-3) ----------
+
+const partBody = z.object({
+  mode: z.enum(PART_MODES),
+  templateId: objectId.nullable().default(null),
+  /** The question: its place on the card, its name and its guiding text (the card keeps them; the template may change). */
+  index: z.number().int().min(0).max(11),
+  title: z.string().trim().max(120).default(''),
+  question: z.string().trim().max(1500).default(''),
+  /** What the customer wrote in this question so far. */
+  answer: z.string().trim().max(2000).default(''),
+  /** All the questions of the card with their answers (this one is left out on the server). */
+  parts: z.array(z.object({ title: z.string().trim().max(120), text: z.string().trim().max(2000) })).max(12).default([]),
+  idea: z.string().trim().max(120).default(''),
+  videoTypeId: objectId.nullable().default(null),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  /** The options that the customer already saw, for "more options". */
+  shown: z.array(z.string().trim().max(400)).max(20).default([]),
+})
+
+/** How many sources of the customer's material go with one question. */
+const PART_SOURCES = 30
+
+studioRouter.post('/content/ai/part', async (req, res) => {
+  const body = parseBody(partBody, req, res)
+  if (!body) return
+  if (body.mode === 'phrase' && !body.answer) {
+    res.status(400).json({ error: 'כתבו קודם תשובה, גם במילים פשוטות, ואז נעזור לנסח אותה' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    // The team's mapping of this question to the kinds of material that answer it (empty = all of it).
+    const template = body.templateId ? await MethodItem.findOne({ _id: body.templateId, kind: 'writingTemplate', published: true }) : null
+    const step = template ? (template.steps.find((s) => s.title === body.title) ?? template.steps[body.index]) : undefined
+    const keys = new Set(step?.sources ?? [])
+    const fits = (group: string, category: string) => !keys.size || keys.has(`${group}:${category}`)
+    const label = (group: SourceGroup, category: string) => `${GROUP_LABEL[group]} · ${categoryLabel(group, category)}`
+
+    // The customer's own material only: the picks of this card first, then the mapped entries of their worksheets.
+    const sources: PartSource[] = []
+    const seen = new Set<string>()
+    const add = (group: SourceGroup, category: string, text: string, picked: boolean) => {
+      const key = text.trim()
+      if (!key || seen.has(key) || sources.length >= PART_SOURCES) return
+      seen.add(key)
+      sources.push({ id: `S${sources.length + 1}`, label: label(group, category), text: key, picked })
+    }
+    if (ctx.readsWorks) {
+      for (const p of body.picks.filter((p) => fits(p.group, p.category))) add(p.group, p.category, p.text, true)
+      const entries = (await contentSources(ctx.customer, ctx.plan)).entries.filter((e) => fits(e.group, e.category))
+      // A few of each category, so that the options come from different places.
+      const perCategory = keys.size ? 8 : 3
+      const taken = new Map<string, number>()
+      for (const e of entries) {
+        const cat = `${e.group}:${e.category}`
+        if ((taken.get(cat) ?? 0) >= perCategory) continue
+        taken.set(cat, (taken.get(cat) ?? 0) + 1)
+        add(e.group, e.category, e.text, false)
+      }
+    }
+    const others = body.parts.filter((p, i) => i !== body.index && p.text)
+    const mapped = [...keys].map((k) => {
+      const [group, category] = k.split(':') as [SourceGroup, string]
+      return categoryLabel(group, category)
+    })
+
+    // Nothing to build on: say what is missing, without a request to the AI (and without using the daily quota).
+    if (body.mode !== 'phrase' && !sources.length && !others.length && !body.idea) {
+      const where = mapped.length ? mapped.join(', ') : 'האווטאר ומי אני'
+      res.json({
+        options: [],
+        rewrite: '',
+        notes: [],
+        missing: [ctx.readsWorks ? `עוד אין לנו חומר לשאלה הזאת (${where}). מלאו את דף העבודה, או כתבו כאן בעצמכם.` : 'כרגע העוזר לא קורא את דפי העבודה. כתבו כאן בעצמכם.'],
+        mapped,
+      })
+      return
+    }
+
+    await useAiQuota(ctx.customer._id)
+    const [method, videoType] = await Promise.all([methodText([body.templateId]), methodText([body.videoTypeId])])
+    const out = await partHelp(ctx.business, {
+      mode: body.mode,
+      idea: body.idea,
+      videoType: videoType.text,
+      template: method.text.slice(0, 3000),
+      question: { title: body.title, text: body.question },
+      answer: body.answer,
+      others,
+      sources,
+      shown: body.shown,
+    })
+    // Each option shows where it came from, in words the customer knows.
+    res.json({ ...out, mapped })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }

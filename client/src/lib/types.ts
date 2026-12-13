@@ -1720,7 +1720,8 @@ export type MethodItem = {
   /** A short tip for the customer, shown in a callout when the item is picked. */
   note: string
   body: string
-  steps: { title: string; text: string }[]
+  /** Each step of a writing template is one question; `sources` = the kinds of the customer's material that answer it ("avatar:pains"; empty = all). */
+  steps: { title: string; text: string; sources?: string[] }[]
   examples: string[]
   pros: string[]
   cons: string[]
