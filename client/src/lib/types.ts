@@ -1792,11 +1792,22 @@ export type BroadcastAudience = {
   perMessageMs: number
   max: number
   placeholders: string[]
+  /** Files can be attached (the storage bucket is set up). */
+  files: boolean
+  /** Green API's limits: the largest file, and the longest text under a file. */
+  fileMax: number
+  captionMax: number
 }
+
+export type BroadcastFileKind = 'video' | 'audio' | 'image' | 'file'
+
+/** A video, a voice recording, a picture or a PDF that goes with a message to everyone. url: a short-lived address. */
+export type BroadcastAttachment = { key: string; name: string; type: string; size: number; kind: BroadcastFileKind; url: string | null }
 
 export type BroadcastView = {
   id: string
   text: string
+  attachment: BroadcastAttachment | null
   by: string
   status: BroadcastStatus
   holdUntil: string | null

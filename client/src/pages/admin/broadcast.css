@@ -372,3 +372,253 @@
     max-width: 60vw;
   }
 }
+
+/* A video, a voice recording, a picture or a PDF with the message. */
+.bc-attach {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.bc-attach.is-drag {
+  border-color: var(--blue);
+  background: var(--info-bg);
+}
+
+.bc-attach__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bc-attach__grow {
+  flex: 1 1 0;
+}
+
+.bc-attach__hint {
+  margin-inline-start: auto;
+}
+
+.bc-attach__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  color: var(--ink-2);
+}
+
+.bc-attach__icon--video {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.bc-attach__icon--audio {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.bc-attach__icon--image {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.bc-attach__icon--file {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.bc-attach__name {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bc-file__body,
+.bc-up__body {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bc-up__bar {
+  height: 6px;
+}
+
+.bc-up__bar .progress__bar {
+  transition: width 0.2s;
+}
+
+.bc-file__remove {
+  color: var(--danger);
+}
+
+.bc-rec .voice-note__live {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The file inside the WhatsApp preview. */
+.bc-bubble--media {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(330px, 92%);
+  padding: 4px;
+  white-space: normal;
+}
+
+.bc-bubble--audio,
+.bc-bubble--file {
+  padding: 8px;
+}
+
+.bc-bubble__caption {
+  margin: 0;
+  padding: 2px 8px 4px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bc-media {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  background: #000;
+  object-fit: contain;
+}
+
+img.bc-media {
+  background: var(--paper-3);
+}
+
+.bc-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.bc-voice__mic {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+}
+
+.bc-voice audio {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+}
+
+.bc-filechip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.bc-filechip:hover {
+  background: var(--paper-3);
+}
+
+a.bc-filechip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.bc-filechip__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
+  color: #fff;
+}
+
+.bc-filechip__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.bc-filechip__text small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.bc-phone__note {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.bc-item__media {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.bc-item__file {
+  max-width: 330px;
+  margin-top: 6px;
+}
+
+@media (max-width: 600px) {
+  .bc-attach__hint {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
+  .bc-attach__row .btn {
+    flex: 1 1 auto;
+  }
+
+  .bc-file__body {
+    flex-basis: calc(100% - 50px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-attach,
+  .bc-up__bar .progress__bar {
+    transition: none;
+  }
+}

@@ -48,6 +48,18 @@ export async function smallImage(url: string): Promise<Buffer> {
   })
 }
 
+/**
+ * A recording as a WhatsApp voice message: Ogg with the Opus codec, mono (browsers record WebM or MP4, which
+ * WhatsApp shows as a file). At most 15 minutes.
+ */
+export async function toVoiceNote(url: string): Promise<Buffer> {
+  return withTemp(async (dir) => {
+    const out = join(dir, 'voice.ogg')
+    await run('ffmpeg', [...MEDIA, '-i', url, '-t', '900', '-vn', '-map_metadata', '-1', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '32k', '-application', 'voip', out], LIMIT)
+    return readFile(out)
+  })
+}
+
 /** Homework videos: the examiner judges the first five minutes. */
 const MAX_SECONDS = 300
 

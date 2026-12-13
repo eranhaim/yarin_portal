@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType } from 'mongoose'
+import { storedFileSchema } from './StoredFile.ts'
 
 // One message from Yarin or Oran to all the course participants, sent by Adi on WhatsApp (one at a time, a few
 // seconds apart). Each participant has their own status, so a restart of the server never sends to someone twice:
@@ -26,8 +27,11 @@ const broadcastSchema = new Schema(
   {
     /** Made by the admin's browser for each message: the same request twice makes one broadcast. */
     requestId: { type: String, required: true, unique: true, maxlength: 80 },
-    text: { type: String, required: true, maxlength: BROADCAST_MAX },
-    /** The text's hash: the test send to the team and the "same text in the last day" check use it. */
+    /** May be empty when a file goes out alone (a voice message, for example). */
+    text: { type: String, default: '', maxlength: BROADCAST_MAX },
+    /** A video, a voice recording, a picture or a PDF that goes with the text (Yarin, 2026-12). */
+    attachment: { type: storedFileSchema, default: null },
+    /** The hash of the text and the file: the test send to the team and the "same message in the last day" check use it. */
     textHash: { type: String, required: true, index: true },
     by: { type: String, default: '', maxlength: 120 },
     byId: { type: String, default: '', maxlength: 60 },
