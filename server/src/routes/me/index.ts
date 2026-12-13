@@ -14,6 +14,7 @@ import { gameRouter } from './game.ts'
 import { helpRouter } from './help.ts'
 import { homeworkRouter } from './homework.ts'
 import { modelingRouter } from './modeling.ts'
+import { modelingLibraryRouter } from './modelingLibrary.ts'
 import { notebookRouter } from './notebook.ts'
 import { planRouter } from './plan.ts'
 import { leagueRouter } from './league.ts'
@@ -40,6 +41,7 @@ meRouter.use(crmRouter)
 meRouter.use(studioRouter)
 meRouter.use(contentRouter)
 meRouter.use(modelingRouter)
+meRouter.use(modelingLibraryRouter)
 meRouter.use(boostsRouter)
 meRouter.use(coachRouter)
 meRouter.use(profileRouter)

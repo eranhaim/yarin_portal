@@ -1,0 +1,470 @@
+/* The modeling library and the monthly limit (Stage 3). Cards on a phone, a table with columns on a computer. */
+
+/* ---------- The monthly limit ---------- */
+
+.mlib-quota {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--biz) 35%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--biz) 8%, transparent);
+}
+
+.mlib-quota__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--biz) 18%, transparent);
+  color: var(--biz);
+}
+
+.mlib-quota__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mlib-quota__text b {
+  color: #fff;
+  font-size: 1.05rem;
+}
+
+.mlib-quota__text small {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.mlib-quota__bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mlib-quota__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--biz);
+}
+
+.mlib-quota.is-out {
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+.mlib-quota.is-out .mlib-quota__icon {
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  color: var(--gold);
+}
+
+.mlib-quota.is-out .mlib-quota__bar i {
+  background: var(--gold);
+}
+
+@media (min-width: 720px) {
+  .mlib-quota {
+    grid-template-columns: auto minmax(0, 1fr) minmax(160px, 240px);
+  }
+
+  .mlib-quota__bar {
+    grid-column: auto;
+  }
+}
+
+/* The link from the modeling page to the library. */
+.mlib-open {
+  white-space: nowrap;
+}
+
+/* ---------- Search and filters ---------- */
+
+.mlib-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mlib-bar {
+  display: grid;
+  gap: 8px;
+}
+
+.mlib-bar .mlib-search {
+  flex: none;
+}
+
+.mlib-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cx .mlib-selects .input {
+  min-width: 0;
+  min-height: 40px;
+}
+
+.mlib-selects .input:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Five chips: they wrap also on a phone, so the favorites are never hidden off the edge. */
+.mlib-filters {
+  flex-wrap: wrap;
+  margin: 0;
+  padding-bottom: 0;
+  overflow: visible;
+}
+
+.mlib-filter-fav.is-on svg {
+  color: var(--gold);
+}
+
+.mlib-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.mlib-clear {
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.mlib-empty .btn {
+  margin-top: 8px;
+}
+
+/* ---------- The list: cards on a phone ---------- */
+
+.mlib-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.15s ease;
+}
+
+.mlib-list[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.mlib-head {
+  display: none;
+}
+
+.mlib-row:not(.mlib-head) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main star'
+    'state state'
+    'meta meta'
+    'actions actions';
+  gap: 8px 10px;
+  padding: 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.mlib-row.is-fav:not(.mlib-head) {
+  border-color: color-mix(in srgb, var(--gold) 38%, transparent);
+}
+
+.mlib-star {
+  grid-area: star;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mlib-star:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.mlib-star[aria-pressed='true'] {
+  color: var(--gold);
+}
+
+.mlib-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.mlib-row__main {
+  grid-area: main;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mlib-row__title {
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.mlib-row__title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mlib-row__sub {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.mlib-row__meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.mlib-row__type {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mlib-none {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.mlib-row__source {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.mlib-row__date {
+  font-variant-numeric: tabular-nums;
+}
+
+.mlib-state {
+  grid-area: state;
+  justify-self: start;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mlib-state--saved {
+  border-color: color-mix(in srgb, var(--biz) 50%, transparent);
+  background: color-mix(in srgb, var(--biz) 12%, transparent);
+  color: #fff;
+}
+
+.mlib-state--saved svg {
+  color: var(--biz);
+}
+
+.mlib-state--failed {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  color: var(--danger);
+}
+
+.mlib-state--running {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  color: var(--gold);
+}
+
+.mlib-row__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.mlib-row__actions .btn {
+  flex: 1 1 auto;
+}
+
+.mlib-ask {
+  flex: 1 1 100%;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.cx .mlib-danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.mlib-trash {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mlib-trash:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--danger);
+}
+
+.mlib-star:focus-visible,
+.mlib-trash:focus-visible,
+.mlib-row__title:focus-visible {
+  outline: 2px solid var(--biz);
+  outline-offset: 2px;
+}
+
+.mlib-more {
+  justify-self: center;
+}
+
+/* ---------- The list: a table with columns on a computer ---------- */
+
+@media (min-width: 900px) {
+  .mlib-bar {
+    grid-template-columns: minmax(240px, 1fr) auto;
+    align-items: center;
+  }
+
+  .mlib-selects {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .mlib-selects .input {
+    width: auto;
+  }
+
+  .mlib-selects .input:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .mlib-list {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto;
+    gap: 0 18px;
+  }
+
+  .mlib-row,
+  .mlib-row:not(.mlib-head) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-areas: none;
+    align-items: center;
+    padding: 12px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line-c);
+    border-radius: 0;
+    background: none;
+  }
+
+  .mlib-row:not(.mlib-head):hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .mlib-row:last-child {
+    border-bottom: 0;
+  }
+
+  .mlib-head {
+    padding-block: 6px 10px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .mlib-row__meta {
+    display: contents;
+  }
+
+  .mlib-row > *,
+  .mlib-row__meta > * {
+    grid-area: auto;
+  }
+
+  .mlib-star {
+    margin: -4px;
+  }
+
+  .mlib-row__sub {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .mlib-row__type,
+  .mlib-row__source,
+  .mlib-row__date {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .mlib-row__type {
+    color: var(--text);
+  }
+
+  .mlib-row__actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .mlib-row__actions .btn {
+    flex: none;
+  }
+
+  .mlib-ask {
+    flex: none;
+  }
+}

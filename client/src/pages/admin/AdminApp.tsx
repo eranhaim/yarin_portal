@@ -34,6 +34,7 @@ import { MeetingPrepPage } from './MeetingPrepPage'
 import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
 import { PrivacyPage } from './PrivacyPage'
+import { ModelingUsagePage } from './ModelingUsagePage'
 import { QualityPage } from './QualityPage'
 import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
@@ -291,6 +292,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       title: 'מערכת',
       items: [
         { to: '/admin/quality', paths: ['/admin/quality'], label: 'מדדים', icon: 'chart' },
+        { to: '/admin/modeling-usage', paths: ['/admin/modeling-usage'], label: 'עלויות דוגמנות', icon: 'wallet' },
         { to: '/admin/log', paths: ['/admin/log'], label: 'יומן פעולות', icon: 'list' },
         { to: '/admin/complaints', paths: ['/admin/complaints'], label: 'תקלות', icon: 'flag', badge: complaints, badgeLabel: `תקלות, ${complaints} פתוחות` },
         { to: '/admin/privacy', paths: ['/admin/privacy'], label: 'הרשאות ופרטיות', icon: 'lock', badge: drafts, badgeLabel: `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` },
@@ -382,6 +384,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="admins" element={<AdminsPage me={me} />} />
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="quality" element={<QualityPage />} />
+            <Route path="modeling-usage" element={<ModelingUsagePage />} />
             <Route path="log" element={<ActionLogPage />} />
             <Route path="complaints" element={<ComplaintsPage onChange={loadDrafts} />} />
             <Route path="privacy" element={<PrivacyPage onChange={loadDrafts} />} />

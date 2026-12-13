@@ -484,7 +484,6 @@ export async function analyzeReference(m: ModelingDoc, customer: CustomerDoc, fr
     }
   } else if (m.source === 'video') content.push({ type: 'text', text: 'The frames of the video are not available this time: everything that is seen is unknown ("").' })
   content.push({ type: 'text', text: 'Break the reference down.' })
-  // TODO(3B): record the tokens/cost of this call for the admin's cost tracking (aiJson returns only the parsed answer).
   return aiJson({ schema: analysisOutput, system: [{ text: ANALYSIS_SYSTEM, cache: true }], messages: [{ role: 'user', content }], effort: 'medium', maxTokens: 24_000 })
 }
 
@@ -690,7 +689,6 @@ const scriptText = (m: ModelingDoc) => {
 export async function writePersonal(m: ModelingDoc, customer: CustomerDoc): Promise<z.infer<typeof personalOutput>> {
   const { system, content } = await personalParts(m, customer)
   content.push({ type: 'text', text: 'Write the participant\'s script, its general points and the shooting plan.' })
-  // TODO(3B): record the tokens/cost of this call for the admin's cost tracking.
   return aiJson({ schema: personalOutput, system, messages: [{ role: 'user', content }], effort: 'medium' })
 }
 
@@ -699,7 +697,6 @@ export async function writePlan(m: ModelingDoc, customer: CustomerDoc): Promise<
   const { system, content } = await personalParts(m, customer)
   content.push({ type: 'text', text: `# The participant's script, as they edited it\n${scriptText(m)}` })
   content.push({ type: 'text', text: 'The participant\'s script is final: do not rewrite it. Write only the shooting plan for this exact script (one row for each of its parts), and its general points.' })
-  // TODO(3B): record the tokens/cost of this call for the admin's cost tracking.
   return aiJson({ schema: planOnlyOutput, system, messages: [{ role: 'user', content }], effort: 'low' })
 }
 
@@ -723,7 +720,6 @@ export async function writeAlternative(m: ModelingDoc, customer: CustomerDoc, ki
     type: 'text',
     text: `Write an alternative to the participant's script: ${guide.ask}\nReturn exactly ${guide.count} item${guide.count > 1 ? 's' : ''}. Keep the participant's topic and facts, and every rule of the script (no invented facts; [square brackets] for a missing fact).`,
   })
-  // TODO(3B): record the tokens/cost of this call for the admin's cost tracking.
   const out = await aiJson({ schema: alternativeOutput, system, messages: [{ role: 'user', content }], effort: 'low', maxTokens: 8000 })
   return out.items
     .filter((item) => item.hook.trim() || item.text.trim())

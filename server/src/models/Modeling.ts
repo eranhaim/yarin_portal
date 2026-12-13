@@ -197,6 +197,8 @@ const modelingSchema = new Schema(
     seen: { type: Map, of: String, default: undefined },
     /** The content card made from the script. */
     contentId: { type: Schema.Types.ObjectId, ref: 'ContentItem', default: null },
+    /** The customer marked it as a favorite in the modeling library. */
+    favorite: { type: Boolean, default: false },
   },
   { timestamps: true },
 )

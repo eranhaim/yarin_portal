@@ -9,6 +9,7 @@ import { CARD_FIELDS, cardPreview, fillCard, modelingSummary, modelingView, retr
 import { ALTERNATIVE_LABELS, tidyPlan, writeAlternative, writePlan } from '../../ai/modelingDeep.ts'
 import { speechMode } from '../../ai/speech.ts'
 import { israelDay } from '../../game/crm.ts'
+import { modelingGate } from '../../content/modelingUsage.ts'
 import { parseBody } from '../../http.ts'
 import { Customer } from '../../models/Customer.ts'
 import { ALTERNATIVE_KINDS, Modeling, MODELING_LIMITS, PLAN_LIMITS, SEEN_KEYS } from '../../models/Modeling.ts'
@@ -20,6 +21,8 @@ import { customerOf } from './shared.ts'
 // a new script for the business, edit it, and save it as a content card. Every modeling belongs to the signed-in
 // customer; one of someone else answers "not found".
 export const modelingRouter = Router()
+// The monthly limit and the cost lines (Stage 3): the logic is in content/modelingUsage.ts.
+modelingRouter.use('/modeling', modelingGate)
 
 const LIMIT_MESSAGE = `אפשר לדגמן עד ${MODELING_LIMITS.perDay} סרטונים ביום. מחר ממשיכים!`
 const MB = 1024 ** 2
