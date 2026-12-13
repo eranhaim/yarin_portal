@@ -6,6 +6,7 @@ import { parseBody } from '../../http.ts'
 import {
   CONTENT_CONCEPTS,
   CONTENT_FORMATS,
+  CONTENT_HOOK_ORIGINS,
   CONTENT_GOALS,
   CONTENT_PLATFORMS,
   CONTENT_STAGES,
@@ -92,6 +93,11 @@ const updateSchema = z
   .partial()
 
 const hookSchema = z.object({ text: z.string().trim().min(1, 'כתבו את ההוק').max(200, 'עד 200 תווים') })
+/** A new hook can say where it came from (the warehouse: a library template as it is, or the customer's own words). */
+const newHookSchema = hookSchema.extend({
+  origin: z.enum(CONTENT_HOOK_ORIGINS).optional(),
+  templateId: z.string().regex(/^[a-f\d]{24}$/i).nullable().optional(),
+})
 
 async function findItem(id: string, res: Response): Promise<ContentItemDoc | null> {
   const item = isValidObjectId(id) ? await ContentItem.findOne({ _id: id, customerId: customerOf(res)._id }) : null
@@ -186,7 +192,7 @@ contentRouter.delete('/content/:id', async (req, res) => {
 // ---------- The hook bank ----------
 
 contentRouter.post('/content/hooks', async (req, res) => {
-  const body = parseBody(hookSchema, req, res)
+  const body = parseBody(newHookSchema, req, res)
   if (!body) return
   const customerId = customerOf(res)._id
   // The same hook twice is one hook.
@@ -199,7 +205,7 @@ contentRouter.post('/content/hooks', async (req, res) => {
     res.status(400).json({ error: `אפשר לשמור עד ${MAX_CONTENT_HOOKS} הוקים. מחקו ישנים כדי להוסיף חדשים.` })
     return
   }
-  const hook = await ContentHook.create({ customerId, text: body.text })
+  const hook = await ContentHook.create({ customerId, text: body.text, origin: body.origin ?? 'own', templateId: body.templateId ?? null })
   res.status(201).json({ hook: toContentHookView(hook) })
 })
 
@@ -207,7 +213,7 @@ contentRouter.patch('/content/hooks/:id', async (req, res) => {
   const body = parseBody(hookSchema, req, res)
   if (!body) return
   const id = String(req.params.id)
-  const hook = isValidObjectId(id) ? await ContentHook.findOneAndUpdate({ _id: id, customerId: customerOf(res)._id }, { text: body.text }, { new: true }) : null
+  const hook = isValidObjectId(id) ? await ContentHook.findOneAndUpdate({ _id: id, customerId: customerOf(res)._id }, { text: body.text, origin: 'own' }, { new: true }) : null
   if (!hook) {
     res.status(404).json({ error: 'ההוק לא נמצא' })
     return

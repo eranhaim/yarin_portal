@@ -16,6 +16,10 @@ export type MethodConcept = (typeof METHOD_CONCEPTS)[number]
 export const METHOD_TAGS = ['tripod', 'mic', 'helper', 'edit', 'home', 'outdoor', 'work'] as const
 export type MethodTag = (typeof METHOD_TAGS)[number]
 
+/** Yarin's ten hook styles, for the filter of the hook warehouse ("מחסן ההוקים"). Set on a hook family or template; '' = not set. */
+export const HOOK_STYLES = ['', 'curiosity', 'provocation', 'emotion', 'pain', 'result', 'belief', 'story', 'relate', 'authority', 'direct'] as const
+export type HookStyle = (typeof HOOK_STYLES)[number]
+
 export const MAX_METHOD_ITEMS = 1500
 export const METHOD_LIMITS = { title: 300, category: 60, note: 300, summary: 600, body: 6000, stepTitle: 120, stepText: 1500, steps: 30, example: 1000, examples: 20, point: 300, points: 12, links: 40 } as const
 
@@ -54,6 +58,8 @@ const methodItemSchema = new Schema(
     /** The tools that fit: a video type links to its writing templates and hook families. */
     links: { type: [Schema.Types.ObjectId], default: [] },
     tags: { type: [{ type: String, enum: METHOD_TAGS }], default: [] },
+    /** The style of a hook family or template (the warehouse filter); a template without one takes its family's. */
+    style: { type: String, enum: HOOK_STYLES, default: '' },
     /** The lesson it comes from, for example "06" or "19". */
     lesson: { type: String, trim: true, maxlength: 10, default: '' },
     order: { type: Number, default: 0 },
@@ -88,6 +94,7 @@ export function toMethodView(item: MethodItemDoc, team = false) {
     parentId: item.parentId?.toString() ?? null,
     links: item.links.map((l) => l.toString()),
     tags: [...item.tags] as MethodTag[],
+    style: (item.style ?? '') as HookStyle,
     lesson: item.lesson,
     order: item.order,
     ...(team ? { published: item.published, starter: item.starter, updatedBy: item.updatedBy, updatedAt: item.updatedAt } : {}),

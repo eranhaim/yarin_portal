@@ -1,0 +1,613 @@
+/* The hook warehouse ("מחסן ההוקים"): a side drawer on a computer, a full sheet on a phone. Dark customer theme (customer.css). */
+
+.hw {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  box-shadow: -30px 0 80px -30px rgba(0, 0, 0, 0.9);
+  overscroll-behavior: contain;
+}
+
+.hw[open] {
+  animation: hw-in 0.22s ease-out;
+}
+
+.hw::backdrop {
+  background: rgba(5, 8, 12, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes hw-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+.hw__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------- Head ---------- */
+
+.hw__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line-c);
+  background: linear-gradient(180deg, rgba(240, 184, 74, 0.12), transparent), var(--panel-2);
+}
+
+.hw__badge {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--gold);
+}
+
+.hw__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.hw__titles h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.25rem;
+}
+
+.hw__titles p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.hw__close {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* ---------- Search, styles and tabs ---------- */
+
+.hw__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px 0;
+  border-bottom: 1px solid var(--line-c);
+}
+
+.hw__search {
+  flex: none;
+}
+
+.cx .hw__search .input {
+  width: 100%;
+  color-scheme: dark;
+}
+
+.hw__styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hw-chip small {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.hw-chip:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+}
+
+.hw-chip.is-empty {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.hw-chip.is-on {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: #fff;
+  opacity: 1;
+}
+
+.hw-chip.is-on small {
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
+  color: #fff;
+}
+
+.hw__tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: -1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hw-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hw-tab small {
+  color: inherit;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.hw-tab:hover {
+  color: #fff;
+}
+
+.hw-tab.is-on {
+  border-bottom-color: var(--gold);
+  color: #fff;
+}
+
+.hw-tab:focus-visible,
+.hw-chip:focus-visible,
+.hw__body:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------- The list ---------- */
+
+.hw__body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.hw__lead {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.hw-family + .hw-family {
+  margin-top: 18px;
+}
+
+.hw-family__head {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  margin: -14px -18px 10px;
+  padding: 12px 18px 8px;
+  background: linear-gradient(180deg, var(--panel-2) 75%, transparent);
+}
+
+.hw-family + .hw-family .hw-family__head {
+  margin-top: 0;
+}
+
+.hw-family__head h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 0.98rem;
+}
+
+.hw-family__head p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.hw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  transition: border-color 0.15s;
+}
+
+.hw-card:hover {
+  border-color: var(--line-strong);
+}
+
+.hw-card.is-current {
+  border-color: color-mix(in srgb, var(--biz) 55%, transparent);
+}
+
+.hw-card--ghost {
+  height: 120px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  background-size: 200% 100%;
+  animation: hw-ghost 1.2s linear infinite;
+}
+
+@keyframes hw-ghost {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.hw-card__text {
+  margin: 0;
+  color: #fff;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.hw-blank {
+  padding: 0 3px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 70%, transparent);
+  color: #ffe2a6;
+}
+
+.hw-card__why,
+.hw-card__example {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.hw-card__example {
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.hw-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hw-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.hw-tag--style {
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent);
+  color: #f5d692;
+}
+
+.hw-tag--why {
+  border-color: color-mix(in srgb, var(--learn) 40%, transparent);
+  color: #bcd8fa;
+}
+
+.hw-tag--on {
+  border-color: color-mix(in srgb, var(--biz) 50%, transparent);
+  color: #a9ebc6;
+}
+
+.hw-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hw-star {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.hw-star svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.hw-star:hover:not(:disabled) {
+  color: var(--gold);
+}
+
+.hw-star.is-on {
+  color: var(--gold);
+  opacity: 1;
+}
+
+.hw-star.is-on svg {
+  fill: currentColor;
+}
+
+.hw-personal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+
+.hw-personal.is-soon {
+  color: var(--text-muted);
+}
+
+.hw-personal.is-soon span {
+  font-weight: 700;
+}
+
+.hw-personal.is-soon small {
+  opacity: 0.8;
+}
+
+/* ---------- Empty and notes ---------- */
+
+.hw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.hw-empty b {
+  color: #fff;
+}
+
+.hw-empty p {
+  max-width: 34ch;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.hw-empty__jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.hw__note {
+  margin: 0;
+  padding: 0 18px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.hw__note:not(:empty) {
+  padding-block: 8px;
+  border-top: 1px solid var(--line-c);
+}
+
+/* ---------- The hook field: open button and the blanks to fill ---------- */
+
+.cnt-dialog__hook {
+  flex-wrap: wrap;
+}
+
+.cnt-dialog__hook .input {
+  flex: 1 1 220px;
+}
+
+.hw-open {
+  flex-shrink: 0;
+  height: 34px;
+}
+
+.hw-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.hw-fill button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  color: #ffe2a6;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hw-fill button:hover {
+  background: color-mix(in srgb, var(--gold) 24%, transparent);
+}
+
+.hw-fill button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------- Phone: a full sheet from the bottom ---------- */
+
+@media (max-width: 760px) {
+  .hw {
+    inset: 0;
+    width: 100vw;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .hw[open] {
+    animation-name: hw-up;
+  }
+
+  .hw__head {
+    padding: 12px 14px 10px;
+  }
+
+  .hw__titles p {
+    font-size: 0.8rem;
+  }
+
+  .hw__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hw__tools {
+    padding: 10px 14px 0;
+  }
+
+  .hw__styles {
+    flex-wrap: nowrap;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hw__body {
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .hw-family__head {
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
+  .hw-card__actions .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 42px;
+  }
+
+  .hw-star {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@keyframes hw-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw[open],
+  .hw-card--ghost {
+    animation: none;
+  }
+}
+
+/* ---------- The way in from the hook bank page ---------- */
+
+.cnt-hooks__warehouse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(240, 184, 74, 0.1), transparent 70%);
+}
+
+.cnt-hooks__warehouse > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cnt-hooks__warehouse b {
+  color: #fff;
+}
+
+.cnt-hooks__warehouse p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .cnt-hooks__warehouse {
+    flex-wrap: wrap;
+  }
+
+  .cnt-hooks__warehouse .btn {
+    flex-basis: 100%;
+    justify-content: center;
+    min-height: 42px;
+  }
+}

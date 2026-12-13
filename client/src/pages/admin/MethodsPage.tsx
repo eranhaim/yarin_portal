@@ -3,8 +3,8 @@ import { Icon } from '../../components/Icon'
 import { LongText } from '../../components/LongText'
 import { Modal } from '../../components/Modal'
 import { ApiError, api, errorMessage } from '../../lib/api'
-import { FORMAT_GROUP, GEAR_LABEL, GEAR_TAGS, groupTemplates, KIND_LABEL, METHOD_KINDS, STORY_GROUP, templateCategory } from '../../lib/studio'
-import type { MethodConcept, MethodItem, MethodKind, MethodTag } from '../../lib/types'
+import { FORMAT_GROUP, GEAR_LABEL, GEAR_TAGS, groupTemplates, HOOK_STYLE_LABEL, HOOK_STYLES, KIND_LABEL, METHOD_KINDS, STORY_GROUP, templateCategory } from '../../lib/studio'
+import type { HookStyle, MethodConcept, MethodItem, MethodKind, MethodTag } from '../../lib/types'
 import './methods.css'
 
 // The method library of the content tools (Yarin, items 5-12): video types, writing templates, hook families and
@@ -317,6 +317,9 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
   const [parentId, setParentId] = useState(item?.parentId ?? defaultFamily)
   const [links, setLinks] = useState<string[]>(item?.links ?? [])
   const [tags, setTags] = useState<MethodTag[]>(item?.tags ?? [])
+  // The style of a hook (the filter of the customers' hook warehouse).
+  const isHook = kind === 'hookTemplate' || kind === 'hookFamily'
+  const [style, setStyle] = useState<HookStyle>(item?.style ?? '')
   const [lesson, setLesson] = useState(item?.lesson ?? '')
   const [published, setPublished] = useState(item?.published ?? false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -351,6 +354,7 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
       parentId: kind === 'hookTemplate' ? parentId || null : (item?.parentId ?? null),
       links,
       tags,
+      ...(isHook ? { style } : {}),
       lesson,
       published,
     }
@@ -440,6 +444,21 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
                 </option>
               ))}
             </select>
+          </label>
+        )}
+
+        {isHook && (
+          <label className="field">
+            <span className="field__label">סגנון</span>
+            <select className="select" value={style} onChange={(e) => setStyle(e.target.value as HookStyle)}>
+              <option value="">{kind === 'hookTemplate' ? 'כמו המשפחה' : 'לא סומן'}</option>
+              {HOOK_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {HOOK_STYLE_LABEL[s]}
+                </option>
+              ))}
+            </select>
+            <span className="field__hint">הלקוחות מסננים לפיו במחסן ההוקים.</span>
           </label>
         )}
 

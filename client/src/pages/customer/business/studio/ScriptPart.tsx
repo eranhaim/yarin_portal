@@ -1,9 +1,12 @@
-import { useState, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { Icon } from '../../../../components/Icon'
 import { LongText } from '../../../../components/LongText'
 import { errorMessage } from '../../../../lib/api'
-import type { ContentHook, StudioData } from '../../../../lib/types'
+import { byId } from '../../../../lib/studio'
+import type { ContentHook, HookMeta, StudioData } from '../../../../lib/types'
 import { spokenSeconds, wordCount, type Draft, type SetDraft } from './card'
+import { HookWarehouse } from './HookWarehouse'
+import { blanks, norm, type HookContext } from './warehouse'
 import { ScriptAi } from './ScriptAi'
 import { SourcesPanel } from './SourcesPanel'
 import { StructurePart } from './StructurePart'
@@ -16,27 +19,69 @@ type Props = {
   set: SetDraft
   errors: Record<string, string>
   hooks: ContentHook[]
-  onSaveHook: (text: string) => Promise<unknown>
+  /** The hooks of the customer's other cards (the warehouse's "שכתבתי בעצמי"). */
+  pastHooks?: string[]
+  onSaveHook: (text: string, meta?: HookMeta) => Promise<unknown>
   scriptRef: Ref<HTMLTextAreaElement>
   studio: StudioData | null
   studioError: string | null
   phone: boolean
 }
 
-export function ScriptPart({ draft, set, errors, hooks, onSaveHook, scriptRef, studio, studioError, phone }: Props) {
+export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, studio, studioError, phone }: Props) {
   const [hookSaved, setHookSaved] = useState(false)
   const [hookError, setHookError] = useState('')
+  const [warehouse, setWarehouse] = useState(false)
+  const hookRef = useRef<HTMLInputElement>(null)
+  // After an insert from the warehouse: the cursor goes to the first blank once the drawer is closed.
+  const selectBlank = useRef(false)
   const hookText = draft.hook.trim()
   const hookInBank = hookText !== '' && hooks.some((h) => h.text === hookText)
+  const hookBlanks = blanks(draft.hook)
   const words = wordCount(draft.script)
+  const library = studio?.library ?? null
+  const hookTemplate = byId(library ?? [], draft.hookTemplateId)
+
+  const context: HookContext = useMemo(
+    () => ({
+      title: draft.title,
+      concept: draft.concept,
+      goal: draft.goal,
+      videoType: byId(library ?? [], draft.videoTypeId),
+      template: byId(library ?? [], draft.templateId),
+      extra: [draft.source.label, ...draft.parts.map((p) => p.text)],
+      picks: draft.picks,
+    }),
+    [draft.title, draft.concept, draft.goal, draft.videoTypeId, draft.templateId, draft.source.label, draft.parts, draft.picks, library],
+  )
+  const written = useMemo(() => pastHooks.filter((h) => norm(h) !== norm(draft.hook)), [pastHooks, draft.hook])
+
+  useEffect(() => {
+    if (warehouse || !selectBlank.current) return
+    selectBlank.current = false
+    const input = hookRef.current
+    if (!input) return
+    input.focus()
+    const first = blanks(input.value)[0]
+    if (first) input.setSelectionRange(first.start, first.end)
+  }, [warehouse])
 
   async function saveHook() {
     try {
-      await onSaveHook(hookText)
+      // The template as it is counts as the library's; once the blanks are filled, the words are the customer's.
+      const asIs = hookTemplate !== null && norm(hookText) === norm(hookTemplate.title)
+      await onSaveHook(hookText, { origin: asIs ? 'library' : 'own', templateId: hookTemplate?.id ?? null })
       setHookSaved(true)
     } catch (err) {
       setHookError(errorMessage(err))
     }
+  }
+
+  function selectRange(start: number, end: number) {
+    const input = hookRef.current
+    if (!input) return
+    input.focus()
+    input.setSelectionRange(start, end)
   }
 
   const sources = <SourcesPanel studio={studio} studioError={studioError} picks={draft.picks} onPicks={(picks) => set('picks', picks)} />
@@ -52,18 +97,25 @@ export function ScriptPart({ draft, set, errors, hooks, onSaveHook, scriptRef, s
           </label>
           <div className="cnt-dialog__hook">
             <input
+              ref={hookRef}
               id="cnt-hook"
               className="input"
               list="cnt-hook-bank"
               value={draft.hook}
               maxLength={300}
               placeholder={hooks.length ? 'כתבו, או בחרו מההוקים השמורים' : 'למשל: אם אתם עושים את זה, אתם מפסידים לקוחות'}
+              aria-describedby={hookBlanks.length ? 'cnt-hook-fill' : undefined}
               onChange={(e) => {
                 set('hook', e.target.value)
+                if (!e.target.value.trim() && draft.hookTemplateId) set('hookTemplateId', null)
                 setHookSaved(false)
                 setHookError('')
               }}
             />
+            <button type="button" className="crm-chip-btn hw-open" onClick={() => setWarehouse(true)} aria-haspopup="dialog">
+              <Icon name="sparkles" size={14} />
+              מחסן ההוקים
+            </button>
             {hookText !== '' && hookText.length <= 200 && (
               <button type="button" className="crm-quick-days__btn cnt-dialog__bank" onClick={saveHook} disabled={hookInBank}>
                 <Icon name={hookInBank ? 'check' : 'star'} size={13} />
@@ -76,8 +128,39 @@ export function ScriptPart({ draft, set, errors, hooks, onSaveHook, scriptRef, s
               <option key={h.id} value={h.text} />
             ))}
           </datalist>
+          {hookBlanks.length > 0 && (
+            <div className="hw-fill" id="cnt-hook-fill">
+              <span>להשלים במילים שלכם:</span>
+              {hookBlanks.map((b) => (
+                <button key={b.start} type="button" onClick={() => selectRange(b.start, b.end)} title="סימון בשדה, כדי לכתוב במקום">
+                  {b.label || '...'}
+                </button>
+              ))}
+            </div>
+          )}
           {(errors.hook || hookError) && <span className="field__error">{errors.hook || hookError}</span>}
         </div>
+
+        {warehouse && (
+          <HookWarehouse
+            onClose={() => setWarehouse(false)}
+            library={library}
+            libraryError={studioError}
+            hooks={hooks}
+            written={written}
+            context={context}
+            current={draft.hook}
+            onInsert={({ text, templateId }) => {
+              set('hook', text)
+              set('hookTemplateId', templateId)
+              setHookSaved(false)
+              setHookError('')
+              selectBlank.current = true
+              setWarehouse(false)
+            }}
+            onSave={(text, meta) => onSaveHook(text, meta)}
+          />
+        )}
 
         {phone && (
           <details className="stu-fold">

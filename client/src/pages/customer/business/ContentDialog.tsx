@@ -7,7 +7,7 @@ import { dayLabel, parseAmount } from '../../../lib/business'
 import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_STAGES, CONTENT_STAT_LABEL, CONTENT_STATS, israelDayOf, nearDay, shortCount } from '../../../lib/content'
 import { GOAL_LABEL, loadStudio, PREP_ITEMS, SOURCE_LABEL } from '../../../lib/studio'
 import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
-import type { ContentHook, ContentItem, ContentStage, ContentStat, StudioData } from '../../../lib/types'
+import type { ContentHook, ContentItem, ContentStage, ContentStat, HookMeta, StudioData } from '../../../lib/types'
 import { changedFields, draftOf, wordCount, type ContentFields, type Draft } from './studio/card'
 import { IdeaPart } from './studio/IdeaPart'
 import { DayField, StageSection } from './studio/parts'
@@ -34,13 +34,15 @@ type Props = {
   focus?: DialogFocus
   today: string
   hooks: ContentHook[]
+  /** The hooks written on the customer's cards (the hook warehouse's "שכתבתי בעצמי"). */
+  pastHooks?: string[]
   /** A narrow screen: the sources fold above the script instead of a side panel. */
   phone: boolean
   onClose: () => void
   /** Sends the fields (only the changed ones for an item that exists). Throws an ApiError when the server says no. */
   onSave: (fields: Partial<ContentFields>) => Promise<void>
   onDelete: () => Promise<void>
-  onSaveHook: (text: string) => Promise<unknown>
+  onSaveHook: (text: string, meta?: HookMeta) => Promise<unknown>
 }
 
 const SECTION_TITLE: Record<ContentStage, string> = {
@@ -56,7 +58,7 @@ const LINK = /^https?:\/\/\S+$/i
 const focusStage = (focus: DialogFocus | undefined, stage: ContentStage): ContentStage | null =>
   focus === 'script' ? 'script' : focus === 'shoot' ? 'shoot' : focus === 'stats' ? 'published' : focus === 'publish' ? (stage === 'published' ? 'published' : 'edit') : null
 
-export function ContentDialog({ item, preset, from, focus, today, hooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
+export function ContentDialog({ item, preset, from, focus, today, hooks, pastHooks, phone, onClose, onSave, onDelete, onSaveHook }: Props) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(item, preset))
   // A new card can start from a ready idea (Yarin, item 7): the pick fills the title, the source and the three questions.
   const [picked, setPicked] = useState<Suggestion | null>(from ?? null)
@@ -299,7 +301,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, phone, 
 
         <div className="stu-secs">
           {section('idea', <IdeaPart draft={draft} set={set} errors={errors} />)}
-          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} onSaveHook={onSaveHook} scriptRef={scriptRef} studio={studio} studioError={studioError} phone={phone} />)}
+          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} pastHooks={pastHooks} onSaveHook={onSaveHook} scriptRef={scriptRef} studio={studio} studioError={studioError} phone={phone} />)}
           {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} library={studio?.library ?? []} />)}
           {section(
             'edit',

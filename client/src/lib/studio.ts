@@ -1,6 +1,6 @@
 import type { IconName } from '../components/Icon'
 import { api } from './api'
-import type { ContentConcept, ContentItem, ContentGoal, FitKey, IdeaSource, MethodItem, MethodKind, MethodTag, PrepKey, SourceGroup, StudioData } from './types'
+import type { ContentConcept, ContentItem, ContentGoal, FitKey, HookStyle, IdeaSource, MethodItem, MethodKind, MethodTag, PrepKey, SourceGroup, StudioData } from './types'
 
 // The content studio (Yarin, items 5-12): labels, and the method library and the customer's sources, loaded once.
 
@@ -69,6 +69,21 @@ export const KIND_LABEL: Record<MethodKind, { one: string; many: string; icon: I
   cameraDrill: { one: 'קושי מול המצלמה', many: 'קשיים מול המצלמה', icon: 'mic', hint: 'הסבר ותרגיל לכל קושי (שיעור 14).' },
 }
 export const METHOD_KINDS = Object.keys(KIND_LABEL) as MethodKind[]
+
+/** Yarin's ten hook styles, in his order. */
+export const HOOK_STYLE_LABEL: Record<Exclude<HookStyle, ''>, string> = {
+  curiosity: 'סקרנות',
+  provocation: 'פרובוקציה',
+  emotion: 'רגש',
+  pain: 'כאב',
+  result: 'תוצאה',
+  belief: 'שבירת אמונה',
+  story: 'סטוריטלינג',
+  relate: 'הזדהות',
+  authority: 'סמכות מקצועית',
+  direct: 'הוק ישיר',
+}
+export const HOOK_STYLES = Object.keys(HOOK_STYLE_LABEL) as Exclude<HookStyle, ''>[]
 
 export const HOOK_PRINCIPLE_LABEL: Record<string, string> = {
   attention: 'לגרום לקהל להקשיב',

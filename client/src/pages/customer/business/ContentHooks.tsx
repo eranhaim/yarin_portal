@@ -1,19 +1,23 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../../components/Icon'
 import { errorMessage } from '../../../lib/api'
-import type { ContentHook, ContentItem } from '../../../lib/types'
+import { loadStudio } from '../../../lib/studio'
+import type { ContentHook, ContentItem, HookMeta, MethodItem } from '../../../lib/types'
+import { HookWarehouse } from './studio/HookWarehouse'
 
 // The hook bank: strong first lines, kept for the days without ideas. A hook can start a new idea in one click.
 
 type Props = {
   hooks: ContentHook[]
   items: ContentItem[]
+  /** The hooks written on the cards (the warehouse's "שכתבתי בעצמי"). */
+  pastHooks: string[]
   max: number
-  onAdd: (text: string) => Promise<unknown>
+  onAdd: (text: string, meta?: HookMeta) => Promise<unknown>
   onEdit: (hook: ContentHook, text: string) => Promise<void>
   onDelete: (hook: ContentHook) => Promise<void>
-  /** A new idea that starts with this hook. */
-  onUse: (text: string) => void
+  /** A new idea that starts with this hook (and the library template it came from). */
+  onUse: (text: string, templateId?: string | null) => void
   onToast: (text: string) => void
 }
 
@@ -28,7 +32,10 @@ const STARTERS = [
 
 const SEARCH_FROM = 8
 
-export function ContentHooks({ hooks, items, max, onAdd, onEdit, onDelete, onUse, onToast }: Props) {
+export function ContentHooks({ hooks, items, pastHooks, max, onAdd, onEdit, onDelete, onUse, onToast }: Props) {
+  const [warehouse, setWarehouse] = useState(false)
+  const [library, setLibrary] = useState<MethodItem[] | null>(null)
+  const [libraryError, setLibraryError] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -56,6 +63,15 @@ export function ContentHooks({ hooks, items, max, onAdd, onEdit, onDelete, onUse
     } finally {
       setBusy(false)
     }
+  }
+
+  function openWarehouse() {
+    setWarehouse(true)
+    if (library) return
+    setLibraryError(null)
+    loadStudio()
+      .then((studio) => setLibrary(studio.library))
+      .catch((err) => setLibraryError(errorMessage(err)))
   }
 
   async function saveEdit(hook: ContentHook) {
@@ -101,6 +117,35 @@ export function ContentHooks({ hooks, items, max, onAdd, onEdit, onDelete, onUse
 
   return (
     <div className="cnt-hooks">
+      <div className="cnt-hooks__warehouse">
+        <span className="hw__badge" aria-hidden="true">
+          <Icon name="sparkles" size={18} />
+        </span>
+        <div>
+          <b>מחסן ההוקים</b>
+          <p>תבניות פתיחה מהשיטה, לפי משפחה וסגנון: סקרנות, כאב, סמכות ועוד. בחרו אחת, והיא פותחת רעיון חדש.</p>
+        </div>
+        <button type="button" className="btn btn--sm btn--primary" onClick={openWarehouse} aria-haspopup="dialog">
+          פתיחת המחסן
+        </button>
+      </div>
+
+      {warehouse && (
+        <HookWarehouse
+          onClose={() => setWarehouse(false)}
+          library={library}
+          libraryError={libraryError}
+          hooks={hooks}
+          written={pastHooks}
+          insertLabel="רעיון מההוק"
+          onInsert={({ text, templateId }) => {
+            setWarehouse(false)
+            onUse(text, templateId)
+          }}
+          onSave={onAdd}
+        />
+      )}
+
       <form className="cnt-hooks__add" onSubmit={add} noValidate>
         <input
           ref={input}
@@ -194,6 +239,7 @@ export function ContentHooks({ hooks, items, max, onAdd, onEdit, onDelete, onUse
                     <p className="cnt-hook__text">
                       ״{hook.text}״
                       {n > 0 && <small>{n === 1 ? 'בשימוש בפוסט אחד' : `בשימוש ב־${n} פוסטים`}</small>}
+                      {hook.origin === 'library' && <small>מהמחסן</small>}
                     </p>
                     <div className="cnt-hook__actions">
                       <button type="button" className="crm-chip-btn" onClick={() => onUse(hook.text)}>

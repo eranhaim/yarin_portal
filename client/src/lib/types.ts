@@ -1684,7 +1684,11 @@ export type ContentItem = {
   createdAt: string
   updatedAt: string
 }
-export type ContentHook = { id: string; text: string; createdAt: string }
+/** Where a saved hook came from: the customer's own words, or a template of the method library as it is. */
+export type ContentHookOrigin = 'own' | 'library'
+export type ContentHook = { id: string; text: string; origin: ContentHookOrigin; templateId: string | null; createdAt: string }
+/** What the hook bank keeps beside the text of a new hook. */
+export type HookMeta = { origin?: ContentHookOrigin; templateId?: string | null }
 export type ContentGoal = '' | 'reach' | 'trust' | 'connect' | 'leads' | 'sale'
 export type IdeaSource = '' | 'avatar' | 'me' | 'method' | 'lesson' | 'ai' | 'model' | 'own'
 export type ContentConcept = '' | 'avatar' | 'viral'
@@ -1702,6 +1706,8 @@ export type SourcePick = { group: SourceGroup; category: string; text: string }
 export type MethodKind = 'strategy' | 'videoType' | 'writingTemplate' | 'hookFamily' | 'hookTemplate' | 'visualConcept' | 'ideaMethod' | 'cameraDrill'
 export type MethodConcept = '' | 'avatar' | 'viral' | 'both'
 export type MethodTag = 'tripod' | 'mic' | 'helper' | 'edit' | 'home' | 'outdoor' | 'work'
+/** Yarin's ten hook styles (the filter of the hook warehouse); '' = not set. */
+export type HookStyle = '' | 'curiosity' | 'provocation' | 'emotion' | 'pain' | 'result' | 'belief' | 'story' | 'relate' | 'authority' | 'direct'
 export type MethodItem = {
   id: string
   kind: MethodKind
@@ -1722,6 +1728,8 @@ export type MethodItem = {
   parentId: string | null
   links: string[]
   tags: MethodTag[]
+  /** The style of a hook family or template; a template without one takes its family's. */
+  style: HookStyle
   lesson: string
   order: number
   // The team's view only.
