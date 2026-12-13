@@ -4,6 +4,7 @@ import { Icon } from '../../../../components/Icon'
 import { byId, GEAR_LABEL, ofKind } from '../../../../lib/studio'
 import type { ContentPart, MethodItem } from '../../../../lib/types'
 import type { Draft, SetDraft } from './card'
+import { PartActions } from './PartActions'
 import { PartHelp } from './PartHelp'
 import { PartFix, ScriptProgress, StateBadge } from './PartStatus'
 import { ScriptDiff } from './ScriptDiff'
@@ -222,6 +223,7 @@ export function StructurePart({ draft, set, library, errors, flow }: Props) {
                 />
                 {errors[`parts.${i}.text`] && <span className="field__error">{errors[`parts.${i}.text`]}</span>}
                 <PartHelp index={i} draft={draft} template={template} onAnswer={(text) => answer(i, text)} />
+                {flow && <PartActions draft={draft} index={i} flow={flow} />}
                 {flow && <PartFix draft={draft} index={i} flow={flow} />}
               </li>
             ))}
