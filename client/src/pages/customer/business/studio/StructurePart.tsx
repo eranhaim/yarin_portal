@@ -4,6 +4,7 @@ import { Icon } from '../../../../components/Icon'
 import { byId, GEAR_LABEL, ofKind } from '../../../../lib/studio'
 import type { ContentPart, MethodItem } from '../../../../lib/types'
 import type { Draft, SetDraft } from './card'
+import { PartHelp } from './PartHelp'
 import { TemplatePicker } from './TemplatePicker'
 
 // Yarin's items 8, 11 and 12 on the content card: the kind of video, the writing template and the visual concept,
@@ -212,6 +213,7 @@ export function StructurePart({ draft, set, library, errors }: Props) {
                   placeholder="התשובה שלכם, במילים שלכם"
                   onChange={(e) => answer(i, e.target.value)}
                 />
+                <PartHelp index={i} draft={draft} template={template} onAnswer={(text) => answer(i, text)} />
                 {errors[`parts.${i}.text`] && <span className="field__error">{errors[`parts.${i}.text`]}</span>}
               </li>
             ))}

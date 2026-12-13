@@ -5,6 +5,7 @@ import { Modal } from '../../components/Modal'
 import { ApiError, api, errorMessage } from '../../lib/api'
 import { FORMAT_GROUP, GEAR_LABEL, GEAR_TAGS, groupTemplates, HOOK_STYLE_LABEL, HOOK_STYLES, KIND_LABEL, METHOD_KINDS, STORY_GROUP, templateCategory } from '../../lib/studio'
 import type { HookStyle, MethodConcept, MethodItem, MethodKind, MethodTag } from '../../lib/types'
+import { StepSources } from './StepSources'
 import './methods.css'
 
 // The method library of the content tools (Yarin, items 5-12): video types, writing templates, hook families and
@@ -524,6 +525,7 @@ function MethodEditor({ kind, item, all, defaultFamily, onClose, onSaved, onDele
                 <button type="button" className="icon-btn" aria-label="הסרה" onClick={() => setSteps((list) => list.filter((_, j) => j !== i))}>
                   <Icon name="x" size={16} />
                 </button>
+                {isTemplate && <StepSources value={s.sources ?? []} onChange={(sources) => setSteps((list) => list.map((x, j) => (j === i ? { ...x, sources } : x)))} />}
               </div>
             ))}
             <button type="button" className="btn btn--sm btn--ghost" onClick={() => setSteps((list) => [...list, { title: '', text: '' }])} disabled={steps.length >= 30}>

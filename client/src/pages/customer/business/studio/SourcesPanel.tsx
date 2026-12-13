@@ -4,6 +4,7 @@ import { Icon } from '../../../../components/Icon'
 import { GROUP_LABEL } from '../../../../lib/studio'
 import type { SourceGroup, SourcePick, StudioData } from '../../../../lib/types'
 import { categoryLabel, MAX_PICKS } from './card'
+import { usePartFocus } from './partFocus'
 
 // The sources of a script (Yarin, item 6): what the customer wrote about their audience (the avatar, lesson 04) and
 // about themselves ("מי אני", lesson 06), sorted into the categories of the method. The customer picks the facts that
@@ -21,6 +22,8 @@ const samePick = (a: SourcePick, b: SourcePick) => a.group === b.group && a.cate
 export function SourcesPanel({ studio, studioError, picks, onPicks }: Props) {
   const [group, setGroup] = useState<SourceGroup>('avatar')
   const [full, setFull] = useState(false)
+  /** The question in focus on the card, and the kinds of material that the team mapped to it. */
+  const focus = usePartFocus()
 
   if (!studio) {
     return (
@@ -37,6 +40,12 @@ export function SourcesPanel({ studio, studioError, picks, onPicks }: Props) {
   const filled = categories.filter((c) => entries.some((e) => e.category === c.key))
   const missing = categories.filter((c) => !entries.some((e) => e.category === c.key))
   const count = (g: SourceGroup) => studio.sources.entries.filter((e) => e.group === g).length
+  const mapped = new Set(focus?.keys ?? [])
+  const isMapped = (g: SourceGroup, key?: string) => (key ? mapped.has(`${g}:${key}`) : [...mapped].some((k) => k.startsWith(`${g}:`)))
+  const mappedLabels = [...mapped].map((k) => {
+    const [g, key] = k.split(':') as [SourceGroup, string]
+    return categoryLabel(studio, g, key)
+  })
 
   function toggle(pick: SourcePick) {
     setFull(false)
@@ -59,6 +68,11 @@ export function SourcesPanel({ studio, studioError, picks, onPicks }: Props) {
         </span>
       </div>
       <p className="stu-src__hint">בחרו משהו של הקהל ומשהו שלכם. התסריט נבנה רק ממה שבחרתם.</p>
+      {focus && mappedLabels.length > 0 && (
+        <p className="stu-src__focus" role="status">
+          לשאלה „{focus.title}” מתאים: <b>{mappedLabels.join(', ')}</b>
+        </p>
+      )}
 
       {picks.length > 0 && (
         <ul className="stu-src__picked" aria-label="המקורות שנבחרו">
@@ -79,7 +93,7 @@ export function SourcesPanel({ studio, studioError, picks, onPicks }: Props) {
 
       <div className="stu-src__tabs" role="group" aria-label="מאיפה">
         {(['avatar', 'me'] as const).map((g) => (
-          <button key={g} type="button" className={`stu-chip${group === g ? ' is-on' : ''}`} aria-pressed={group === g} onClick={() => setGroup(g)}>
+          <button key={g} type="button" className={`stu-chip${group === g ? ' is-on' : ''}${isMapped(g) ? ' is-mapped' : ''}`} aria-pressed={group === g} onClick={() => setGroup(g)}>
             {g === 'avatar' ? 'הקהל: ' : 'אני: '}
             {GROUP_LABEL[g]} <small>{count(g)}</small>
           </button>
@@ -102,7 +116,7 @@ export function SourcesPanel({ studio, studioError, picks, onPicks }: Props) {
       ) : (
         <div className="stu-src__list">
           {filled.map((c) => (
-            <div key={c.key} className="stu-src__cat">
+            <div key={c.key} className={`stu-src__cat${isMapped(group, c.key) ? ' is-mapped' : ''}`}>
               <h5>{c.label}</h5>
               {entries
                 .filter((e) => e.category === c.key)

@@ -3,6 +3,7 @@ import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
+import { SOURCE_KEYS } from '../../content/sources.ts'
 import { logAction } from '../../models/ActionLog.ts'
 import { HOOK_STYLES, MAX_METHOD_ITEMS, METHOD_CONCEPTS, METHOD_KINDS, METHOD_LIMITS as L, METHOD_TAGS, MethodItem, toMethodView } from '../../models/MethodItem.ts'
 
@@ -18,7 +19,9 @@ const fields = {
   category: text(L.category),
   note: text(L.note),
   body: text(L.body),
-  steps: z.array(z.object({ title: text(L.stepTitle), text: text(L.stepText) })).max(L.steps, `עד ${L.steps} חלקים`),
+  steps: z
+    .array(z.object({ title: text(L.stepTitle), text: text(L.stepText), sources: z.array(z.string().trim().max(30)).max(L.stepSources).default([]) }))
+    .max(L.steps, `עד ${L.steps} חלקים`),
   examples: z.array(text(L.example)).max(L.examples, `עד ${L.examples} דוגמאות`),
   pros: z.array(text(L.point)).max(L.points),
   cons: z.array(text(L.point)).max(L.points),
@@ -37,7 +40,8 @@ const orderSchema = z.object({ kind: z.enum(METHOD_KINDS), ids: z.array(objectId
 /** Empty rows of a list are left out. */
 function tidy<T extends Partial<z.infer<typeof updateSchema>>>(body: T): T {
   const out = { ...body }
-  if (out.steps) out.steps = out.steps.filter((s) => s.title || s.text)
+  // A question's sources: only the known kinds, each once.
+  if (out.steps) out.steps = out.steps.filter((s) => s.title || s.text).map((s) => ({ ...s, sources: [...new Set(s.sources.filter((k) => SOURCE_KEYS.includes(k)))] }))
   if (out.examples) out.examples = out.examples.filter(Boolean)
   if (out.pros) out.pros = out.pros.filter(Boolean)
   if (out.cons) out.cons = out.cons.filter(Boolean)
