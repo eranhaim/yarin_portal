@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import { Icon } from '../../../../components/Icon'
 import { LongText } from '../../../../components/LongText'
 import { errorMessage } from '../../../../lib/api'
@@ -10,11 +10,16 @@ import { blanks, norm, type HookContext } from './warehouse'
 import { ScriptAi } from './ScriptAi'
 import { useScriptFlow } from './scriptFlow'
 import { ScriptVersions } from './ScriptVersions'
+import { useScriptView, type Spoken } from './scriptText'
+import { ScriptPoints, ScriptToolbar, ScriptViewTabs } from './ScriptViews'
+import { ShootView, type ShootMode } from './ShootView'
 import { SourcesPanel } from './SourcesPanel'
 import { StructurePart } from './StructurePart'
 
 // Stage 2 of the card: the kind of video and the writing template (with its questions), the hook, the script and the call to action, with the customer's sources beside the script
 // (a side panel on a computer, a folding block on a phone) and the script assistant under it.
+// Three views of the same text (ScriptViews.tsx): "שאלות" (all of the above), "תסריט מלא" (the text without the template's
+// questions) and "נקודות לצילום" (a short list, read only), with a full-screen shooting screen (ShootView.tsx).
 
 type Props = {
   draft: Draft
@@ -34,6 +39,9 @@ type Props = {
 
 export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, itemId = null, studio, studioError, phone }: Props) {
   const flow = useScriptFlow(draft, set, itemId)
+  const [view, setView] = useScriptView(itemId)
+  const [shoot, setShoot] = useState<ShootMode | null>(null)
+  const panelId = useId()
   const [hookSaved, setHookSaved] = useState(false)
   const [hookError, setHookError] = useState('')
   const [warehouse, setWarehouse] = useState(false)
@@ -60,6 +68,12 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
     [draft.title, draft.concept, draft.goal, draft.videoTypeId, draft.templateId, draft.source.label, draft.parts, draft.picks, library],
   )
   const written = useMemo(() => pastHooks.filter((h) => norm(h) !== norm(draft.hook)), [pastHooks, draft.hook])
+  const spoken: Spoken = { hook: draft.hook, script: draft.script, cta: draft.cta, parts: draft.parts }
+
+  // A proposal of the assistant is reviewed part by part under the questions, so a new one brings that view back.
+  useEffect(() => {
+    if (flow.proposal) setView('questions')
+  }, [flow.proposal, setView])
 
   useEffect(() => {
     if (warehouse || !selectBlank.current) return
@@ -92,9 +106,21 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
   const sources = <SourcesPanel studio={studio} studioError={studioError} picks={draft.picks} onPicks={(picks) => set('picks', picks)} />
 
   return (
-    <div className="stu-script">
-      <div className="stu-stack stu-script__main">
-        <StructurePart draft={draft} set={set} library={studio?.library ?? []} errors={errors} flow={flow} />
+    <div className={`stu-script sv sv--${view}`}>
+      <ScriptViewTabs view={view} onView={setView} spoken={spoken} panelId={panelId} />
+      {view === 'points' && (
+        <div className="sv__panel" role="tabpanel" id={panelId} aria-labelledby={`${panelId}-tab-points`}>
+          <ScriptPoints spoken={spoken} onShoot={() => setShoot('points')} onEdit={() => setView('script')} />
+        </div>
+      )}
+      {shoot && <ShootView spoken={spoken} mode={shoot} onClose={() => setShoot(null)} />}
+      {/* The writing column stays mounted in the points view (hidden), so nothing in it loses its state. */}
+      <div className="stu-stack stu-script__main" role={view === 'points' ? undefined : 'tabpanel'} id={view === 'points' ? undefined : panelId} aria-labelledby={`${panelId}-tab-${view}`} hidden={view === 'points'}>
+        {view === 'questions' ? (
+          <StructurePart draft={draft} set={set} library={studio?.library ?? []} errors={errors} flow={flow} />
+        ) : (
+          <ScriptToolbar spoken={spoken} onShoot={() => setShoot('script')} />
+        )}
 
         <div className="field">
           <label className="field__label" htmlFor="cnt-hook">
@@ -208,7 +234,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
 
         <ScriptAi draft={draft} set={set} studio={studio} flow={flow} />
       </div>
-      {!phone && <aside className="stu-script__side">{sources}</aside>}
+      {!phone && view !== 'points' && <aside className="stu-script__side">{sources}</aside>}
     </div>
   )
 }
