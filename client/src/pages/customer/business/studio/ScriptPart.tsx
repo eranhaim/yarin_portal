@@ -5,6 +5,7 @@ import { errorMessage } from '../../../../lib/api'
 import { byId } from '../../../../lib/studio'
 import type { ContentHook, HookMeta, StudioData } from '../../../../lib/types'
 import { spokenSeconds, wordCount, type Draft, type SetDraft } from './card'
+import { CtaPick } from './CtaPick'
 import { HookWarehouse } from './HookWarehouse'
 import { blanks, norm, type HookContext } from './warehouse'
 import { ScriptAi } from './ScriptAi'
@@ -198,13 +199,14 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
           <ScriptVersions flow={flow} />
         </div>
 
-        <label className="field">
-          <span className="field__label">
+        <div className="field">
+          <label className="field__label" htmlFor="cnt-cta">
             קריאה לפעולה <small>(מה הצופים עושים בסוף)</small>
-          </span>
-          <input className="input" value={draft.cta} maxLength={300} placeholder="למשל: כתבו לי ״מדריך״ בתגובות" onChange={(e) => set('cta', e.target.value)} />
+          </label>
+          <input id="cnt-cta" className="input" value={draft.cta} maxLength={300} placeholder="למשל: כתבו לי ״מדריך״ בתגובות" onChange={(e) => set('cta', e.target.value)} />
           {errors.cta && <span className="field__error">{errors.cta}</span>}
-        </label>
+          <CtaPick draft={draft} set={set} ai={studio ? studio.ai.works : null} />
+        </div>
 
         <ScriptAi draft={draft} set={set} studio={studio} flow={flow} />
       </div>

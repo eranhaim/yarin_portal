@@ -1,0 +1,167 @@
+/* Ideas for the call to action (CtaPick.tsx), under the field. */
+
+.cta-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.cta-pick__lead {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.cta-pick__lead b {
+  color: var(--text);
+}
+
+.cta-pick__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cta-pick__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.cta-pick__chip:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.cta-pick__chip.is-on {
+  border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.cta-pick__chip--none {
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.cta-pick__chip--none.is-on {
+  color: var(--text);
+}
+
+.cta-pick__chip:focus-visible,
+.cta-pick__undo-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.cta-pick__note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.cta-pick__note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--gold);
+}
+
+.cta-pick__ai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cta-pick__opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cta-pick__opts li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+}
+
+.cta-pick__opts p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.cta-pick__opts small {
+  grid-row: 2;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.cta-pick__opts button {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.cta-pick__undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.cta-pick__undo-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .cta-pick__opts li {
+    grid-template-columns: 1fr;
+  }
+
+  .cta-pick__opts small {
+    grid-row: auto;
+  }
+
+  .cta-pick__opts button {
+    grid-row: auto;
+    grid-column: auto;
+    justify-self: start;
+  }
+}

@@ -1,0 +1,142 @@
+/* Actions on one part of the template (PartActions.tsx): a row of chips on a computer, one menu button on a phone. */
+
+.pa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pa__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pa__lead {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pa__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px dashed var(--line-c);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+
+.pa__chip:hover:not(:disabled) {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
+  color: var(--text);
+}
+
+.pa__chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pa__chip:focus-visible,
+.pa__item:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.pa__spin {
+  width: 13px;
+  height: 13px;
+}
+
+.pa__phone {
+  display: none;
+  position: relative;
+}
+
+.pa__menu {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 64px));
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.pa__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pa__item svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--gold);
+}
+
+.pa__item span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pa__item b {
+  font-size: 0.9rem;
+}
+
+.pa__item small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.pa__item:hover,
+.pa__item:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pa__status {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .pa__row {
+    display: none;
+  }
+
+  .pa__phone {
+    display: block;
+  }
+
+  .pa__toggle {
+    min-height: 36px;
+  }
+}

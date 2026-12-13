@@ -8,7 +8,7 @@ import './scriptFlow.css'
 // The review of the assistant's proposal: for each part, what is there now and what it proposes, with the changed
 // words marked. The customer approves or rejects each part, or all of them. Nothing changes before an approval.
 
-const KIND_TITLE = { fill: 'הצעה למילוי השאלות', improve: 'הצעה לשיפור החלקים', merge: 'התשובה שלכם, משולבת בחלק' } as const
+const KIND_TITLE = { fill: 'הצעה למילוי השאלות', improve: 'הצעה לשיפור החלקים', merge: 'התשובה שלכם, משולבת בחלק', rewrite: 'הצעה לשינוי בחלק' } as const
 
 function Diff({ change, now }: { change: Change; now: string }) {
   const pieces = diffWords(now, change.after)

@@ -6,11 +6,12 @@ import { aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } from '../../content/ai.ts'
 import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
 import { FILL_MODES, fillParts, mergeAnswer } from '../../content/scriptFill.ts'
+import { CTA_COUNT, ctaIdeas, REWRITE_ACTIONS, rewritePart } from '../../content/rewrite.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
 import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
 import { parseBody } from '../../http.ts'
-import { ContentItem, FIT_KEYS, ideaKey, IDEA_SOURCES, MAX_CONTENT_ITEMS, MAX_PICKS, PICK_GROUPS, toContentItemView } from '../../models/Content.ts'
+import { CONTENT_GOALS, ContentItem, FIT_KEYS, ideaKey, IDEA_SOURCES, MAX_CONTENT_ITEMS, MAX_PICKS, PICK_GROUPS, toContentItemView } from '../../models/Content.ts'
 import { MethodItem, type MethodItemDoc } from '../../models/MethodItem.ts'
 import { privacySettings } from '../../privacy.ts'
 import { customerOf, planOf } from './shared.ts'
@@ -447,6 +448,71 @@ studioRouter.post('/content/ai/merge', async (req, res) => {
     const method = await methodText([body.videoTypeId, body.templateId])
     const out = await mergeAnswer(ctx.business, { ...body, picks: ctx.readsWorks ? body.picks : [], method: method.text })
     res.json(out)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+// ---------- Actions on one part, and calls to action (Stage 2) ----------
+// One action (shorten, expand, simplify, more emotion, more personal, an example from life) on one part of the
+// template: the answer is a proposal that the customer approves on the client. Nothing is saved here.
+
+const rewriteBody = z.object({
+  action: z.enum(REWRITE_ACTIONS),
+  title: z.string().trim().max(120).default(''),
+  hook: z.string().trim().max(300).default(''),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  parts: z.array(fillPart).min(1).max(12),
+  index: z.number().int().min(0).max(11),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId.nullable().default(null),
+})
+
+studioRouter.post('/content/ai/rewrite', async (req, res) => {
+  const body = parseBody(rewriteBody, req, res)
+  if (!body) return
+  if (body.index >= body.parts.length) {
+    res.status(400).json({ error: 'החלק הזה לא נמצא בתבנית' })
+    return
+  }
+  if (!body.parts[body.index]!.text) {
+    res.status(400).json({ error: 'כתבו קודם משהו בחלק הזה, ואז אפשר לשנות אותו' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const out = await rewritePart(ctx.business, { ...body, picks: ctx.readsWorks ? body.picks : [], method: method.text })
+    res.json(out)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+const ctaBody = z.object({
+  goal: z.enum(CONTENT_GOALS).default(''),
+  title: z.string().trim().max(120).default(''),
+  hook: z.string().trim().max(300).default(''),
+  script: z.string().trim().max(6000).default(''),
+  cta: z.string().trim().max(300).default(''),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId.nullable().default(null),
+})
+
+studioRouter.post('/content/ai/cta', async (req, res) => {
+  const body = parseBody(ctaBody, req, res)
+  if (!body) return
+  if (!body.script && !body.hook) {
+    res.status(400).json({ error: 'כתבו קודם את התסריט, גם קצר, ואז נציע קריאה לפעולה שמתאימה לו' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const options = await ctaIdeas(ctx.business, { ...body, method: method.text })
+    res.json({ options, count: CTA_COUNT })
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }
