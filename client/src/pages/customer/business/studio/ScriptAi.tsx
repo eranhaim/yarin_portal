@@ -5,12 +5,14 @@ import { api, errorMessage } from '../../../../lib/api'
 import type { StudioData } from '../../../../lib/types'
 import { categoryLabel, type Draft, type SetDraft } from './card'
 import type { FilledPart, ScriptFlow } from './scriptFlow'
+import { ScriptReview } from './ScriptReview'
 
 // The script assistant (Yarin, item 6): it suggests connections between the picked sources, writes a first draft
 // or improves the customer's script. It uses only what was picked and written; a missing fact becomes a question,
 // and the customer's answers go with the next request.
 // With a writing template (the script system, items 4 and 5) it does not write a separate draft: it fills or improves
 // the template's parts, as a proposal that the customer approves part by part (scriptFlow.ts, ScriptDiff.tsx).
+// Under it, "בדקו את התסריט שלי" (ScriptReview.tsx): a review in three parts; it works also with the assistant off.
 
 type Mode = 'connect' | 'draft' | 'improve' | 'fill' | 'parts'
 type Result = {
@@ -57,6 +59,7 @@ export function ScriptAi({ draft, set, studio, flow }: Props) {
           <Icon name="sparkles" size={15} />
           עוזר התסריט לא זמין כרגע. אפשר לכתוב לבד, והמקורות שבחרתם נשמרים בכרטיס.
         </p>
+        <ScriptReview draft={draft} set={set} studio={studio} flow={flow} />
       </div>
     )
   }
@@ -236,6 +239,8 @@ export function ScriptAi({ draft, set, studio, flow }: Props) {
           {result.mode !== 'connect' && result.picks === 0 && draft.picks.length > 0 && <p className="field__hint">העוזר לא קרא את המקורות הפעם (הגדרת הצוות).</p>}
         </div>
       )}
+
+      <ScriptReview draft={draft} set={set} studio={studio} flow={flow} />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { HOOK_MODES, hookHelp, ideaHelp, SCRIPT_MODES, scriptHelp, type Pick } f
 import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
 import { FILL_MODES, fillParts, mergeAnswer } from '../../content/scriptFill.ts'
 import { CTA_COUNT, ctaIdeas, REWRITE_ACTIONS, rewritePart } from '../../content/rewrite.ts'
+import { reviewScript } from '../../content/review.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
 import { CATEGORIES, categoryLabel, contentSources, GROUP_LABEL, lessonIdeas, type SourceGroup } from '../../content/sources.ts'
@@ -513,6 +514,44 @@ studioRouter.post('/content/ai/cta', async (req, res) => {
     const method = await methodText([body.videoTypeId, body.templateId])
     const options = await ctaIdeas(ctx.business, { ...body, method: method.text })
     res.json({ options, count: CTA_COUNT })
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+// ---------- "בדקו את התסריט שלי" (Stage 2) ----------
+// A short review in three parts, with 1-3 improvements as proposals. Nothing is saved here; the client shows each
+// improvement as a diff and changes the card only when the customer approves.
+
+const reviewBody = z.object({
+  title: z.string().trim().max(120).default(''),
+  goal: z.string().trim().max(60).default(''),
+  hook: z.string().trim().max(300).default(''),
+  script: z.string().trim().max(6000).default(''),
+  cta: z.string().trim().max(300).default(''),
+  noCta: z.boolean().default(false),
+  picks: z.array(pickSchema).max(MAX_PICKS).default([]),
+  parts: z.array(fillPart).max(12).default([]),
+  checks: z.array(z.string().trim().max(300)).max(20).default([]),
+  videoTypeId: objectId.nullable().default(null),
+  templateId: objectId.nullable().default(null),
+})
+
+studioRouter.post('/content/ai/review', async (req, res) => {
+  const body = parseBody(reviewBody, req, res)
+  if (!body) return
+  // Parts count only with a template; without one the script is the body.
+  const parts = body.templateId ? body.parts : []
+  if (!body.hook && !body.script && !body.cta && !parts.some((p) => p.text)) {
+    res.status(400).json({ error: 'אין עדיין מה לבדוק: כתבו הוק, תסריט או תשובה לשאלה אחת' })
+    return
+  }
+  try {
+    const ctx = await aiContext(res)
+    await useAiQuota(ctx.customer._id)
+    const method = await methodText([body.videoTypeId, body.templateId])
+    const out = await reviewScript(ctx.business, { ...body, parts, picks: ctx.readsWorks ? body.picks : [], method: method.text })
+    res.json(out)
   } catch (err) {
     if (!sendAiError(err, res)) throw err
   }
