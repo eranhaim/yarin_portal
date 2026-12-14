@@ -26,6 +26,8 @@ const googleCalendarSchema = new Schema(
     lastError: { type: String, default: '', maxlength: 300 },
     /** Google refused to make Google Meet links in this calendar: meetings go in without one. */
     meetOff: { type: Boolean, default: false },
+    /** Google refused guests in this calendar: meetings go in without an invitation to the customer (gcal/invites.ts). */
+    inviteOff: { type: Boolean, default: false },
   },
   { timestamps: true },
 )

@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { env } from './env.ts'
+import { inviteSender } from './gcal/invites.ts'
 import { AdiThread } from './models/Adi.ts'
 import { Customer } from './models/Customer.ts'
 import { GoogleCalendar, type GoogleCalendarDoc, type GoogleWho } from './models/GoogleCalendar.ts'
@@ -128,7 +129,7 @@ export async function exchangeCode(code: string, site: string): Promise<{ refres
 /** Access tokens live an hour; they are kept in memory only. */
 const tokens = new Map<string, { token: string; until: number }>()
 
-async function accessToken(refreshToken: string): Promise<string> {
+export async function accessToken(refreshToken: string): Promise<string> {
   const known = tokens.get(refreshToken)
   if (known && known.until > Date.now()) return known.token
   const out = await tokenRequest({ refresh_token: refreshToken, client_id: env.GOOGLE_CLIENT_ID ?? '', client_secret: env.GOOGLE_CLIENT_SECRET ?? '', grant_type: 'refresh_token' })
@@ -145,7 +146,7 @@ export async function revoke(refreshToken: string): Promise<void> {
 
 type Call = { status: number; json: Record<string, unknown> }
 
-async function gapi(token: string, method: string, path: string, body?: unknown): Promise<Call> {
+export async function gapi(token: string, method: string, path: string, body?: unknown): Promise<Call> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -180,7 +181,14 @@ export const eventIdOf = (customerId: string, at: Date) => `sk${customerId}${Mat
 type Wanted = {
   id: string
   customerId: string
+  /** The customer's address in the portal: the invitation goes there, when the team turned invitations on. */
+  email: string
   body: Record<string, unknown>
+  /**
+   * What the event says when the customer is a guest of it: the customer reads the same event, so it carries nothing
+   * of the team's own (no preparation notes, no links to the admin pages).
+   */
+  shared: Record<string, unknown>
   start: number
   /** The meeting's Google Meet, if a calendar already made one: its link and Google's conference data. */
   meetUrl: string
@@ -199,7 +207,7 @@ export async function wantedEvents(who: GoogleWho, site: string, now = Date.now(
   if (!chosen.length) return []
   const ids = chosen.map((t) => t.customerId)
   const [customers, preps] = await Promise.all([
-    Customer.find({ _id: { $in: ids }, active: true }, { name: 1 }),
+    Customer.find({ _id: { $in: ids }, active: true }, { name: 1, email: 1 }),
     MeetingPrep.aggregate<{ _id: unknown; headline: string; meetingAt: Date | null }>([
       { $match: { customerId: { $in: ids } } },
       { $sort: { createdAt: -1 } },
@@ -207,6 +215,7 @@ export async function wantedEvents(who: GoogleWho, site: string, now = Date.now(
     ]),
   ])
   const nameOf = new Map(customers.map((c) => [c.id as string, c.name]))
+  const emailOf = new Map(customers.map((c) => [c.id as string, c.email]))
   const prepOf = new Map(preps.map((p) => [String(p._id), p]))
   const out: Wanted[] = []
   for (const t of chosen) {
@@ -227,10 +236,24 @@ export async function wantedEvents(who: GoogleWho, site: string, now = Date.now(
       .filter(Boolean)
       .join('\n')
     const id = eventIdOf(customerId, at)
+    const shared = {
+      summary: `פגישת ליווי: ${name} · ${WITH_HE[withKey] ?? 'ירין ואורן'} (סקיל אורגני)`,
+      description: [
+        `פגישת הליווי של ${name} עם ${WITH_HE[withKey] ?? 'ירין ואורן'} בתוכנית סקיל אורגני.`,
+        site && `\nמה כדאי להכין: ${site}/focus`,
+        site && `הסיכומים של הפגישות הקודמות: ${site}/coaching`,
+        '\nשינוי מועד או ביטול עושים מול ירין ואורן, והיומן מתעדכן לבד.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      ...(site ? { source: { title: 'סקיל אורגני', url: `${site}/coaching` } } : {}),
+    }
     const ownMeet = Boolean(t.meetUrl && t.meetFor && t.meetFor.getTime() === at.getTime())
     out.push({
       id,
       customerId,
+      email: emailOf.get(customerId) ?? '',
+      shared,
       start: at.getTime(),
       meetUrl: ownMeet ? (t.meetUrl ?? '') : '',
       meet: ownMeet && t.meetData && typeof t.meetData === 'object' ? (t.meetData as Record<string, unknown>) : null,
@@ -261,6 +284,8 @@ type GEvent = {
   start?: { dateTime?: string }
   hangoutLink?: string
   conferenceData?: GConference
+  attendees?: { email?: string }[]
+  extendedProperties?: { private?: Record<string, string> }
 }
 
 /** The Google Meet link of an event ('' = none yet: no Meet, or Google still makes it). */
@@ -299,11 +324,23 @@ async function listOurs(token: string, calendarId: string, now: number): Promise
   return out
 }
 
-const same = (have: GEvent, want: Wanted, meetOn: boolean) =>
+/** The guests of an event (the customer, when this calendar sends the invitations), as one comparable line. */
+const guestsOf = (e: GEvent) =>
+  (e.attendees ?? [])
+    .map((a) => (a.email ?? '').toLowerCase())
+    .filter(Boolean)
+    .sort()
+    .join(',')
+
+/** What goes into the event: with the customer as a guest, the text that the customer may read. */
+const bodyOf = (want: Wanted, guest: string): Record<string, unknown> => (guest ? { ...want.body, ...want.shared } : want.body)
+
+const same = (have: GEvent, want: Wanted, meetOn: boolean, guest: string) =>
   have.status !== 'cancelled' &&
+  guestsOf(have) === guest &&
   (!meetOn || (meetLinkOf(have) !== '' && (!want.meetUrl || meetLinkOf(have) === want.meetUrl))) &&
-  have.summary === want.body.summary &&
-  (have.description ?? '') === want.body.description &&
+  have.summary === bodyOf(want, guest).summary &&
+  (have.description ?? '') === bodyOf(want, guest).description &&
   have.colorId === want.body.colorId &&
   new Date(have.start?.dateTime ?? 0).getTime() === want.start
 
@@ -330,27 +367,59 @@ export async function syncCalendar(row: GoogleCalendarDoc, site: string, now = D
   const want = await wantedEvents((row.who ?? 'all') as GoogleWho, site, now)
   const path = (id = '') => `/calendars/${encodeURIComponent(calendarId)}/events${id ? `/${id}` : ''}`
   const byId = new Map(have.map((e) => [e.id, e]))
+  // Invitations to the customers (gcal/invites.ts, off until the team turns them on): one admin's calendar sends them,
+  // so a customer gets one invitation per meeting. The customer is then a guest of the event, and Google emails them
+  // when the meeting is set, moved or cancelled.
+  const inviting = (await inviteSender()) === row.adminId
+  // A meeting that moved keeps its event (the id was made for the old time): the event only changes its time, and a
+  // guest gets "the time changed" and not a cancellation with a new invitation.
+  const wantedIds = new Set(want.map((w) => w.id))
+  const moved = new Map<string, GEvent>()
+  for (const e of have) {
+    const customerId = e.extendedProperties?.private?.customerId
+    if (customerId && !wantedIds.has(e.id) && e.status !== 'cancelled' && new Date(e.start?.dateTime ?? 0).getTime() > now) moved.set(customerId, e)
+  }
+  const kept = new Set<string>()
   let meetOn = !row.meetOff
+  let guestsOn = inviting && !row.inviteOff
   for (const w of want) {
-    const e = byId.get(w.id)
-    if (e && same(e, w, meetOn)) {
+    const e = byId.get(w.id) ?? moved.get(w.customerId)
+    const eventId = e?.id ?? w.id
+    const guest = guestsOn && w.email ? w.email.toLowerCase() : ''
+    if (e) kept.add(e.id)
+    if (e && same(e, w, meetOn, guest)) {
       if (meetOn) await keepMeet(w, e)
       continue
     }
     // The meeting's Meet: the one already made for it (in any team calendar), else this event's, else a new one.
-    const conference = meetOn ? (w.meet ?? (meetLinkOf(e) ? e?.conferenceData : null) ?? newMeet(w.id)) : null
-    const write = async (withMeet: boolean) => {
-      const body = withMeet && conference ? { ...w.body, conferenceData: conference } : w.body
-      const q = withMeet && conference ? '?conferenceDataVersion=1' : ''
-      let call = e ? await gapi(token, 'PUT', `${path(w.id)}${q}`, body) : await gapi(token, 'POST', `${path()}${q}`, body)
+    const conference = meetOn ? (w.meet ?? (meetLinkOf(e) ? e?.conferenceData : null) ?? newMeet(eventId)) : null
+    const write = async (withMeet: boolean, withGuest: boolean) => {
+      const guests = withGuest && guest ? { attendees: [{ email: guest }], guestsCanInviteOthers: false, guestsCanSeeOtherGuests: false } : { attendees: [] }
+      const body = { ...bodyOf(w, withGuest ? guest : ''), id: eventId, ...guests, ...(withMeet && conference ? { conferenceData: conference } : {}) }
+      // Google writes to the customer only while they are a guest of the meeting (set, moved). When the team turns the
+      // invitations off, the guest is taken off quietly: the meeting itself still stands, so no "cancelled" email.
+      const notify = withGuest && guest ? 'sendUpdates=all' : e && guestsOf(e) ? 'sendUpdates=none' : ''
+      const params = [withMeet && conference ? 'conferenceDataVersion=1' : '', notify].filter(Boolean).join('&')
+      const q = params ? `?${params}` : ''
+      let call = e ? await gapi(token, 'PUT', `${path(eventId)}${q}`, body) : await gapi(token, 'POST', `${path()}${q}`, body)
       // An event with this id was there before (deleted in Google, or outside the list): bring it back.
-      if (call.status === 409) call = await gapi(token, 'PUT', `${path(w.id)}${q}`, body)
+      if (call.status === 409) call = await gapi(token, 'PUT', `${path(eventId)}${q}`, body)
       return call
     }
-    let call = await write(meetOn)
+    let call = await write(meetOn, true)
+    if (guest && call.status >= 400 && call.status < 500 && call.status !== 429) {
+      // Google does not take guests in this calendar: the meeting goes in without the invitation, and the admin page says so.
+      const alone = await write(meetOn, false)
+      if (alone.status < 300) {
+        guestsOn = false
+        await GoogleCalendar.updateOne({ _id: row._id }, { $set: { inviteOff: true } })
+        console.warn('Google Calendar: no invitations from this calendar', row.adminId, call.status)
+        call = alone
+      }
+    }
     if (meetOn && call.status === 400) {
       // Google does not make Meet links in this calendar (an account without Meet): the meetings go in without one.
-      const plain = await write(false)
+      const plain = await write(false, guestsOn)
       if (plain.status < 300) {
         meetOn = false
         await GoogleCalendar.updateOne({ _id: row._id }, { $set: { meetOff: true } })
@@ -361,12 +430,12 @@ export async function syncCalendar(row: GoogleCalendarDoc, site: string, now = D
     if (call.status >= 300) throw failure(call, 'לא הצלחנו לכתוב פגישה ביומן')
     if (meetOn) await keepMeet(w, call.json as GEvent)
   }
-  const wanted = new Set(want.map((w) => w.id))
   for (const e of have) {
-    if (wanted.has(e.id) || e.status === 'cancelled') continue
+    if (wantedIds.has(e.id) || kept.has(e.id) || e.status === 'cancelled') continue
     // Only meetings that have not started: the past stays as it was.
     if (new Date(e.start?.dateTime ?? 0).getTime() <= now) continue
-    const call = await gapi(token, 'DELETE', path(e.id))
+    // A guest of a cancelled meeting is told by Google (the meeting leaves their calendar).
+    const call = await gapi(token, 'DELETE', `${path(e.id)}${guestsOf(e) ? '?sendUpdates=all' : ''}`)
     if (call.status >= 300 && call.status !== 404 && call.status !== 410) throw failure(call, 'לא הצלחנו למחוק פגישה שבוטלה')
   }
   return want.length

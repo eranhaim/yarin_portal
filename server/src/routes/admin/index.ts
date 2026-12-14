@@ -34,6 +34,7 @@ import { adminLeagueRouter } from './league.ts'
 import { brainRouter } from './brain.ts'
 import { calendarRouter } from './calendar.ts'
 import { googleCalendarRouter } from './googleCalendar.ts'
+import { calendarInvitesRouter, customerCalendarFollows } from './calendarInvites.ts'
 import { coachUpdatesRouter } from './coachUpdates.ts'
 import { labRouter } from './lab.ts'
 import { lessonCenterRouter } from './lessonCenter.ts'
@@ -106,6 +107,7 @@ adminRouter.get('/me', async (req, res) => {
 // ---------- Everything below needs an admin session ----------
 
 adminRouter.use(requireAdmin)
+adminRouter.use(customerCalendarFollows)
 
 adminRouter.get('/status', async (_req, res) => {
   const [storage, customers, plans] = await Promise.all([
@@ -125,6 +127,7 @@ adminRouter.use(coachUpdatesRouter)
 adminRouter.use(meetingPrepRouter)
 adminRouter.use(calendarRouter)
 adminRouter.use(googleCalendarRouter)
+adminRouter.use(calendarInvitesRouter)
 adminRouter.use(controlRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)

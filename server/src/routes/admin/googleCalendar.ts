@@ -8,6 +8,7 @@ import { parseBody } from '../../http.ts'
 import { logAction } from '../../models/ActionLog.ts'
 import { Admin } from '../../models/Admin.ts'
 import { GOOGLE_WHO, GoogleCalendar, type GoogleCalendarDoc } from '../../models/GoogleCalendar.ts'
+import { customerGoogleCallback } from '../me/googleCalendar.ts'
 
 // The link of each admin to Google Calendar (Yarin, 7 Dec). Each admin links their own Google account; the portal
 // writes the customer meetings into a calendar of its own there ("סקיל אורגני · פגישות").
@@ -87,6 +88,8 @@ googleCalendarRouter.delete('/google-calendar', async (_req, res) => {
 export const googleCallbackRouter = Router()
 
 googleCallbackRouter.get('/callback', async (req, res) => {
+  // A customer's own calendar comes back to the same address (routes/me/googleCalendar.ts).
+  if (await customerGoogleCallback(req, res)) return
   const site = siteOf(req)
   const back = (result: 'connected' | 'failed' | 'cancelled') => res.redirect(303, `${site}/admin/calendar?google=${result}`)
   const q = req.query as Record<string, unknown>

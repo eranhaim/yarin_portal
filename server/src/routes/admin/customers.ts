@@ -29,6 +29,7 @@ import { CoachUpdate } from '../../models/CoachUpdate.ts'
 import { TeamTask } from '../../models/TeamTask.ts'
 import { forgetChats } from '../../adi/engine.ts'
 import { welcomeCustomer } from '../../whatsapp/notify.ts'
+import { dropCustomerCalendar } from '../../gcal/customerSync.ts'
 
 export const customersRouter = Router()
 
@@ -154,6 +155,8 @@ customersRouter.delete('/:id', async (req, res) => {
   const customer = await findCustomer(req.params.id, res)
   if (!customer) return
   const { avatarKey } = customer
+  // The customer's own Google calendar link ends first: the permission goes back to them.
+  await dropCustomerCalendar(customer._id).catch(() => undefined)
   await customer.deleteOne()
   if (avatarKey) await deleteObject(avatarKey).catch((err) => console.warn('Could not delete avatar', err))
   // The customer's homework and game data go with them.
