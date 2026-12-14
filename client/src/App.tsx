@@ -14,6 +14,7 @@ import { FinancePage } from './pages/customer/business/FinancePage'
 import { ProfitPage } from './pages/customer/business/ProfitPage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
 import { CoachingPage } from './pages/customer/CoachingPage'
+import { MyCalendarPage } from './pages/customer/MyCalendarPage'
 import { CoachesPage } from './pages/customer/CoachesPage'
 import { CommunityPage } from './pages/customer/CommunityPage'
 import { CustomerLayout } from './pages/customer/CustomerLayout'
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="/focus" element={<FollowTasksPage />} />
         <Route path="/focus/:taskId" element={<FollowTasksPage />} />
         <Route path="/coaching" element={<CoachingPage />} />
+        <Route path="/my-calendar" element={<MyCalendarPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />

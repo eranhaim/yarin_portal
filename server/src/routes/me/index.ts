@@ -30,11 +30,13 @@ import { starterRouter } from './starter.ts'
 import { hookPracticeRouter } from './hookPractice.ts'
 import { routineRouter } from './routine.ts'
 import { tasksRouter } from './tasks.ts'
+import { calendarFollows, myGoogleCalendarRouter } from './googleCalendar.ts'
 
 // The customer's own area ("/api/me"): plan, homework, game, coaches, character and the community.
 export const meRouter = Router()
 
 meRouter.use(requireCustomer)
+meRouter.use(calendarFollows)
 meRouter.use(planRouter)
 meRouter.use(homeworkRouter)
 meRouter.use(followRouter)
@@ -65,3 +67,4 @@ meRouter.use(helpRouter)
 meRouter.use(meComplaintsRouter)
 meRouter.use(profitRouter)
 meRouter.use(tasksRouter)
+meRouter.use(myGoogleCalendarRouter)

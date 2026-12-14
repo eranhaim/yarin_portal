@@ -1,0 +1,213 @@
+/* "היומן שלי": the customer's Google Calendar link and the personal calendar link (MyCalendarPage.tsx).
+   The cards use the look of the calendar box of the coaching page (.coaching-sync in customer.css). */
+
+.mycal-card {
+  margin-top: 0;
+  gap: 12px;
+}
+
+.mycal-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.mycal-card > p,
+.mycal-card p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.mycal-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  list-style: none;
+}
+
+.mycal-terms li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.mycal-terms li > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--gold);
+}
+
+.mycal-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.mycal-agree input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+
+.mycal-note {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.mycal-note a,
+.mycal-link a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.mycal-account {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mycal-account b {
+  color: #fff;
+  unicode-bidi: isolate;
+}
+
+.mycal-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mycal-alert > span {
+  flex: 1 1 260px;
+}
+
+.mycal-kinds {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mycal-kinds legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.mycal-kind {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+}
+
+.mycal-kind:first-of-type {
+  border-top: 0;
+}
+
+.mycal-kind input {
+  margin-top: 2px;
+}
+
+.mycal-kind input:disabled {
+  cursor: progress;
+}
+
+.mycal-kind > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mycal-kind b {
+  color: #fff;
+}
+
+.mycal-kind small {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.mycal-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.mycal-state .spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.mycal-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(240, 184, 74, 0.5);
+  border-radius: 12px;
+  background: rgba(240, 184, 74, 0.08);
+}
+
+.mycal-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.mycal-files p {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* The small link to this page from the coaching page and the content routine. */
+.mycal-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 560px) {
+  .mycal-card .coaching-sync__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .mycal-card .coaching-sync__url {
+    flex-wrap: wrap;
+  }
+
+  .mycal-card .coaching-sync__url .input {
+    flex: 1 1 100%;
+  }
+}

@@ -2352,6 +2352,19 @@
   }
 }
 
+.coaching-sync > .coaching-sync__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.coaching-sync__more a {
+  color: #fff;
+  font-weight: 700;
+}
+
 .coaching-sync__apps,
 .coaching-sync__actions {
   display: flex;

@@ -3,6 +3,7 @@ import type { Request } from 'express'
 import type { Types } from 'mongoose'
 import { env } from './env.ts'
 import { routineEvents } from './content/routine.ts'
+import { contentDayEvents } from './gcal/items.ts'
 import { israelAt } from './adi/engine.ts'
 import { AdiMeeting, AdiThread } from './models/Adi.ts'
 import type { FeedWho } from './models/CalendarFeed.ts'
@@ -231,6 +232,8 @@ export async function customerEvents(customerId: Types.ObjectId, site: string, w
   }
   // The work windows of the weekly content routine (content/routine.ts), for the next 8 weeks.
   if (withTasks) events.push(...(await routineEvents(customerId, site, 8)))
+  // The shooting and publishing days of content management (gcal/items.ts).
+  if (withTasks) events.push(...(await contentDayEvents(customerId, site)))
   return events
 }
 
