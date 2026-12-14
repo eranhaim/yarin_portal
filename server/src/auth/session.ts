@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { Request, Response } from 'express'
 import { jwtVerify, SignJWT } from 'jose'
 import { env, isProduction } from '../env.ts'
@@ -20,8 +21,29 @@ function cookieOptions(role: Role) {
   return { httpOnly: true, secure: isProduction, sameSite, path } as const
 }
 
+// The portal keeps copies of a customer's own data in the browser, so a screen shows at once and is then refreshed
+// (client/src/lib/saved.ts). The copies are tied to the session by this second cookie, which the page can read: a
+// random label, not the session and not the customer's id. It starts and ends with the session, so when the session
+// is over (or another customer signs in), the page finds no label, or another one, and the old copies are not read.
+const CACHE_LABEL = { cookie: 'yp_cache', path: '/' } as const
+const cacheLabelOptions = { httpOnly: false, secure: isProduction, sameSite: 'lax', path: CACHE_LABEL.path } as const
+const LABEL = /^[a-f0-9]{32}$/
+
+function startCacheLabel(res: Response, maxAgeSeconds: number): void {
+  res.cookie(CACHE_LABEL.cookie, randomBytes(16).toString('hex'), { ...cacheLabelOptions, maxAge: maxAgeSeconds * 1000 })
+}
+
+/** A session from before the label existed (or whose label was removed) gets one, for the time the session has left. */
+export function keepCacheLabel(req: Request, res: Response, expires: Date | null): void {
+  const label: unknown = req.cookies?.[CACHE_LABEL.cookie]
+  if (typeof label === 'string' && LABEL.test(label)) return
+  const left = expires ? Math.floor((expires.getTime() - Date.now()) / 1000) : 0
+  if (left > 60) startCacheLabel(res, left)
+}
+
 export async function startSession(res: Response, role: Role, subject: string, fingerprint?: string): Promise<void> {
   const { cookie, maxAgeSeconds } = SESSION[role]
+  if (role === 'customer') startCacheLabel(res, maxAgeSeconds)
   const token = await new SignJWT(fingerprint ? { role, fp: fingerprint } : { role })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(subject)
@@ -33,16 +55,17 @@ export async function startSession(res: Response, role: Role, subject: string, f
 
 export function endSession(res: Response, role: Role): void {
   res.clearCookie(SESSION[role].cookie, cookieOptions(role))
+  if (role === 'customer') res.clearCookie(CACHE_LABEL.cookie, cacheLabelOptions)
 }
 
 /** The session's subject and fingerprint, or null when there is no valid session for this role. */
-export async function readSessionToken(req: Request, role: Role): Promise<{ subject: string; fingerprint: string | null } | null> {
+export async function readSessionToken(req: Request, role: Role): Promise<{ subject: string; fingerprint: string | null; expires: Date | null } | null> {
   const token: unknown = req.cookies?.[SESSION[role].cookie]
   if (typeof token !== 'string') return null
   try {
     const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] })
     if (payload.role !== role || !payload.sub) return null
-    return { subject: payload.sub, fingerprint: typeof payload.fp === 'string' ? payload.fp : null }
+    return { subject: payload.sub, fingerprint: typeof payload.fp === 'string' ? payload.fp : null, expires: payload.exp ? new Date(payload.exp * 1000) : null }
   } catch {
     return null
   }
@@ -60,6 +83,9 @@ export async function readSession(req: Request, role: Role): Promise<string | nu
 
 const VIEW = { cookie: 'yp_view', path: '/api', maxAgeSeconds: 30 * 60 } as const
 const viewCookieOptions = { httpOnly: true, secure: isProduction, sameSite: 'strict', path: VIEW.path } as const
+// A mark that the page can read: while an admin views as a customer, the page keeps no copies of data and reads none
+// (the browser may also hold a real customer's session, with copies of that customer's data).
+const VIEW_MARK = { cookie: 'yp_viewing', options: { httpOnly: false, secure: isProduction, sameSite: 'strict', path: '/' } } as const
 
 export type ViewSession = { customerId: string; adminId: string; adminName: string; adminFingerprint: string; until: Date }
 
@@ -72,11 +98,13 @@ export async function startViewSession(res: Response, view: Omit<ViewSession, 'u
     .setExpirationTime(Math.floor(until.getTime() / 1000))
     .sign(key)
   res.cookie(VIEW.cookie, token, { ...viewCookieOptions, maxAge: VIEW.maxAgeSeconds * 1000 })
+  res.cookie(VIEW_MARK.cookie, '1', { ...VIEW_MARK.options, maxAge: VIEW.maxAgeSeconds * 1000 })
   return until
 }
 
 export function endViewSession(res: Response): void {
   res.clearCookie(VIEW.cookie, viewCookieOptions)
+  res.clearCookie(VIEW_MARK.cookie, VIEW_MARK.options)
 }
 
 /** The view session of this request, or null (no cookie, a bad signature or past its time). */

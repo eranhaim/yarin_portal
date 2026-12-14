@@ -9,6 +9,7 @@ import type { Host, Look } from '../../lib/types'
 
 import { Person } from '../person/Person'
 import { carUrl, SKY_URL, streetPeople, TRAFFIC_CAR_URLS } from './assets'
+import { compileHidden } from './precompile'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
 import { Missions } from './Missions'
 import { carTier } from './cars'
@@ -447,10 +448,21 @@ function Governor({ quality, onQuality }: { quality: Quality; onQuality: (q: Qua
   return null
 }
 
+/** Marks for the browser's performance tools (and for our loading measurements): how long each part of the street's
+ * start takes. `performance.getEntriesByName('street:files')` and so on; they cost nothing. */
+function streetMark(name: string) {
+  try {
+    performance.mark(`street:${name}`)
+  } catch {
+    // Not important.
+  }
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const count = useRef(0)
   useFrame(() => {
     count.current += 1
+    if (count.current === 1) streetMark('picture')
     if (count.current === 3) onReady()
   })
   return null
@@ -460,29 +472,50 @@ function Ready({ onReady }: { onReady: () => void }) {
  * before the first picture; nothing is drawn meanwhile. The browser makes them side by side where it can
  * (KHR_parallel_shader_compile), and the page stays free; making them one by one on the first picture took seconds.
  * A new quality needs new shaders: the last picture stays until they are ready. */
-function Prepare({ quality, onDone }: { quality: Quality; onDone: (quality: Quality) => void }) {
+function Prepare({ quality, composer, onDone }: { quality: Quality; composer: object | null; onDone: (quality: Quality) => void }) {
   const { gl, scene, camera } = useThree()
+  // The picture effects build their passes a moment after the street (not in 'low', which has none). If they never
+  // come, the street does not wait for them.
+  const [waited, setWaited] = useState(false)
   useEffect(() => {
+    const late = window.setTimeout(() => setWaited(true), 1500)
+    return () => window.clearTimeout(late)
+  }, [])
+  const effects = quality === 'low' ? null : composer
+  const wait = quality !== 'low' && !composer && !waited
+  useEffect(() => {
+    if (wait) return
     let live = true
+    // In the built app three.js does not ask the graphics card for the error log of every shader program. Each such
+    // question waits for the card, and they made the first picture about half a second longer (measured 13 Dec).
+    // The dev server keeps the checks, so a broken shader still shows its error there.
+    if (!import.meta.env.DEV) gl.debug.checkShaderErrors = false
     // With effects, the street is first drawn into a picture of its own, in linear colors: its shaders differ.
     const target = quality === 'low' ? null : new THREE.WebGLRenderTarget(1, 1)
     gl.setRenderTarget(target)
     const done = gl.compileAsync(scene, camera)
     gl.setRenderTarget(null)
     target?.dispose()
-    const finish = () => {
-      if (live) onDone(quality)
+    // The shaders that only the first picture would make (the effects, the shadow pass): see precompile.ts.
+    const hidden = compileHidden(gl, scene, camera, effects)
+    streetMark('built')
+    const finish = (name: string) => {
+      if (live) {
+        streetMark(name)
+        onDone(quality)
+      }
       live = false
     }
     // If the browser never says the shaders are ready (a lost graphics context), the street still shows after a
     // while; the first pictures then make what is missing.
-    const late = window.setTimeout(finish, 12000)
-    void done.catch(() => undefined).then(finish)
+    const late = window.setTimeout(() => finish('shaders-late'), 12000)
+    void Promise.all([done.catch(() => undefined), hidden.ready]).then(() => finish('shaders'))
     return () => {
       live = false
       window.clearTimeout(late)
+      hidden.dispose()
     }
-  }, [gl, scene, camera, quality, onDone])
+  }, [gl, scene, camera, quality, effects, wait, onDone])
   return null
 }
 
@@ -497,10 +530,10 @@ function Assets({ people, car, children }: { people: [string, string]; car: stri
   return children
 }
 
-function Effects({ quality }: { quality: Quality }) {
+function Effects({ quality, onComposer }: { quality: Quality; onComposer: (composer: object | null) => void }) {
   if (quality === 'low') return null
   return quality === 'high' ? (
-    <EffectComposer multisampling={0}>
+    <EffectComposer multisampling={0} ref={onComposer}>
       <N8AO halfRes aoRadius={2} intensity={1.7} distanceFalloff={1} quality="performance" />
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.22} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
@@ -510,7 +543,7 @@ function Effects({ quality }: { quality: Quality }) {
       <SMAA />
     </EffectComposer>
   ) : (
-    <EffectComposer multisampling={0}>
+    <EffectComposer multisampling={0} ref={onComposer}>
       <Bloom luminanceThreshold={2.2} luminanceSmoothing={0.4} intensity={0.2} mipmapBlur />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <HueSaturation saturation={0.05} />
@@ -524,13 +557,17 @@ const DPR: Record<Quality, [number, number]> = { high: [1, 1.5], medium: [1, 1.1
 
 function World(props: CitySceneProps & { onPrepared: (quality: Quality) => void }) {
   const { districts, missions, playerAt, driveFrom, playerLook, hosts, reducedMotion, quality } = props
-  const layout = useMemo(() => layoutCity(districts, missions), [districts, missions])
+  const layout = useMemo(() => {
+    streetMark('files')
+    return layoutCity(districts, missions)
+  }, [districts, missions])
   const tier = carTier(missions.filter((m) => m.state === 'done').length, missions.length)
   const car = useRef<THREE.Group>(null)
   const parkedAt = parkingFor(layout, playerAt)
   const from = Math.min(parkedAt, parkingFor(layout, driveFrom))
   const state = useRef<CarState>({ distance: from, offset: ROAD.lane, speed: 0, steer: 0, braking: false })
   const [parked, setParked] = useState(false)
+  const [composer, setComposer] = useState<object | null>(null)
   const target = layout.missionAt[playerAt] ?? layout.finishAt
   // The city behind the drive and far ahead is never seen, so it is not built.
   const range = useMemo<[number, number]>(() => [from - RANGE.behind, parkedAt + RANGE.ahead], [from, parkedAt])
@@ -575,12 +612,14 @@ function World(props: CitySceneProps & { onPrepared: (quality: Quality) => void 
       <ChaseCamera car={car} state={state} shift={props.shift} leaving={props.leaving} reducedMotion={reducedMotion} />
       <Governor key={quality} quality={quality} onQuality={props.onQuality} />
       <Ready onReady={props.onReady} />
-      <Effects quality={quality} />
+      <Effects quality={quality} onComposer={setComposer} />
       {/* Last: its effect runs when everything above is in the scene. */}
-      <Prepare quality={quality} onDone={props.onPrepared} />
+      <Prepare quality={quality} composer={composer} onDone={props.onPrepared} />
     </>
   )
 }
+
+streetMark('code')
 
 export default function CityScene(props: CitySceneProps) {
   const low = props.quality === 'low'

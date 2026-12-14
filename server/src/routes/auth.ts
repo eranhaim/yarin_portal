@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.ts'
-import { endSession, endViewSession, readSession, startSession } from '../auth/session.ts'
+import { endSession, endViewSession, keepCacheLabel, readSession, readSessionToken, startSession } from '../auth/session.ts'
 import { VIEW_ONLY_MESSAGE } from '../auth/viewOnly.ts'
 import { loginRateLimit, parseBody } from '../http.ts'
 import { Customer, toCustomerView } from '../models/Customer.ts'
@@ -63,13 +63,14 @@ authRouter.get('/me', async (req, res) => {
     })
     return
   }
-  const id = await readSession(req, 'customer')
-  const customer = id ? await Customer.findById(id) : null
-  if (!customer || !customer.active) {
+  const session = await readSessionToken(req, 'customer')
+  const customer = session ? await Customer.findById(session.subject) : null
+  if (!session || !customer || !customer.active) {
     endSession(res, 'customer')
     res.status(401).json({ error: 'לא מחוברים' })
     return
   }
+  keepCacheLabel(req, res, session.expires)
   res.json({ customer: await toCustomerView(customer) })
 })
 

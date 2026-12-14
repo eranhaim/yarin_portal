@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo'
 import { warmStreet } from '../components/city/assets'
 import { Mascot } from '../components/mascot/Mascot'
 import { api, errorMessage } from '../lib/api'
+import { sweepSaved } from '../lib/saved'
 import type { CustomerSelf, Host } from '../lib/types'
 import './LoginPage.css'
 
@@ -43,6 +44,8 @@ export function LoginPage() {
     setError(null)
     try {
       const res = await api<{ customer: CustomerSelf }>('/auth/login', { body: { email, password } })
+      // A new sign-in: what an earlier one saved in this browser is deleted (lib/saved.ts).
+      sweepSaved()
       navigate(res.customer.mustChangePassword ? '/password' : '/map')
     } catch (err) {
       setError(errorMessage(err))
