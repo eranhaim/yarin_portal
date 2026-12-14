@@ -25,6 +25,14 @@ app.use('/api/admin', express.json({ limit: '2mb' }))
 app.use(express.json({ limit: '300kb' }))
 app.use(cookieParser())
 
+// The API's answers are personal. A browser may keep one only to ask "did it change?" (the ETag; an unchanged answer
+// then costs no download), and nothing between the browser and the server may keep it. A route with other needs
+// (a sound file, a calendar feed) sets its own header.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-cache')
+  next()
+})
+
 app.use('/api/health', healthRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/admin', adminRouter)

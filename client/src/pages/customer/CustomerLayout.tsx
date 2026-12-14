@@ -3,8 +3,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { BrandMark } from '../../components/BrandMark'
 import { Icon, type IconName } from '../../components/Icon'
-import { api, ApiError, errorMessage, setViewOnly } from '../../lib/api'
-import { minutesLabel, missionLabel } from '../../lib/game'
+import { CAR_URL, SKY_URL, streetPeople, warmStreet } from '../../components/city/assets'
+import { api, ApiError, errorMessage, setViewOnly, writesSeen } from '../../lib/api'
+import { DEFAULT_LOOK, minutesLabel, missionLabel } from '../../lib/game'
+import { clearSaved, readSaved, writeSaved } from '../../lib/saved'
 import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs, XpItem } from '../../lib/types'
 import { focusPath, type CustomerContext } from './customerContext'
 import { GameFeed, type Celebration } from './GameFeed'
@@ -23,15 +25,47 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/library', label: 'ספרייה', icon: 'video' },
 ]
 
+/** The big files of the 3D street that this browser already has (see the effect that loads them ahead). */
+const STREET_FILES_KEY = 'yp:street-files'
+
+type Start = { me: CustomerSelf; plan: MyPlan | null; look: Look; hosts: Host[]; game: GameSummary | null }
+
+/** What the last visit of this sign-in saved (lib/saved.ts): the screen starts from it at once, and the fresh data
+ * replaces it. Null on a first visit, in an admin's view as the customer, and after a change of build. */
+function savedStart(): Start | null {
+  const me = readSaved<{ customer: CustomerSelf }>('/auth/me')?.customer
+  const plan = readSaved<{ plan: MyPlan | null }>('/me/plan')
+  const look = readSaved<{ look: Look }>('/me/profile')?.look
+  if (!me || me.mustChangePassword || !plan || !look) return null
+  return { me, plan: plan.plan, look, hosts: readSaved<{ hosts: Host[] }>('/public/hosts')?.hosts ?? [], game: readSaved<{ game: GameSummary }>('/me/game')?.game ?? null }
+}
+
+/** The data that is already on the screen stays (the same object) when a new read brings the same data, so nothing
+ * is drawn again (the 3D street would build the whole city again for a plan that did not change). */
+function keep<T>(shown: T, fresh: T): T {
+  if (shown === fresh) return shown
+  try {
+    return JSON.stringify(shown) === JSON.stringify(fresh) ? shown : fresh
+  } catch {
+    return fresh
+  }
+}
+
 export function CustomerLayout() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [me, setMe] = useState<CustomerSelf | null>(null)
+  const [start] = useState(savedStart)
+  const [me, setMe] = useState<CustomerSelf | null>(start?.me ?? null)
   const [view, setView] = useState<ViewAs | null>(null)
-  const [plan, setPlan] = useState<MyPlan | null>(null)
-  const [game, setGame] = useState<GameSummary | null>(null)
-  const [look, setLook] = useState<Look | null>(null)
-  const [hosts, setHosts] = useState<Host[]>([])
+  const [plan, setPlan] = useState<MyPlan | null>(start?.plan ?? null)
+  const [game, setGame] = useState<GameSummary | null>(start?.game ?? null)
+  const [look, setLook] = useState<Look | null>(start?.look ?? null)
+  const [hosts, setHosts] = useState<Host[]>(start?.hosts ?? [])
+  // The server answered, and the data on the screen is this sign-in's own: from now on it is saved for the next visit.
+  const [confirmed, setConfirmed] = useState(false)
+  const saves = useRef(false)
+  // The pages are built again when the data turns out to be another customer's (it never should).
+  const [epoch, setEpoch] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [toasts, setToasts] = useState<XpItem[]>([])
   const [celebration, setCelebration] = useState<Celebration | null>(null)
@@ -55,47 +89,166 @@ export function CustomerLayout() {
     const points = new Map(known?.points)
     for (const e of next.recent) points.set(e.id, e.points)
     seen.current = { points, level: next.level, rank: next.business.rank.index }
-    setGame(next)
+    setGame((shown) => keep(shown, next))
   }, [])
 
   const refreshGame = useCallback(async () => {
     try {
+      const sent = writesSeen()
       const res = await api<{ game: GameSummary }>('/me/game')
       applyGame(res.game)
+      // Not when a change was sent meanwhile: this answer can be from before it.
+      if (saves.current && writesSeen() === sent) writeSaved('/me/game', res)
     } catch {
       // The game summary is extra; the page works without it.
     }
   }, [applyGame])
 
+  // `navigate` is a new function on every page (react-router without a data router): the effects below must not
+  // run again because of it.
+  const go = useRef(navigate)
+  useEffect(() => {
+    go.current = navigate
+  })
+  /** The session ended (401), or the customer must first choose a password (403). */
+  const leave = useCallback((err: unknown): boolean => {
+    if (!(err instanceof ApiError) || (err.status !== 401 && err.status !== 403)) return false
+    clearSaved()
+    go.current(err.status === 401 ? '/' : '/password', { replace: true })
+    return true
+  }, [])
+
+  // The first load. With saved data from the last visit the screen is already up; this brings the fresh data.
   useEffect(() => {
     let cancelled = false
-    Promise.all([
-      api<{ customer: CustomerSelf; view?: ViewAs }>('/auth/me'),
-      api<{ plan: MyPlan | null }>('/me/plan'),
-      api<{ look: Look }>('/me/profile'),
-      api<{ hosts: Host[] }>('/public/hosts').catch(() => ({ hosts: [] })),
-    ])
-      .then(([meRes, planRes, profile, hostRes]) => {
+    const load = async (tries: number): Promise<void> => {
+      const sent = writesSeen()
+      try {
+        const [meRes, planRes, profile, hostRes] = await Promise.all([
+          api<{ customer: CustomerSelf; view?: ViewAs }>('/auth/me'),
+          api<{ plan: MyPlan | null }>('/me/plan'),
+          api<{ look: Look }>('/me/profile'),
+          api<{ hosts: Host[] }>('/public/hosts').catch(() => null),
+        ])
         if (cancelled) return
-        setViewOnly(Boolean(meRes.view))
+        // The customer changed something meanwhile (on a screen that started from saved data): read again.
+        if (writesSeen() !== sent && tries < 2) return load(tries + 1)
+        const viewing = Boolean(meRes.view)
+        setViewOnly(viewing)
+        // Saved data of someone else on the screen (another customer, or under an admin's view): it goes, and the
+        // pages start again from the data that came now. The labels of lib/saved.ts make this a thing that never
+        // happens; this is the second lock.
+        if (start && (viewing || start.me.id !== meRes.customer.id)) {
+          if (!viewing) clearSaved()
+          setGame(null)
+          seen.current = null
+          setEpoch((n) => n + 1)
+        }
         setView(meRes.view ?? null)
-        setMe(meRes.customer)
-        setPlan(planRes.plan)
-        setLook(profile.look)
-        setHosts(hostRes.hosts)
+        setMe((shown) => keep(shown, meRes.customer))
+        setPlan((shown) => keep(shown, planRes.plan))
+        setLook((shown) => keep(shown, profile.look))
+        if (hostRes) setHosts((shown) => keep(shown, hostRes.hosts))
+        if (!viewing) {
+          saves.current = true
+          setConfirmed(true)
+          writeSaved('/auth/me', { customer: meRes.customer })
+          writeSaved('/me/plan', { plan: planRes.plan })
+          writeSaved('/me/profile', { look: profile.look })
+          if (hostRes) writeSaved('/public/hosts', { hosts: hostRes.hosts })
+        }
         void refreshGame()
-      })
-      .catch((err) => {
-        if (cancelled) return
-        if (err instanceof ApiError && err.status === 401) navigate('/', { replace: true })
-        // A temporary password: first the customer chooses their own.
-        else if (err instanceof ApiError && err.status === 403) navigate('/password', { replace: true })
-        else setError(errorMessage(err))
-      })
+      } catch (err) {
+        if (cancelled || leave(err)) return
+        setError(errorMessage(err))
+      }
+    }
+    void load(0)
     return () => {
       cancelled = true
     }
-  }, [navigate, refreshGame])
+  }, [start, refreshGame, leave])
+
+  // On every change of page: is the session still this customer's, and did the plan move (a coach's answer, a task
+  // that a page finished)? The character and the hosts do not change by themselves, so they are not read again.
+  const shownPath = useRef(location.pathname)
+  const meId = me?.id
+  const viewing = Boolean(view)
+  useEffect(() => {
+    if (shownPath.current === location.pathname) return
+    shownPath.current = location.pathname
+    if (!meId) return
+    let cancelled = false
+    const sent = writesSeen()
+    Promise.all([api<{ customer: CustomerSelf; view?: ViewAs }>('/auth/me'), api<{ plan: MyPlan | null }>('/me/plan')])
+      .then(([meRes, planRes]) => {
+        if (cancelled) return
+        // Another customer, or an admin's view that started or ended: everything starts again.
+        if (meRes.customer.id !== meId || Boolean(meRes.view) !== viewing) {
+          clearSaved()
+          window.location.reload()
+          return
+        }
+        // A change that was sent meanwhile brings its own data; this answer can be from before it.
+        if (writesSeen() !== sent) return
+        setPlan((shown) => keep(shown, planRes.plan))
+        if (saves.current) writeSaved('/me/plan', planRes)
+      })
+      .catch((err) => {
+        if (!cancelled) leave(err)
+      })
+    void refreshGame()
+    return () => {
+      cancelled = true
+    }
+  }, [location.pathname, meId, viewing, refreshGame, leave])
+
+  // What the pages change on the screen (a finished task, a new character, a new picture) is saved at once, so a
+  // reload starts from it and not from the data before the change.
+  useEffect(() => {
+    if (confirmed && me) writeSaved('/auth/me', { customer: me })
+  }, [confirmed, me])
+  useEffect(() => {
+    if (confirmed) writeSaved('/me/plan', { plan })
+  }, [confirmed, plan])
+  useEffect(() => {
+    if (confirmed && look) writeSaved('/me/profile', { look })
+  }, [confirmed, look])
+  useEffect(() => {
+    if (confirmed && game) writeSaved('/me/game', { game })
+  }, [confirmed, game])
+
+  // The 3D street is the home screen: its code and its big files start to load at once (at low priority), side by
+  // side with the data. On another page they load a moment later, when the page has nothing else to do, so the
+  // street is ready when the customer goes there: the code on every visit (it comes from the browser's cache), the
+  // big files once per browser (they stay in its cache for a year).
+  const streetPeopleKey = me && plan ? streetPeople(look ?? DEFAULT_LOOK, hosts, plan.level.position).join(' ') : ''
+  const onMap = location.pathname === '/map'
+  useEffect(() => {
+    const people = streetPeopleKey ? streetPeopleKey.split(' ') : []
+    if (onMap) {
+      warmStreet(people)
+      return
+    }
+    const warm = () => {
+      void import('../../components/city/CityScene').catch(() => undefined)
+      // Not on a connection where the customer asked to save data.
+      if (!people.length || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+      const files = [SKY_URL, CAR_URL, ...people].join(' ')
+      try {
+        if (localStorage.getItem(STREET_FILES_KEY) === files) return
+        localStorage.setItem(STREET_FILES_KEY, files)
+      } catch {
+        // Storage can be blocked: the files load again (from the browser's cache when they are there).
+      }
+      warmStreet(people)
+    }
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 4000 })
+      else warm()
+    }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [onMap, streetPeopleKey])
 
   const updateTask = useCallback(
     async (taskId: string, status: Exclude<TaskStatus, 'not_started'>) => {
@@ -160,7 +313,10 @@ export function CustomerLayout() {
   const dropToast = useCallback((id: string) => setToasts((list) => list.filter((t) => t.id !== id)), [])
 
   const logout = async () => {
+    saves.current = false
+    setConfirmed(false)
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
+    clearSaved()
     navigate('/', { replace: true })
   }
 
@@ -287,7 +443,7 @@ export function CustomerLayout() {
           </div>
         ) : (
           // A new key per page replays the page entrance animation.
-          <div key={location.pathname} className="cx-page">
+          <div key={`${epoch}:${location.pathname}`} className="cx-page">
             <Outlet
               context={
                 { me, plan, updateTask, applyPlan, game, applyGame, refreshGame, celebrateTask, look, setLook, setMe, hosts } satisfies CustomerContext

@@ -30,6 +30,9 @@ export async function hostLooks() {
 }
 
 publicRouter.get('/hosts', async (_req, res) => {
+  // The same for everyone, and it changes only when an admin designs a host again: the browser may reuse it for a
+  // minute, and for ten more while it reads a fresh one in the background.
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=600')
   res.json({ hosts: await hostLooks() })
 })
 
