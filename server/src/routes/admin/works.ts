@@ -22,6 +22,7 @@ import { TeamTask } from '../../models/TeamTask.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { tellDecision } from '../../whatsapp/notify.ts'
 import { syncTask } from '../me/shared.ts'
+import { starterOnApproval } from '../../content/starter.ts'
 
 // The review queue: work that customers handed in, with the AI's check, for Yarin and Oren's own decision.
 // A human decision always wins over the AI.
@@ -445,6 +446,8 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
   response.seenAt = new Date()
   response.draft = null
   await response.save()
+  // The first idea bank is built when the avatar is approved (content/starter.ts): in the background, never holds the check.
+  if (body.action === 'approve') void starterOnApproval(customer._id, response.taskId)
 
   // Personal next steps, from the same check.
   if (body.tasks.length) {

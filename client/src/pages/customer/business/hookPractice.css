@@ -1,0 +1,611 @@
+/* The hook-warehouse practice of lesson 12 (Yarin's 12/10 list, item 14). */
+
+.hkp-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+}
+
+/* ---------- Progress ---------- */
+
+.hkp-stats b i {
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.stat-row .hkp-bar {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.stat-row .hkp-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--biz);
+  transition: inline-size 0.3s;
+}
+
+@media (max-width: 560px) {
+  .stat-row.hkp-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-row.hkp-stats li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 12px 14px;
+  }
+
+  .stat-row.hkp-stats .hkp-bar {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+}
+
+/* ---------- No scripts yet ---------- */
+
+.hkp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-block: 34px;
+  text-align: center;
+}
+
+.hkp-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--biz) 16%, transparent);
+  color: var(--biz);
+}
+
+.hkp-empty h2 {
+  font-size: 1.25rem;
+}
+
+.hkp-empty p {
+  max-width: 560px;
+  color: var(--text-muted);
+}
+
+.hkp-empty__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* ---------- The list of scripts ---------- */
+
+.hkp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hkp-item {
+  padding: 0;
+  overflow: hidden;
+}
+
+.hkp-item.is-open {
+  border-color: color-mix(in srgb, var(--biz) 45%, var(--line-c));
+}
+
+.hkp-item__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 18px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hkp-item__head:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.hkp-item__n {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hkp-item--done .hkp-item__n {
+  background: var(--biz);
+  color: #06140c;
+}
+
+.hkp-item--chosen .hkp-item__n,
+.hkp-item--work .hkp-item__n {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  color: var(--gold);
+}
+
+.hkp-item__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hkp-item__title b {
+  overflow: hidden;
+  font-size: 1.02rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hkp-item.is-open .hkp-item__title b {
+  white-space: normal;
+}
+
+.hkp-item__title small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hkp-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hkp-chip--work,
+.hkp-chip--chosen {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: var(--gold);
+}
+
+.hkp-chip--done {
+  background: color-mix(in srgb, var(--biz) 18%, transparent);
+  color: var(--biz);
+}
+
+.hkp-item__chev {
+  color: var(--text-muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+
+.hkp-item__chev.is-open {
+  transform: rotate(90deg);
+}
+
+.hkp-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 18px 20px;
+}
+
+/* ---------- What the system knows about the script ---------- */
+
+.hkp-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.hkp-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.hkp-facts dt {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.hkp-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.hkp-facts dd.is-missing,
+.hkp-compare p.is-missing {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.hkp-facts__hook {
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  background: color-mix(in srgb, var(--gold) 6%, transparent) !important;
+}
+
+.hkp-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.hkp-from .crm-link {
+  min-height: 32px;
+  font-size: 0.82rem;
+}
+
+.hkp-script {
+  max-height: 260px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hkp-sub {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* ---------- The three openings ---------- */
+
+.hkp-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hkp-option {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.hkp-option.is-final {
+  border-color: var(--biz);
+  background: color-mix(in srgb, var(--biz) 7%, transparent);
+}
+
+.hkp-option__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hkp-option__head b {
+  font-size: 0.95rem;
+}
+
+.hkp-template {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 64px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.hkp-template p {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.hkp-template--none {
+  justify-content: center;
+  border: 1px dashed var(--line-c);
+  background: none;
+  color: var(--text-muted);
+}
+
+.hkp-template__family {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--learn) 16%, transparent);
+  color: var(--learn);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.hkp-template .crm-link {
+  font-size: 0.8rem;
+}
+
+.hkp-blank {
+  padding: 0 3px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 70%, transparent);
+  color: #ffe2a6;
+}
+
+.hkp-option .field {
+  margin: 0;
+}
+
+.hkp-option .field__label {
+  font-size: 0.8rem;
+}
+
+.hkp-final {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hkp-final input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--biz);
+}
+
+.hkp-final.is-off {
+  color: var(--text-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
+.hkp-option.is-final .hkp-final {
+  background: color-mix(in srgb, var(--biz) 20%, transparent);
+  color: #fff;
+}
+
+/* ---------- The final hook and the update of the script ---------- */
+
+.hkp-finish {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+}
+
+.hkp-finish.is-ready {
+  border-color: color-mix(in srgb, var(--biz) 40%, var(--line-c));
+}
+
+.hkp-finish .hkp-sub {
+  margin: 0;
+}
+
+.hkp-finish .field {
+  margin: 0;
+}
+
+.hkp-finish__wait {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.hkp-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.hkp-compare > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.hkp-compare > div.is-new {
+  border: 1px solid color-mix(in srgb, var(--biz) 45%, transparent);
+  background: color-mix(in srgb, var(--biz) 9%, transparent);
+}
+
+.hkp-compare small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.hkp-compare p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.hkp-compare__arrow {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.hkp-apply {
+  align-self: flex-start;
+}
+
+.hkp-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
+}
+
+.hkp-confirm p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.hkp-confirm__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hkp-applied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--biz) 12%, transparent);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.hkp-applied svg {
+  flex: none;
+  color: var(--biz);
+}
+
+.hkp-applied .btn {
+  margin-inline-start: auto;
+}
+
+.hkp-saved {
+  min-height: 1.2em;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 980px) {
+  .hkp-options {
+    grid-template-columns: 1fr;
+  }
+
+  .hkp-template {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .hkp-item__head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .hkp-chip {
+    grid-column: 2 / 3;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .hkp-item__chev {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .hkp-item__body {
+    padding: 2px 14px 16px;
+  }
+
+  .hkp-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .hkp-compare {
+    grid-template-columns: 1fr;
+  }
+
+  .hkp-compare__arrow {
+    transform: rotate(-90deg);
+  }
+
+  .hkp-apply,
+  .hkp-confirm__acts .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hkp-applied .btn {
+    margin-inline-start: 0;
+  }
+}

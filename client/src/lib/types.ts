@@ -1666,6 +1666,10 @@ export type ContentItem = {
   notes: string
   // The studio card (Yarin, items 5-12).
   goal: ContentGoal
+  /** The main message of the idea, in one sentence. */
+  message: string
+  /** 'starter': an idea of the first idea bank (built when the avatar was approved); 'lesson': a script that the hook practice brought from lesson 10. */
+  batch: '' | 'starter' | 'lesson'
   source: { kind: IdeaSource; label: string }
   fit: Record<FitKey, boolean | null>
   concept: ContentConcept

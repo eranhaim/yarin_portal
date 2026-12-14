@@ -209,6 +209,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
       link,
       stats,
       notes: draft.notes.trim(),
+      message: draft.message.trim(),
       editNotes: draft.editNotes.trim(),
       source: { kind: draft.source.kind, label: draft.source.label.trim() },
       parts: draft.parts.map((p) => ({ ...p, text: p.text.trim() })),

@@ -219,3 +219,46 @@ export async function hookHelp(
     questions: out.questions.slice(0, 2).map((q) => trim(q, 300)),
   }
 }
+
+// ---------- The first idea bank (Yarin's 12/10 list, item 9) ----------
+
+export const STARTER_GOALS = ['reach', 'trust', 'connect', 'leads', 'sale'] as const
+export type StarterGoal = (typeof STARTER_GOALS)[number]
+
+const starterSchema = z.object({
+  ideas: z.array(
+    z.object({
+      title: z.string().describe('The idea in Hebrew: one specific video, in one sentence of up to 15 words.'),
+      source: z.string().describe('The id of the one source it comes from, exactly as given ("S4").'),
+      message: z.string().describe('The main message of the video in Hebrew, one sentence of up to 20 words: what the viewer understands at the end.'),
+      videoType: z.string().describe('The id of the video type that fits best, exactly as given ("V2"). Empty when no type was given or none fits.'),
+      goal: z.enum(STARTER_GOALS).describe('What the video is for: reach = new audience, trust = trust and expertise, connect = personal connection, leads = messages from interested people, sale = a sale.'),
+    }),
+  ),
+})
+export type StarterIdea = { title: string; source: string; message: string; videoType: string; goal: StarterGoal }
+
+/**
+ * A bank of `count` ideas at once, each from one numbered source of the participant's own material. The caller
+ * checks every idea (a real source, not in the bank) and drops the ones that fail.
+ */
+export async function starterIdeas(
+  ctx: StudioContext,
+  input: { count: number; sources: { id: string; label: string; text: string }[]; videoTypes: { id: string; title: string; summary: string }[]; taken: string[] },
+): Promise<StarterIdea[]> {
+  const task = `Task: build this participant's idea bank: ${input.count} ideas for short videos, all from the numbered sources below (their own avatar research, their "who am I" story and their offer).
+- Every idea comes from exactly one source and says something that only this business could say. Ideas that could fit any business are not wanted.
+- Spread the ideas over the sources and the categories: at most 3 ideas from one source, and use every category that has material (pains, real situations, limiting beliefs, mistakes, bridges, desires, goals, the creator's story).
+- Vary the angles: a pain and its first step, a belief and why it is wrong, a mistake and what to do in its place, a real moment, a desire and what stands in the way, a personal story with a lesson, a question about the offer.
+- Vary the goals too: do not give every idea the same goal.
+- The idea is a title that the participant can film this week, in their words where possible. No hashtags, no emojis, no numbering.
+- The main message is one plain sentence. It may not promise a result, a number or a proof that is not in the source.
+- Do not repeat or rephrase the ideas that are already in their bank.`
+  const content = join(
+    block('sources', input.sources.map((s) => `${s.id} [${s.label}] ${s.text}`).join('\n')),
+    block('video_types', input.videoTypes.map((v) => `${v.id} ${v.title}${v.summary ? `: ${v.summary}` : ''}`).join('\n')),
+    block('already_in_the_bank', input.taken.slice(0, 150).join('\n')),
+  )
+  const out = await aiJson({ schema: starterSchema, system: system(ctx, task), messages: [{ role: 'user', content: content || '(no material)' }], effort: 'medium', maxTokens: 16000 })
+  return out.ideas.slice(0, input.count + 10).map((i) => ({ title: trim(i.title, 120), source: trim(i.source, 20), message: trim(i.message, 300), videoType: trim(i.videoType, 20), goal: i.goal }))
+}

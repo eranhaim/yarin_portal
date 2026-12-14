@@ -3,6 +3,7 @@ import { Icon, type IconName } from '../../../components/Icon'
 import { dayLabel, daysBetween, monthAfter, monthBefore } from '../../../lib/business'
 import { CONTENT_FORMAT_LABEL, monthGrid, nearDay, WEEK_DAYS, weekDay } from '../../../lib/content'
 import { monthLabel } from '../../../lib/game'
+import { clock, durationText, WINDOW_ICON, WINDOW_LABEL, type RoutineWindow } from '../../../lib/routine'
 import type { ContentItem } from '../../../lib/types'
 import type { DialogFocus } from './ContentDialog'
 import { StageTag } from './ContentParts'
@@ -13,6 +14,8 @@ import { StageTag } from './ContentParts'
 type Props = {
   items: ContentItem[]
   today: string
+  /** The fixed work windows of the week (the content routine): they show on their days, from today on. */
+  windows?: RoutineWindow[]
   onOpen: (item: ContentItem, focus?: DialogFocus) => void
   /** A new item for the day: planned to go out on it, or (a day that passed) a post that went out on it. */
   onNew: (day: string) => void
@@ -32,7 +35,7 @@ const KIND: Record<Kind, { icon: IconName; label: string }> = {
 
 const SHOWN = 3
 
-export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) {
+export function ContentCalendar({ items, today, windows = [], onOpen, onNew, onPlan }: Props) {
   const [month, setMonth] = useState(today.slice(0, 7))
   const [selected, setSelected] = useState(today)
 
@@ -43,6 +46,10 @@ export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) 
     if (item.publishOn) put(item.publishOn, { item, kind: item.stage === 'published' ? 'out' : item.publishOn < today ? 'late' : 'publish' })
     if (item.shootOn && (item.stage === 'idea' || item.stage === 'script' || item.stage === 'shoot')) put(item.shootOn, { item, kind: 'shoot' })
   }
+
+  /** The work windows of a day (a routine has no past: only today and the days ahead). */
+  const windowsOn = (day: string) => (day < today ? [] : windows.filter((w) => w.weekday === weekDay(day)).sort((a, b) => a.start - b.start))
+  const pickedWindows = windowsOn(selected)
 
   const days = monthGrid(month)
   const picked = byDay.get(selected) ?? []
@@ -88,6 +95,7 @@ export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) 
             {days.slice(w * 7, w * 7 + 7).map((day) => {
               const entries = byDay.get(day) ?? []
               const other = day.slice(0, 7) !== month
+              const wins = windowsOn(day)
               return (
                 <button
                   key={day}
@@ -96,9 +104,15 @@ export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) 
                   aria-selected={day === selected}
                   className={`cnt-cal__day${other ? ' is-other' : ''}${day === today ? ' is-today' : ''}${day === selected ? ' is-on' : ''}${day < today ? ' is-past' : ''}`}
                   onClick={() => setSelected(day)}
-                  aria-label={`${dayLabel(day)}${entries.length ? `, ${entries.length} בתוכנית` : ''}`}
+                  aria-label={`${dayLabel(day)}${entries.length ? `, ${entries.length} בתוכנית` : ''}${wins.length ? `, ${wins.length === 1 ? 'חלון עבודה אחד' : `${wins.length} חלונות עבודה`}` : ''}`}
                 >
                   <span className="cnt-cal__num">{Number(day.slice(8))}</span>
+                  {wins.length > 0 && (
+                    <span className="cnt-cal__win" title={wins.map((w) => `${clock(w.start)} ${WINDOW_LABEL[w.kind]}`).join(' · ')}>
+                      <Icon name="clock" size={11} />
+                      <span>{clock(wins[0]!.start)}</span>
+                    </span>
+                  )}
                   <span className="cnt-cal__entries">
                     {entries.slice(0, SHOWN).map((e) => (
                       <span key={`${e.kind}-${e.item.id}`} className={`cnt-cal__entry cnt-cal__entry--${e.kind}`}>
@@ -122,6 +136,12 @@ export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) 
             {KIND[k].label}
           </li>
         ))}
+        {windows.length > 0 && (
+          <li className="cnt-cal__entry--win">
+            <Icon name="clock" size={13} />
+            חלון עבודה
+          </li>
+        )}
       </ul>
 
       <section className="cnt-day" aria-labelledby="cnt-day-title">
@@ -129,6 +149,18 @@ export function ContentCalendar({ items, today, onOpen, onNew, onPlan }: Props) 
           {selectedName}
           {Math.abs(daysBetween(today, selected)) <= 1 && <small>{nearDay(selected, today)}</small>}
         </h3>
+        {pickedWindows.length > 0 && (
+          <ul className="cnt-day__wins" aria-label="חלונות העבודה של היום">
+            {pickedWindows.map((w) => (
+              <li key={w.id}>
+                <Icon name={WINDOW_ICON[w.kind]} size={14} />
+                <b>{clock(w.start)}</b>
+                {WINDOW_LABEL[w.kind]}
+                <small>{durationText(w.minutes)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
         {picked.length === 0 ? (
           <p className="cnt-day__none">{past ? 'לא פורסם ולא צולם כלום ביום הזה.' : 'עוד אין כלום ביום הזה.'}</p>
         ) : (
