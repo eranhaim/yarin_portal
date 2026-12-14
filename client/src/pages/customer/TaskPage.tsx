@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import { dueInfo } from '../../lib/format'
 import { DISTRICT_COLORS, minutesLabel, missionLabel, SKILL_META, STEP_ICON } from '../../lib/game'
 import type { MyPlan, MyTask, StepKey, TaskBrief, WorkResult, WorksheetView } from '../../lib/types'
+import { ResearchLink } from './business/research/ResearchLink'
 import { useCustomer } from './customerContext'
 import { HomeworkPanel } from './HomeworkPanel'
 import { HandInStep } from './mission/HandInStep'
@@ -209,6 +210,9 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
           {step === 'watch' && <WatchStep task={task} onPlan={onPlan} />}
 
           {step === 'quiz' && task.quiz && <QuizPanel taskId={task.id} quiz={task.quiz} best={task.quizBest} onResult={onResult} onNext={goNext} />}
+
+          {/* The avatar and research lessons: calls are documented in "אווטאר ומחקר", not in a table here. */}
+          {(step === 'practice' || step === 'files') && (task.docSlot === 'avatar' || task.docSlot === 'research') && <ResearchLink />}
 
           {step === 'practice' &&
             (task.practice === 'diagnosis' ? (

@@ -50,18 +50,20 @@
 @media (max-width: 560px) {
   .biz-tabs {
     width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  /* Six tools fit a 390px phone: the icon above a short label. */
+  /* Seven tools fit a 390px phone: the icon above a short label. More tools, or a narrower phone: the row scrolls. */
   .biz-tabs__tab {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     flex-direction: column;
     gap: 3px;
     justify-content: center;
-    min-width: 0;
+    min-width: 46px;
     min-height: 52px;
-    padding: 6px 2px;
-    font-size: 0.8rem;
+    padding: 6px 3px;
+    font-size: 0.75rem;
     line-height: 1.1;
   }
 

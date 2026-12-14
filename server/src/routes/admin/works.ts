@@ -6,6 +6,7 @@ import { businessFile } from '../../ai/businessFile.ts'
 import { sendAiError } from '../../ai/claude.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { checkAsText, draftReview } from '../../ai/reviewDraft.ts'
+import { avatarApproved } from '../../content/avatarEvents.ts'
 import { changesAsText, checkBefore, checkHistory, compareAnswers, MAX_CHECKS, type CheckEntry, type FieldChange } from '../../game/compare.ts'
 import { answersAsText, fieldAnswerText, worksheetGuide, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { checkStateOf, finalScoreOf, passScoreOf, versionOf } from '../../game/flow.ts'
@@ -15,7 +16,7 @@ import { AdiThread } from '../../models/Adi.ts'
 import { Customer, toCustomerView, type CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, MAX_FOLLOW_TASKS } from '../../models/FollowTask.ts'
 import { COMMENT_LEVELS, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
-import { Plan, toPlanProgressView, toTaskView, type PlanDoc, type TaskDoc } from '../../models/Plan.ts'
+import { docSlotOf, Plan, toPlanProgressView, toTaskView, type PlanDoc, type TaskDoc } from '../../models/Plan.ts'
 import { ReviewExample, trimExamples } from '../../models/ReviewStyle.ts'
 import { Submission, toSubmissionView } from '../../models/Submission.ts'
 import { TeamTask } from '../../models/TeamTask.ts'
@@ -445,6 +446,7 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
   response.seenAt = new Date()
   response.draft = null
   await response.save()
+  if (body.action === 'approve' && before !== 'approved' && docSlotOf(planTask) === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: String(planTask._id), by: 'team' })
 
   // Personal next steps, from the same check.
   if (body.tasks.length) {
