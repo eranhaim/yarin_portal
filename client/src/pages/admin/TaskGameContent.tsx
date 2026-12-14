@@ -7,6 +7,7 @@ import { formatDuration } from '../../lib/format'
 import { DOC_SLOT_KEYS, DOC_SLOT_META } from '../../lib/docSlots'
 import { SKILL_META } from '../../lib/game'
 import type { DocSlotKey, LessonNote, RouteOptions, SkillKey, StageKey, TaskContent, TrackKey } from '../../lib/types'
+import { WorksheetSetupEditor } from './WorksheetSetupEditor'
 
 // One task's game content: the skill it trains, who it is for, how it is done, the worksheet, the quiz, the
 // points the AI examiner checks, and what the lesson teaches (the coaches learn from it).
@@ -258,6 +259,7 @@ export function TaskGameContent({ planId, taskId, content, routes, onSaved }: Pr
         </div>
       )}
 
+      {content.worksheet && fieldCount > 0 && <WorksheetSetupEditor url={url} worksheet={content.worksheet} />}
       <LessonNoteEditor url={url} />
     </div>
   )

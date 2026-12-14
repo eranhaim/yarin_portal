@@ -11,6 +11,7 @@ import { docsRouter } from './docs.ts'
 import { financeRouter } from './finance.ts'
 import { followRouter } from './follow.ts'
 import { gameRouter } from './game.ts'
+import { worksheetHelpRouter } from './worksheetHelp.ts'
 import { helpRouter } from './help.ts'
 import { homeworkRouter } from './homework.ts'
 import { modelingRouter } from './modeling.ts'
@@ -38,6 +39,7 @@ meRouter.use(docsRouter)
 meRouter.use(notebookRouter)
 meRouter.use(progressRouter)
 meRouter.use(gameRouter)
+meRouter.use(worksheetHelpRouter)
 meRouter.use(businessRouter)
 meRouter.use(financeRouter)
 meRouter.use(crmRouter)
