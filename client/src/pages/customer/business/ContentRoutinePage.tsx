@@ -489,7 +489,7 @@ export function ContentRoutinePage() {
               {view.feed && !feedUrl && (
                 <>
                   {' '}
-                  <Link to="/coaching">ניהול החיבור</Link>
+                  <Link to="/my-calendar">ניהול החיבור</Link>
                 </>
               )}
             </span>

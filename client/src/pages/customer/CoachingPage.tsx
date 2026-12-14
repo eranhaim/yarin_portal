@@ -190,6 +190,9 @@ function CalendarSync() {
       <p>
         קישור אישי שהיומן שלכם (Google, אייפון או אאוטלוק) קורא לבד: כל פגישה עם ירין ואורן, ותאריך ההגשה של כל משימת המשך. כשהפגישה זזה, היומן מתעדכן.
       </p>
+      <p className="coaching-sync__more">
+        <Icon name="sparkles" size={14} /> יש לכם חשבון גוגל? אפשר לחבר את Google Calendar ישירות ולבחור מה נכנס אליו. <Link to="/my-calendar">לעמוד "היומן שלי"</Link>
+      </p>
       {feed && !url && (
         <p className="coaching-sync__state">
           <Icon name="check" size={14} /> היומן מחובר{feed.lastUsedAt ? ` (עודכן לאחרונה ב-${formatDateTime(feed.lastUsedAt)})` : ''}. הקישור מוצג רק פעם אחת. אם הוא אבד, צרו קישור חדש.

@@ -15,6 +15,7 @@ import { addDays, dayKey, weekStart, ZONE } from '../../lib/calendar'
 import { israelDay, israelInput } from '../../lib/format'
 import { MeetingPanel, NewMeetingPanel, TaskPanel } from './CalendarPanel'
 import { GoogleBox, SyncBox } from './CalendarSync'
+import { InvitesBox } from './CalendarInvites'
 import { COLORS, dateTime, MEETING_MINUTES, shows, WHO_LABEL, WITH_HE, type CalendarData, type Due, type Meeting, type Who } from './calendarData'
 import './calendar.css'
 
@@ -313,6 +314,7 @@ export function CalendarPage() {
       </div>
 
       <GoogleBox />
+      <InvitesBox />
       <SyncBox />
     </div>
   )

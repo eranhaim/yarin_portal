@@ -471,3 +471,49 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Calendar invitations to the customers (CalendarInvites.tsx) ---------- */
+
+.acal-invites h2 .chip {
+  font-size: 0.8rem;
+}
+
+.acal-invites__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--warning);
+  border-radius: 12px;
+  background: var(--warning-bg);
+}
+
+.acal-invites__ask p {
+  line-height: 1.6;
+}
+
+.acal-invites__customers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.acal-invites__customers p {
+  margin: 0;
+}
+
+.acal-invites__customers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acal-invites__customers li.is-warn {
+  color: var(--warning);
+}
