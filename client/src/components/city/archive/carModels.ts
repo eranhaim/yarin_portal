@@ -1,3 +1,4 @@
+// ARCHIVED on 2026-12-13 (see README.md here): not used by the app any more.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'

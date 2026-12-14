@@ -4,7 +4,7 @@ import type { Host, Look, MyPlan } from '../../lib/types'
 import { Icon } from '../Icon'
 import { SceneBoundary } from '../mascot/Mascot'
 import { prefersReducedMotion, supportsWebGL } from '../mascot/webgl'
-import { streetPeople, warmStreet } from './assets'
+import { carUrl, streetPeople, warmStreet } from './assets'
 import { carTier, CARS, missionsToNextCar } from './cars'
 import { FullMap, MiniMap } from './GpsMap'
 import type { CityDistrict, CityMission, Quality } from './types'
@@ -111,6 +111,10 @@ export function CityMap({ plan, look, hosts, walkFrom, onArrive, leaving, onLeft
   const done = missions.filter((m) => m.state === 'done').length
   const tier = carTier(done, missions.length)
   const toNext = missionsToNextCar(done, missions.length)
+  // The player's own car downloads with the rest of the street.
+  useEffect(() => {
+    if (canRender) warmStreet([], carUrl(tier))
+  }, [canRender, tier])
   // A better car than last time: say so once (not on the first visit, when every car is new).
   const [newCar] = useState(() => {
     const seen = seenCar()

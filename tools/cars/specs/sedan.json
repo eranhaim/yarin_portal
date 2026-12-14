@@ -1,0 +1,88 @@
+{
+  "id": "sedan",
+  "name": "Executive sedan",
+  "reference": "BMW 5 Series Limousine G30 (2020), https://drawingdatabase.com/bmw-5-series-limousine-g30-2020/",
+  "trace": "bmw5",
+  "length": 4.936,
+  "width": 1.868,
+  "wheelbase": 2.975,
+  "frontIs": "left",
+  "side": {
+    "void": [
+      93
+    ],
+    "drop": [
+      0
+    ]
+  },
+  "front": {
+    "drop": [
+      11,
+      12,
+      13,
+      14
+    ]
+  },
+  "rear": {
+    "drop": [
+      9,
+      10
+    ]
+  },
+  "top": {
+    "drop": [
+      0,
+      242
+    ]
+  },
+  "places": {
+    "plateFront": { "view": "front", "min": [ -0.26, 0.41 ], "max": [ 0.26, 0.52 ] },
+    "plateRear": "rear:30",
+    "mirrorSide": "side:24",
+    "mirrorFront": "front:13"
+  },
+  "patches": [
+    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.03, "fill": true, "grow": 0.018, "mat": "Chrome", "layer": 1 },
+    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.03, "fill": true, "mat": "Glass", "layer": 2 },
+    { "view": "side", "pixels": [ [ [ 1290, 68 ], [ 1329, 68 ], [ 1277, 242 ], [ 1239, 242 ] ] ], "mat": "Trim", "layer": 3 },
+    { "view": "side", "pixels": [ [ [ 739, 556 ], [ 739, 298 ], [ 790, 252 ], [ 1032, 110 ], [ 1274, 68 ], [ 1290, 68 ], [ 1258, 242 ], [ 1258, 556 ] ] ], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "side", "pixels": [ [ [ 1258, 556 ], [ 1258, 242 ], [ 1290, 68 ], [ 1548, 71 ], [ 1677, 100 ], [ 1774, 153 ], [ 1750, 242 ], [ 1694, 371 ], [ 1645, 556 ] ] ], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "side", "pixels": [ [ [ 1137, 292 ], [ 1234, 292 ], [ 1234, 310 ], [ 1137, 310 ] ], [ [ 1597, 274 ], [ 1694, 274 ], [ 1694, 292 ], [ 1597, 292 ] ] ], "mat": "Chrome", "layer": 3 },
+    { "view": "side", "parts": [ 88 ], "mat": "Housing", "layer": 2 },
+    { "view": "side", "parts": [ 70 ], "mat": "Brakelight", "layer": 2 },
+    { "view": "side", "parts": [ 113 ], "mat": "Trim", "layer": 2 },
+    { "view": "top", "parts": [ 42 ], "grow": 0.02, "mat": "Trim", "layer": 1 },
+    { "view": "top", "parts": [ 42 ], "mat": "Glass", "layer": 2 },
+    { "view": "front", "parts": [ 35, 36 ], "mat": "Housing", "layer": 2 },
+    { "view": "front", "parts": [ 35, 36 ], "grow": -0.018, "mat": "Headlight", "layer": 3 },
+    { "view": "front", "parts": [ 37, 38 ], "fill": true, "grow": 0.012, "mat": "Chrome", "layer": 2 },
+    { "view": "front", "parts": [ 37, 38 ], "fill": true, "grow": -0.006, "mat": "Gap", "layer": 3 },
+    { "view": "front", "pixels": [ [ [ 315, 513 ], [ 702, 513 ], [ 718, 565 ], [ 298, 565 ] ] ], "mat": "Gap", "layer": 2 },
+    { "view": "front", "pixels": [ [ [ 110, 487 ], [ 277, 487 ], [ 294, 565 ], [ 126, 565 ] ] ], "mirror": true, "mat": "Gap", "layer": 2 },
+    { "view": "rear", "parts": [ 8 ], "grow": 0.02, "mat": "Trim", "layer": 1 },
+    { "view": "rear", "parts": [ 8 ], "mat": "Glass", "layer": 2 },
+    { "view": "rear", "parts": [ 19, 24 ], "join": 0.01, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [ 21, 25 ], "join": 0.01, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [ 29 ], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "rear", "parts": [ 43, 44 ], "mat": "Chrome", "layer": 2 },
+    { "view": "rear", "parts": [ 45, 46 ], "join": 0.01, "mat": "Trim", "layer": 1 },
+    { "view": "top", "parts": [ 40 ], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "top", "parts": [ 43 ], "seam": 0.008, "mat": "Gap", "layer": 1 }
+  ],
+  "build": {
+    "paint": "#262a31",
+    "paintLook": {
+      "metallic": 0.6,
+      "roughness": 0.3
+    },
+    "tire": 0.245,
+    "roundTop": 0.08,
+    "crown": 0.03,
+    "wheel": {
+      "spokes": 5,
+      "rim": 0.7,
+      "kind": "twin",
+      "hub": 0.22
+    }
+  }
+}

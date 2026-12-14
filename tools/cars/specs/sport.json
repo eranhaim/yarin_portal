@@ -1,0 +1,69 @@
+{
+  "id": "sport",
+  "name": "Sports car",
+  "reference": "Porsche 911 GT3, https://drawingdatabase.com/porsche-911-gt3-997/",
+  "trace": "gt3",
+  "length": 4.435,
+  "width": 1.77,
+  "wheelbase": 2.355,
+  "frontIs": "left",
+  "side": {
+    "archGap": 1.06,
+    "wheels": {
+      "front": [
+        229,
+        209,
+        74
+      ],
+      "rear": [
+        719,
+        209,
+        74
+      ]
+    },
+    "erase": [
+      [
+        829,
+        0,
+        950,
+        83
+      ],
+      [
+        858,
+        0,
+        950,
+        98
+      ],
+      [
+        894,
+        0,
+        950,
+        111
+      ]
+    ]
+  },
+  "front": {
+    "drop": [
+      17,
+      18
+    ]
+  },
+  "rear": {
+    "drop": [
+      14,
+      15
+    ]
+  },
+  "top": {
+    "drop": [
+      0,
+      106
+    ]
+  },
+  "places": {
+    "plateFront": { "view": "front", "px": [ 158, 193, 255, 212 ] }, "plateRear": { "view": "rear", "px": [ 153, 180, 259, 203 ] }, "mirrorSide": { "view": "side", "px": [ 405, 76, 434, 95 ] }, "mirrorFront": "front:18" }, "patches": [ { "view": "side", "parts": [ 2, 6 ], "join": 0.02, "fill": true, "grow": 0.016, "mat": "Trim", "layer": 1 }, { "view": "side", "parts": [ 2, 6 ], "fill": true, "mat": "Glass", "layer": 2 }, { "view": "side", "parts": [ 20, 17, 40, 2 ], "join": 0.03, "fill": true, "seam": 0.009, "mat": "Gap", "layer": 1 }, { "view": "side", "pixels": [ [ [ 552, 129 ], [ 588, 129 ], [ 588, 138 ], [ 552, 138 ] ] ], "mat": "Chrome", "layer": 3 }, { "view": "side", "pixels": [ [ [ 837, 120 ], [ 903, 118 ], [ 920, 132 ], [ 840, 134 ] ] ], "mat": "Brakelight", "layer": 2 }, { "view": "side", "pixels": [ [ [ 50, 150 ], [ 83, 141 ], [ 90, 150 ], [ 59, 163 ] ] ], "mat": "Housing", "layer": 2 }, { "view": "front", "pixels": [ [ [ 70, 83 ], [ 107, 22 ], [ 303, 22 ], [ 343, 83 ], [ 277, 90 ], [ 132, 90 ] ] ], "grow": 0.02, "mat": "Trim", "layer": 1 }, { "view": "front", "pixels": [ [ [ 70, 83 ], [ 107, 22 ], [ 303, 22 ], [ 343, 83 ], [ 277, 90 ], [ 132, 90 ] ] ], "mat": "Glass", "layer": 2 }, { "view": "front", "pixels": [ [ [ 55, 128 ], [ 72, 114 ], [ 103, 114 ], [ 129, 134 ], [ 125, 156 ], [ 72, 159 ] ] ], "mirror": true, "mat": "Housing", "layer": 2 }, { "view": "front", "pixels": [ [ [ 63, 130 ], [ 75, 120 ], [ 101, 120 ], [ 120, 135 ], [ 117, 151 ], [ 75, 153 ] ] ], "mirror": true, "mat": "Headlight", "layer": 3 }, { "view": "front", "pixels": [ [ [ 68, 201 ], [ 148, 198 ], [ 152, 225 ], [ 81, 227 ] ] ], "mirror": true, "mat": "Gap", "layer": 2 }, { "view": "front", "pixels": [ [ [ 160, 215 ], [ 257, 215 ], [ 253, 228 ], [ 164, 228 ] ] ], "mat": "Gap", "layer": 2 }, { "view": "top", "pixels": [ [ [ 668, 113 ], [ 806, 103 ], [ 806, 303 ], [ 668, 294 ] ] ], "grow": 0.02, "mat": "Trim", "layer": 1 }, { "view": "top", "pixels": [ [ [ 668, 113 ], [ 806, 103 ], [ 806, 303 ], [ 668, 294 ] ] ], "mat": "Glass", "layer": 2 }, { "view": "top", "parts": [ 17 ], "seam": 0.008, "mat": "Gap", "layer": 1 }, { "view": "rear", "parts": [ 21, 25 ], "join": 0.012, "mat": "Brakelight", "layer": 2 }, { "view": "rear", "parts": [ 20, 24 ], "join": 0.012, "mat": "Brakelight", "layer": 2 }, { "view": "rear", "parts": [ 40, 41 ], "mat": "Chrome", "layer": 2 } ], "build": { "paint": "#eef0f2", "paintLook": { "metallic": 0.1, "roughness": 0.3 }, "tire": 0.255, "roundTop": 0.09, "crown": 0.03, "wheel": { "spokes": 5, "rim": 0.72, "kind": "twin", "metal": "Rim2", "caliper": true, "hub": 0.2 }, "extras": [ { "type": "box", "name": "wing", "lo": [ -2.09, -0.74, 0.985 ], "hi": [ -1.77, 0.74, 1.015 ], "bevel": 0.012, "mat": "Paint" },
+      { "type": "box", "name": "wingEnd", "lo": [ -2.11, 0.73, 0.96 ], "hi": [ -1.75, 0.75, 1.05 ], "bevel": 0.006, "mat": "Paint", "both": true },
+      { "type": "box", "name": "wingLeg", "lo": [ -1.99, 0.4, 0.78 ], "hi": [ -1.85, 0.44, 0.99 ], "bevel": 0.008, "mat": "Trim", "both": true }
+    ]
+  }
+}

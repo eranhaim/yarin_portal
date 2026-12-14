@@ -3,14 +3,12 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CAR_URL } from './assets'
-import { makeCar } from './carModels'
-import { DREAM_CAR } from './cars'
+import { carUrl } from './assets'
 
-// The player's car grows with the plan (cars.ts): an old family sedan at the start, a hatchback, a new sedan (all three
-// built in carModels.ts), and for the last part of the plan a detailed concept car (public/car/car.glb, see
-// public/car/LICENSE.md). The scene moves it along the avenue; the wheels turn and steer, the body leans, and the brake
-// lights glow when it stops.
+// The player's car grows with the plan (cars.ts). Every car is a model file: the ones built from blueprints with
+// tools/cars, and the concept car for the last part of the plan (public/car/car.glb, see public/car/LICENSE.md). The
+// scene moves the car along the avenue; the wheels turn and steer, the body leans, and the brake lights glow when it
+// stops.
 
 export type CarState = { distance: number; offset: number; speed: number; steer: number; braking: boolean }
 
@@ -96,6 +94,7 @@ function buildCar(model: THREE.Object3D): CarRig {
   const brake: THREE.MeshStandardMaterial[] = []
   const owned: THREE.Material[] = []
   const plate = plateTexture()
+  let tracked = false
   car.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -125,8 +124,12 @@ function buildCar(model: THREE.Object3D): CarRig {
       owned.push(material)
     } else if (/^Paint/.test(material.name)) {
       material.envMapIntensity = 1.2
+    } else if (material.name === 'Track') {
+      tracked = true
     }
   })
+  // A car on tracks (the tank) does not turn its wheels to steer.
+  if (tracked) for (const w of wheels) w.front = false
   return {
     car,
     body,
@@ -143,23 +146,9 @@ function buildCar(model: THREE.Object3D): CarRig {
 type Props = { state: RefObject<CarState>; root: RefObject<THREE.Group | null>; tier: number }
 
 export function PlayerCar({ tier, ...props }: Props) {
-  return tier >= DREAM_CAR ? <DreamCar {...props} /> : <BuiltCar {...props} tier={tier} />
-}
-
-function DreamCar(props: Omit<Props, 'tier'>) {
-  const gltf = useLoader(GLTFLoader, CAR_URL, withMeshopt)
+  const gltf = useLoader(GLTFLoader, carUrl(tier), withMeshopt)
   // A copy: the wheels move to their own pivots, and the cached model must stay whole.
   const rig = useMemo(() => buildCar(gltf.scene.clone(true)), [gltf])
-  return <Drive rig={rig} {...props} />
-}
-
-function BuiltCar({ tier, ...props }: Props) {
-  const rig = useMemo(() => {
-    const made = makeCar(tier)
-    const rig = buildCar(made.model)
-    const free = rig.dispose
-    return { ...rig, dispose: () => (free(), made.dispose()) }
-  }, [tier])
   return <Drive rig={rig} {...props} />
 }
 

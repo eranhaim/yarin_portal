@@ -8,10 +8,10 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import type { Host, Look } from '../../lib/types'
 
 import { Person } from '../person/Person'
-import { CAR_URL, SKY_URL, streetPeople, TRAFFIC_CAR_URL } from './assets'
+import { carUrl, SKY_URL, streetPeople, TRAFFIC_CAR_URLS } from './assets'
 import { layoutCity, parkingFor, ROAD, type CityLayout } from './layout'
 import { Missions } from './Missions'
-import { carTier, DREAM_CAR } from './cars'
+import { carTier } from './cars'
 import { PlayerCar, withMeshopt, type CarState } from './PlayerCar'
 import { Birds } from './Birds'
 import { StreetLife, Traffic } from './Props'
@@ -488,9 +488,8 @@ function Prepare({ quality, onDone }: { quality: Quality; onDone: (quality: Qual
 
 /** Waits for all the files of the street at once. Nothing below is built before they are all here: a part that
  * waits for its file makes React build the parts before it again, and the files came one after the other. */
-function Assets({ people, dream, children }: { people: [string, string]; dream: boolean; children: ReactNode }) {
-  // The concept car is a file only for the last part of the plan; the cars before it are built in code.
-  const models = dream ? [CAR_URL, TRAFFIC_CAR_URL, ...people] : [TRAFFIC_CAR_URL, ...people]
+function Assets({ people, car, children }: { people: [string, string]; car: string; children: ReactNode }) {
+  const models = [car, ...TRAFFIC_CAR_URLS, ...people]
   useLoader.preload(HDRLoader, SKY_URL)
   for (const url of models) useLoader.preload(GLTFLoader, url, withMeshopt)
   useLoader(HDRLoader, SKY_URL)
@@ -587,7 +586,7 @@ export default function CityScene(props: CitySceneProps) {
   const low = props.quality === 'low'
   const [prepared, setPrepared] = useState<Quality | null>(null)
   const people = streetPeople(props.playerLook, props.hosts, props.playerAt)
-  const dreamCar = carTier(props.missions.filter((m) => m.state === 'done').length, props.missions.length) >= DREAM_CAR
+  const playerCar = carUrl(carTier(props.missions.filter((m) => m.state === 'done').length, props.missions.length))
   return (
     <Canvas
       frameloop={props.paused || prepared !== props.quality ? 'never' : 'always'}
@@ -599,7 +598,7 @@ export default function CityScene(props: CitySceneProps) {
       gl={{ antialias: low, powerPreference: 'high-performance', toneMapping: low ? THREE.NeutralToneMapping : THREE.NoToneMapping, toneMappingExposure: 1 }}
     >
       <Suspense fallback={null}>
-        <Assets people={people} dream={dreamCar}>
+        <Assets people={people} car={playerCar}>
           <World {...props} onPrepared={setPrepared} />
         </Assets>
       </Suspense>

@@ -1,0 +1,62 @@
+{
+  "id": "supercar",
+  "name": "Supercar",
+  "reference": "Lamborghini Huracan LP610-4, https://drawingdatabase.com/lamborghini-huracan-lp610-4/",
+  "trace": "huracan",
+  "length": 4.459,
+  "width": 1.924,
+  "wheelbase": 2.62,
+  "frontIs": "left",
+  "side": { "archGap": 1.07 },
+  "front": { "drop": [2, 3, 4, 5, 9, 10, 23, 24, 28] },
+  "rear": { "drop": [18, 19, 15, 16, 31, 32] },
+  "top": { "drop": [0, 83] },
+  "places": {
+    "plateRear": "rear:41",
+    "plateFront": { "view": "front", "min": [-0.26, 0.2], "max": [0.26, 0.31] },
+    "mirrorSide": "side:13",
+    "mirrorFront": "front:2"
+  },
+  "patches": [
+    { "view": "side", "parts": [3, 7, 11], "grow": 0.014, "mat": "Trim", "layer": 1 },
+    { "view": "side", "parts": [3, 7, 11, 2], "mat": "Glass", "layer": 2 },
+    { "view": "side", "parts": [10, 6], "mat": "Trim", "layer": 2 },
+    { "view": "side", "parts": [14], "seam": 0.009, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [26], "mat": "Trim", "layer": 2 },
+    { "view": "side", "parts": [34], "mat": "Housing", "layer": 2 },
+    { "view": "side", "parts": [18], "mat": "Brakelight", "layer": 2 },
+
+    { "view": "front", "parts": [1], "grow": 0.02, "mat": "Trim", "layer": 1 },
+    { "view": "front", "parts": [1], "mat": "Glass", "layer": 2 },
+    { "view": "front", "parts": [8], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "front", "parts": [6], "mat": "Housing", "layer": 2 },
+    { "view": "front", "parts": [7], "mat": "Housing", "layer": 2 },
+    { "view": "front", "parts": [13, 15], "join": 0.01, "mat": "Headlight", "layer": 3 },
+    { "view": "front", "parts": [16, 14], "join": 0.01, "mat": "Headlight", "layer": 3 },
+    { "view": "front", "pixels": [[[92, 240], [212, 230], [262, 258], [240, 286], [112, 286]]], "mirror": true, "mat": "Gap", "layer": 2 },
+    { "view": "front", "pixels": [[[276, 268], [374, 268], [366, 287], [284, 287]]], "mat": "Gap", "layer": 2 },
+    { "view": "front", "parts": [27], "mat": "Trim", "layer": 1 },
+
+    { "view": "rear", "pixels": [[[100, 126], [535, 126], [560, 160], [75, 160]]], "mat": "Gap", "layer": 1 },
+    { "view": "rear", "parts": [21], "mat": "Trim", "layer": 2 },
+    { "view": "rear", "pixels": [[[72, 122], [110, 111], [205, 99], [205, 109], [116, 123], [80, 138]]], "mirror": true, "mat": "Brakelight", "layer": 3 },
+    { "view": "rear", "pixels": [[[120, 236], [515, 236], [492, 306], [143, 306]]], "mat": "Trim", "layer": 1 },
+    { "view": "rear", "parts": [44, 45, 47, 48], "mat": "Chrome", "layer": 2 },
+    { "view": "top", "parts": [31, 35, 37, 42, 43, 44, 54, 55, 56], "grow": 0.025, "join": 0.04, "mat": "Trim", "layer": 1 },
+    { "view": "top", "parts": [31, 35, 37, 42, 43, 44, 54, 55, 56], "grow": -0.008, "mat": "Glass", "layer": 2 },
+    { "view": "top", "parts": [24], "seam": 0.007, "mat": "Gap", "layer": 1 },
+    { "view": "rear", "parts": [26], "seam": 0.006, "mat": "Gap", "layer": 1, "facing": 0.5 }
+  ],
+  "build": {
+    "paint": "#86c80e",
+    "paintLook": { "metallic": 0.35, "roughness": 0.28 },
+    "tire": 0.275,
+    "roundTop": 0.05,
+    "roundBottom": 0.04,
+    "crown": 0.02,
+    "clearance": 0.1,
+    "arch": 1.1,
+    "mirrorMat": "Paint2",
+    "wheel": { "spokes": 5, "rim": 0.74, "kind": "twin", "metal": "Rim2", "caliper": true, "hub": 0.2, "inset": 0.02 }
+  }
+}

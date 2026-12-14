@@ -1,0 +1,71 @@
+{
+  "id": "jeep",
+  "name": "Jeep",
+  "reference": "Jeep Wrangler Rubicon (2007), https://drawingdatabase.com/jeep-wrangler-rubicon-2007/",
+  "trace": "jeep",
+  "length": 3.372,
+  "width": 1.872,
+  "wheelbase": 2.423,
+  "frontIs": "right",
+  "plan": [[0, 0.8], [0.95, 1.0], [3.372, 1.0]],
+  "side": {
+    "ends": [150, 1290],
+    "erase": [[0, 0, 150, 657], [1290, 0, 1391, 657]],
+    "drop": [55],
+    "archGap": 1.2,
+    "wheels": { "front": [1152, 503, 143], "rear": [333, 503, 143] }
+  },
+  "front": { "width": 1.46, "erase": [[0, 0, 112, 661], [630, 0, 740, 661], [0, 385, 740, 661]] },
+  "rear": { "scale": 0.92, "width": 1.62, "erase": [[0, 0, 75, 711], [668, 0, 740, 711], [0, 432, 740, 711]] },
+  "places": {
+    "plateFront": { "view": "front", "min": [-0.2, 0.61], "max": [0.2, 0.72], "x": 1.893 },
+    "plateRear": { "view": "rear", "px": [80, 340, 172, 384] },
+    "mirrorSide": { "view": "side", "px": [795, 205, 835, 250] },
+    "mirrorFront": "front:2"
+  },
+  "patches": [
+    { "view": "side", "pixels": [[[156, 44], [530, 44], [530, 234], [152, 234]]], "mat": "Trim", "layer": 1 },
+    { "view": "top", "polygons": [[[1.5, -1.0], [3.5, -1.0], [3.5, 1.0], [1.5, 1.0]]], "mat": "Trim", "layer": 1 },
+    { "view": "side", "parts": [7], "grow": 0.03, "mat": "Trim", "layer": 1 },
+    { "view": "side", "parts": [6, 7], "mat": "Glass", "layer": 2 },
+    { "view": "side", "parts": [4], "join": 0.06, "seam": 0.012, "mat": "Gap", "layer": 1 },
+    { "view": "side", "pixels": [[[548, 232], [628, 232], [628, 252], [548, 252]]], "mat": "Trim", "layer": 2 },
+
+    { "view": "front", "parts": [1], "grow": 0.035, "mat": "Trim", "layer": 1 },
+    { "view": "front", "parts": [1], "mat": "Glass", "layer": 2 },
+    { "view": "front", "parts": [17, 18], "grow": 0.03, "mat": "Housing", "layer": 1 },
+    { "view": "front", "parts": [17, 18], "grow": 0.008, "mat": "Headlight", "layer": 2 },
+    { "view": "front", "parts": [35, 36], "grow": 0.01, "mat": "Signallight", "layer": 2 },
+    { "view": "front", "pixels": [
+        [[253, 262], [271, 262], [271, 350], [253, 350]], [[289, 262], [307, 262], [307, 350], [289, 350]],
+        [[325, 262], [343, 262], [343, 350], [325, 350]], [[361, 262], [379, 262], [379, 350], [361, 350]],
+        [[397, 262], [415, 262], [415, 350], [397, 350]], [[433, 262], [451, 262], [451, 350], [433, 350]],
+        [[469, 262], [487, 262], [487, 350], [469, 350]]
+      ], "grow": 0.008, "mat": "Gap", "layer": 2 },
+
+    { "view": "rear", "parts": [0, 3], "join": 0.04, "mat": "Trim", "layer": 1 },
+    { "view": "rear", "parts": [3], "mat": "Glass", "layer": 2 },
+    { "view": "rear", "parts": [41, 42], "grow": 0.012, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [60, 59], "mat": "Lens", "layer": 2 }
+  ],
+  "solids": [
+    { "view": "side", "name": "flare", "pixels": [[[160, 418], [212, 292], [458, 292], [535, 442], [505, 442], [440, 318], [230, 318], [192, 418]]], "y": [0.66, 0.95], "bevel": 0.012, "mat": "Trim" },
+    { "view": "side", "name": "flare", "pixels": [[[925, 442], [1012, 286], [1265, 286], [1310, 352], [1285, 362], [1250, 312], [1030, 312], [955, 442]]], "y": [0.6, 0.95], "bevel": 0.012, "mat": "Trim" }
+  ],
+  "build": {
+    "paint": "#e2a614",
+    "tire": 0.27,
+    "roundTop": 0.045,
+    "roundBottom": 0.035,
+    "crown": 0.012,
+    "relax": 2,
+    "blend": [0.9, 1.5],
+    "wheel": { "spokes": 5, "rim": 0.55, "kind": "star", "spokeIn": 0.3, "spokeOut": 0.44, "grooves": 5 },
+    "extras": [
+      { "type": "box", "name": "bumperFront", "lo": [1.6, -0.93, 0.57], "hi": [1.88, 0.93, 0.76], "bevel": 0.03, "mat": "Trim" },
+      { "type": "box", "name": "bumperRear", "lo": [-1.99, -0.9, 0.61], "hi": [-1.7, 0.9, 0.78], "bevel": 0.03, "mat": "Trim" },
+      { "type": "box", "name": "step", "lo": [-0.74, 0.74, 0.53], "hi": [0.62, 0.92, 0.6], "bevel": 0.02, "mat": "Trim", "both": true },
+      { "type": "wheel", "name": "Spare", "at": [-1.91, 0, 1.08], "r": 0.4 }
+    ]
+  }
+}

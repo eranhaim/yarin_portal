@@ -12,3 +12,9 @@ merged by material, and the file is compressed (meshopt, WebP). `car-lod.glb` is
 the inside, for traffic and parked cars.
 
 The Khronos trademarks and logos are not covered by the license above and are not used.
+
+# The other cars (`hatch`, `pickup`, `sedan`, `jeep`, `muscle`, `sport`, `supercar`, `hyper`, `tank`)
+
+Built by this project with `tools/cars`: modeled in Blender from the measures of blueprints of real cars (the tank is
+drawn by hand). The blueprint pictures are not part of this repository, and the cars carry no maker's name or logo.
+The `-lod.glb` files are their light copies for traffic and parked cars. `car-lod.glb` is no longer used by the app.

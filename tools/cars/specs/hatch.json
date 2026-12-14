@@ -1,0 +1,62 @@
+{
+  "id": "hatch",
+  "name": "Hatchback",
+  "reference": "Volkswagen Golf Mk3 (1991), https://drawingdatabase.com/volkswagen-golf-mk3/",
+  "trace": "golf",
+  "length": 4.02,
+  "width": 1.694,
+  "wheelbase": 2.471,
+  "frontIs": "left",
+  "side": { "void": [21, 22] },
+  "front": { "drop": [4, 5] },
+  "rear": { "drop": [4, 5] },
+  "top": { "drop": [0, 33] },
+  "places": {
+    "plateFront": { "view": "front", "min": [-0.26, 0.37], "max": [0.26, 0.48] },
+    "plateRear": { "view": "rear", "min": [-0.26, 0.36], "max": [0.26, 0.47] },
+    "mirrorSide": "side:11",
+    "mirrorFront": "front:4"
+  },
+  "patches": [
+    { "view": "side", "parts": [7, 6, 8], "grow": 0.02, "join": 0.03, "mat": "Trim", "layer": 1 },
+    { "view": "side", "parts": [7, 6, 8], "mat": "Glass", "layer": 2 },
+    { "view": "side", "parts": [3, 7, 27, 30, 11, 12, 13], "join": 0.014, "seam": 0.01, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [2, 6, 8, 26], "join": 0.014, "seam": 0.01, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [27, 26], "mat": "Trim", "layer": 2 },
+    { "view": "side", "parts": [54, 53], "mat": "Trim", "layer": 3 },
+    { "view": "side", "parts": [34, 29], "mat": "Trim", "layer": 2 },
+    { "view": "side", "parts": [28], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [23], "seam": 0.008, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [20], "mat": "Housing", "layer": 2 },
+    { "view": "side", "parts": [55], "mat": "Signallight", "layer": 3 },
+    { "view": "side", "parts": [16], "mat": "Brakelight", "layer": 2 },
+    { "view": "side", "parts": [15], "mat": "Signallight", "layer": 2 },
+
+    { "view": "front", "parts": [3], "grow": 0.022, "mat": "Trim", "layer": 1 },
+    { "view": "front", "parts": [3], "mat": "Glass", "layer": 2 },
+    { "view": "front", "parts": [7], "mat": "Housing", "layer": 2 },
+    { "view": "front", "parts": [8], "mat": "Housing", "layer": 2 },
+    { "view": "front", "parts": [7, 8], "grow": -0.014, "mat": "Headlight", "layer": 3 },
+    { "view": "front", "parts": [9, 10, 11, 13, 14, 30], "join": 0.02, "mat": "Gap", "layer": 2 },
+    { "view": "front", "parts": [16, 17], "mat": "Trim", "layer": 2 },
+    { "view": "front", "parts": [31, 32, 33, 18, 20, 24], "join": 0.008, "mat": "Gap", "layer": 2 },
+
+    { "view": "rear", "parts": [2], "grow": 0.022, "mat": "Trim", "layer": 1 },
+    { "view": "rear", "parts": [2], "mat": "Glass", "layer": 2 },
+    { "view": "rear", "parts": [0, 2], "join": 0.03, "seam": 0.009, "mat": "Gap", "layer": 1 },
+    { "view": "rear", "parts": [6, 8], "join": 0.012, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [7, 9], "join": 0.012, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [6, 7], "mat": "Signallight", "layer": 3 },
+    { "view": "rear", "parts": [20], "mat": "Trim", "layer": 2 },
+    { "view": "rear", "parts": [11, 12], "mat": "Trim", "layer": 2 },
+
+    { "view": "top", "parts": [12], "seam": 0.008, "mat": "Gap", "layer": 1 }
+  ],
+  "build": {
+    "paint": "#c1272d",
+    "tire": 0.195,
+    "roundTop": 0.08,
+    "crown": 0.03,
+    "wheel": { "spokes": 5, "rim": 0.62, "kind": "star", "spokeIn": 0.2, "spokeOut": 0.36 }
+  }
+}

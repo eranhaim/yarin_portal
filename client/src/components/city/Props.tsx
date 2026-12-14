@@ -5,7 +5,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROAD, seeded, type CityLayout } from './layout'
 import { cityMaterials, wind } from './materials'
-import { TRAFFIC_CAR_URL } from './assets'
+import { TRAFFIC_CAR_URLS } from './assets'
 import { withMeshopt } from './PlayerCar'
 import { CROSS_HALF, parkingBays } from './Street'
 import { STOP_LINE, type Signals } from './Signals'
@@ -264,7 +264,7 @@ type CarLayers = Record<(typeof CAR_LAYERS)[number], THREE.BufferGeometry>
 const trafficCache = new WeakMap<GLTF, CarLayers>()
 
 /**
- * The light copy of the player's car (public/car/car-lod.glb), as five plain geometries in car space:
+ * A light copy of a car (public/car/<name>-lod.glb, made by tools/cars), as five plain geometries in car space:
  * driving toward -Z, wheels on y = 0, centered.
  */
 function trafficCar(gltf: GLTF): CarLayers {
@@ -317,7 +317,7 @@ const HEADWAY = 1.3
 const ACCEL = 1.5
 const BRAKE = 2.8
 
-type Car = { d: number; v: number; v0: number; paint: number; out: boolean; through: number; braking: boolean }
+type Car = { d: number; v: number; v0: number; paint: number; model: number; out: boolean; through: number; braking: boolean }
 type Lane = { offset: number; dir: 1 | -1; cars: Car[] }
 
 /** The inner lane of the customer's side, and both lanes of the other side. The customer's own lane stays free. */
@@ -357,8 +357,9 @@ const SEEN = 230
 
 /** density: the part of the cars that drive (lower on slow devices). A change takes effect as cars leave and come. */
 export function Traffic({ layout, range, signals, density = 1 }: { layout: CityLayout; range: [number, number]; signals: Signals; density?: number }) {
-  const gltf = useLoader(GLTFLoader, TRAFFIC_CAR_URL, withMeshopt)
-  const geometry = useMemo(() => trafficCar(gltf), [gltf])
+  const gltfs = useLoader(GLTFLoader, TRAFFIC_CAR_URLS, withMeshopt)
+  // One set of five layers for each kind of car.
+  const kinds = useMemo(() => gltfs.map(trafficCar), [gltfs])
   const materials = useMemo(
     () => ({
       // Plain metallic paint: the far cars do not need the clear coat of the player's car.
@@ -380,7 +381,7 @@ export function Traffic({ layout, range, signals, density = 1 }: { layout: CityL
   const { parked, lanes } = useMemo(() => {
     const random = seeded(99)
     // Parked cars in about two of three bays, each a little differently.
-    const parked: { matrix: THREE.Matrix4; at: THREE.Vector3; paint: number }[] = []
+    const parked: { matrix: THREE.Matrix4; at: THREE.Vector3; paint: number; model: number }[] = []
     const q = new THREE.Quaternion()
     const up = new THREE.Vector3(0, 1, 0)
     for (const d of parkingBays(layout, range[0], range[1])) {
@@ -389,7 +390,7 @@ export function Traffic({ layout, range, signals, density = 1 }: { layout: CityL
       const position = layout.point(at, -ROAD.half + 1.1 + (random() - 0.5) * 0.16, 0)
       const angle = layout.frame(at).angle + Math.PI + (random() - 0.5) * 0.05
       const scale = 0.98 + random() * 0.05
-      parked.push({ matrix: new THREE.Matrix4().compose(position, q.setFromAxisAngle(up, angle), new THREE.Vector3(scale, scale, scale)), at: position, paint: Math.floor(random() * PAINTS.length) })
+      parked.push({ matrix: new THREE.Matrix4().compose(position, q.setFromAxisAngle(up, angle), new THREE.Vector3(scale, scale, scale)), at: position, paint: Math.floor(random() * PAINTS.length), model: Math.floor(random() * kinds.length) })
     }
     // Moving cars spread along the part of the avenue that is built.
     const length = range[1] - range[0]
@@ -400,23 +401,31 @@ export function Traffic({ layout, range, signals, density = 1 }: { layout: CityL
       const cars = Array.from({ length: count }, (_, k): Car => {
         const v0 = 10 + random() * 3.5
         const d = range[0] + ((k + 0.5 + (random() - 0.5) * 0.5) / count) * length
-        return { d, v: v0, v0, paint: Math.floor(random() * PAINTS.length), out: Math.floor(((k + 1) * driving) / count) === Math.floor((k * driving) / count), through: -1, braking: false }
+        return { d, v: v0, v0, paint: Math.floor(random() * PAINTS.length), model: Math.floor(random() * kinds.length), out: Math.floor(((k + 1) * driving) / count) === Math.floor((k * driving) / count), through: -1, braking: false }
       })
       return { ...lane, cars }
     })
     return { parked, lanes }
-  }, [layout, range, first])
+  }, [layout, range, first, kinds.length])
 
-  const capacity = parked.length + lanes.reduce((n, l) => n + l.cars.length, 0)
-  const refs = useRef<(THREE.InstancedMesh | null)[]>([])
+  // How many cars of each kind there are: a kind's meshes hold that many.
+  const capacity = useMemo(() => {
+    const counts = kinds.map(() => 0)
+    for (const p of parked) counts[p.model]!++
+    for (const lane of lanes) for (const car of lane.cars) counts[car.model]!++
+    return counts
+  }, [kinds, parked, lanes])
+  const refs = useRef<(THREE.InstancedMesh | null)[][]>([])
   const tools = useMemo(() => ({ frustum: new THREE.Frustum(), view: new THREE.Matrix4(), sphere: new THREE.Sphere(new THREE.Vector3(), 5), matrix: new THREE.Matrix4(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), one: new THREE.Vector3(1, 1, 1), at: new THREE.Vector3() }), [])
 
   // The colors exist from the start, so the shaders that Prepare makes are the ones that draw them.
   useLayoutEffect(() => {
-    for (const i of [0, 3, 4]) {
-      const mesh = refs.current[i]
-      if (mesh) mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
-    }
+    capacity.forEach((count, kind) => {
+      for (const i of [0, 3, 4]) {
+        const mesh = refs.current[kind]?.[i]
+        if (mesh) mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, count) * 3), 3)
+      }
+    })
   }, [capacity])
 
   useFrame(({ camera }, delta) => {
@@ -486,17 +495,19 @@ export function Traffic({ layout, range, signals, density = 1 }: { layout: CityL
     }
 
     // Only the cars in view are drawn (and cast shadows): the meshes hold them in their first places.
-    const [paint, , , tail, head] = refs.current
-    if (!paint || !tail || !head) return
-    let n = 0
-    const put = (m: THREE.Matrix4, color: THREE.Color, back: THREE.Color, front: THREE.Color) => {
-      for (const mesh of refs.current) mesh?.setMatrixAt(n, m)
+    const drawn = capacity.map(() => 0)
+    const put = (kind: number, m: THREE.Matrix4, color: THREE.Color, back: THREE.Color, front: THREE.Color) => {
+      const meshes = refs.current[kind]
+      const [paint, , , tail, head] = meshes ?? []
+      if (!meshes || !paint || !tail || !head) return
+      const n = drawn[kind]!
+      for (const mesh of meshes) mesh?.setMatrixAt(n, m)
       paint.setColorAt(n, color)
       tail.setColorAt(n, back)
       head.setColorAt(n, front)
-      n++
+      drawn[kind] = n + 1
     }
-    for (const p of parked) if (inView(p.at)) put(p.matrix, PAINTS[p.paint]!, TAIL.off, HEAD.off)
+    for (const p of parked) if (inView(p.at)) put(p.model, p.matrix, PAINTS[p.paint]!, TAIL.off, HEAD.off)
     for (const lane of lanes) {
       for (const car of lane.cars) {
         if (car.out) continue
@@ -504,37 +515,34 @@ export function Traffic({ layout, range, signals, density = 1 }: { layout: CityL
         at.copy(f.position).addScaledVector(f.right, lane.offset).setY(0)
         if (!inView(at)) continue
         matrix.compose(at, q.setFromAxisAngle(up, f.angle + (lane.dir > 0 ? 0 : Math.PI)), one)
-        put(matrix, PAINTS[car.paint]!, car.braking ? TAIL.brake : TAIL.on, HEAD.on)
+        put(car.model, matrix, PAINTS[car.paint]!, car.braking ? TAIL.brake : TAIL.on, HEAD.on)
       }
     }
-    for (const mesh of refs.current) {
-      if (!mesh) continue
-      mesh.count = n
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-    }
+    refs.current.forEach((meshes, kind) => {
+      for (const mesh of meshes ?? []) {
+        if (!mesh) continue
+        mesh.count = drawn[kind] ?? 0
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
+    })
   })
 
-  const layers = [
-    [geometry.paint, materials.paint],
-    [geometry.glass, materials.glass],
-    [geometry.dark, materials.dark],
-    [geometry.tail, materials.tail],
-    [geometry.head, materials.head],
-  ] as const
   return (
     <>
-      {layers.map(([g, material], i) => (
-        <instancedMesh
-          key={`${i}-${capacity}`}
-          ref={(mesh) => {
-            refs.current[i] = mesh
-          }}
-          args={[g, material, Math.max(1, capacity)]}
-          castShadow={i === 0}
-          frustumCulled={false}
-        />
-      ))}
+      {kinds.flatMap((geometry, kind) =>
+        CAR_LAYERS.map((layer, i) => (
+          <instancedMesh
+            key={`${kind}-${i}-${capacity[kind]}`}
+            ref={(mesh) => {
+              ;(refs.current[kind] ??= [])[i] = mesh
+            }}
+            args={[geometry[layer], materials[layer], Math.max(1, capacity[kind] ?? 0)]}
+            castShadow={i === 0}
+            frustumCulled={false}
+          />
+        )),
+      )}
     </>
   )
 }

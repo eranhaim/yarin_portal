@@ -1,0 +1,59 @@
+{
+  "id": "muscle",
+  "name": "Muscle car",
+  "reference": "Ford Mustang GT (2006), https://drawingdatabase.com/ford-mustang-gt-2006/",
+  "trace": "mustang",
+  "length": 4.765,
+  "width": 1.877,
+  "wheelbase": 2.72,
+  "frontIs": "left",
+  "side": { "void": [27, 28], "wheels": { "front": [290, 314, 107], "rear": [1082, 314, 107] } },
+  "front": { "drop": [3, 4, 5, 6] },
+  "rear": { "drop": [3, 4] },
+  "top": { "frontIs": "right", "drop": [69, 61] },
+  "places": {
+    "plateFront": "front:46",
+    "plateRear": "rear:39",
+    "mirrorSide": "side:6",
+    "mirrorFront": { "view": "front", "px": [15, 104, 105, 138] }
+  },
+  "patches": [
+    { "view": "top", "polygons": [[[0.05, 0.1], [4.72, 0.1], [4.72, 0.36], [0.05, 0.36]], [[0.05, -0.36], [4.72, -0.36], [4.72, -0.1], [0.05, -0.1]]], "mat": "Paint2", "layer": 1 },
+    { "view": "side", "parts": [2, 3, 4], "grow": 0.016, "mat": "Trim", "layer": 1 },
+    { "view": "side", "parts": [2, 3, 4], "mat": "Glass", "layer": 2 },
+    { "view": "side", "parts": [2, 10, 19, 42, 47, 60, 5, 6, 9, 4], "join": 0.03, "seam": 0.009, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [61, 60, 59], "join": 0.012, "mat": "Paint2", "layer": 2 },
+    { "view": "side", "pixels": [[[815, 158], [862, 158], [862, 171], [815, 171]]], "mat": "Chrome", "layer": 3 },
+    { "view": "side", "parts": [31], "mat": "Trim", "layer": 2 },
+    { "view": "side", "parts": [29], "mat": "Housing", "layer": 2 },
+    { "view": "side", "parts": [46], "mat": "Signallight", "layer": 2 },
+
+    { "view": "front", "parts": [2], "grow": 0.022, "mat": "Trim", "layer": 2 },
+    { "view": "front", "parts": [2], "mat": "Glass", "layer": 3 },
+    { "view": "front", "parts": [22, 35, 20, 21, 23, 24, 28, 29], "join": 0.03, "fill": true, "mat": "Gap", "layer": 2 },
+    { "view": "front", "parts": [28, 29, 32, 33], "grow": 0.006, "mat": "Headlight", "layer": 3 },
+    { "view": "front", "parts": [45, 47], "mat": "Lens", "layer": 2 },
+    { "view": "front", "parts": [49, 50, 51, 52], "join": 0.012, "mat": "Gap", "layer": 2 },
+
+    { "view": "top", "parts": [30], "grow": 0.022, "mat": "Trim", "layer": 2 },
+    { "view": "top", "parts": [30], "mat": "Glass", "layer": 3 },
+    { "view": "rear", "parts": [16], "fill": true, "mat": "Trim", "layer": 2 },
+    { "view": "rear", "parts": [22], "fill": true, "mat": "Chrome", "layer": 3 },
+    { "view": "rear", "parts": [21, 19, 17, 26, 27, 28], "join": 0.012, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [18, 20, 23, 29, 30, 31], "join": 0.012, "mat": "Brakelight", "layer": 2 },
+    { "view": "rear", "parts": [43, 44], "mat": "Chrome", "layer": 2 },
+    { "view": "rear", "parts": [45, 46], "join": 0.01, "mat": "Trim", "layer": 1 },
+
+    { "view": "top", "parts": [36, 24, 47], "join": 0.02, "seam": 0.008, "mat": "Gap", "layer": 2 },
+    { "view": "top", "parts": [22], "seam": 0.008, "mat": "Gap", "layer": 2 }
+  ],
+  "build": {
+    "paint": "#1c3f94",
+    "paintLook": { "metallic": 0.4, "roughness": 0.3 },
+    "looks": { "Paint2": { "color": "#f1f1ee" } },
+    "tire": 0.245,
+    "roundTop": 0.07,
+    "crown": 0.025,
+    "wheel": { "spokes": 5, "rim": 0.66, "kind": "star", "spokeIn": 0.24, "spokeOut": 0.4 }
+  }
+}
