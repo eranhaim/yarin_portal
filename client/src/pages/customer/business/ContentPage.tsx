@@ -96,6 +96,10 @@ export function ContentPage() {
         setHooks(res.hooks)
         setToday(res.today)
         setMax(res.max)
+        // A link from the modeling library (?card=<id>) opens that card, once: the mark leaves the address.
+        const card = new URLSearchParams(window.location.search).get('card')
+        if (card) window.history.replaceState(window.history.state, '', window.location.pathname)
+        if (card && res.items.some((item) => item.id === card)) setDialog({ id: card })
       })
       .catch((err) => setLoadError(errorMessage(err)))
   }, [])

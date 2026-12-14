@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import type { Response } from 'express'
@@ -38,6 +39,35 @@ function systemBlocks(system: string | SystemPart[]): string | Anthropic.Beta.Be
   return system
     .filter((part) => part.text.trim())
     .map((part) => ({ type: 'text', text: part.text, ...(part.cache ? { cache_control: { type: 'ephemeral' as const } } : {}) }))
+}
+
+/** What one request to the model used: the model that answered, and its tokens. */
+export type AiCallUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }
+
+const usageScope = new AsyncLocalStorage<(usage: AiCallUsage) => void>()
+
+/**
+ * Runs `fn` so that every request to the model that it starts (also work that goes on in the background after it
+ * returns) reports its tokens to `report`. Calls outside such a scope report nothing, as before.
+ */
+export const withAiUsage = <T>(report: (usage: AiCallUsage) => void, fn: () => T): T => usageScope.run(report, fn)
+
+function reportUsage(response: { model: string; usage: Anthropic.Beta.BetaUsage }): void {
+  const report = usageScope.getStore()
+  if (!report) return
+  try {
+    const u = response.usage
+    report({
+      model: response.model,
+      inputTokens: u.input_tokens ?? 0,
+      outputTokens: u.output_tokens ?? 0,
+      cacheReadTokens: u.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    })
+  } catch (err) {
+    // The count never breaks the answer.
+    console.warn('AI usage report failed:', err)
+  }
 }
 
 export class AiError extends Error {
@@ -119,6 +149,7 @@ export async function aiJson<S extends z.ZodType>(options: {
       messages: options.messages,
       output_config: { format: betaZodOutputFormat(options.schema), effort: options.effort },
     })
+    reportUsage(response)
     if (response.stop_reason === 'refusal') throw new AiError(422, 'הבוט לא יכול לעזור בבקשה הזו. נסו לנסח אחרת.')
     if (response.stop_reason === 'max_tokens' || !response.parsed_output) throw new AiError(502, 'הבוט לא סיים את התשובה. נסו שוב.')
     return response.parsed_output as z.infer<S>
@@ -143,6 +174,7 @@ export async function aiText(options: {
       messages: options.messages,
       output_config: { effort: options.effort },
     })
+    reportUsage(response)
     if (response.stop_reason === 'refusal') throw new AiError(422, 'הבוט לא יכול לעזור בבקשה הזו. נסו לנסח אחרת.')
     const text = response.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
@@ -194,6 +226,7 @@ export async function aiAgent(options: {
         tool_choice: round < maxRounds ? { type: 'auto' } : { type: 'none' },
         output_config: { effort: options.effort },
       })
+      reportUsage(response)
       if (response.stop_reason === 'refusal') throw new AiError(422, 'הבוט לא יכול לעזור בבקשה הזו. נסו לנסח אחרת.')
       const uses = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === 'tool_use')
       if (response.stop_reason !== 'tool_use' || uses.length === 0) {
