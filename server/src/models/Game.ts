@@ -320,6 +320,14 @@ const lessonNoteSchema = new Schema(
       type: [new Schema({ start: Number, end: Number, text: String }, { _id: false })],
       default: [],
     },
+    /** The transcript before the team replaced it on the lesson's knowledge page: one step back, so nothing is lost. */
+    transcriptBefore: {
+      type: new Schema(
+        { lines: { type: [new Schema({ start: Number, end: Number, text: String }, { _id: false })], default: [] }, at: Date, by: { type: String, default: '' } },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { timestamps: true },
 )

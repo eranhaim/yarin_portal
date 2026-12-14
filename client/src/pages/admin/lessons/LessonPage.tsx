@@ -6,6 +6,7 @@ import { formatShortDateTime } from '../../../lib/format'
 import type { LessonNote } from '../../../lib/types'
 import { BarEditor } from './BarEditor'
 import { CardCheck, CardEditor } from './CardPanel'
+import { KnowledgePanel } from './KnowledgePanel'
 import { GAP_LABEL, MATERIAL_KEYS, MATERIALS, sameCard, STATE_ICON, STATE_LABEL, type CardContent, type CardReply, type CompareView, type GapKind, type GapView, type LessonAudit, type MaterialKey } from './types'
 import './lessons.css'
 
@@ -13,9 +14,10 @@ import './lessons.css'
 // lesson's Google Docs document with what the portal holds.
 
 type Loaded = { lesson: LessonAudit | null; compare: CompareView | null; ai: boolean }
-type Tab = 'materials' | 'card' | 'bar' | 'test'
+type Tab = 'materials' | 'knowledge' | 'card' | 'bar' | 'test'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'materials', label: 'חומרים' },
+  { key: 'knowledge', label: 'ידע מקצועי' },
   { key: 'card', label: 'כרטיס ידע' },
   { key: 'bar', label: 'רף ודוגמאות' },
   { key: 'test', label: 'בדיקה ופרסום' },
@@ -36,7 +38,9 @@ export function LessonPage() {
   const asked = params.get('tab')
   const lesson = data?.lesson
   const hasCard = lesson ? lesson.items.card.state !== 'na' : true
-  const tab: Tab = hasCard && (asked === 'card' || asked === 'bar' || asked === 'test') ? asked : 'materials'
+  const tab: Tab = asked === 'knowledge' ? 'knowledge' : hasCard && (asked === 'card' || asked === 'bar' || asked === 'test') ? asked : 'materials'
+  // A lesson without a knowledge card (a diagnosis lesson) has the materials and the knowledge only.
+  const tabs = TABS.filter((t) => hasCard || t.key === 'materials' || t.key === 'knowledge')
   const dirty = !!card && !!edit && !sameCard(edit, card.card.draft)
 
   const load = useCallback(() => {
@@ -139,9 +143,9 @@ export function LessonPage() {
             </div>
           </header>
 
-          {hasCard && (
+          {tabs.length > 1 && (
             <div className="adm-tabs lc-tabs" role="tablist" aria-label="אזורים בשיעור">
-              {TABS.map((t) => {
+              {tabs.map((t) => {
                 const state = t.key === 'card' || t.key === 'bar' ? lesson.items[t.key].state : null
                 return (
                   <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="adm-tab" onClick={() => goTab(t.key)}>
@@ -158,6 +162,8 @@ export function LessonPage() {
               })}
             </div>
           )}
+
+          {tab === 'knowledge' && <KnowledgePanel planId={planId} taskId={taskId} base={base} title={lesson.title} hasCard={hasCard} card={card} edit={edit} onEdit={setEdit} goTab={goTab} onLessonChanged={load} />}
 
           {tab === 'materials' && (
             <>
@@ -213,7 +219,7 @@ export function LessonPage() {
           )}
           {tab === 'test' && card && <CardCheck reply={card} base={base} dirty={dirty} saving={saving} onSave={saveCard} onReply={(r) => onReply(r, !dirty)} goTab={goTab} />}
 
-          {tab === 'card' && (dirty || notice) && (
+          {(tab === 'card' || tab === 'knowledge') && (dirty || notice) && (
             <div className={`adm-savebar lc-savebar${dirty ? '' : ' is-saved'}`} role="status">
               <span>{dirty ? 'יש בכרטיס שינויים שלא נשמרו' : notice}</span>
               {dirty && (

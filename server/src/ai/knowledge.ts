@@ -91,6 +91,18 @@ export async function methodFor(persona: CoachPersona, skills: readonly SkillKey
   return text.trim()
 }
 
+/**
+ * What the coaches read about one lesson now ('' = nothing), for the lesson's knowledge page. Copies of a plan hold
+ * the same lessons and the coaches read one of them: otherCopy = the text comes from the copy in another plan.
+ */
+export async function coachNoteOf(taskId: string, title: string): Promise<{ text: string; otherCopy: boolean }> {
+  const notes = await allNotes()
+  const own = notes.find((n) => n.taskId === taskId)
+  if (own) return { text: own.method, otherCopy: false }
+  const other = notes.find((n) => n.title === title)
+  return { text: other?.method ?? '', otherCopy: Boolean(other) }
+}
+
 /** The published knowledge card of a lesson, or null. */
 async function cardOfTask(taskId: string) {
   const card = await LessonCard.findOne({ taskId, published: { $ne: null } }, { published: 1 })
