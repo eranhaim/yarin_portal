@@ -11,6 +11,7 @@ Coordinates of the result: s runs from the front bumper (0) to the rear, h up fr
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -280,6 +281,46 @@ def without_holes(poly):
     return out
 
 
+def tidy(geom, strength=1.0):
+    """Makes a traced shape clean. The border of a traced part follows the pixels of the drawing: it wobbles, and has
+    slivers and notches, and on the car that reads as a line drawn by an unsteady hand. Each piece is closed and
+    opened by a radius that fits its own thickness (a thin strip stays, a bump on it goes), then its border is made
+    of few straight runs; the corners are rounded later (chaikin)."""
+    out = []
+    for g in (geom.geoms if isinstance(geom, MultiPolygon) else [geom]):
+        if g.is_empty or g.area < 1e-6:
+            continue
+        thick = 2 * g.area / g.length
+        r = min(max(0.22 * thick, 0.003), 0.018) * strength
+        t = min(max(0.15 * thick, 0.004), 0.012) * strength
+        h = g.buffer(r, join_style=1).buffer(-2 * r, join_style=1).buffer(r, join_style=1)
+        if h.is_empty:
+            h = g
+        out.append(h.simplify(t))
+    return unary_union(out).buffer(0) if out else geom
+
+
+def capsule(geom, thick=None):
+    """Each piece as a straight bar with round ends, in the place and the direction of the piece: a door handle, a
+    moulding strip. A traced one is a blot; the real one is a bar."""
+    from shapely.geometry import LineString
+    out = []
+    for g in (geom.geoms if isinstance(geom, MultiPolygon) else [geom]):
+        if g.is_empty or g.area < 1e-6:
+            continue
+        a, b, c, d = list(g.minimum_rotated_rectangle.exterior.coords)[:4]
+        if math.dist(a, b) < math.dist(b, c):
+            a, b, c, d = b, c, d, a
+        half = (thick or min(math.dist(b, c), 2.2 * g.area / max(math.dist(a, b), 1e-6))) / 2
+        m1, m2 = ((b[0] + c[0]) / 2, (b[1] + c[1]) / 2), ((d[0] + a[0]) / 2, (d[1] + a[1]) / 2)
+        length = math.dist(m1, m2)
+        if length > 2 * half:  # the round ends stay inside the piece
+            k = half / length
+            m1, m2 = (m1[0] + (m2[0] - m1[0]) * k, m1[1] + (m2[1] - m1[1]) * k), (m2[0] + (m1[0] - m2[0]) * k, m2[1] + (m1[1] - m2[1]) * k)
+        out.append(LineString([m1, m2]).buffer(half, resolution=5))
+    return unary_union(out) if out else geom
+
+
 def polygons_of(geom):
     if geom.is_empty:
         return []
@@ -392,16 +433,29 @@ def main():
             geom = geom.buffer(p['grow'], join_style=1)
         if p.get('fill'):  # without its holes
             geom = unary_union([Polygon(g.exterior) for g in (geom.geoms if isinstance(geom, MultiPolygon) else [geom])])
+        if p.get('hull'):  # the smallest outline with no dents (the window opening of a side, drawn as several panes)
+            geom = geom.convex_hull
         tolerance = p.get('simplify', 0.007)
+        # Traced parts are made clean (see tidy); shapes given by hand are left as drawn.
+        if p.get('as') == 'bar':
+            geom = capsule(geom, p.get('thick'))
+        elif p.get('parts') and p.get('tidy', 1) and not geom.is_empty:
+            geom = tidy(geom, p.get('tidy', 1))
         if p.get('seam'):  # only the border, as a thin line (the border is made simple first: a thin ring cannot be)
-            geom = geom.simplify(tolerance)
+            if p.get('parts') and p.get('tidy', 1):
+                # A traced door has a notch where the mirror or a hinge is drawn over its border: the line would curl there.
+                close = p.get('close', 0.05)
+                geom = geom.buffer(close, join_style=1).buffer(-close, join_style=1)
+            geom = geom.simplify(max(tolerance, 0.012) if p.get('parts') and p.get('tidy', 1) else tolerance)
+            # The corners of the border are rounded before the line is drawn along it.
+            geom = unary_union([Polygon(chaikin(list(g.exterior.coords)[:-1])).buffer(0) for g in (geom.geoms if isinstance(geom, MultiPolygon) else [geom]) if not g.is_empty])
             geom = unary_union([g.exterior.buffer(p['seam'] / 2, join_style=1, resolution=2) for g in (geom.geoms if isinstance(geom, MultiPolygon) else [geom]) if not g.is_empty])
             tolerance = min(tolerance, p['seam'] / 8)
         if p.get('mirror'):  # a part drawn on one side of a front or rear view, on both sides
             from shapely.affinity import scale as flip
             geom = unary_union([geom, flip(geom, yfact=-1, origin=(0, 0)) if p['view'] == 'top' else flip(geom, xfact=-1, origin=(0, 0))])
         geom = geom.simplify(tolerance).buffer(0)
-        item = {k: v for k, v in p.items() if k not in ('parts', 'polygons', 'pixels', 'join', 'grow', 'seam', 'simplify', 'mirror', 'fill', 'and')}
+        item = {k: v for k, v in p.items() if k not in ('parts', 'polygons', 'pixels', 'join', 'grow', 'seam', 'simplify', 'mirror', 'fill', 'and', 'as', 'thick', 'tidy', 'close', 'hull')}
         item['polys'] = polygons_of(geom)
         if 'and' in p:  # a solid piece that is the common part of two views' shapes (a turret: its side and its plan)
             item['and'] = shape_of(p['and'])

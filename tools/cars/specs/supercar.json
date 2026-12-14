@@ -21,7 +21,7 @@
     { "view": "side", "parts": [3, 7, 11], "grow": 0.014, "mat": "Trim", "layer": 1 },
     { "view": "side", "parts": [3, 7, 11, 2], "mat": "Glass", "layer": 2 },
     { "view": "side", "parts": [10, 6], "mat": "Trim", "layer": 2 },
-    { "view": "side", "parts": [14], "seam": 0.009, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [14], "tidy": 2.5, "seam": 0.009, "mat": "Gap", "layer": 1 },
     { "view": "side", "parts": [26], "mat": "Trim", "layer": 2 },
     { "view": "side", "parts": [34], "mat": "Housing", "layer": 2 },
     { "view": "side", "parts": [18], "mat": "Brakelight", "layer": 2 },

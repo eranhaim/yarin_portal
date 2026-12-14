@@ -28,7 +28,7 @@
     { "view": "top", "polygons": [[[1.5, -1.0], [3.5, -1.0], [3.5, 1.0], [1.5, 1.0]]], "mat": "Trim", "layer": 1 },
     { "view": "side", "parts": [7], "grow": 0.03, "mat": "Trim", "layer": 1 },
     { "view": "side", "parts": [6, 7], "mat": "Glass", "layer": 2 },
-    { "view": "side", "parts": [4], "join": 0.06, "seam": 0.012, "mat": "Gap", "layer": 1 },
+    { "view": "side", "parts": [4], "join": 0.12, "tidy": 2.5, "seam": 0.008, "mat": "Gap", "layer": 1 },
     { "view": "side", "pixels": [[[548, 232], [628, 232], [628, 252], [548, 252]]], "mat": "Trim", "layer": 2 },
 
     { "view": "front", "parts": [1], "grow": 0.035, "mat": "Trim", "layer": 1 },

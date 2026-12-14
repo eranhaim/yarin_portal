@@ -42,7 +42,7 @@ After a change of a model, bump `MODELS_VERSION` in `client/src/components/perso
 | `plan` | the plan by hand when there is no top view: `[place along the car, part of the half width]` |
 | `profile`, `wheels` | a body drawn by hand in meters, without a blueprint (the tank) |
 | `places` | plates and mirrors: `"view:part"`, a box in pixels (`px`) or in meters (`min`, `max`; `x` for a plate on a bumper) |
-| `patches` | pieces of the skin with their own material: `parts`, `pixels` (polygons in the view's pixels) or `polygons` (meters), with `join`, `grow`, `fill`, `seam`, `mirror`, and a `layer` (higher lies on top) |
+| `patches` | pieces of the skin with their own material: `parts`, `pixels` (polygons in the view's pixels) or `polygons` (meters), with `join`, `grow`, `fill`, `seam`, `mirror`, and a `layer` (higher lies on top). Traced `parts` are cleaned by default so they do not follow the blueprint pixels: `tidy` sets the strength (1 by default, 0 turns it off), `"as": "bar"` (with an optional `thick` in meters) draws each piece as a straight bar with round ends (handles, trim strips), and `close` (meters, 0.05 by default) fills the notches of a traced `seam`; `hull` takes the outline with no dents (a side window opening drawn as several panes) |
 | `solids` | solid pieces: a shape of a view pushed through `y` (side view), `s` (front, rear) or `z` (top); `and` cuts it with a second view's shape (a turret) |
 | `build` | paint, the wheels' style, the roundness of the skin, `cuts` (a pickup's bed), `extras` (boxes, tubes, a spare wheel) |
 

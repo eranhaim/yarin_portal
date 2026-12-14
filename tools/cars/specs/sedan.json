@@ -42,8 +42,8 @@
     "mirrorFront": "front:13"
   },
   "patches": [
-    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.03, "fill": true, "grow": 0.018, "mat": "Chrome", "layer": 1 },
-    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.03, "fill": true, "mat": "Glass", "layer": 2 },
+    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.09, "hull": true, "fill": true, "grow": 0.018, "mat": "Chrome", "layer": 1 },
+    { "view": "side", "parts": [ 7, 10, 14, 16, 17 ], "join": 0.09, "hull": true, "fill": true, "mat": "Glass", "layer": 2 },
     { "view": "side", "pixels": [ [ [ 1290, 68 ], [ 1329, 68 ], [ 1277, 242 ], [ 1239, 242 ] ] ], "mat": "Trim", "layer": 3 },
     { "view": "side", "pixels": [ [ [ 739, 556 ], [ 739, 298 ], [ 790, 252 ], [ 1032, 110 ], [ 1274, 68 ], [ 1290, 68 ], [ 1258, 242 ], [ 1258, 556 ] ] ], "seam": 0.008, "mat": "Gap", "layer": 1 },
     { "view": "side", "pixels": [ [ [ 1258, 556 ], [ 1258, 242 ], [ 1290, 68 ], [ 1548, 71 ], [ 1677, 100 ], [ 1774, 153 ], [ 1750, 242 ], [ 1694, 371 ], [ 1645, 556 ] ] ], "seam": 0.008, "mat": "Gap", "layer": 1 },
