@@ -1,86 +1,68 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { AutoTextarea } from '../../components/AutoTextarea'
+import { useSearchParams } from 'react-router'
 import { api, errorMessage } from '../../lib/api'
-import { onModEnter } from '../../lib/fields'
-import { formatShortDateTime } from '../../lib/format'
 import { Icon } from '../../components/Icon'
-import { STATUS_LABEL, type ComplaintSide, type ComplaintStatus } from '../../components/complaints/status'
+import { ComplaintCard } from './feedback/ComplaintCard'
+import { GroupsView } from './feedback/GroupsView'
+import { TasksView } from './feedback/TasksView'
+import type { Complaint, GroupsReply } from './feedback/types'
+import '../../components/help/help.css'
 import '../../components/complaints/complaints.css'
+import './feedback/feedback.css'
 
-// "תקלות": every problem report from the "תקלה" tab, from customers and from the team.
-// Each evening a cloud agent reads the open reports, fixes what it can and marks them; the team handles the rest here.
+// "משוב ותקלות": every report from the "משוב" tab, from customers and from the team (Yarin's list of 12/10, item 18).
+// - "לפי נושא": the open reports as groups of the same repeated problem. The team approves a group as a development
+//   task; a customer's report reaches the fix agent only after that.
+// - "משימות פיתוח": the approved tasks in their order.
+// - "כל הדיווחים": the plain list, with each report's state and note.
+// Each evening a cloud agent reads the approved reports, fixes what it can and marks them; the team handles the rest.
 
-type Complaint = {
-  id: string
-  side: ComplaintSide
-  customerId: string | null
-  name: string
-  text: string
-  path: string
-  screen: string
-  device: string
-  version: string
-  status: ComplaintStatus
-  note: string
-  commit: string
-  handledBy: string
-  handledAt: string | null
-  createdAt: string
-}
-
+type View = 'groups' | 'tasks' | 'list'
 type Show = 'open' | 'done' | 'all'
 
 const SHOWS: { id: Show; label: string }[] = [
-  { id: 'open', label: 'פתוחות' },
+  { id: 'open', label: 'פתוחים' },
   { id: 'done', label: 'טופלו' },
   { id: 'all', label: 'הכול' },
 ]
 
-const STATUS_ORDER: ComplaintStatus[] = ['open', 'in_progress', 'needs_human', 'fixed', 'wont_fix']
-
-const REPO = 'https://github.com/eranhaim/yarin_portal/commit/'
-
-/** A short browser name from the user agent, for the card. */
-function browserOf(ua: string) {
-  if (!ua) return ''
-  const phone = /iPhone|Android.+Mobile/.test(ua) ? 'טלפון' : /iPad|Android/.test(ua) ? 'טאבלט' : 'מחשב'
-  const name = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'דפדפן'
-  return `${phone}, ${name}`
-}
-
 export function ComplaintsPage({ onChange }: { onChange?: () => void }) {
-  const [show, setShow] = useState<Show>('open')
-  const [list, setList] = useState<Complaint[] | null>(null)
-  const [counts, setCounts] = useState({ open: 0, needsHuman: 0 })
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('view')
+  const view: View = asked === 'tasks' || asked === 'list' ? asked : 'groups'
+  const [data, setData] = useState<GroupsReply | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     setError('')
-    api<{ complaints: Complaint[]; counts: { open: number; needsHuman: number } }>(`/admin/complaints?show=${show}`)
-      .then((res) => {
-        setList(res.complaints)
-        setCounts(res.counts)
-      })
+    api<GroupsReply>('/admin/complaints/groups')
+      .then(setData)
       .catch((err) => setError(errorMessage(err)))
-  }, [show])
+  }, [])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const saved = (c: Complaint) => {
-    setList((old) => old?.map((x) => (x.id === c.id ? c : x)) ?? null)
+  const changed = () => {
+    load()
     onChange?.()
   }
 
+  const waiting = data?.groups.filter((g) => g.pending > 0).length ?? 0
+  const VIEWS: { id: View; label: string; count: number }[] = [
+    { id: 'groups', label: 'לפי נושא', count: waiting },
+    { id: 'tasks', label: 'משימות פיתוח', count: data?.tasks.length ?? 0 },
+    { id: 'list', label: 'כל הדיווחים', count: 0 },
+  ]
+
   return (
-    <div className="adm-page cmpl">
+    <div className="adm-page cmpl fbk">
       <header className="adm-page__head">
         <div>
-          <h1>תקלות</h1>
+          <h1>משוב ותקלות</h1>
           <p>
-            דיווחים מהלשונית "תקלה" שבצד המסך, מלקוחות ומהצוות. כל ערב סוכן התיקונים עובר על הדיווחים הפתוחים, מתקן מה שהוא יכול ומעלה את התיקון. מה שלא ברור לו מסומן "הצוות בודק".
+            מה שלקוחות והצוות שולחים מהלשונית "משוב" שבצד המסך: תקלה, שאלה לא מובנת, משימה מבלבלת או הצעה לשיפור. משוב של לקוחות מחכה כאן לאישור שלכם. אחרי האישור הוא הופך למשימת פיתוח, וסוכן התיקונים מטפל בה בערב.
           </p>
         </div>
         <div className="adm-page__actions">
@@ -90,24 +72,71 @@ export function ComplaintsPage({ onChange }: { onChange?: () => void }) {
         </div>
       </header>
 
-      <div className="adm-tabs" role="tablist" aria-label="סינון תקלות">
-        {SHOWS.map((s) => (
-          <button key={s.id} type="button" role="tab" className="adm-tab" aria-selected={show === s.id} onClick={() => setShow(s.id)}>
-            {s.label}
-            {s.id === 'open' && counts.open + counts.needsHuman > 0 && <span className="adm-tab__count">{counts.open + counts.needsHuman}</span>}
+      <div className="adm-tabs" role="tablist" aria-label="תצוגות המשוב">
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" role="tab" className="adm-tab" aria-selected={view === v.id} onClick={() => setParams(v.id === 'groups' ? {} : { view: v.id })}>
+            {v.label}
+            {v.count > 0 && <span className="adm-tab__count">{v.count}</span>}
           </button>
         ))}
       </div>
 
       {error && <div className="alert alert--error">{error}</div>}
-      {!list && !error && <div className="cmpl__empty"><span className="spinner" /></div>}
+      {view === 'groups' && !data && !error && (
+        <div className="cmpl__empty">
+          <span className="spinner" />
+        </div>
+      )}
+      {view === 'groups' && data && <GroupsView groups={data.groups} ai={data.ai} onChanged={changed} />}
+      {view === 'tasks' && <TasksView onChanged={changed} />}
+      {view === 'list' && <ListView onChange={changed} />}
+    </div>
+  )
+}
+
+/** The plain list of the reports, newest first. */
+function ListView({ onChange }: { onChange: () => void }) {
+  const [show, setShow] = useState<Show>('open')
+  const [list, setList] = useState<Complaint[] | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    setError('')
+    api<{ complaints: Complaint[] }>(`/admin/complaints?show=${show}`)
+      .then((res) => setList(res.complaints))
+      .catch((err) => setError(errorMessage(err)))
+  }, [show])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const saved = (c: Complaint) => {
+    setList((old) => old?.map((x) => (x.id === c.id ? c : x)) ?? null)
+    onChange()
+  }
+
+  return (
+    <>
+      <div className="fbk__filter" role="group" aria-label="סינון הדיווחים">
+        {SHOWS.map((s) => (
+          <button key={s.id} type="button" className={`btn btn--sm ${show === s.id ? 'btn--soft' : 'btn--ghost'}`} aria-pressed={show === s.id} onClick={() => setShow(s.id)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {error && <div className="alert alert--error">{error}</div>}
+      {!list && !error && (
+        <div className="cmpl__empty">
+          <span className="spinner" />
+        </div>
+      )}
       {list && list.length === 0 && (
         <div className="cmpl__empty">
           <Icon name="check" size={22} />
-          <p>{show === 'open' ? 'אין תקלות פתוחות.' : 'אין כאן דיווחים.'}</p>
+          <p>{show === 'open' ? 'אין דיווחים פתוחים.' : 'אין כאן דיווחים.'}</p>
         </div>
       )}
-
       {list && list.length > 0 && (
         <ul className="cmpl__list">
           {list.map((c) => (
@@ -115,114 +144,6 @@ export function ComplaintsPage({ onChange }: { onChange?: () => void }) {
           ))}
         </ul>
       )}
-    </div>
-  )
-}
-
-function ComplaintCard({ complaint: c, onSaved }: { complaint: Complaint; onSaved: (c: Complaint) => void }) {
-  const [status, setStatus] = useState<ComplaintStatus>(c.status)
-  const [note, setNote] = useState(c.note)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const dirty = status !== c.status || note.trim() !== c.note
-
-  const save = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      const res = await api<{ complaint: Complaint }>(`/admin/complaints/${c.id}`, { method: 'PATCH', body: { status, note: note.trim() } })
-      onSaved(res.complaint)
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const tag = STATUS_LABEL[c.status]
-  return (
-    <li className="cmpl__card">
-      <div className="cmpl__top">
-        <span className={`chip ${tag.chip}`}>{tag.label}</span>
-        <span className="cmpl__who">
-          {c.side === 'customer' && c.customerId ? <Link to={`/admin/customers/${c.customerId}`}>{c.name}</Link> : c.name}
-          <span className="cmpl__side">{c.side === 'admin' ? 'צוות' : 'לקוח'}</span>
-        </span>
-        <time className="cmpl__time">{formatShortDateTime(c.createdAt)}</time>
-      </div>
-
-      <p className="cmpl__text">{c.text}</p>
-
-      <dl className="cmpl__meta">
-        {c.path && (
-          <div>
-            <dt>מסך</dt>
-            <dd dir="ltr">{c.path}</dd>
-          </div>
-        )}
-        {(c.screen || c.device) && (
-          <div>
-            <dt>מכשיר</dt>
-            <dd>
-              {browserOf(c.device)}
-              {c.screen && <span dir="ltr"> · {c.screen}</span>}
-            </dd>
-          </div>
-        )}
-        {c.version && (
-          <div>
-            <dt>גרסה</dt>
-            <dd dir="ltr">{c.version}</dd>
-          </div>
-        )}
-        {c.commit && (
-          <div>
-            <dt>תיקון</dt>
-            <dd dir="ltr">
-              <a href={REPO + c.commit} target="_blank" rel="noreferrer">
-                {c.commit.slice(0, 7)}
-              </a>
-            </dd>
-          </div>
-        )}
-        {c.handledBy && c.handledAt && (
-          <div>
-            <dt>טיפל</dt>
-            <dd>
-              {c.handledBy}, {formatShortDateTime(c.handledAt)}
-            </dd>
-          </div>
-        )}
-      </dl>
-
-      <div className="cmpl__edit">
-        <label>
-          <span>מצב</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value as ComplaintStatus)}>
-            {STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s].label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="cmpl__note">
-          <span>הערה{c.side === 'customer' ? ' (הלקוח רואה אותה רק כשהדיווח תוקן או נסגר)' : ''}</span>
-          <AutoTextarea
-            className="cmpl__note-text"
-            rows={1}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => onModEnter(e, () => !busy && dirty && void save())}
-            maxLength={1000}
-            placeholder="למשל: תיקנו את כפתור ההגשה, והוא עובד שוב"
-          />
-        </label>
-        <button type="button" className="btn btn--primary btn--sm" onClick={() => void save()} disabled={busy || !dirty}>
-          {busy ? <span className="spinner" /> : <Icon name="check" size={15} />} שמירה
-        </button>
-      </div>
-      {error && <div className="alert alert--error">{error}</div>}
-    </li>
+    </>
   )
 }

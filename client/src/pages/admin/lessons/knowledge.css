@@ -1,0 +1,535 @@
+/* ---------- "ידע מקצועי": the professional knowledge of one lesson on one screen ---------- */
+
+.lk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.lk h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.lk .adm-muted {
+  margin: 2px 0 0;
+}
+
+/* The top: what the screen is, and a map of its parts with the state of each. */
+.lk-top {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lk-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lk-map__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lk-map__item:hover {
+  background: var(--paper-2);
+}
+.lk-map__item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--danger);
+}
+.lk-map__item--ok i {
+  background: var(--success);
+}
+.lk-map__item--warn i {
+  background: var(--warning);
+}
+.lk-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 600;
+}
+.lk-wait span {
+  flex: 1 1 240px;
+}
+
+/* ---------- What each AI part reads now ---------- */
+
+.lk-reads {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lk-reads > header {
+  padding-inline: 2px;
+}
+.lk-reads__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.lk-read {
+  --c: var(--g2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-top: 4px solid var(--c);
+}
+.lk-read--examiner {
+  --c: var(--g5);
+}
+.lk-read--adi {
+  --c: var(--g4);
+}
+.lk-read > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lk-read__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c) 14%, #fff);
+  color: color-mix(in srgb, var(--c) 80%, #000);
+}
+.lk-read h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.lk-read > header small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.lk-read__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-read__rows li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+.lk-read__rows i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lk-read__rows .is-on i {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.lk-read__rows .is-wait i {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.lk-read__rows span {
+  font-weight: 600;
+}
+.lk-read__rows small {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.lk-read__rows .is-off span {
+  color: var(--text-muted);
+}
+.lk-read__more {
+  align-self: flex-start;
+  text-align: start;
+}
+.lk-raw {
+  max-height: 380px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-family: inherit;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+/* The customer's own data: what the AI may read about one customer. */
+.lk-data {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr) auto;
+  gap: 12px 18px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.lk-data strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lk-data ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-data li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.lk-data li.is-on {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+/* ---------- One block of the knowledge ---------- */
+
+.lk-block {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scroll-margin-top: 84px;
+}
+.lk-block__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.lk-block__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 22%, #fff);
+  color: var(--gold-dark);
+}
+.lk-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.lk-part__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.lk-part__head label,
+.lk-part__head strong {
+  font-weight: 700;
+}
+.lk-part__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lk-part__meta small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.lk-part__hint {
+  margin-top: -4px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+.lk-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.lk-note a {
+  color: var(--info);
+  font-weight: 700;
+}
+.lk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.lk-go {
+  align-self: flex-start;
+}
+.lk-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.lk-flag.is-on {
+  color: var(--success);
+}
+
+/* A text of the lesson note: folded until it is opened. */
+.lk-text {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.lk-text.is-folded {
+  max-height: 13.5em;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.lk-edit {
+  field-sizing: content;
+  min-height: 120px;
+  max-height: 560px;
+  line-height: 1.7;
+}
+.lk-effect {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--warning);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.lk-effect svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.lk-points,
+.lk-crit {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-inline-start: 22px;
+  line-height: 1.6;
+}
+.lk-sets,
+.lk-lib {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-sets li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.lk-sets small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.lk-sets p {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: 0.9rem;
+}
+.lk-lib li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.lk-lib small {
+  color: var(--warning);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* ---------- The transcript ---------- */
+
+.lk-tr {
+  padding-top: 0;
+  border-top: 0;
+}
+.lk-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--info-bg);
+}
+.lk-confirm p {
+  margin: 0;
+  line-height: 1.6;
+}
+.lk-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.lk-search .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 340px;
+  height: 38px;
+}
+.lk-search small {
+  white-space: nowrap;
+}
+.lk-lines {
+  display: flex;
+  flex-direction: column;
+  max-height: 440px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  list-style: none;
+}
+.lk-lines li {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 30px;
+  gap: 8px;
+  align-items: start;
+  padding: 5px 10px;
+}
+.lk-lines li:hover {
+  background: var(--paper-3);
+}
+.lk-lines time {
+  padding-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.lk-lines span {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lk-lines .lc-icon {
+  opacity: 0.55;
+}
+.lk-lines li:hover .lc-icon,
+.lk-lines .lc-icon:focus-visible {
+  opacity: 1;
+}
+.lk-lines__edit {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2 / -1;
+  gap: 8px;
+}
+.lk-lines__none {
+  display: block !important;
+  padding: 14px !important;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .lk-reads__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lk-data {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lk-data .btn {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .lk-block {
+    gap: 14px;
+    padding: 16px 14px;
+    scroll-margin-top: 70px;
+  }
+  .lk-top {
+    padding: 16px 14px;
+  }
+  .lk-map {
+    gap: 6px;
+  }
+  .lk-map__item {
+    padding: 0 10px;
+    font-size: 0.86rem;
+  }
+  .lk-lines li {
+    grid-template-columns: 44px minmax(0, 1fr) 30px;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .lk-lines .lc-icon {
+    opacity: 1;
+  }
+  .lk .textarea,
+  .lk .input {
+    font-size: 16px;
+  }
+  .lk-search .input {
+    max-width: none;
+  }
+}

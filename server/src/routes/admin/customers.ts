@@ -22,6 +22,7 @@ import { NotebookNote } from '../../models/NotebookNote.ts'
 import { HistoryItem } from '../../models/HistoryItem.ts'
 import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { deleteObject, deleteObjects, putObject, storageEnabled } from '../../storage.ts'
+import { deleteShotsOf } from '../complaints.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket } from '../../models/Adi.ts'
 import { CoachUpdate } from '../../models/CoachUpdate.ts'
@@ -169,6 +170,7 @@ customersRouter.delete('/:id', async (req, res) => {
   await WhatsAppMessage.deleteMany({ customerId: customer._id })
   await deleteChatOfCustomer(customer.id as string)
   await deletePlayerProfile(customer._id)
+  await deleteShotsOf(customer._id)
   await Promise.all([AdiThread.deleteMany({ customerId: customer._id }), AdiMessage.deleteMany({ customerId: customer._id }), AdiTicket.deleteMany({ customerId: customer._id }), AdiReport.deleteMany({ customerId: customer._id }), AdiMeeting.deleteMany({ customerId: customer._id }), CoachUpdate.deleteMany({ customerId: customer._id }), TeamTask.deleteMany({ customerId: customer._id })])
   forgetChats()
   if (keys.length) await deleteObjects(keys).catch((err) => console.warn('Could not delete coach files', err))

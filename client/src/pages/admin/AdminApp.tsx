@@ -296,7 +296,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
         { to: '/admin/quality', paths: ['/admin/quality'], label: 'מדדים', icon: 'chart' },
         { to: '/admin/modeling-usage', paths: ['/admin/modeling-usage'], label: 'עלויות דוגמנות', icon: 'wallet' },
         { to: '/admin/log', paths: ['/admin/log'], label: 'יומן פעולות', icon: 'list' },
-        { to: '/admin/complaints', paths: ['/admin/complaints'], label: 'תקלות', icon: 'flag', badge: complaints, badgeLabel: `תקלות, ${complaints} פתוחות` },
+        { to: '/admin/complaints', paths: ['/admin/complaints'], label: 'משוב ותקלות', icon: 'flag', badge: complaints, badgeLabel: `משוב ותקלות, ${complaints} ממתינים לכם` },
         { to: '/admin/privacy', paths: ['/admin/privacy'], label: 'הרשאות ופרטיות', icon: 'lock', badge: drafts, badgeLabel: `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` },
         { to: '/admin/admins', paths: ['/admin/admins'], label: 'מנהלים', icon: 'briefcase' },
       ],
