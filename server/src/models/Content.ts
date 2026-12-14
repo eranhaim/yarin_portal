@@ -1,4 +1,7 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
+import { deleteContentRoutine } from './ContentRoutine.ts'
+import { deleteHookPractice } from './HookPractice.ts'
+import { deleteIdeaBank } from './IdeaBank.ts'
 
 // The customer's content board (PDF task 15): ideas, hooks, scripts, shoot days, editing, publishing and the numbers
 // of each post. All of it belongs to the customer; the admins see a summary (counts, dates, titles and numbers).
@@ -48,6 +51,19 @@ export const MAX_PICKS = 8
 export const MAX_PARTS = 12
 /** The answers of the other templates that the customer tried on a card: switching template never loses them. */
 export const MAX_SAVED_TEMPLATES = 8
+
+/** How an item was made in bulk by the system ('' = one by one, by the customer). */
+export const ITEM_BATCHES = ['', 'starter'] as const
+export type ItemBatch = (typeof ITEM_BATCHES)[number]
+
+/** The stages after the idea, in order: an item that jumps ahead passed the ones before it too. */
+export const LOGGED_STAGES = ['script', 'shoot', 'edit', 'published'] as const
+
+/** Writes when the item first reached `stage` (and the stages before it). A step back changes nothing. */
+export function logStage(item: { stageLog?: Partial<Record<(typeof LOGGED_STAGES)[number], Date | null>> | null; set: (path: string, value: unknown) => unknown }, stage: ContentStage, at = new Date()): void {
+  const upTo = LOGGED_STAGES.indexOf(stage as (typeof LOGGED_STAGES)[number])
+  for (let i = 0; i <= upTo; i++) if (!item.stageLog?.[LOGGED_STAGES[i]!]) item.set(`stageLog.${LOGGED_STAGES[i]!}`, at)
+}
 
 export const MAX_CONTENT_ITEMS = 2000
 export const MAX_CONTENT_HOOKS = 500
@@ -156,6 +172,15 @@ const contentItemSchema = new Schema(
     scriptMode: { type: String, enum: SCRIPT_MODES, default: '' },
     prep: { type: [{ type: String, enum: PREP_KEYS }], default: [] },
     editNotes: { type: String, trim: true, maxlength: 2000, default: '' },
+    /** The main message of the video, in one sentence (Yarin's 12/10 list, item 9). */
+    message: { type: String, trim: true, maxlength: 300, default: '' },
+    /** 'starter' = an idea of the first bank that the system made after the avatar was approved. '' = any other item. */
+    batch: { type: String, enum: ITEM_BATCHES, default: '' },
+    /** When the item first reached each stage (the weekly "planned against done" reads it; item 7). */
+    stageLog: {
+      type: new Schema({ script: { type: Date, default: null }, shoot: { type: Date, default: null }, edit: { type: Date, default: null }, published: { type: Date, default: null } }, { _id: false }),
+      default: () => ({}),
+    },
     /** The order inside a board column (lower comes first). */
     rank: { type: Number, default: 0 },
   },
@@ -216,6 +241,8 @@ export function toContentItemView(item: ContentItemDoc) {
     scriptMode: (item.scriptMode ?? '') as ScriptMode,
     prep: [...(item.prep ?? [])] as PrepKey[],
     editNotes: item.editNotes ?? '',
+    message: item.message ?? '',
+    batch: (item.batch ?? '') as ItemBatch,
     rank: item.rank,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
@@ -241,7 +268,7 @@ export const toContentHookView = (hook: ContentHookDoc) => ({
 
 /** Removes a deleted customer's content board. */
 export async function deleteContent(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([ContentItem.deleteMany({ customerId }), ContentHook.deleteMany({ customerId })])
+  await Promise.all([ContentItem.deleteMany({ customerId }), ContentHook.deleteMany({ customerId }), deleteIdeaBank(customerId), deleteHookPractice(customerId), deleteContentRoutine(customerId)])
 }
 
 export type ScriptVersionDoc = NonNullable<ContentItemDoc['scriptVersions']>[number]

@@ -16,6 +16,7 @@ import {
   FIT_KEYS,
   ideaKey,
   IDEA_SOURCES,
+  logStage,
   MAX_CONTENT_HOOKS,
   MAX_CONTENT_ITEMS,
   MAX_PARTS,
@@ -32,6 +33,7 @@ import {
   type ContentItemDoc,
   type ContentStage,
 } from '../../models/Content.ts'
+import { starterRemoved } from '../../content/starter.ts'
 import { customerOf } from './shared.ts'
 
 // The customer's content board: ideas, hooks, scripts, shoot days, editing, publishing and the numbers of each post.
@@ -83,6 +85,7 @@ const fields = {
   scriptMode: z.enum(SCRIPT_MODES),
   prep: z.array(z.enum(PREP_KEYS)).max(PREP_KEYS.length),
   editNotes: z.string().trim().max(2000, 'עד 2,000 תווים'),
+  message: z.string().trim().max(300, 'עד 300 תווים'),
 }
 
 const createSchema = z.object(fields).partial().required({ title: true })
@@ -153,6 +156,10 @@ contentRouter.post('/content', async (req, res) => {
     customerId,
     rank: await topRank(customerId, stage),
   })
+  if (stage !== 'idea') {
+    logStage(item, stage)
+    await item.save()
+  }
   res.status(201).json({ item: toContentItemView(item) })
 })
 
@@ -167,6 +174,7 @@ contentRouter.patch('/content/:id', async (req, res) => {
   for (const key of FIT_KEYS) if (fit?.[key] !== undefined) item.set(`fit.${key}`, fit[key])
   if (stage && stage !== item.stage) {
     item.stage = stage
+    logStage(item, stage)
     if (stage === 'published') item.publishOn = publishedOn(rest.publishOn ?? item.publishOn, today)
   }
   if (stats) {
@@ -188,6 +196,7 @@ contentRouter.delete('/content/:id', async (req, res) => {
   const item = await findItem(String(req.params.id), res)
   if (!item) return
   await item.deleteOne()
+  if (item.batch === 'starter') await starterRemoved(item.customerId, item.title)
   res.json({ ok: true })
 })
 
