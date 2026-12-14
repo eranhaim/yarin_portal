@@ -148,6 +148,8 @@ export type PerfFinding = {
   others: number
   strength: 'early' | 'solid'
   text: string
+  /** Other choices that hold exactly the same posts as this group: the numbers cannot tell which of them makes the difference. */
+  same: { dimension: PerfDimension; groupId: string; title: string }[]
 }
 
 export type PerfDimensionView = {
@@ -193,7 +195,9 @@ export function buildInsight(posts: PerfPost[]): PerfInsight {
   const byMetric = Object.fromEntries(PERF_METRICS.map((m) => [m, known(m)])) as Record<PerfMetric, { post: PerfPost; v: number }[]>
 
   const dimensions: PerfDimensionView[] = []
-  const all: (PerfFinding & { score: number })[] = []
+  const all: (PerfFinding & { score: number; sig: string })[] = []
+  /** The groups by the exact set of their posts: two choices that always came together are one fact, not two. */
+  const sets = new Map<string, { dimension: PerfDimension; groupId: string; title: string }[]>()
   for (const key of PERF_DIMENSIONS) {
     const ids = new Map<string, string>()
     for (const p of posts) if (p.groups[key]) ids.set(p.groups[key]!.id, p.groups[key]!.title)
@@ -203,6 +207,8 @@ export function buildInsight(posts: PerfPost[]): PerfInsight {
       const members = posts.filter(inGroup)
       const group: PerfGroup = { id, title, posts: members.length, measured: members.filter((p) => p.stats.views !== null).length, enough: false, values: {} }
       group.enough = group.measured >= PERF.minGroup
+      const sig = members.map((p) => p.id).sort().join(',')
+      sets.set(sig, [...(sets.get(sig) ?? []), { dimension: key, groupId: id, title }])
       for (const metric of PERF_METRICS) {
         const mine = byMetric[metric].filter((x) => inGroup(x.post)).map((x) => x.v)
         if (!mine.length) continue
@@ -241,7 +247,9 @@ export function buildInsight(posts: PerfPost[]): PerfInsight {
           others: rest.length,
           strength,
           text: findingText(key, title, metric, kind, ratio),
+          same: [],
           score: weight * size,
+          sig,
         })
       }
       groups.push(group)
@@ -250,21 +258,26 @@ export function buildInsight(posts: PerfPost[]): PerfInsight {
     dimensions.push({ key, label: DIMENSION_LABEL[key], tagged: measuredPosts.filter((p) => p.groups[key]).length, groups })
   }
 
-  /** The strongest first; a group shows at most twice, so one group does not fill the list. */
-  const pick = (kind: 'better' | 'weaker', max: number, perGroup: number) => {
+  /**
+   * The strongest first. The same set of posts shows at most `perSet` times, and once per number: when a kind of video
+   * always came with one template, that is one finding (under the first of them), which names the other.
+   */
+  const order = (f: PerfFinding) => PERF_DIMENSIONS.indexOf(f.dimension)
+  const pick = (kind: 'better' | 'weaker', max: number, perSet: number) => {
     const seen = new Map<string, number>()
+    const said = new Set<string>()
     return all
       .filter((f) => f.kind === kind)
-      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      .sort((a, b) => b.score - a.score || order(a) - order(b) || a.id.localeCompare(b.id))
       .filter((f) => {
-        const group = `${f.dimension}:${f.groupId}`
-        const n = seen.get(group) ?? 0
-        if (n >= perGroup) return false
-        seen.set(group, n + 1)
+        const n = seen.get(f.sig) ?? 0
+        if (n >= perSet || said.has(`${f.sig}:${f.metric}`)) return false
+        seen.set(f.sig, n + 1)
+        said.add(`${f.sig}:${f.metric}`)
         return true
       })
       .slice(0, max)
-      .map(({ score: _score, ...f }) => f)
+      .map(({ score: _score, sig, ...f }) => ({ ...f, same: (sets.get(sig) ?? []).filter((g) => !(g.dimension === f.dimension && g.groupId === f.groupId)) }))
   }
 
   const numbers = posts.flatMap((p) => PERF_STATS.map((k) => p.from[k]))

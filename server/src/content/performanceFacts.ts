@@ -1,4 +1,4 @@
-import { DIMENSION_LABEL, METRIC_INFO, PERF_METRICS, type PerfFinding, type PerfInsight, type PerfPost } from './performanceRules.ts'
+import { DIMENSION_LABEL, METRIC_INFO, PERF_METRICS, type PerfFinding, type PerfMetric, type PerfInsight, type PerfPost } from './performanceRules.ts'
 
 // The two honest ends of the optional AI summary of "what works for me", with no database and no model (the test
 // script checks them): the facts that the model gets, and the check of what it answered.
@@ -6,11 +6,14 @@ import { DIMENSION_LABEL, METRIC_INFO, PERF_METRICS, type PerfFinding, type Perf
 export type LearningSummary = { headline: string; working: string[]; next: { title: string; why: string }[]; watch: string }
 
 const n = (value: number) => (Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100))
+/** A group's number as the screens show it, so the summary and the screen say the same number. */
+const shown = (metric: PerfMetric, value: number) =>
+  metric === 'views' ? String(Math.round(value)) : metric === 'inquiries' || metric === 'deals' ? n(value) : String(value < 10 ? Math.round(value * 10) / 10 : Math.round(value))
 
 function findingLine(f: PerfFinding, i: number, tag: string): string {
   const info = METRIC_INFO[f.metric]
   const ratio = f.ratio === null ? 'the rest has none' : `${n(Math.round(f.ratio * 10) / 10)}x the rest`
-  return `${tag}${i + 1} [${f.strength}] ${DIMENSION_LABEL[f.dimension]} "${f.title}": ${info.label} (${info.unit}) = ${n(f.value)} against ${n(f.rest)} for the rest (${ratio}); ${f.posts} posts against ${f.others}.`
+  return `${tag}${i + 1} [${f.strength}] ${DIMENSION_LABEL[f.dimension]} "${f.title}": ${info.label} (${info.unit}) = ${shown(f.metric, f.value)} against ${shown(f.metric, f.rest)} for the rest (${ratio}); ${f.posts} posts against ${f.others}.${f.same.length ? ` The same posts are also: ${f.same.map((s) => `${DIMENSION_LABEL[s.dimension]} "${s.title}"`).join(', ')} (the numbers cannot tell which of these makes the difference).` : ''}`
 }
 
 /** The facts that the model gets, as text. Only counted numbers and the participant's own titles and hooks. */
@@ -29,7 +32,7 @@ export function factsText(insight: PerfInsight, posts: PerfPost[]): string {
     if (!groups.length) continue
     lines.push(`${d.label}: chosen on ${d.tagged} of ${insight.measured} posts with numbers.`)
     for (const g of groups) {
-      const values = PERF_METRICS.flatMap((m) => (g.values[m] ? [`${METRIC_INFO[m].label} ${n(g.values[m]!.value)} (${g.values[m]!.n} posts)`] : []))
+      const values = PERF_METRICS.flatMap((m) => (g.values[m] ? [`${METRIC_INFO[m].label} ${shown(m, g.values[m]!.value)} (${g.values[m]!.n} posts)`] : []))
       lines.push(`- "${g.title}": ${g.measured} posts with numbers${g.enough ? '' : ' (too few to compare)'}; ${values.join('; ')}`)
     }
   }

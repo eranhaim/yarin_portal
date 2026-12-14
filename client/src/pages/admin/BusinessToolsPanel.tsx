@@ -7,6 +7,7 @@ import { CONTENT_FORMAT_LABEL, CONTENT_STAGE_ICON, CONTENT_STAGE_LABEL, CONTENT_
 import { formatDate } from '../../lib/format'
 import { formatShekels, monthLabel, monthShort, percent } from '../../lib/game'
 import type { AdminBusinessTools, FinanceKind, FinanceLine } from '../../lib/types'
+import { ContentPerformancePanel } from './ContentPerformancePanel'
 import './businessTools.css'
 
 // The customer's business tools, for Yarin and Oran, read-only: the finance table as the customer keeps it,
@@ -135,6 +136,7 @@ export function BusinessToolsPanel({ customerId }: { customerId: string }) {
             <Icon name="calendar" size={17} /> ניהול תוכן
           </h3>
           {data.content.total === 0 && data.content.hooks === 0 ? <p className="empty-note">הלקוח עוד לא הוסיף רעיונות לתוכן.</p> : <ContentDetails content={data.content} />}
+          <ContentPerformancePanel customerId={customerId} />
 
           <h3 className="biz-tools__title">
             <Icon name="megaphone" size={17} /> בוסטים

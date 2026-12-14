@@ -1,4 +1,5 @@
 import { LongText } from '../../../../components/LongText'
+import { LearnNote } from '../../../../components/performance/LearnNote'
 import { CONTENT_FORMAT_LABEL, CONTENT_FORMATS, CONTENT_PLATFORM_LABEL, CONTENT_PLATFORMS } from '../../../../lib/content'
 import { CONTENT_GOALS, FIT_QUESTIONS, GOAL_LABEL, IDEA_SOURCES, SOURCE_LABEL } from '../../../../lib/studio'
 import type { ContentFormat, ContentPlatform, IdeaSource } from '../../../../lib/types'
@@ -11,6 +12,7 @@ export function IdeaPart({ draft, set, errors }: { draft: Draft; set: SetDraft; 
   const noes = Object.values(draft.fit).filter((v) => v === false).length
   return (
     <div className="stu-stack">
+      <LearnNote dims={['videoType', 'hookFamily', 'template', 'visual', 'concept', 'format']} chosen={{ format: draft.format, concept: draft.concept }} />
       <ChipChoice label="מטרת התוכן" options={CONTENT_GOALS.map((g) => ({ value: g, label: GOAL_LABEL[g] }))} value={draft.goal} onChange={(goal) => set('goal', goal)} />
 
       <label className="field">

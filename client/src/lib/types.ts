@@ -1647,7 +1647,9 @@ export type BoostsResponse = {
 export type ContentStage = 'idea' | 'script' | 'shoot' | 'edit' | 'published'
 export type ContentFormat = 'reel' | 'story' | 'post' | 'carousel' | 'video' | 'live' | 'other'
 export type ContentPlatform = 'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'linkedin' | 'other'
-export type ContentStat = 'views' | 'likes' | 'comments' | 'saves' | 'shares' | 'leads'
+export type ContentStat = 'views' | 'likes' | 'comments' | 'saves' | 'shares' | 'follows' | 'leads'
+/** Where a number came from: typed by the customer, or read by a connection to the platform (later). */
+export type StatOrigin = 'manual' | 'auto'
 export type ContentItem = {
   id: string
   title: string
@@ -1662,6 +1664,9 @@ export type ContentItem = {
   publishOn: string | null
   link: string
   stats: Record<ContentStat, number | null>
+  /** The origin of each number (null without a number), and the connection that last read numbers ('' = none yet). */
+  statsFrom: Record<ContentStat, StatOrigin | null>
+  statsAuto: { provider: '' | 'instagram'; at: string | null }
   statsOn: string | null
   notes: string
   // The studio card (Yarin, items 5-12).

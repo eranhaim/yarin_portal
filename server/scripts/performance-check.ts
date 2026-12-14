@@ -226,4 +226,17 @@ assert.deepEqual(PERF.lift, { solid: 1.25, early: 1.5 })
   assert.equal(shaped.watch, 'יש רק 6 סרטונים עם מספרים')
 }
 
+// ---- 9. Two choices that always came together are one finding, which names the other ----
+{
+  // Every post of kind A is also in template TA (the same 3 posts); kind B has no template.
+  const withTemplate = (p: PerfPost): PerfPost => ({ ...p, groups: { ...p.groups, template: { id: 'TA', title: 'TA' } } })
+  const insight = buildInsight([...many(3, 'A', { views: 3000 }).map(withTemplate), ...many(3, 'B', { views: 1000 })])
+  const views = insight.findings.filter((f) => f.metric === 'views')
+  assert.equal(views.length, 1)
+  assert.equal(views[0]!.id, 'videoType:A:views')
+  assert.deepEqual(views[0]!.same, [{ dimension: 'template', groupId: 'TA', title: 'TA' }])
+  // B is alone in its set: nothing to name.
+  assert.deepEqual(insight.weaker.map((f) => [f.id, f.same.length]), [['videoType:B:views', 0]])
+}
+
 console.log('performance rules: all cases pass')

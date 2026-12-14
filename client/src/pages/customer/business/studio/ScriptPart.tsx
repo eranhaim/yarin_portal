@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import { HelpTip } from '../../../../components/HelpTip'
 import { Icon } from '../../../../components/Icon'
 import { LongText } from '../../../../components/LongText'
+import { LearnNote } from '../../../../components/performance/LearnNote'
 import { errorMessage } from '../../../../lib/api'
 import { byId } from '../../../../lib/studio'
 import type { ContentHook, HookMeta, StudioData } from '../../../../lib/types'
@@ -123,6 +124,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
         ) : (
           <ScriptToolbar spoken={spoken} onShoot={() => setShoot('script')} />
         )}
+        {view === 'questions' && <LearnNote dims={['videoType', 'template', 'hookFamily']} nth={1} chosen={{ videoType: draft.videoTypeId, template: draft.templateId, hookFamily: hookTemplate?.parentId ?? null }} />}
 
         <div className="field">
           <label className="field__label" htmlFor="cnt-hook">
