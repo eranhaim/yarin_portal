@@ -26,6 +26,7 @@ import { ContentCalendar } from './ContentCalendar'
 import { ContentDialog, type ContentFields, type DialogFocus } from './ContentDialog'
 import { ContentHooks } from './ContentHooks'
 import { ContentResults } from './ContentResults'
+import { invalidatePerformance } from '../../../lib/performance'
 import { RoutineStrip } from './RoutineStrip'
 import { IdeaStudio } from './studio/IdeaStudio'
 import { StarterBank } from './studio/StarterBank'
@@ -92,6 +93,9 @@ export function ContentPage() {
   const addTitle = useRef<HTMLInputElement>(null)
   const work = useRef<HTMLElement>(null)
   const routine = useRoutine()
+
+  // The notes on a card read the counted comparison: a changed post means it is counted again.
+  useEffect(() => invalidatePerformance(), [items])
 
   useEffect(() => {
     api<{ items: ContentItem[]; hooks: ContentHook[]; today: string; max: { items: number; hooks: number } }>('/me/content')

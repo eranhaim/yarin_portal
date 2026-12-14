@@ -1,0 +1,506 @@
+/* "What works for me": the counted comparison of a customer's posts. Dark on the customer's screens, light
+   (.pw--light) on the team's. One color for the group, gray for "the rest"; every bar has its number beside it. */
+
+.pw {
+  --pw-ink: #fff;
+  --pw-line: var(--line-c);
+  --pw-surface: rgba(255, 255, 255, 0.03);
+  --pw-track: rgba(255, 255, 255, 0.07);
+  --pw-bar: var(--biz);
+  --pw-rest: #7d8a9b;
+  --pw-accent: var(--gold);
+  --pw-good: var(--success);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pw--light {
+  --pw-ink: var(--ink);
+  --pw-line: var(--border-strong);
+  --pw-surface: #fff;
+  --pw-track: var(--paper-3);
+  --pw-bar: #2c8a68;
+  --pw-rest: #93a0b0;
+  --pw-accent: var(--gold-dark);
+  --pw-good: var(--success);
+}
+
+.pw section {
+  min-width: 0;
+}
+
+.pw__basis,
+.pw__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.pw__basis svg,
+.pw__hint svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.pw__basis b {
+  color: var(--pw-ink);
+}
+
+.pw__hint svg {
+  color: var(--warning);
+}
+
+.pw__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  color: var(--pw-ink);
+  font-size: 0.95rem;
+}
+
+.pw__title svg {
+  color: var(--pw-good);
+}
+
+.pw__title--quiet svg {
+  color: var(--text-muted);
+}
+
+.pw__note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* ---------- Not enough data yet ---------- */
+
+.pw-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--pw-line);
+  border-radius: 12px;
+  background: var(--pw-surface);
+}
+
+.pw-wait__title {
+  color: var(--pw-ink);
+  font-size: 1rem;
+}
+
+.pw-wait p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.pw-wait__meter {
+  display: flex;
+  gap: 4px;
+  width: min(100%, 260px);
+}
+
+.pw-wait__meter span {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pw-track);
+}
+
+.pw-wait__meter span.is-on {
+  background: var(--pw-bar);
+}
+
+.pw-wait__btn {
+  margin-top: 2px;
+}
+
+/* ---------- The findings ---------- */
+
+.pw-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pw-find {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--pw-line);
+  border-radius: 12px;
+  background: var(--pw-surface);
+}
+
+.pw-find__text {
+  margin: 0;
+  color: var(--pw-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.pw-finds--weak .pw-find__text {
+  font-weight: 600;
+}
+
+.pw-find__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pw-find__same {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.pw-find__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: auto 0 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.pw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--pw-line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pw-badge--solid svg {
+  color: var(--pw-good);
+}
+
+.pw-badge--early svg {
+  color: var(--pw-accent);
+}
+
+/* ---------- A bar with its name and its number ---------- */
+
+.pw-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pw-bar__name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pw-bar__track {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--pw-track);
+  overflow: hidden;
+}
+
+.pw-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--pw-bar);
+}
+
+.pw-bar__fill--rest {
+  background: var(--pw-rest);
+}
+
+.pw-bar__value {
+  min-width: 44px;
+  color: var(--pw-ink);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* ---------- Every group of one dimension ---------- */
+
+.pw-groups {
+  padding-top: 14px;
+  border-top: 1px solid var(--pw-line);
+}
+
+.pw-groups__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.pw-groups__head .pw__title {
+  margin: 0;
+}
+
+.pw-groups__head .pw__title svg {
+  color: var(--pw-accent);
+}
+
+.pw-groups__metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.pw-groups__metric .select {
+  width: auto;
+  min-width: 132px;
+  min-height: 38px;
+  padding-block: 6px;
+}
+
+.pw-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.pw-tab {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--pw-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.pw-tab:hover {
+  border-color: var(--pw-accent);
+}
+
+.pw-tab.is-on {
+  border-color: var(--pw-accent);
+  color: var(--pw-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--pw-accent);
+}
+
+.pw-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pw-bar--row .pw-bar__name {
+  display: flex;
+  flex-direction: column;
+  color: var(--pw-ink);
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.pw-bar--row .pw-bar__name small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+/* A group that is too small to compare is shown, but quieter. */
+.pw-bar--row.is-small .pw-bar__fill {
+  opacity: 0.45;
+}
+
+.pw-bar--row.is-small .pw-bar__name,
+.pw-bar--row.is-small .pw-bar__value {
+  color: var(--text-muted);
+}
+
+/* ---------- How it is counted ---------- */
+
+.pw-how {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.pw-how summary {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pw-how ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  line-height: 1.55;
+}
+
+/* ---------- The AI summary ---------- */
+
+.pw-ai {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--pw-line);
+  border-inline-start: 3px solid var(--pw-accent);
+  border-radius: 12px;
+  background: var(--pw-surface);
+}
+
+.pw-ai .pw__title {
+  margin: 0;
+}
+
+.pw-ai .pw__title svg {
+  color: var(--pw-accent);
+}
+
+.pw-ai > p {
+  margin: 0;
+  max-width: 66ch;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.pw-ai__error {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.pw-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.pw-sum__head {
+  margin: 0;
+  color: var(--pw-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.pw-sum__list,
+.pw-sum__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.pw-sum__label {
+  margin-top: 4px;
+  color: var(--pw-ink);
+  font-size: 0.88rem;
+}
+
+.pw-sum__steps li b {
+  display: block;
+  color: var(--pw-ink);
+}
+
+.pw-sum .pw__note {
+  margin: 0;
+}
+
+/* ---------- The note on a card ---------- */
+
+.learn-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-c);
+  border-inline-start: 3px solid var(--biz);
+  border-radius: 10px;
+  background: rgba(95, 202, 146, 0.07);
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.learn-note svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--biz);
+}
+
+.learn-note b {
+  color: #fff;
+}
+
+.learn-note small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+@media (max-width: 640px) {
+  .pw-bar {
+    grid-template-columns: minmax(0, 34%) minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .pw-groups__metric {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .pw-tab {
+    min-height: 40px;
+  }
+}

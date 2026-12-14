@@ -65,7 +65,7 @@ export const CONTENT_PLATFORM_LABEL: Record<ContentPlatform, string> = {
   other: 'אחר',
 }
 
-export const CONTENT_STATS: ContentStat[] = ['views', 'likes', 'comments', 'saves', 'shares', 'leads']
+export const CONTENT_STATS: ContentStat[] = ['views', 'likes', 'comments', 'saves', 'shares', 'follows', 'leads']
 
 export const CONTENT_STAT_LABEL: Record<ContentStat, string> = {
   views: 'צפיות',
@@ -73,6 +73,7 @@ export const CONTENT_STAT_LABEL: Record<ContentStat, string> = {
   comments: 'תגובות',
   saves: 'שמירות',
   shares: 'שיתופים',
+  follows: 'עוקבים חדשים',
   leads: 'פניות',
 }
 

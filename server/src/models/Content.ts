@@ -1,4 +1,5 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
+import { deleteContentLearning } from './ContentLearning.ts'
 import { deleteContentRoutine } from './ContentRoutine.ts'
 import { deleteHookPractice } from './HookPractice.ts'
 import { deleteIdeaBank } from './IdeaBank.ts'
@@ -18,9 +19,17 @@ export type ContentFormat = (typeof CONTENT_FORMATS)[number]
 export const CONTENT_PLATFORMS = ['instagram', 'tiktok', 'facebook', 'youtube', 'linkedin', 'other'] as const
 export type ContentPlatform = (typeof CONTENT_PLATFORMS)[number]
 
-/** The numbers of a post that the customer copies from the app (no connection to Instagram yet: task 16). */
-export const CONTENT_STATS = ['views', 'likes', 'comments', 'saves', 'shares', 'leads'] as const
+/** The numbers of a post. The customer copies them from the app; a connection to the platform can fill the same fields. */
+export const CONTENT_STATS = ['views', 'likes', 'comments', 'saves', 'shares', 'follows', 'leads'] as const
 export type ContentStat = (typeof CONTENT_STATS)[number]
+
+/** Where a number came from: typed by the customer, or read from the platform by a connection (Instagram, later). */
+export const STAT_ORIGINS = ['manual', 'auto'] as const
+export type StatOrigin = (typeof STAT_ORIGINS)[number]
+
+/** The connections that can fill the numbers by themselves ('' = none; none is built yet). */
+export const STAT_PROVIDERS = ['', 'instagram'] as const
+export type StatProvider = (typeof STAT_PROVIDERS)[number]
 
 /** What the piece of content is for (Yarin, item 5). '' = not chosen yet. */
 export const CONTENT_GOALS = ['', 'reach', 'trust', 'connect', 'leads', 'sale'] as const
@@ -71,7 +80,25 @@ export const MAX_STAT = 1_000_000_000
 
 const statField = { type: Number, min: 0, max: MAX_STAT, default: null }
 const statsSchema = new Schema(
-  { views: statField, likes: statField, comments: statField, saves: statField, shares: statField, leads: statField },
+  { views: statField, likes: statField, comments: statField, saves: statField, shares: statField, follows: statField, leads: statField },
+  { _id: false },
+)
+
+/** The origin of each number. Null with a number = typed by the customer before origins were kept (reads as manual). */
+const originField = { type: String, enum: [...STAT_ORIGINS, null], default: null }
+const statsFromSchema = new Schema(
+  { views: originField, likes: originField, comments: originField, saves: originField, shares: originField, follows: originField, leads: originField },
+  { _id: false },
+)
+
+/** The post on the platform that a connection reads the numbers from, and when it last did. */
+const statsSyncSchema = new Schema(
+  {
+    provider: { type: String, enum: STAT_PROVIDERS, default: '' },
+    /** The platform's id of the post (never shown; the customer's link stays in `link`). */
+    mediaId: { type: String, trim: true, maxlength: 120, default: '' },
+    at: { type: Date, default: null },
+  },
   { _id: false },
 )
 
@@ -142,6 +169,9 @@ const contentItemSchema = new Schema(
     /** The link to the post, once it is out. */
     link: { type: String, trim: true, maxlength: 500, default: '' },
     stats: { type: statsSchema, default: () => ({}) },
+    /** Who wrote each number: the customer, or a connection to the platform. */
+    statsFrom: { type: statsFromSchema, default: () => ({}) },
+    statsSync: { type: statsSyncSchema, default: () => ({}) },
     /** The day the numbers were written last. */
     statsOn: { type: String, match: DAY, default: null },
     notes: { type: String, trim: true, maxlength: 2000, default: '' },
@@ -210,8 +240,48 @@ const contentHookSchema = new Schema(
 export type ContentHookDoc = HydratedDocument<InferSchemaType<typeof contentHookSchema>>
 export const ContentHook = model('ContentHook', contentHookSchema)
 
+/** The origin of a number as the screens show it: null without a number; a number from before origins were kept is manual. */
+export const statOrigin = (item: Pick<ContentItemDoc, 'stats' | 'statsFrom'>, key: ContentStat): StatOrigin | null =>
+  (item.stats?.[key] ?? null) === null ? null : ((item.statsFrom?.[key] ?? 'manual') as StatOrigin)
+
+type StatTarget = Pick<ContentItemDoc, 'stats' | 'statsFrom'> & { set: (path: string, value: unknown) => unknown }
+
+/** Writes one number with its origin (null clears both). True when something changed. */
+export function setStat(item: StatTarget, key: ContentStat, value: number | null, origin: StatOrigin): boolean {
+  const from = value === null ? null : origin
+  if ((item.stats?.[key] ?? null) === value && (item.statsFrom?.[key] ?? null) === from) return false
+  item.set(`stats.${key}`, value)
+  item.set(`statsFrom.${key}`, from)
+  return true
+}
+
+/**
+ * The numbers that a connection read from the platform (the Instagram connection will call this; nothing calls it
+ * yet). A number that the platform gave is marked 'auto'. A number that the customer typed stays as it is unless
+ * `replaceManual` is set, and a number that the platform does not give (inquiries) is never touched. Returns the
+ * numbers that changed.
+ */
+export function applyAutoStats(
+  item: StatTarget,
+  numbers: Partial<Record<ContentStat, number | null>>,
+  sync: { provider: Exclude<StatProvider, ''>; mediaId?: string; at?: Date; replaceManual?: boolean },
+): ContentStat[] {
+  const changed: ContentStat[] = []
+  for (const key of CONTENT_STATS) {
+    const value = numbers[key]
+    if (value === undefined || value === null || !Number.isFinite(value) || value < 0) continue
+    if (statOrigin(item, key) === 'manual' && !sync.replaceManual) continue
+    if (setStat(item, key, Math.min(Math.round(value), MAX_STAT), 'auto')) changed.push(key)
+  }
+  item.set('statsSync.provider', sync.provider)
+  if (sync.mediaId) item.set('statsSync.mediaId', sync.mediaId)
+  item.set('statsSync.at', sync.at ?? new Date())
+  return changed
+}
+
 export function toContentItemView(item: ContentItemDoc) {
   const stats = Object.fromEntries(CONTENT_STATS.map((key) => [key, item.stats?.[key] ?? null])) as Record<ContentStat, number | null>
+  const statsFrom = Object.fromEntries(CONTENT_STATS.map((key) => [key, statOrigin(item, key)])) as Record<ContentStat, StatOrigin | null>
   return {
     id: item.id as string,
     title: item.title,
@@ -225,6 +295,8 @@ export function toContentItemView(item: ContentItemDoc) {
     publishOn: item.publishOn ?? null,
     link: item.link,
     stats,
+    statsFrom,
+    statsAuto: { provider: (item.statsSync?.provider ?? '') as StatProvider, at: item.statsSync?.at ?? null },
     statsOn: item.statsOn ?? null,
     notes: item.notes,
     goal: (item.goal ?? '') as ContentGoal,
@@ -268,7 +340,7 @@ export const toContentHookView = (hook: ContentHookDoc) => ({
 
 /** Removes a deleted customer's content board. */
 export async function deleteContent(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([ContentItem.deleteMany({ customerId }), ContentHook.deleteMany({ customerId }), deleteIdeaBank(customerId), deleteHookPractice(customerId), deleteContentRoutine(customerId)])
+  await Promise.all([ContentItem.deleteMany({ customerId }), ContentHook.deleteMany({ customerId }), deleteIdeaBank(customerId), deleteHookPractice(customerId), deleteContentRoutine(customerId), deleteContentLearning(customerId)])
 }
 
 export type ScriptVersionDoc = NonNullable<ContentItemDoc['scriptVersions']>[number]

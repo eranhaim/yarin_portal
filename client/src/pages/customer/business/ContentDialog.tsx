@@ -400,11 +400,14 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
                   <Icon name="chart" size={16} />
                   המספרים של הפוסט
                 </legend>
-                <p className="field__hint">העתיקו מהאפליקציה יומיים־שלושה אחרי הפרסום. מה שלא ידוע, השאירו ריק.</p>
+                <p className="field__hint">העתיקו מהאפליקציה יומיים־שלושה אחרי הפרסום. מה שלא ידוע, השאירו ריק (ריק אינו אפס). ״פניות״ הן מי שפנו אליכם בעקבות הסרטון.</p>
                 <div className="cnt-dialog__stat-grid">
                   {CONTENT_STATS.map((key, i) => (
                     <label key={key} className="field">
-                      <span className="field__label">{CONTENT_STAT_LABEL[key]}</span>
+                      <span className="field__label">
+                        {CONTENT_STAT_LABEL[key]}
+                        {item?.statsFrom?.[key] === 'auto' && item.stats[key] !== null && String(item.stats[key]) === draft.stats[key] && <small className="cnt-auto-tag">אוטומטי</small>}
+                      </span>
                       <input
                         ref={i === 0 ? statsRef : undefined}
                         className="input cnt-num"

@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
 import { Icon } from '../../../../components/Icon'
+import { LearnNote } from '../../../../components/performance/LearnNote'
 import { ofKind, PREP_ITEMS } from '../../../../lib/studio'
 import type { MethodItem, PrepKey, ScriptMode } from '../../../../lib/types'
 import type { Draft, SetDraft } from './card'
@@ -32,6 +33,7 @@ export function ShootPart({ draft, set, today, errors, shootRef, library }: Prop
       )}
 
       <MethodPick label="קונספט ויזואלי" items={ofKind(library, 'visualConcept')} value={draft.visualId} onChange={(id) => set('visualId', id)} showTags />
+      <LearnNote dims={['visual']} chosen={{ visual: draft.visualId }} own />
 
       <fieldset className="stu-box">
         <legend className="field__label">איך מחזיקים את הטקסט</legend>

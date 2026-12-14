@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../../../components/Icon'
 import { dayLabel, downloadCsv, monthBefore } from '../../../lib/business'
 import { CONTENT_FORMAT_LABEL, CONTENT_PLATFORM_LABEL, CONTENT_STAT_LABEL, CONTENT_STATS, leadsText, shortCount } from '../../../lib/content'
+import { errorMessage } from '../../../lib/api'
 import { monthShort } from '../../../lib/game'
+import { reloadPerformance, type PerformanceData } from '../../../lib/performance'
 import type { ContentFormat, ContentItem } from '../../../lib/types'
 import type { DialogFocus } from './ContentDialog'
+import { WhatWorks } from './performance/WhatWorks'
 
-// The results: posts and views of the last 6 months, what worked best, the average of each kind of post,
-// and every post that went out with its numbers (the customer copies them from the app; no connection yet).
+// The results: what works for this customer (the counted comparison of their own posts), posts and views of the last
+// 6 months, what worked best, and every post that went out with its numbers (the customer copies them from the app;
+// a number that a connection brings later is marked as automatic).
 
 type Props = {
   items: ContentItem[]
@@ -23,6 +27,22 @@ const num = (value: number | null) => (value === null ? <span className="crm-non
 
 export function ContentResults({ items, today, phone, onOpen }: Props) {
   const [limit, setLimit] = useState(PAGE)
+  // The comparison is counted by the server; it is read again when a post changes (new numbers, a new choice).
+  const [perf, setPerf] = useState<PerformanceData | null>(null)
+  const [perfError, setPerfError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    reloadPerformance()
+      .then((data) => {
+        if (!live) return
+        setPerf(data)
+        setPerfError(null)
+      })
+      .catch((err) => live && setPerfError(errorMessage(err)))
+    return () => {
+      live = false
+    }
+  }, [items])
   const out = items.filter((i) => i.stage === 'published' && i.publishOn).sort((a, b) => b.publishOn!.localeCompare(a.publishOn!))
 
   if (out.length === 0) {
@@ -61,6 +81,23 @@ export function ContentResults({ items, today, phone, onOpen }: Props) {
   }
   const byFormat = [...formats.entries()].map(([format, f]) => ({ format, posts: f.posts, average: Math.round(f.views / f.posts) })).sort((a, b) => b.average - a.average)
   const missing = out.filter((i) => i.stats.views === null).length
+  const firstMissing = out.find((i) => i.stats.views === null)
+  const crm = new Map((perf?.posts ?? []).filter((p) => p.crm.leads > 0).map((p) => [p.id, p.crm]))
+  const crmText = (id: string) => {
+    const c = crm.get(id)
+    return c ? `ב־CRM: ${c.leads === 1 ? 'ליד אחד' : `${c.leads} לידים`}${c.won > 0 ? ` · ${c.won === 1 ? 'עסקה אחת' : `${c.won} עסקאות`}` : ''}` : ''
+  }
+  const anyAuto = out.some((i) => CONTENT_STATS.some((k) => i.statsFrom?.[k] === 'auto'))
+  const stat = (i: ContentItem, k: (typeof CONTENT_STATS)[number]) =>
+    i.statsFrom?.[k] === 'auto' && i.stats[k] !== null ? (
+      <span className="cnt-auto" title="נמשך אוטומטית">
+        {num(i.stats[k])}
+        <Icon name="refresh" size={11} />
+        <span className="visually-hidden">(אוטומטי)</span>
+      </span>
+    ) : (
+      num(i.stats[k])
+    )
 
   function exportCsv() {
     downloadCsv(`content-${today}.csv`, [
@@ -71,6 +108,12 @@ export function ContentResults({ items, today, phone, onOpen }: Props) {
 
   return (
     <div className="cnt-results">
+      <WhatWorks
+        data={perf}
+        error={perfError}
+        onSummary={(summary) => setPerf((p) => (p ? { ...p, summary } : p))}
+        onAddNumbers={firstMissing ? () => onOpen(firstMissing, 'stats') : undefined}
+      />
       <div className="cnt-results__grid">
         <section className="cnt-block" aria-labelledby="cnt-months-title">
           <h3 id="cnt-months-title" className="cnt-block__title">
@@ -156,6 +199,12 @@ export function ContentResults({ items, today, phone, onOpen }: Props) {
             {missing === 1 ? 'לפוסט אחד חסרים מספרים' : `ל־${missing} פוסטים חסרים מספרים`}
           </span>
         )}
+        {anyAuto && (
+          <span className="cnt-results__auto">
+            <Icon name="refresh" size={12} />
+            מספר שנמשך אוטומטית
+          </span>
+        )}
         <button type="button" className="btn btn--sm btn--ghost-light cnt-results__csv" onClick={exportCsv}>
           <Icon name="download" size={15} />
           CSV
@@ -173,6 +222,7 @@ export function ContentResults({ items, today, phone, onOpen }: Props) {
                 </span>
                 <span className="crm-card__meta">
                   {CONTENT_FORMAT_LABEL[i.format]} · {CONTENT_PLATFORM_LABEL[i.platform]}
+                  {crm.has(i.id) && ` · ${crmText(i.id)}`}
                 </span>
                 {i.stats.views === null && i.stats.leads === null ? (
                   <span className="cnt-results__none">
@@ -222,12 +272,13 @@ export function ContentResults({ items, today, phone, onOpen }: Props) {
                     </button>
                     <span className="crm-table__want">
                       {CONTENT_FORMAT_LABEL[i.format]} · {CONTENT_PLATFORM_LABEL[i.platform]}
+                      {crm.has(i.id) && ` · ${crmText(i.id)}`}
                     </span>
                   </td>
                   <td className="crm-table__muted">{dayLabel(i.publishOn!)}</td>
                   {CONTENT_STATS.map((k) => (
                     <td key={k} className="crm-table__num">
-                      {num(i.stats[k])}
+                      {stat(i, k)}
                     </td>
                   ))}
                   <td className="crm-table__end cnt-table__end">

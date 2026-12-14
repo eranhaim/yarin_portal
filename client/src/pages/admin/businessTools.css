@@ -341,3 +341,70 @@
 .biz-tools__facts b {
   color: var(--ink);
 }
+
+/* ---------- Content performance: what works for the customer ---------- */
+
+.perf-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.perf-admin__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.perf-admin__title .icon {
+  color: var(--text-muted);
+}
+
+.perf-admin__title small {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.perf-admin__cost {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.perf-admin__table th:first-child {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perf-admin__table tbody th small {
+  display: block;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.perf-admin__auto {
+  margin-inline-start: 5px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--info);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .perf-admin__table th:first-child {
+    max-width: 150px;
+    min-width: 120px;
+  }
+}

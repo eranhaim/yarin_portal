@@ -1149,3 +1149,38 @@ button.cnt-now__what:hover b {
     display: none;
   }
 }
+
+/* ---------- What works for me, and the origin of a number ---------- */
+
+.cnt-works {
+  margin-bottom: 12px;
+}
+
+.cnt-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cnt-auto svg,
+.cnt-results__auto svg {
+  color: var(--learn);
+}
+
+.cnt-results__auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.cnt-auto-tag {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-c);
+  border-radius: 999px;
+  color: var(--learn);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
