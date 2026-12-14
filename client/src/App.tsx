@@ -11,6 +11,7 @@ import { ModelingPage } from './pages/customer/business/ModelingPage'
 import { ResearchPage } from './pages/customer/business/research/ResearchPage'
 import { CrmPage } from './pages/customer/business/CrmPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
+import { ProfitPage } from './pages/customer/business/ProfitPage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
 import { CoachingPage } from './pages/customer/CoachingPage'
 import { CoachesPage } from './pages/customer/CoachesPage'
@@ -20,6 +21,7 @@ import { DiagnosisPage } from './pages/customer/DiagnosisPage'
 import { DocsPage } from './pages/customer/learning/DocsPage'
 import { NotebookPage } from './pages/customer/learning/NotebookPage'
 import { FollowTasksPage } from './pages/customer/FollowTasksPage'
+import { TasksPage } from './pages/customer/TasksPage'
 import { LeaguePage } from './pages/customer/league/LeaguePage'
 import { PlayerEditPage } from './pages/customer/league/PlayerEditPage'
 import { PlayerPage } from './pages/customer/league/PlayerPage'
@@ -77,6 +79,7 @@ export default function App() {
       {/* Customer area: the game */}
       <Route element={<CustomerLayout />}>
         <Route path="/map" element={<MapPage />} />
+        <Route path="/tasks" element={<TasksPage />} />
         <Route path="/focus" element={<FollowTasksPage />} />
         <Route path="/focus/:taskId" element={<FollowTasksPage />} />
         <Route path="/coaching" element={<CoachingPage />} />
@@ -88,6 +91,7 @@ export default function App() {
         <Route path="/learning/docs" element={<DocsPage />} />
         <Route path="/business" element={<BusinessPage />} />
         <Route path="/business/money" element={<FinancePage />} />
+        <Route path="/business/money/profit" element={<ProfitPage />} />
         <Route path="/business/crm" element={<CrmPage />} />
         <Route path="/business/content" element={<ContentPage />} />
         <Route path="/business/content/modeling" element={<ModelingPage />} />

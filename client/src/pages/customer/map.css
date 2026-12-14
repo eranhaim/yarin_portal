@@ -84,13 +84,15 @@
 
 .focus-card__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
   margin-top: 18px;
 }
 
 .focus-card__actions .btn--game {
-  flex: 1;
+  /* The button keeps the width of its words; on a narrow phone the links go to the next row. */
+  flex: 1 1 auto;
   gap: 10px;
   justify-content: center;
 }
@@ -103,6 +105,7 @@
 .focus-card__more {
   color: var(--text-muted);
   font-size: 0.92rem;
+  white-space: nowrap;
   text-underline-offset: 4px;
 }
 

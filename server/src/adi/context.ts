@@ -184,6 +184,13 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
     )
     parts.push(`## Sessions with the AI coaches (14 days)\n${lines.join('\n')}`)
   }
+  // The one task list of the portal (Yarin, 10 Dec, item 17): Adi sees the tasks in the order the participant sees them.
+  try {
+    const { tasksOverview, tasksOverviewText } = await import('../tasks/overview.ts')
+    parts.push(tasksOverviewText(await tasksOverview(c, plan)))
+  } catch {
+    // The list is extra: the sections above already hold the lessons and the personal tasks.
+  }
   parts.push(`## Activity\nLast activity in the system: ${day(last)} (${Math.floor((Date.now() - last.getTime()) / DAY)} days ago). Last login: ${day(c.lastLoginAt)}.`)
   return parts.join('\n\n')
 }

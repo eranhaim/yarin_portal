@@ -882,6 +882,12 @@ export function FinancePage() {
           <h1 className="gta-title">כל שקל, חודש אחרי חודש</h1>
           <p>הכנסות, הוצאות, רווח ותזרים במקום אחד. סך ההכנסות וההוצאות של כל חודש נכנס לבד למדד העסק.</p>
         </div>
+        {/* Yarin, 10 Dec, item 6: the profit of one deal, the average deal and a complementary service. */}
+        <div className="tool-head__actions">
+          <Link to="/business/money/profit" className="btn btn--sm">
+            <Icon name="wallet" size={16} /> מחשבון רווח לעסקה
+          </Link>
+        </div>
       </header>
 
       <FinanceSummary months={months} current={current} totals={totals} crm={meta.crm} goals={doc.goals} onGoal={setGoal} />

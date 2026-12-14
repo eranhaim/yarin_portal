@@ -20,6 +20,7 @@ import { notebookRouter } from './notebook.ts'
 import { planRouter } from './plan.ts'
 import { leagueRouter } from './league.ts'
 import { profileRouter } from './profile.ts'
+import { profitRouter } from './profit.ts'
 import { progressRouter } from './progress.ts'
 import { researchRouter } from './research.ts'
 import { requireCustomer } from './shared.ts'
@@ -27,6 +28,7 @@ import { studioRouter } from './studio.ts'
 import { starterRouter } from './starter.ts'
 import { hookPracticeRouter } from './hookPractice.ts'
 import { routineRouter } from './routine.ts'
+import { tasksRouter } from './tasks.ts'
 
 // The customer's own area ("/api/me"): plan, homework, game, coaches, character and the community.
 export const meRouter = Router()
@@ -59,3 +61,5 @@ meRouter.use(leagueRouter)
 meRouter.use(chatRouter)
 meRouter.use(helpRouter)
 meRouter.use(meComplaintsRouter)
+meRouter.use(profitRouter)
+meRouter.use(tasksRouter)

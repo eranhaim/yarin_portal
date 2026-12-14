@@ -106,6 +106,10 @@ function FocusCard({ plan, onGo, leaving }: { plan: MyPlan; onGo: () => void; le
             כל השלב
           </Link>
         )}
+        {/* Yarin, 10 Dec, item 17: the lessons, the personal tasks and the business work in one list. */}
+        <Link to="/tasks" className="focus-card__more">
+          כל המשימות שלי
+        </Link>
       </div>
     </section>
   )
