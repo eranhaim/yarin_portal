@@ -6,6 +6,7 @@ import { chatRouter } from './chat.ts'
 import { coachRouter } from './coach.ts'
 import { meComplaintsRouter } from '../complaints.ts'
 import { contentRouter } from './content.ts'
+import { performanceRouter } from './performance.ts'
 import { crmRouter } from './crm.ts'
 import { docsRouter } from './docs.ts'
 import { financeRouter } from './finance.ts'
@@ -50,6 +51,7 @@ meRouter.use(studioRouter)
 meRouter.use(starterRouter)
 meRouter.use(hookPracticeRouter)
 meRouter.use(routineRouter)
+meRouter.use(performanceRouter)
 meRouter.use(contentRouter)
 meRouter.use(modelingRouter)
 meRouter.use(modelingLibraryRouter)

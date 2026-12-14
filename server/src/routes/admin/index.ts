@@ -16,6 +16,7 @@ import { adminsRouter } from './admins.ts'
 import { assetsRouter } from './assets.ts'
 import { broadcastsRouter } from './broadcasts.ts'
 import { adminBusinessRouter } from './business.ts'
+import { adminContentPerformanceRouter } from './contentPerformance.ts'
 import { adminChatRouter } from './chat.ts'
 import { customersRouter } from './customers.ts'
 import { controlRouter } from './control.ts'
@@ -154,6 +155,7 @@ adminRouter.use(broadcastsRouter)
 adminRouter.use(adminChatRouter)
 adminRouter.use(adminLeagueRouter)
 adminRouter.use(adminBusinessRouter)
+adminRouter.use(adminContentPerformanceRouter)
 adminRouter.use(qualityRouter)
 adminRouter.use(modelingUsageRouter)
 adminRouter.use(adminResearchRouter)

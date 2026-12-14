@@ -24,6 +24,7 @@ import {
   MAX_PICKS,
   MAX_SCRIPT_VERSIONS,
   MAX_STAT,
+  setStat,
   PICK_GROUPS,
   PREP_KEYS,
   SCRIPT_MODES,
@@ -150,6 +151,7 @@ contentRouter.post('/content', async (req, res) => {
   const statsWritten = Object.values(body.stats ?? {}).some((v) => v !== null && v !== undefined)
   const item = await ContentItem.create({
     ...body,
+    statsFrom: Object.fromEntries(CONTENT_STATS.map((key) => [key, (body.stats?.[key] ?? null) === null ? null : 'manual'])),
     stage,
     publishOn: stage === 'published' ? publishedOn(body.publishOn, today) : (body.publishOn ?? null),
     statsOn: statsWritten ? today : null,
@@ -178,12 +180,13 @@ contentRouter.patch('/content/:id', async (req, res) => {
     if (stage === 'published') item.publishOn = publishedOn(rest.publishOn ?? item.publishOn, today)
   }
   if (stats) {
+    // A number that the customer types is theirs ('manual'), also over one that a connection wrote. The same number
+    // again changes nothing, so a number from a connection keeps its mark.
     let changed = false
     for (const key of CONTENT_STATS) {
       const value = stats[key]
       if (value === undefined || value === (item.stats?.[key] ?? null)) continue
-      item.set(`stats.${key}`, value)
-      changed = true
+      if (setStat(item, key, value, 'manual')) changed = true
     }
     if (changed) item.statsOn = today
   }
