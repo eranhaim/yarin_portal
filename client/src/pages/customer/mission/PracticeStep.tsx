@@ -72,7 +72,7 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan, on
           </ol>
         </section>
       )}
-      <WorksheetPanel taskId={task.id} worksheet={worksheet} view={view} onView={onView} onWork={onWork} examiner={task.flow.steps.some((s) => s.key === 'check')} comments={comments} />
+      <WorksheetPanel taskId={task.id} title={task.title} worksheet={worksheet} view={view} onView={onView} onWork={onWork} examiner={task.flow.steps.some((s) => s.key === 'check')} comments={comments} />
       {task.fileRule !== 'none' && task.fileRule !== 'required' && (
         <div className="practice__files">
           <button type="button" className="btn btn--sm btn--ghost-light" onClick={() => setFiles((v) => !v)} aria-expanded={files}>

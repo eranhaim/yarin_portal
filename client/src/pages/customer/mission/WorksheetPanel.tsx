@@ -3,9 +3,15 @@ import { AutoTextarea } from '../../../components/AutoTextarea'
 import { Icon } from '../../../components/Icon'
 import { LongText } from '../../../components/LongText'
 import { api, errorMessage } from '../../../lib/api'
-import { enterToNext, textDir } from '../../../lib/fields'
+import { enterToNext } from '../../../lib/fields'
 import type { HumanComment, Worksheet, WorksheetAnswers, WorksheetField, WorksheetValue, WorksheetView, WorkResult } from '../../../lib/types'
 import { HumanComments } from './HumanComments'
+import { FieldGuide } from './worksheet/FieldGuide'
+import { FieldSources } from './worksheet/FieldSources'
+import { countFilled, minRows, useWorksheetHelp, type FieldHelp } from './worksheet/help'
+import { ReadDoc } from './worksheet/ReadDoc'
+import { ListRows, TableRows } from './worksheet/Rows'
+import './worksheet/worksheet.css'
 
 // The in-app work screen ("מסך עבודה"): the Word worksheet as a form. Answers save automatically.
 
@@ -20,13 +26,17 @@ type Props = {
   examiner: boolean
   /** The comments of Yarin and Oren's check, shown next to their answers. */
   comments?: HumanComment[]
+  /** The name of the lesson: the title of the document in read mode. */
+  title?: string
 }
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 const clock = (d: Date) => d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
 
-export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examiner, comments = [] }: Props) {
+export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examiner, comments = [], title }: Props) {
+  // The explanations, the minimums and the customer's earlier answers that fit each question (empty until loaded).
+  const help = useWorksheetHelp(taskId)
   const [answers, setAnswers] = useState<WorksheetAnswers>(view.answers)
   const [save, setSave] = useState<SaveState>('idle')
   const [savedAt, setSavedAt] = useState<Date | null>(null)
@@ -160,7 +170,14 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
       </div>
 
       {reading ? (
-        <ReadView worksheet={worksheet} answers={answers} onEdit={() => setReading(false)} />
+        <ReadDoc
+          title={title}
+          worksheet={worksheet}
+          answers={answers}
+          onDone={() => flush()}
+          onEditAll={() => setReading(false)}
+          renderField={(field) => <Field field={field} value={answers[field.id]} help={help[field.id]} onChange={(v) => change(field.id, v)} />}
+        />
       ) : (
         worksheet.sections.map((section, si) => (
           <fieldset key={section.id} className="worksheet__section" style={{ animationDelay: `${si * 80}ms` }}>
@@ -170,7 +187,7 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
             {section.description && <p className="worksheet__desc">{section.description}</p>}
             {section.fields.map((field) => {
               const notes = comments.filter((c) => c.fieldId === field.id)
-              const input = <Field key={field.id} field={field} value={answers[field.id]} onChange={(v) => change(field.id, v)} />
+              const input = <Field key={field.id} field={field} value={answers[field.id]} help={help[field.id]} onChange={(v) => change(field.id, v)} />
               if (notes.length === 0) return input
               return (
                 <div key={field.id} className="worksheet__commented">
@@ -203,108 +220,37 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
   )
 }
 
-function hasValue(v: WorksheetValue | undefined): boolean {
-  return Array.isArray(v)
-    ? v.some((row) => (Array.isArray(row) ? row.some((c) => c.trim()) : String(row).trim()))
-    : v !== undefined && String(v).trim() !== ''
-}
-
-function countFilled(ws: Worksheet, answers: WorksheetAnswers) {
-  let total = 0
-  let done = 0
-  for (const section of ws.sections) {
-    for (const field of section.fields) {
-      total++
-      if (hasValue(answers[field.id])) done++
-    }
-  }
-  return { total, done }
-}
-
-/** The answers as a clean document: questions, answers, and each table row as a card. */
-function ReadView({ worksheet, answers, onEdit }: { worksheet: Worksheet; answers: WorksheetAnswers; onEdit: () => void }) {
-  return (
-    <div className="worksheet__read">
-      {worksheet.sections.map((section, si) => (
-        <section key={section.id} className="worksheet__read-section">
-          <h3>
-            <span>{si + 1}</span> {section.title}
-          </h3>
-          {section.fields.map((field) => (
-            <div key={field.id} className="worksheet__read-field">
-              <h4>{field.label}</h4>
-              <ReadAnswer field={field} value={answers[field.id]} onEdit={onEdit} />
-            </div>
-          ))}
-        </section>
-      ))}
-    </div>
-  )
-}
-
-function ReadAnswer({ field, value, onEdit }: { field: WorksheetField; value: WorksheetValue | undefined; onEdit: () => void }) {
-  if (!hasValue(value)) {
-    return (
-      <button type="button" className="worksheet__read-empty" onClick={onEdit}>
-        לא מולא עדיין · לעריכה
-      </button>
-    )
-  }
-  if (field.type === 'table' && Array.isArray(value)) {
-    const rows = (value as string[][]).filter((row) => Array.isArray(row) && row.some((c) => String(c ?? '').trim()))
-    return (
-      <div className="worksheet__read-rows">
-        {rows.map((row, r) => (
-          <dl key={r} className="worksheet__read-row">
-            {field.columns.map((col, c) =>
-              String(row[c] ?? '').trim() ? (
-                <div key={col}>
-                  <dt>{col}</dt>
-                  <dd dir={textDir(row[c])}>{row[c]}</dd>
-                </div>
-              ) : null,
-            )}
-          </dl>
-        ))}
+/** One question: its label, the explanation from the lesson, the customer's earlier answers that fit it, and the answer. */
+function Field({ field, value, onChange, help }: { field: WorksheetField; value: WorksheetValue | undefined; onChange: (v: WorksheetValue) => void; help?: FieldHelp }) {
+  const [explain, setExplain] = useState(false)
+  const id = `ws-${field.id}`
+  const guide = help?.guide ?? null
+  const head = (
+    <>
+      <div className="wsx-head">
+        <label className="field__label" htmlFor={id}>
+          {field.label}
+          {field.help && <small className="worksheet__help">{field.help}</small>}
+        </label>
+        {guide && (
+          <button type="button" className="wsx-explain" aria-expanded={explain} aria-controls={`${id}-guide`} onClick={() => setExplain((v) => !v)}>
+            <Icon name="bulb" size={14} /> {explain ? 'סגירת ההסבר' : 'הסבר מהשיעור'}
+          </button>
+        )}
       </div>
-    )
-  }
-  if (Array.isArray(value)) {
-    const items = (value as string[]).map((v) => String(v ?? '').trim()).filter(Boolean)
-    return field.type === 'list' ? (
-      <ol className="worksheet__read-list">
-        {items.map((item, i) => (
-          <li key={i} dir={textDir(item)}>
-            {item}
-          </li>
-        ))}
-      </ol>
-    ) : (
-      <p className="worksheet__read-text">{items.join(' · ')}</p>
-    )
-  }
-  return (
-    <p className="worksheet__read-text" dir={textDir(String(value))}>
-      {String(value)}
-    </p>
-  )
-}
-
-function Field({ field, value, onChange }: { field: WorksheetField; value: WorksheetValue | undefined; onChange: (v: WorksheetValue) => void }) {
-  const label = (
-    <span className="field__label">
-      {field.label}
-      {field.help && <small className="worksheet__help">{field.help}</small>}
-    </span>
+      {guide && explain && <FieldGuide id={`${id}-guide`} guide={guide} />}
+      {help && <FieldSources field={field} help={help} value={value} onChange={onChange} />}
+    </>
   )
 
   switch (field.type) {
     case 'short':
       // One line that wraps: a "short" answer that runs long stays in view. Enter moves to the next field.
       return (
-        <label className="field worksheet__field">
-          {label}
+        <div className="field worksheet__field">
+          {head}
           <AutoTextarea
+            id={id}
             className="textarea worksheet__short"
             rows={1}
             autoComplete="off"
@@ -313,13 +259,14 @@ function Field({ field, value, onChange }: { field: WorksheetField; value: Works
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => enterToNext(e, '.worksheet')}
           />
-        </label>
+        </div>
       )
     case 'number':
       return (
-        <label className="field worksheet__field">
-          {label}
+        <div className="field worksheet__field">
+          {head}
           <input
+            id={id}
             className="input"
             type="number"
             inputMode="decimal"
@@ -329,29 +276,22 @@ function Field({ field, value, onChange }: { field: WorksheetField; value: Works
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => enterToNext(e, '.worksheet')}
           />
-        </label>
+        </div>
       )
     case 'long':
       return (
         <div className="field worksheet__field">
-          {label}
-          <LongText label={field.label} rows={4} value={typeof value === 'string' ? value : ''} onChange={onChange} />
+          {head}
+          <LongText id={id} label={field.label} rows={4} value={typeof value === 'string' ? value : ''} onChange={onChange} />
         </div>
       )
     case 'choice':
       return (
         <div className="field worksheet__field" role="radiogroup" aria-label={field.label}>
-          {label}
+          {head}
           <div className="worksheet__choices">
             {field.options.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={value === option}
-                className="worksheet__choice"
-                onClick={() => onChange(option)}
-              >
+              <button key={option} type="button" role="radio" aria-checked={value === option} className="worksheet__choice" onClick={() => onChange(option)}>
                 {option}
               </button>
             ))}
@@ -362,7 +302,7 @@ function Field({ field, value, onChange }: { field: WorksheetField; value: Works
       const selected = Array.isArray(value) ? (value as string[]) : []
       return (
         <div className="field worksheet__field">
-          {label}
+          {head}
           <div className="worksheet__choices">
             {field.options.map((option) => {
               const on = selected.includes(option)
@@ -382,63 +322,19 @@ function Field({ field, value, onChange }: { field: WorksheetField; value: Works
         </div>
       )
     }
-    case 'list': {
-      const rows = Array.from({ length: field.rows }, (_, i) => (Array.isArray(value) ? String((value as string[])[i] ?? '') : ''))
+    case 'list':
       return (
         <div className="field worksheet__field">
-          {label}
-          <ol className="worksheet__list">
-            {rows.map((row, i) => (
-              <li key={i}>
-                <LongText label={`${field.label} ${i + 1}`} rows={1} value={row} onChange={(text) => onChange(rows.map((r, j) => (j === i ? text : r)))} />
-              </li>
-            ))}
-          </ol>
+          {head}
+          <ListRows field={field} value={value} min={minRows(field, help)} onChange={onChange} />
         </div>
       )
-    }
-    case 'table': {
-      const grid = Array.from({ length: field.rows }, (_, r) =>
-        field.columns.map((_, c) => (Array.isArray(value) && Array.isArray(value[r]) ? String((value as string[][])[r]![c] ?? '') : '')),
-      )
+    case 'table':
       return (
         <div className="field worksheet__field">
-          {label}
-          <div className="worksheet__table-wrap">
-            <table className="worksheet__table">
-              <thead>
-                <tr>
-                  <th aria-label="שורה" />
-                  {field.columns.map((col) => (
-                    <th key={col} scope="col">
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {grid.map((row, r) => (
-                  <tr key={r}>
-                    <td className="worksheet__row-num" data-row={`שורה ${r + 1}`}>
-                      <span>{r + 1}</span>
-                    </td>
-                    {row.map((cell, c) => (
-                      <td key={c} data-label={field.columns[c]}>
-                        <LongText
-                          label={`${field.columns[c]} · שורה ${r + 1}`}
-                          rows={2}
-                          value={cell}
-                          onChange={(text) => onChange(grid.map((rr, ri) => (ri === r ? rr.map((cc, ci) => (ci === c ? text : cc)) : rr)))}
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {head}
+          <TableRows field={field} value={value} min={minRows(field, help)} onChange={onChange} />
         </div>
       )
-    }
   }
 }

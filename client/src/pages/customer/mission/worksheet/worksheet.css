@@ -1,0 +1,769 @@
+/* The work screen, stage 4 (Yarin's list of 12/10, items 1 and 5): the explanation next to a question, the
+   customer's earlier answers that fit it, rows that are added with a plus, and the read-mode document. */
+
+/* ---------- The head of a question: its label and the "explanation" button ---------- */
+
+.wsx-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wsx-head .field__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.wsx-explain {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.wsx-explain:hover,
+.wsx-explain[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+}
+
+.wsx-explain:focus-visible,
+.wsx-src__opt:focus-visible,
+.wsx-src__more:focus-visible,
+.wsx-rows__add:focus-visible,
+.wsx-rows__remove:focus-visible,
+.wsdoc__pen:focus-visible,
+.wsdoc__missing button:focus-visible,
+.wsdoc__missing summary:focus-visible {
+  outline: 2px solid var(--learn);
+  outline-offset: 2px;
+}
+
+/* ---------- The explanation from the lesson ---------- */
+
+.wsx-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 7%, var(--panel-2));
+  animation: rise-in 0.25s ease both;
+}
+
+.wsx-guide__part {
+  min-width: 0;
+}
+
+.wsx-guide dt {
+  margin-bottom: 2px;
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.wsx-guide dd {
+  margin: 0;
+  color: #e8edf4;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wsx-guide__part--example {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* A lone last part takes the whole row, so the card has no empty half. */
+.wsx-guide__part:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* ---------- The customer's earlier answers that fit the question ---------- */
+
+.wsx-src {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--learn) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--learn) 6%, transparent);
+}
+
+.wsx-src__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--learn);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.wsx-src__title small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.wsx-src__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wsx-src__col {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.wsx-src__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsx-src__opt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: start;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: #fff;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.wsx-src__opt:hover:not(:disabled) {
+  border-color: var(--learn);
+  background: var(--panel-3);
+}
+
+.wsx-src__opt:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.wsx-src__plus {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--learn) 22%, transparent);
+  color: var(--learn);
+}
+
+.wsx-src__opt:disabled .wsx-src__plus {
+  background: color-mix(in srgb, var(--money) 22%, transparent);
+  color: var(--money);
+}
+
+.wsx-src__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.wsx-src__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.wsx-src__ok,
+.wsx-src__draft {
+  padding: 0 7px;
+  border-radius: 999px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.wsx-src__ok {
+  background: color-mix(in srgb, var(--money) 18%, transparent);
+  color: var(--money);
+}
+
+.wsx-src__draft {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.wsx-src__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 0;
+}
+
+.wsx-src__foot:empty {
+  display: none;
+}
+
+.wsx-src__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--learn);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wsx-src__more:hover {
+  text-decoration: underline;
+}
+
+.wsx-src__note {
+  color: var(--money);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.wsx-src__note:empty {
+  display: none;
+}
+
+.wsx-src__ask {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.wsx-src__ask > .icon,
+.wsx-src__ask > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--learn);
+}
+
+.wsx-src__ask q {
+  color: #e8edf4;
+}
+
+.wsx-src__ask a {
+  color: var(--learn);
+  font-weight: 700;
+}
+
+/* ---------- Rows that are added with a plus ---------- */
+
+.wsx-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wsx-rows__list li {
+  position: relative;
+}
+
+/* Room for the "remove" button next to each item, when there is more than one. */
+.wsx-rows__list li:has(.wsx-rows__remove) {
+  padding-inline-end: 36px;
+}
+
+.wsx-rows__list .wsx-rows__remove {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 0;
+}
+
+.wsx-rows__remove {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wsx-rows__remove:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.worksheet__table td.worksheet__row-num .wsx-rows__remove {
+  margin: 6px auto 0;
+}
+
+.wsx-rows__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.wsx-rows__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px dashed color-mix(in srgb, var(--c, var(--gold)) 60%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c, var(--gold)) 8%, transparent);
+  color: var(--c, var(--gold));
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wsx-rows__add:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--c, var(--gold)) 18%, transparent);
+}
+
+.wsx-rows__add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.wsx-rows__meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.wsx-rows__meter small {
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.wsx-rows__meter > span:last-child {
+  min-width: 0;
+}
+
+.wsx-rows__bar {
+  flex: none;
+}
+
+.wsx-rows__meter.is-met {
+  color: var(--money);
+}
+
+.wsx-rows__bar {
+  display: block;
+  width: 84px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.wsx-rows__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c, var(--gold));
+  transition: inline-size 0.25s ease;
+}
+
+.wsx-rows__meter.is-met .wsx-rows__bar span {
+  background: var(--money);
+}
+
+/* ---------- Read mode: the answers as a document ---------- */
+
+.wsdoc {
+  --doc-ink: #1b2430;
+  --doc-muted: #5b6676;
+  --doc-line: #e3ddd0;
+  --doc-gold: #a8760f;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 30px 34px 34px;
+  border-radius: 14px;
+  background: #faf8f3;
+  color: var(--doc-ink);
+  box-shadow: 0 20px 44px -26px rgba(0, 0, 0, 0.8);
+  animation: rise-in 0.3s ease both;
+}
+
+.wsdoc--empty {
+  align-items: center;
+  gap: 12px;
+  padding: 34px 20px;
+  text-align: center;
+  color: var(--doc-muted);
+}
+
+.wsdoc--empty p {
+  margin: 0;
+  max-width: 34ch;
+}
+
+.wsdoc__head {
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--doc-ink);
+}
+
+.wsdoc__title {
+  margin: 0 0 4px;
+  color: var(--doc-ink);
+  font-family: var(--font-ui);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.wsdoc__sub {
+  margin: 0;
+  color: var(--doc-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.wsdoc__section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wsdoc__cat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--doc-line);
+  color: var(--doc-ink);
+  font-family: var(--font-ui);
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+.wsdoc__cat span {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #000;
+  font-size: 0.9rem;
+}
+
+.wsdoc__item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  scroll-margin-top: 90px;
+}
+
+.wsdoc__q {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wsdoc__q h5 {
+  margin: 0;
+  color: var(--doc-gold);
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.wsdoc__pen {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 2px 9px;
+  border: 1px solid var(--doc-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--doc-muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s ease;
+}
+
+.wsdoc__item:hover .wsdoc__pen,
+.wsdoc__pen:hover,
+.wsdoc__pen:focus-visible {
+  border-color: var(--doc-ink);
+  color: var(--doc-ink);
+  opacity: 1;
+}
+
+.wsdoc__text {
+  margin: 0;
+  color: var(--doc-ink);
+  font-size: 1rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wsdoc__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 24px;
+  color: var(--doc-ink);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wsdoc__list li::marker {
+  color: var(--doc-gold);
+  font-weight: 800;
+}
+
+.wsdoc__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsdoc__tags li {
+  padding: 3px 11px;
+  border: 1px solid var(--doc-line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wsdoc__rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.wsdoc__row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--doc-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.wsdoc__row dt {
+  color: var(--doc-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.wsdoc__row dd {
+  margin: 0;
+  color: var(--doc-ink);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* One answer open for editing inside the document: the same dark form as in edit mode. */
+.wsdoc__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--gold);
+  scroll-margin-top: 90px;
+  container: worksheet / inline-size;
+}
+
+.wsdoc__done {
+  align-self: flex-end;
+}
+
+.wsdoc__missing {
+  padding-top: 14px;
+  border-top: 1px dashed var(--doc-line);
+}
+
+.wsdoc__missing summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  color: var(--doc-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wsdoc__missing summary::-webkit-details-marker {
+  display: none;
+}
+
+.wsdoc__missing[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.wsdoc__missing ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsdoc__missing button {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--doc-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--doc-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wsdoc__missing button svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--doc-gold);
+}
+
+.wsdoc__missing button:hover {
+  border-color: var(--doc-ink);
+}
+
+/* ---------- Narrow: a phone, or a side panel ---------- */
+
+@container worksheet (max-width: 700px) {
+  .wsx-guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The table rows are cards here: the row name and the "remove" button share the card's first line. */
+  .worksheet__table td.worksheet__row-num:has(.wsx-rows__remove) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .worksheet__table td.worksheet__row-num .wsx-rows__remove {
+    margin: 0;
+  }
+}
+
+@container worksheet (520px <= width <= 700px) {
+  .worksheet__table td.worksheet__row-num:has(.wsx-rows__remove) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 620px) {
+  .wsx-head {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .wsx-explain {
+    align-self: flex-start;
+  }
+
+  .wsdoc {
+    gap: 22px;
+    padding: 20px 16px 22px;
+    border-radius: 12px;
+  }
+
+  .wsdoc__pen span {
+    display: none;
+  }
+
+  .wsdoc__rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wsdoc__edit {
+    padding: 12px 10px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wsx-guide,
+  .wsdoc {
+    animation: none;
+  }
+}
