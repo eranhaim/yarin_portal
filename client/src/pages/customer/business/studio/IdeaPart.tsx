@@ -13,6 +13,12 @@ export function IdeaPart({ draft, set, errors }: { draft: Draft; set: SetDraft; 
     <div className="stu-stack">
       <ChipChoice label="מטרת התוכן" options={CONTENT_GOALS.map((g) => ({ value: g, label: GOAL_LABEL[g] }))} value={draft.goal} onChange={(goal) => set('goal', goal)} />
 
+      <label className="field">
+        <span className="field__label">המסר המרכזי</span>
+        <input className="input" value={draft.message} maxLength={300} placeholder="מה הצופה צריך להבין מהסרטון, במשפט אחד" onChange={(e) => set('message', e.target.value)} />
+        {errors.message && <span className="field__error">{errors.message}</span>}
+      </label>
+
       <div className="crm-dialog__grid">
         <label className="field">
           <span className="field__label">מאיפה הרעיון</span>

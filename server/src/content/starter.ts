@@ -31,7 +31,7 @@ const BUSY_BANK = 10
 const PER_RUN = 70
 
 type Kind = SourceGroup | 'offer'
-type Material = { kind: Kind; category: string; label: string; text: string }
+type Material = { kind: Kind; category: string; label: string; text: string; field: string }
 type Built = { title: string; message: string; goal: ContentGoal; videoTypeId: Types.ObjectId | null; from: Material }
 
 // ---------- Is the avatar approved? ----------
@@ -66,8 +66,8 @@ export async function avatarState(customer: CustomerDoc, plan: PlanDoc | null, f
 async function materialOf(customer: CustomerDoc, plan: PlanDoc | null): Promise<Material[]> {
   const [sources, offer] = await Promise.all([contentSources(customer, plan), offerEntries(customer, plan)])
   return [
-    ...sources.entries.map((e) => ({ kind: e.group as Kind, category: e.category, label: `${GROUP_LABEL[e.group]} · ${categoryLabel(e.group, e.category)}`, text: e.text })),
-    ...offer.map((o) => ({ kind: 'offer' as const, category: '', label: `הצעה · ${o.label}`.slice(0, 120), text: o.text })),
+    ...sources.entries.map((e) => ({ kind: e.group as Kind, category: e.category, label: `${GROUP_LABEL[e.group]} · ${categoryLabel(e.group, e.category)}`, text: e.text, field: e.id.split('.')[1] ?? '' })),
+    ...offer.map((o) => ({ kind: 'offer' as const, category: '', label: `הצעה · ${o.label}`.slice(0, 120), text: o.text, field: '' })),
   ]
 }
 
@@ -145,29 +145,37 @@ export function shortQuote(text: string): string {
   return `${(space > 25 ? cut.slice(0, space) : cut).replace(/[\s.,;:-]+$/, '')}…`
 }
 
+/** Answers that describe who the audience is: they are not a pain or a wish to build a title around. */
+const NOT_A_QUOTE = new Set(['who_audience', 'not_fit'])
+
 function ruleIdeas(material: Material[], taken: Set<string>, max: number): Built[] {
   const byKey = new Map<string, Material[]>()
   for (const m of material) {
-    if (m.kind === 'offer') continue
+    if (m.kind === 'offer' || NOT_A_QUOTE.has(m.field)) continue
     const key = `${m.kind}:${m.category}`
     if (PATTERNS[key]) byKey.set(key, [...(byKey.get(key) ?? []), m])
   }
   const out: Built[] = []
   const most = Math.max(0, ...ORDER.map((k) => PATTERNS[k]?.length ?? 0))
-  // Round by round: every piece with its first pattern, then every piece with the second one.
+  // Round by round: every piece gets one idea before any piece gets a second one. In a round the categories take
+  // turns and the pieces of one category use different patterns, so the bank does not open with ten titles alike.
   for (let round = 0; round < most && out.length < max; round++) {
-    for (const key of ORDER) {
-      const pattern = PATTERNS[key]?.[round]
-      if (!pattern) continue
-      for (const m of (byKey.get(key) ?? []).slice(0, 8)) {
-        if (out.length >= max) break
-        const quote = shortQuote(m.text)
+    const queues = ORDER.flatMap((key) => {
+      const patterns = PATTERNS[key] ?? []
+      if (round >= patterns.length) return []
+      return [(byKey.get(key) ?? []).slice(0, 8).map((m, i) => ({ m, pattern: patterns[(i + round) % patterns.length]! }))]
+    })
+    while (out.length < max && queues.some((q) => q.length)) {
+      for (const queue of queues) {
+        const next = queue.shift()
+        if (!next || out.length >= max) continue
+        const quote = shortQuote(next.m.text)
         if (quote.length < 4) continue
-        const title = pattern.title(quote).slice(0, 120)
+        const title = next.pattern.title(quote).slice(0, 120)
         const k = ideaKey(title)
         if (!k || taken.has(k)) continue
         taken.add(k)
-        out.push({ title, message: pattern.message, goal: pattern.goal, videoTypeId: null, from: m })
+        out.push({ title, message: next.pattern.message, goal: next.pattern.goal, videoTypeId: null, from: next.m })
       }
     }
   }

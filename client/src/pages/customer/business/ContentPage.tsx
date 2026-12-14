@@ -16,6 +16,7 @@ import {
   shortCount,
 } from '../../../lib/content'
 import { monthLabel } from '../../../lib/game'
+import { useRoutine } from '../../../lib/routine'
 import { addedText, type BulkResult } from '../../../lib/studio'
 import { suggestionFields, usedSuggestion, type Suggestion } from '../../../lib/suggestions'
 import type { ContentFormat, ContentHook, ContentItem, ContentStage, HookMeta } from '../../../lib/types'
@@ -25,7 +26,9 @@ import { ContentCalendar } from './ContentCalendar'
 import { ContentDialog, type ContentFields, type DialogFocus } from './ContentDialog'
 import { ContentHooks } from './ContentHooks'
 import { ContentResults } from './ContentResults'
+import { RoutineStrip } from './RoutineStrip'
 import { IdeaStudio } from './studio/IdeaStudio'
+import { StarterBank } from './studio/StarterBank'
 import { ReadyStrip } from './studio/Suggestions'
 import './crm.css'
 import './content.css'
@@ -88,6 +91,7 @@ export function ContentPage() {
   const [adding, setAdding] = useState(false)
   const addTitle = useRef<HTMLInputElement>(null)
   const work = useRef<HTMLElement>(null)
+  const routine = useRoutine()
 
   useEffect(() => {
     api<{ items: ContentItem[]; hooks: ContentHook[]; today: string; max: { items: number; hooks: number } }>('/me/content')
@@ -522,6 +526,22 @@ export function ContentPage() {
         )
       )}
 
+      {/* ---------- The weekly routine (lesson 07) and the hook practice (lesson 12) ---------- */}
+      <RoutineStrip stamp={`${items.length}:${inWork.length}:${scriptN}:${editN}:${outNow.length}`} />
+
+      {/* ---------- The first idea bank, built when the avatar is approved ---------- */}
+      <StarterBank
+        items={items}
+        phone={phone}
+        full={items.length >= max.items}
+        onReload={() => api<{ items: ContentItem[] }>('/me/content').then((res) => setItems(res.items))}
+        onOpen={openItem}
+        onWrite={(item) => {
+          move(item, 'script', true)
+          setDialog({ id: item.id, focus: 'script' })
+        }}
+      />
+
       {/* ---------- Ideas that the system made from the customer's own material ---------- */}
       <ReadyStrip
         phone={phone}
@@ -611,6 +631,7 @@ export function ContentPage() {
           <ContentCalendar
             items={items}
             today={today}
+            windows={routine?.windows}
             onOpen={openItem}
             onNew={(day) => setDialog({ id: null, preset: day < today ? { stage: 'published', publishOn: day } : { publishOn: day } })}
             onPlan={plan}

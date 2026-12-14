@@ -9,6 +9,7 @@ import type { MyPlan, MyTask, StepKey, TaskBrief, WorkResult, WorksheetView } fr
 import { useCustomer } from './customerContext'
 import { HomeworkPanel } from './HomeworkPanel'
 import { HandInStep } from './mission/HandInStep'
+import { LessonTool } from './mission/LessonTool'
 import { PracticeStep } from './mission/PracticeStep'
 import { QuizPanel } from './mission/QuizPanel'
 import { ReviewPanel } from './mission/ReviewPanel'
@@ -210,6 +211,7 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
 
           {step === 'quiz' && task.quiz && <QuizPanel taskId={task.id} quiz={task.quiz} best={task.quizBest} onResult={onResult} onNext={goNext} />}
 
+          {step === 'practice' && <LessonTool task={task} />}
           {step === 'practice' &&
             (task.practice === 'diagnosis' ? (
               <section className="panel diagnosis-cta">

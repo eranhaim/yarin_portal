@@ -53,7 +53,7 @@ export const MAX_PARTS = 12
 export const MAX_SAVED_TEMPLATES = 8
 
 /** How an item was made in bulk by the system ('' = one by one, by the customer). */
-export const ITEM_BATCHES = ['', 'starter'] as const
+export const ITEM_BATCHES = ['', 'starter', 'lesson'] as const
 export type ItemBatch = (typeof ITEM_BATCHES)[number]
 
 /** The stages after the idea, in order: an item that jumps ahead passed the ones before it too. */
@@ -174,7 +174,7 @@ const contentItemSchema = new Schema(
     editNotes: { type: String, trim: true, maxlength: 2000, default: '' },
     /** The main message of the video, in one sentence (Yarin's 12/10 list, item 9). */
     message: { type: String, trim: true, maxlength: 300, default: '' },
-    /** 'starter' = an idea of the first bank that the system made after the avatar was approved. '' = any other item. */
+    /** 'starter' = an idea of the first bank (made after the avatar was approved); 'lesson' = a script that the hook practice brought from lesson 10; '' = any other item. */
     batch: { type: String, enum: ITEM_BATCHES, default: '' },
     /** When the item first reached each stage (the weekly "planned against done" reads it; item 7). */
     stageLog: {

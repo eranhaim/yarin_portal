@@ -1,0 +1,56 @@
+/* The link from a lesson to its tool in the portal (lessons 12 and 07). */
+
+.lesson-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line-c));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gold) 8%, var(--panel));
+}
+
+.lesson-tool__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+  color: var(--gold);
+}
+
+.lesson-tool__text {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lesson-tool__text b {
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.lesson-tool__text p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.lesson-tool .btn {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .lesson-tool .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

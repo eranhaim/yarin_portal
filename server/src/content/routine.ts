@@ -45,7 +45,7 @@ export type RoutineView = {
 
 export const WINDOW_HE: Record<WindowKind, string> = { ideas: 'מציאת רעיונות', scripts: 'כתיבת תסריטים', shoot: 'צילום', edit: 'עריכה' }
 const DAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
-const GOAL_HE: Record<GoalKey, [string, string]> = { ideas: ['רעיון חדש', 'רעיונות חדשים'], scripts: ['תסריט', 'תסריטים'], shoots: ['סרטון שצולם', 'סרטונים שצולמו'], published: ['סרטון שפורסם', 'סרטונים שפורסמו'] }
+const GOAL_HE: Record<GoalKey, [string, string]> = { ideas: ['רעיון חדש אחד', 'רעיונות חדשים'], scripts: ['תסריט אחד', 'תסריטים'], shoots: ['סרטון אחד שצולם', 'סרטונים שצולמו'], published: ['סרטון אחד שפורסם', 'סרטונים שפורסמו'] }
 const WEEKS_SHOWN = 6
 
 const emptyGoal = (): Goal => ({ ideas: 0, scripts: 0, shoots: 0, published: 0 })
@@ -76,8 +76,8 @@ async function doneIn(customerId: Types.ObjectId, start: string): Promise<Goal> 
   const to = israelAt(addDays(start, 7), 0)
   const range = { $gte: from, $lt: to }
   const [ideas, scripts, shoots, published] = await Promise.all([
-    // The ideas that the system put in the bank are not the customer's work of the week.
-    ContentItem.countDocuments({ customerId, createdAt: range, batch: { $ne: 'starter' } }),
+    // The ideas that the system put in the bank, and the scripts that came from a lesson, are not new ideas of the week.
+    ContentItem.countDocuments({ customerId, createdAt: range, batch: { $nin: ['starter', 'lesson'] } }),
     ContentItem.countDocuments({ customerId, 'stageLog.script': range }),
     // A video that was shot moves on to the editing.
     ContentItem.countDocuments({ customerId, 'stageLog.edit': range }),

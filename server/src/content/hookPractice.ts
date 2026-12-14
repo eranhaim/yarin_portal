@@ -251,6 +251,7 @@ export async function applyPractice(customer: CustomerDoc, plan: PlanDoc | null,
       cta: script.cta.slice(0, 300),
       message: script.message.slice(0, 300),
       source: { kind: 'lesson', label: 'התסריטים של שיעור 10' },
+      batch: 'lesson',
       rank: (first?.rank ?? 0) - 1,
     })
     logStage(item, 'script')

@@ -4,6 +4,8 @@ import { CharacterPage } from './pages/customer/CharacterPage'
 import { BusinessPage } from './pages/customer/BusinessPage'
 import { BoostsPage } from './pages/customer/business/BoostsPage'
 import { ContentPage } from './pages/customer/business/ContentPage'
+import { ContentRoutinePage } from './pages/customer/business/ContentRoutinePage'
+import { HookPracticePage } from './pages/customer/business/HookPracticePage'
 import { ModelingLibraryPage } from './pages/customer/business/ModelingLibraryPage'
 import { ModelingPage } from './pages/customer/business/ModelingPage'
 import { CrmPage } from './pages/customer/business/CrmPage'
@@ -89,6 +91,8 @@ export default function App() {
         <Route path="/business/content" element={<ContentPage />} />
         <Route path="/business/content/modeling" element={<ModelingPage />} />
         <Route path="/business/content/modeling/library" element={<ModelingLibraryPage />} />
+        <Route path="/business/content/hook-practice" element={<HookPracticePage />} />
+        <Route path="/business/content/routine" element={<ContentRoutinePage />} />
         <Route path="/business/boosts" element={<BoostsPage />} />
         <Route path="/business/docs" element={<DocsPage area="business" />} />
         <Route path="/coach" element={<CoachesPage />} />
