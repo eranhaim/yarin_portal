@@ -3,6 +3,7 @@ import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/co
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths, israelDay } from '../game/crm.ts'
 import { goalFor } from '../game/finance.ts'
+import { profitFacts } from '../game/profitSources.ts'
 import { Boost, boostLimits, BoostReview, boostSummary, nextReviewOn } from '../models/Boost.ts'
 import { CRM_OPEN_STATUSES, CrmLead, FinanceSheet, SalesPlan, salesPlanNumbers } from '../models/Business.ts'
 import { bottleneckLabel, diagnosisAsText, stageLabel, trackLabel, type DiagnosisAnswers } from '../game/tracks.ts'
@@ -119,6 +120,9 @@ export async function businessFile(
   }
 
   if (boosts) parts.push(boosts)
+  // Their profit calculator (Yarin, 10 Dec, item 6): money facts, so they follow the finance permission.
+  const profit = ai.finance ? await profitFacts(customer._id) : null
+  if (profit) parts.push(profit)
 
   // The history from before the portal, newest first: what Yarin and Oran already said and decided with them.
   if (history.length > 0) {

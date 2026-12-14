@@ -3,6 +3,7 @@ import { Icon } from '../../../components/Icon'
 import type { MyPlan, MyTask, Worksheet, WorksheetView, WorkResult } from '../../../lib/types'
 import { HomeworkPanel } from '../HomeworkPanel'
 import { HumanComments } from './HumanComments'
+import { LessonTools } from './LessonTools'
 import { WorksheetPanel } from './WorksheetPanel'
 
 // Practice on the customer's own business. When the work came back with notes, they stay in view while fixing.
@@ -72,6 +73,7 @@ export function PracticeStep({ task, worksheet, view, onView, onWork, onPlan, on
           </ol>
         </section>
       )}
+      <LessonTools worksheet={worksheet} />
       <WorksheetPanel taskId={task.id} worksheet={worksheet} view={view} onView={onView} onWork={onWork} examiner={task.flow.steps.some((s) => s.key === 'check')} comments={comments} />
       {task.fileRule !== 'none' && task.fileRule !== 'required' && (
         <div className="practice__files">

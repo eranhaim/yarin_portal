@@ -1,6 +1,7 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
 import { deleteBoosts } from './Boost.ts'
 import { deleteContent } from './Content.ts'
+import { ProfitPlan } from './ProfitPlan.ts'
 
 // The customer's own business tools: the finance table (money per month) and the CRM (their leads and clients).
 // Both belong to the customer. The admins see the finance table and a summary of the CRM, never the leads' details.
@@ -253,5 +254,5 @@ export function salesPlanNumbers(p: { income: number; deal: number; closeRate: n
 
 /** Removes a deleted customer's business tools: the finance table, the CRM, the content board and the boosts. */
 export async function deleteBusinessTools(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), SalesPlan.deleteMany({ customerId }), deleteContent(customerId), deleteBoosts(customerId)])
+  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), SalesPlan.deleteMany({ customerId }), ProfitPlan.deleteMany({ customerId }), deleteContent(customerId), deleteBoosts(customerId)])
 }

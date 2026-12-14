@@ -634,7 +634,15 @@
     gap: 8px;
   }
 
+  /* The bar of the marked line fits a narrow phone: its name gives way, the buttons stay. */
+  .sheet-bar__line {
+    max-width: 100%;
+    min-width: 0;
+  }
+
   .sheet-bar__name {
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 104px;
   }
 
