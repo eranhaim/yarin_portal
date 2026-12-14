@@ -5,6 +5,8 @@ import './business.css'
 const TABS: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
   { to: '/business', label: 'מדד העסק', short: 'המדד', icon: 'chart', end: true },
   { to: '/business/crm', label: 'CRM ומכירות', short: 'מכירות', icon: 'users' },
+  // Yarin, 10 Dec (items 3 and 4): the avatar with its research and sales calls, in one place.
+  { to: '/business/research', label: 'אווטאר ומחקר', short: 'אווטאר', icon: 'mic' },
   { to: '/business/money', label: 'כספים', short: 'כספים', icon: 'wallet' },
   { to: '/business/content', label: 'ניהול תוכן', short: 'תוכן', icon: 'calendar' },
   // Yarin, 7 Dec: the boost analysis, in place of the Google Sheet.

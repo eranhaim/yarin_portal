@@ -42,6 +42,7 @@ import { meetingDraftRouter } from './meetingDraft.ts'
 import { meetingPrepRouter } from './meetingPrep.ts'
 import { methodsRouter } from './methods.ts'
 import { modelingUsageRouter } from './modelingUsage.ts'
+import { adminResearchRouter } from './research.ts'
 import { plansRouter } from './plans.ts'
 import { privacyRouter } from './privacy.ts'
 import { qualityRouter } from './quality.ts'
@@ -153,6 +154,7 @@ adminRouter.use(adminLeagueRouter)
 adminRouter.use(adminBusinessRouter)
 adminRouter.use(qualityRouter)
 adminRouter.use(modelingUsageRouter)
+adminRouter.use(adminResearchRouter)
 adminRouter.use(adminRewardsRouter)
 adminRouter.use(privacyRouter)
 adminRouter.use(adminHelpRouter)

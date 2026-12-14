@@ -35,6 +35,7 @@ import { PlanEditorPage } from './PlanEditorPage'
 import { PlansPage } from './PlansPage'
 import { PrivacyPage } from './PrivacyPage'
 import { ModelingUsagePage } from './ModelingUsagePage'
+import { ResearchGuidePage } from './ResearchGuidePage'
 import { QualityPage } from './QualityPage'
 import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
@@ -286,6 +287,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
         { to: '/admin/lab', paths: ['/admin/lab'], label: 'מאמנים', icon: 'shield' },
         { to: '/admin/methods', paths: ['/admin/methods'], label: 'ספריית השיטות', icon: 'cards' },
         { to: '/admin/hosts', paths: ['/admin/hosts'], label: 'דמויות', icon: 'sparkles' },
+        { to: '/admin/research', paths: ['/admin/research'], label: 'אווטאר ומחקר', icon: 'mic' },
       ],
     },
     {
@@ -385,6 +387,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="whatsapp" element={<WhatsAppPage />} />
             <Route path="quality" element={<QualityPage />} />
             <Route path="modeling-usage" element={<ModelingUsagePage />} />
+            <Route path="research" element={<ResearchGuidePage />} />
             <Route path="log" element={<ActionLogPage />} />
             <Route path="complaints" element={<ComplaintsPage onChange={loadDrafts} />} />
             <Route path="privacy" element={<PrivacyPage onChange={loadDrafts} />} />

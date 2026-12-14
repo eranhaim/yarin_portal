@@ -1,0 +1,342 @@
+/* "אווטאר ומחקר" for the team: the guide editor, the use of a month and the calls of one customer.
+   The tables use the classes of the modeling cost view (modelingUsage.css). */
+
+.rsg-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rsg-card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.rsg-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+
+.rsg-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+}
+
+.rsg-hint {
+  max-width: 720px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.rsg-cats {
+  display: grid;
+  gap: 8px;
+}
+
+.rsg-cat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.rsg-cat > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rsg-cat > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rsg-cat > summary svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.rsg-cat[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.rsg-cat > summary b {
+  flex: 1;
+  min-width: 0;
+}
+
+.rsg-count {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.rsg-count.is-empty {
+  background: var(--paper-2);
+  color: var(--text-muted);
+}
+
+.rsg-cat__body {
+  display: grid;
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+
+.rsg-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.rsg-field textarea.input {
+  width: 100%;
+  min-height: 0;
+  font-weight: 400;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.rsg-field small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.rsg-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+
+.rsg-nums input.input {
+  width: 120px;
+}
+
+.rsg-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: flex-end;
+  /* The team's floating button sits in the corner at the end of the line. */
+  padding: 10px 14px;
+  padding-inline-end: 84px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.rsg-dirty {
+  color: var(--warning);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.rsg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.musage-tiles.rsg-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rsg-back {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-self: start;
+}
+
+.rsg-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rsg-who h2 {
+  margin: 0;
+}
+
+.rsg-state {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.rsg-state.is-ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.rsg-state.is-wait {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.rsg-calls {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rsg-call {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rsg-call:hover {
+  border-color: var(--border-strong);
+  background: var(--paper-2);
+}
+
+.rsg-call__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rsg-call__main b {
+  overflow-wrap: anywhere;
+}
+
+.rsg-call__main small,
+.rsg-call__side {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.rsg-call__side {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+
+.rsg-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+
+.rsg-items ul,
+.rsg-findings {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rsg-items li,
+.rsg-findings li {
+  display: grid;
+  gap: 3px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rsg-items q,
+.rsg-findings q {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.rsg-items small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.rsg-findings b {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.rsg-audio {
+  width: 100%;
+  max-width: 520px;
+}
+
+.rsg-text {
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rsg-transcript {
+  max-height: 520px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-size: 0.92rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 760px) {
+  .rsg .adm-tabs {
+    flex-wrap: wrap;
+  }
+
+  .rsg-nums,
+  .rsg-items,
+  .musage-tiles.rsg-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rsg-call {
+    flex-wrap: wrap;
+  }
+
+  .rsg-save {
+    justify-content: stretch;
+  }
+
+  .rsg-save .btn {
+    flex: 1;
+  }
+}

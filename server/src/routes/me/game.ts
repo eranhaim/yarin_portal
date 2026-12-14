@@ -20,6 +20,8 @@ import { sendDocx, worksheetDocx } from '../../game/worksheetDocx.ts'
 import type { TaskView } from '../../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
+import { avatarApproved } from '../../content/avatarEvents.ts'
+import { researchNote } from '../../content/research.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
 import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
@@ -274,7 +276,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   const earlier = versionTimes(doc).slice(0, -1)
   const work = splitWork(files, earlier)
   const handIn = handInOf(task)
-  const [read, method, standard, business] = await Promise.all([
+  const [read, method, standard, business, research] = await Promise.all([
     readFiles(
       [
         ...work.kept.map((f) => workFile(f, 'handed in with an earlier version and not replaced, so still part of this work')),
@@ -285,6 +287,8 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     methodOfTask(task.id),
     standardOfTask(task.id),
     businessFile(customer, { plan, skipTaskId: task.id }),
+    // The avatar lesson: the research that lives in the portal, and a first avatar that is still a hypothesis.
+    researchNote(customer._id, task).catch(() => ''),
   ])
   const review = await reviewWork({
     task: { title: task.title, description: task.description, rubric: task.rubric },
@@ -294,7 +298,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     method,
     standard,
     business,
-    worksheet: workText(task, attempt.answers),
+    worksheet: [workText(task, attempt.answers), research].filter(Boolean).join('\n\n'),
     files: read.content,
     previous: before
       ? { number: before.number ?? 1, score: before.score ?? null, improvements: doc.review?.improvements ?? [], worksheet: workText(task, before.answers) }
@@ -330,6 +334,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   doc.reviewError = ''
   await doc.save()
   await awardReview(customer, task, score, `הבוחן בדק: ${task.title}`)
+  if (score >= pass && task.docSlot === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: task.id, by: 'examiner' })
   // The customer may have done something else meanwhile, so the progress is read again before it changes.
   const fresh = await Customer.findById(customerId)
   if (fresh) await syncTask(fresh, plan, task)

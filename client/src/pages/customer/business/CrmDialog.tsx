@@ -23,6 +23,7 @@ import {
 } from '../../../lib/business'
 import type { CrmHeat, CrmLead, CrmLostReason, CrmSource, CrmStatus } from '../../../lib/types'
 import { CrmLog, CrmPayments, type SendActivity } from './CrmActivity'
+import { LeadCalls } from './research/LeadCalls'
 
 // The full card of a lead: every field, the log of calls and meetings, the money that came in, the days of its steps,
 // and delete. It also adds a new lead with all details.
@@ -405,6 +406,7 @@ export function CrmDialog({ lead, today, onClose, onSave, onOpenOther, onDelete,
       {lead ? (
         <div className="crm-dialog__activity">
           <CrmLog lead={lead} today={today} send={send} />
+          <LeadCalls leadId={lead.id} />
           {(lead.status === 'won' || draft.status === 'won' || lead.payments.length > 0) && <CrmPayments lead={lead} today={today} send={send} />}
         </div>
       ) : (

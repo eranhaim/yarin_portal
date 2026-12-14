@@ -8,6 +8,7 @@ import { ContentRoutinePage } from './pages/customer/business/ContentRoutinePage
 import { HookPracticePage } from './pages/customer/business/HookPracticePage'
 import { ModelingLibraryPage } from './pages/customer/business/ModelingLibraryPage'
 import { ModelingPage } from './pages/customer/business/ModelingPage'
+import { ResearchPage } from './pages/customer/business/research/ResearchPage'
 import { CrmPage } from './pages/customer/business/CrmPage'
 import { FinancePage } from './pages/customer/business/FinancePage'
 import { CoachChatPage } from './pages/customer/CoachChatPage'
@@ -94,6 +95,7 @@ export default function App() {
         <Route path="/business/content/hook-practice" element={<HookPracticePage />} />
         <Route path="/business/content/routine" element={<ContentRoutinePage />} />
         <Route path="/business/boosts" element={<BoostsPage />} />
+        <Route path="/business/research" element={<ResearchPage />} />
         <Route path="/business/docs" element={<DocsPage area="business" />} />
         <Route path="/coach" element={<CoachesPage />} />
         <Route path="/coach/:id" element={<CoachChatPage />} />
