@@ -65,7 +65,8 @@ function buildCar(model: THREE.Object3D): CarRig {
   car.add(body)
   body.add(oriented)
   oriented.add(model)
-  oriented.rotation.y = Math.atan2(forward.x, forward.z) + Math.PI
+  // A turn by t moves a direction at angle a (from +Z toward +X) to a + t; the front must end at -Z (angle PI).
+  oriented.rotation.y = Math.PI - Math.atan2(forward.x, forward.z)
   oriented.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(model)
   const middle = front.clone().add(rear).multiplyScalar(0.5).applyMatrix4(oriented.matrixWorld)

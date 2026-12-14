@@ -296,7 +296,7 @@ function trafficCar(gltf: GLTF): CarLayers {
   }
   const forward = center(plain.head).sub(center(plain.tail)).setY(0).normalize()
   const all = new THREE.Box3()
-  const turn = new THREE.Matrix4().makeRotationY(Math.atan2(forward.x, forward.z) + Math.PI)
+  const turn = new THREE.Matrix4().makeRotationY(Math.PI - Math.atan2(forward.x, forward.z))
   for (const g of Object.values(plain)) {
     g.applyMatrix4(turn)
     g.computeBoundingBox()
