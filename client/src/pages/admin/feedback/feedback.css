@@ -1,0 +1,371 @@
+/* The team's feedback page: groups of the same problem, and the development tasks. */
+
+.fbk__section {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.fbk__section > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+.fbk__section > h2 small {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--paper-3);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.fbk__section > .adm-muted {
+  margin: 0;
+}
+
+.fbk__groups {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbk__group {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.fbk__group.is-waiting {
+  border-color: color-mix(in srgb, var(--gold) 60%, var(--border));
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+[dir='rtl'] .fbk__group.is-waiting {
+  box-shadow: inset -4px 0 0 var(--gold);
+}
+
+.fbk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.fbk__head h3 {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.05rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fbk__kind,
+.cmpl__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fbk__counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fbk__n {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.fbk__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.fbk__task-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-weight: 600;
+}
+.fbk__task-tag--warn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.fbk__reports {
+  gap: 8px;
+}
+.cmpl__card--in {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+.fbk__more {
+  justify-self: start;
+}
+
+.cmpl__body--shot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 12px;
+  align-items: start;
+}
+.cmpl__shot {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+.cmpl__shot img {
+  width: 132px;
+  height: 88px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: top;
+  background: var(--paper-3);
+}
+.cmpl__shot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cmpl__shot:hover img,
+.cmpl__shot:focus-visible img {
+  border-color: var(--text-muted);
+}
+.cmpl__dim {
+  color: var(--text-muted);
+}
+
+.fbk__insight {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--info-bg);
+  color: var(--text);
+  line-height: 1.55;
+}
+.fbk__insight strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--info);
+}
+.fbk__insight p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.fbk__insight small {
+  color: var(--text-muted);
+}
+
+.fbk__approve {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.fbk__approve p {
+  margin: 0;
+  line-height: 1.55;
+}
+.fbk__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fbk__close {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+.fbk__close .field {
+  width: 100%;
+}
+
+.fbk__filter {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.fbk__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.fbk__bar p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.fbk__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.fbk__tasks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbk__task {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.fbk__task--done,
+.fbk__task--cancelled {
+  background: var(--paper-2);
+}
+.fbk__task-n {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--paper-3);
+  color: var(--text-strong);
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.fbk__task--queued .fbk__task-n {
+  background: var(--gold);
+  color: var(--ink);
+}
+.fbk__task-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fbk__task-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.fbk__task-main h3 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fbk__place {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.fbk__desc {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fbk__task-edit {
+  display: grid;
+  gap: 10px;
+}
+.fbk__task-act {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.fbk__sure {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .fbk__group {
+    padding: 12px;
+  }
+  .cmpl__body--shot {
+    grid-template-columns: 1fr;
+  }
+  .cmpl__shot img {
+    width: 100%;
+    height: 140px;
+  }
+  .fbk__task {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .fbk__task-n {
+    width: 34px;
+    height: 34px;
+  }
+  .fbk__task-act {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .fbk__actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .fbk__approve .input,
+  .fbk__approve .textarea,
+  .fbk__task-edit .input,
+  .fbk__task-edit .textarea,
+  .fbk__close .textarea {
+    font-size: 16px;
+  }
+}
+
+/* The three views: on a phone the names stay on one line, and the row scrolls when it must. */
+.fbk .adm-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fbk .adm-tab {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .fbk .adm-tabs {
+    gap: 5px;
+  }
+  .fbk .adm-tab {
+    gap: 5px;
+    padding: 0 10px;
+    font-size: 0.84rem;
+  }
+}
