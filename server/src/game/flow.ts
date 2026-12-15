@@ -1,11 +1,12 @@
 import type { WorksheetResponseDoc } from '../models/Game.ts'
 import { DEFAULT_PASS_SCORE, type HandIn } from '../models/Plan.ts'
+import { reviewPassed } from './verdict.ts'
 
 // The path of one task: learn -> check understanding -> do the work -> hand it in -> get feedback -> improve.
-// A task with its own Word file (the lessons) is done in that file: download, fill in, upload (since 2026-12-01).
-// A task with a worksheet but no Word file of its own (the personal-route tasks) is answered on the in-app work
-// screen. The worksheet of a file task only tells the examiner what the file should answer.
-// Camera tasks (since 2026-12-06) are handed in as a video, or as the worksheet and a video (see HAND_INS).
+// Since 2026-12-15 (Yarin: "everything inside the portal") every worksheet is answered on the in-app work screen.
+// The Word file and the Google Doc are no longer a way to work; work that was handed in as a file before stays as
+// reference material next to the work screen. Files are still handed in where the file is the work itself:
+// camera tasks (a video, or the worksheet and a video, see HAND_INS) and tasks that ask for a file.
 // The server decides what is done and which step is next, so every screen shows the same single action.
 
 export type StepKey = 'watch' | 'quiz' | 'practice' | 'files' | 'check'
@@ -15,8 +16,8 @@ export type StepState = 'done' | 'current' | 'todo'
  * Where the work stands in the check:
  *   none      nothing handed in, or the newest version is not checked yet
  *   fix       the AI found things to fix
- *   defense   the work is good; the examiner asks a few questions before the final score
- *   passed    the final score is high enough
+ *   defense   (until 2026-12-15) good work waited for a few questions before a final score; no longer given
+ *   passed    the examiner approved it (with or without a recommendation)
  *   returned  Yarin or Oren sent it back with notes
  *   approved  Yarin or Oren approved it
  *   accepted  the customer moved on and improves it later
@@ -120,9 +121,9 @@ export function checkStateOf(task: FlowTask, facts: Pick<TaskFacts, 'response' |
   if (response?.acceptedAt && !fresh) return 'accepted'
   const review = response?.review
   if (!fresh && review && (review.attempt ?? 1) >= versionOf(response)) {
-    const passed = (finalScoreOf(response) ?? 0) >= passScoreOf(task)
-    if (review.finishedAt) return passed ? 'passed' : 'fix'
-    return passed ? 'defense' : 'fix'
+    // Practical work has three results (2026-12-15): "approved" and "recommend" pass, only "fix" blocks. Work that
+    // passed never waits for a defense any more: the examiner asks its question inside the feedback.
+    return reviewPassed(review, passScoreOf(task)) ? 'passed' : 'fix'
   }
   const handedIn = Boolean(response?.submittedAt) || facts.files > 0
   return handedIn && !facts.examinerOn ? 'waiting' : 'none'
@@ -134,9 +135,9 @@ const MUST_PASS_DONE: CheckState[] = ['passed', 'approved']
 
 const CHECK_NOTE: Record<CheckState, string> = {
   none: 'הבוחן עוד לא בדק',
-  fix: 'יש מה לתקן',
+  fix: 'נדרש תיקון מהותי',
   defense: 'נשארו כמה שאלות',
-  passed: 'עבר',
+  passed: 'אושר',
   returned: 'הוחזר לתיקון',
   approved: 'אושר על ידי ירין ואורן',
   accepted: 'ממשיכים ומשפרים אחר כך',
@@ -257,8 +258,8 @@ const WHY: Record<StepKey, string> = {
   watch: 'קודם מבינים את הרעיון.',
   quiz: 'כמה שאלות קצרות, כדי לוודא שהרעיון יושב.',
   practice: 'עכשיו מפעילים את זה על העסק שלכם.',
-  files: 'מורידים את קובץ המשימה, ממלאים אותו על העסק שלכם ומעלים אותו לבדיקה.',
-  check: 'הבוחן קורא את העבודה ואומר בדיוק מה חזק ומה לשפר.',
+  files: 'מעלים את הסרטון או הקובץ שהמשימה מבקשת.',
+  check: 'הבוחן קורא את העבודה ואומר אם אפשר להתקדם, ומה ישפר אותה.',
 }
 
 /** The hand-in step says what is handed in. */
@@ -270,7 +271,7 @@ const FILES_FOCUS: Record<HandIn, { cta: string; why: string }> = {
 const ATTACH_FOCUS = { cta: 'להגשת הקובץ', why: 'מצרפים את הקובץ שהכנתם במשימה, ואז הבוחן בודק.' }
 
 const CHECK_CTA: Partial<Record<CheckState, { cta: string; why: string }>> = {
-  fix: { cta: 'לתיקון העבודה', why: 'הבוחן סימן מה לשפר. תיקון אחד טוב, והמשימה עוברת.' },
+  fix: { cta: 'לתיקון הממוקד', why: 'נשאר דבר מהותי אחד לסגור. הבוחן מראה בדיוק מה, ולרוב מציע תיקון מוכן.' },
   defense: { cta: 'לענות לבוחן', why: 'העבודה טובה. נשארו כמה שאלות קצרות לפני הציון הסופי.' },
   returned: { cta: 'לתיקון העבודה', why: 'ירין ואורן החזירו את העבודה עם הערות.' },
 }

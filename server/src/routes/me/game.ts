@@ -1,31 +1,33 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { z } from 'zod'
 import { businessFile } from '../../ai/businessFile.ts'
 import { AiError, aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { readFiles, type WorkFile } from '../../ai/files.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
-import { settleScore, verdictFor } from '../../ai/prompts.ts'
-import { defendWork, reviewWork } from '../../ai/sessions.ts'
+import { verdictFor } from '../../ai/prompts.ts'
+import { defendWork, importWork, proposeFromAnswer, reviewWork } from '../../ai/sessions.ts'
 import { checkHistory } from '../../game/compare.ts'
-import { answersAsText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
+import { answersAsText, fieldAnswerText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers, type WorksheetField } from '../../game/content.ts'
 import { handInOf, passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf, workModeOf } from '../../game/flow.ts'
 import { moneyLessonSaved } from '../../game/lessonMoney.ts'
 import { XP } from '../../game/rules.ts'
+import { answerHash, approvedNow, approveFields, blocking, failedRounds, resultOf, reviewPassed, ROUNDS_BEFORE_HELP, scoreOfResult, type ApprovedField, type Point, type Result } from '../../game/verdict.ts'
+import { stageLabel } from '../../game/tracks.ts'
 import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import { Customer, type CustomerDoc } from '../../models/Customer.ts'
 import { Lead, QuizAttempt, RewardDelivery, WORK_WAYS, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
 import { sendDocx, worksheetDocx } from '../../game/worksheetDocx.ts'
-import type { TaskView } from '../../models/Plan.ts'
+import { DEFAULT_PASS_SCORE, type PlanDoc, type TaskView } from '../../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
 import { avatarApproved } from '../../content/avatarEvents.ts'
 import { researchNote } from '../../content/research.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
-import { customerOf, findTask, hasOwnSheet, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
+import { customerOf, findTask, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
 
 // The learning loop for customers: the work (a filled Word file, or the in-app work screen of tasks without one)
 // with versions, the AI examiner, quizzes, the summary of both metrics, and "bring a friend".
@@ -59,16 +61,72 @@ const REVIEW_LIMIT_MS = 12 * 60_000
 
 const isReviewing = (response: WorksheetResponseDoc | null) => Boolean(response?.reviewingSince && Date.now() - response.reviewingSince.getTime() < REVIEW_LIMIT_MS)
 
-export function responseView(response: WorksheetResponseDoc | null) {
-  if (!response) return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null, checks: [] }
+const fieldsOf = (ws: Worksheet | null): WorksheetField[] => (ws ? ws.sections.flatMap((s) => s.fields) : [])
+const isTextField = (field: WorksheetField | undefined): field is WorksheetField => Boolean(field) && (field!.type === 'short' || field!.type === 'long')
+
+/** What the view needs to know about the task: its worksheet (which answers are approved) and its pass score. */
+type TaskOf = { worksheet?: unknown; passScore?: number | null } | null
+
+type StoredPoint = Omit<Point, 'resolvedAt'> & { resolvedAt?: Date | null }
+
+/**
+ * The examiner's review as the customer reads it: a result and points, never a number. A review from before the three
+ * results (2026-12-15) is read the same way: its result comes from its score, and its fixes become points.
+ */
+function reviewView(response: WorksheetResponseDoc, pass: number) {
+  const review = response.review
+  if (!review) return null
+  const result = resultOf(review, pass) ?? 'fix'
+  const stored = (review.points ?? []) as unknown as StoredPoint[]
+  const points = review.result
+    ? stored.map((p) => ({ id: p.id, level: p.level, fieldId: p.fieldId, label: p.label, missing: p.missing, now: p.now, how: p.how, why: p.why, proposal: p.proposal, reason: p.reason, question: p.question, status: p.status, answer: p.answer }))
+    : (review.improvements ?? []).slice(0, 3).map((text, i) => ({ id: `old${i + 1}`, level: result === 'fix' ? 'must' : 'nice', fieldId: '', label: '', missing: '', now: text, how: '', why: '', proposal: '', reason: '', question: '', status: 'open', answer: '' }))
   return {
-    answers: response.answers ?? {},
+    attempt: review.attempt ?? 1,
+    result,
+    /** Made before the three results: no proposals and no questions, the fix is a new version. */
+    old: !review.result,
+    headline: review.headline ?? '',
+    summary: review.summary ?? '',
+    next: review.next ?? '',
+    strengths: review.strengths ?? [],
+    points,
+    followUp: (review.followUp ?? []).map((f) => ({ item: f.item ?? '', status: f.status ?? 'open', note: f.note ?? '' })),
+    block: review.block?.what || review.block?.help ? { what: review.block.what ?? '', help: review.block.help ?? '' } : null,
+    criteria: (review.criteria ?? []).map((c) => ({ criterion: c.criterion ?? '', status: c.status ?? 'missing', evidence: c.evidence ?? '', fix: c.fix ?? '' })),
+    progress: review.progress ?? '',
+    filesRead: review.filesRead ?? [],
+    filesSkipped: review.filesSkipped ?? [],
+    finalNote: review.finalNote ?? '',
+    reviewedAt: review.reviewedAt ?? null,
+    finishedAt: review.finishedAt ?? null,
+  }
+}
+
+export function responseView(response: WorksheetResponseDoc | null, task: TaskOf = null) {
+  if (!response) {
+    return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null, checks: [], approved: [], failed: 0, canPass: false, stuck: null, imported: null, fileText: '' }
+  }
+  const pass = task?.passScore ?? DEFAULT_PASS_SCORE
+  const worksheet = (task?.worksheet ?? null) as Worksheet | null
+  const answers = (response.answers ?? {}) as WorksheetAnswers
+  const failed = failedRounds(response.rounds ?? [], response.attempts, pass)
+  const noAnswers = Object.keys(answers).length === 0
+  return {
+    answers,
     submittedAt: response.submittedAt,
-    review: response.review ?? null,
+    review: reviewView(response, pass),
     reviewing: isReviewing(response),
     reviewError: response.reviewError || null,
     chat: response.chat.map((turn) => ({ role: turn.role, text: turn.text, at: turn.at })),
-    attempts: response.attempts.map((a) => ({ number: a.number ?? 1, files: a.files, submittedAt: a.submittedAt, score: a.score ?? null, summary: a.summary })),
+    // The result of every version, without a number.
+    attempts: response.attempts.map((a) => ({
+      number: a.number ?? 1,
+      files: a.files,
+      submittedAt: a.submittedAt,
+      result: a.score === null || a.score === undefined ? null : resultOf({ score: a.score }, pass),
+      summary: a.summary,
+    })),
     accepted: Boolean(response.acceptedAt),
     human:
       response.human && response.human.status !== 'none'
@@ -83,12 +141,32 @@ export function responseView(response: WorksheetResponseDoc | null) {
         : null,
     // Every check of Yarin and Oran, newest first: a newer check never hides the older ones.
     checks: checkHistory(response).reverse(),
+    /** The answers that were approved and did not change since: they stay approved. */
+    approved: [...approvedNow(worksheet, answers, (response.approvedFields ?? []) as unknown as ApprovedField[])],
+    /** Checked versions in a row that did not pass. */
+    failed,
+    /** After two rounds that did not pass, the work can go to Yarin's personal check. */
+    canPass: failed >= ROUNDS_BEFORE_HELP && resultOf(response.review, pass) === 'fix',
+    stuck: response.stuck?.at && response.human?.status === 'requested' ? { at: response.stuck.at, rounds: response.stuck.rounds ?? failed } : null,
+    /** Answers found in the document that was handed in as a file; they wait for the customer's approval. */
+    imported: response.imported?.at ? { answers: (response.imported.answers ?? {}) as Record<string, string>, files: response.imported.files ?? [], at: response.imported.at } : null,
+    /** Work done in a file before all work moved into the portal: its text, to read next to the work screen. */
+    fileText: noAnswers || response.way === 'file' ? (response.fileText ?? '') : '',
   }
 }
 
+/** The task of a response inside the plan (for its worksheet and pass score). */
+function taskOfPlan(plan: PlanDoc, taskId: string): TaskOf {
+  for (const chapter of plan.chapters) {
+    const task = chapter.tasks.find((t) => String(t._id) === taskId)
+    if (task) return { worksheet: task.worksheet, passScore: task.passScore }
+  }
+  return null
+}
+
 /** The worksheet state, and the plan (its steps, the focus and the level can change). */
-async function withPlan(customer: CustomerDoc, plan: Parameters<typeof planView>[1], response: WorksheetResponseDoc | null, completed = false) {
-  return { view: responseView(response), plan: await planView(customer, plan), completed }
+async function withPlan(customer: CustomerDoc, plan: PlanDoc, response: WorksheetResponseDoc | null, completed = false) {
+  return { view: responseView(response, response ? taskOfPlan(plan, response.taskId.toString()) : null), plan: await planView(customer, plan), completed }
 }
 
 const findResponse = (customer: CustomerDoc, taskId: string) => WorksheetResponse.findOne({ customerId: customer._id, taskId })
@@ -102,7 +180,7 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
   if (response?.human?.at && !isViewOnly() && (!response.customerSeenAt || response.customerSeenAt < response.human.at)) {
     await WorksheetResponse.updateOne({ _id: response._id }, { $set: { customerSeenAt: new Date() } })
   }
-  res.json({ view: responseView(response) })
+  res.json({ view: responseView(response, found.task) })
 })
 
 const answersBody = z.object({ answers: worksheetAnswersSchema })
@@ -119,9 +197,8 @@ async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, task
   return response
 }
 
-// How the customer does a task that has its own Word file (PDF tasks 29 and 37): the document right here in the
-// portal, or the Word file (download, fill in, upload). Work handed in either way stays; the next version comes
-// from the new way.
+// Since 2026-12-15 every worksheet is done in the portal (Yarin: "הכל בתוך הפורטל"). Work that was done in a file
+// before moves here: the file stays as reference material, and the answers come over with the customer's approval.
 gameRouter.put('/tasks/:taskId/way', async (req, res) => {
   const body = parseBody(z.object({ way: z.enum(WORK_WAYS) }), req, res)
   if (!body) return
@@ -129,15 +206,111 @@ gameRouter.put('/tasks/:taskId/way', async (req, res) => {
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
   const { task, plan } = found
-  if (!task.worksheet || handInOf(task) === 'video' || !(await hasOwnSheet(task))) {
-    res.status(409).json({ error: 'במשימה הזו יש רק דרך אחת להגיש.' })
+  if (body.way !== 'portal' || !task.worksheet) {
+    res.status(409).json({ error: 'את המשימות ממלאים כאן בפורטל. קבצים שהגשתם בעבר נשארים לצד העבודה.' })
     return
   }
   const response = await WorksheetResponse.findOneAndUpdate(
     { customerId: customer._id, taskId: task.id },
-    { $set: { way: body.way }, $setOnInsert: { planId: plan._id, answers: {} } },
+    { $set: { way: 'portal' }, $setOnInsert: { planId: plan._id, answers: {} } },
     { upsert: true, returnDocument: 'after' },
   )
+  res.json(await withPlan(customer, plan, response))
+})
+
+/** The documents (not videos) that the customer handed in for a task, oldest first. */
+const documentsOf = async (customer: CustomerDoc, taskId: string) =>
+  (await Submission.find({ customerId: customer._id, taskId, status: 'ready' }).sort({ createdAt: 1 })).filter((f) => !isMediaFile(f))
+
+/** The text of the newest documents that the customer handed in (no AI: the files are only opened and read). */
+export async function fileTextOf(files: SubmissionDoc[], limit = 30_000): Promise<{ text: string; read: string[]; skipped: string[] }> {
+  const read = await readFiles(files.slice(-3).map((f) => workFile(f)))
+  return { text: textOf(read.content as { type: string; text?: string }[], limit), read: read.read, skipped: read.skipped }
+}
+
+/**
+ * Reads the document that the customer handed in as a file and finds their answers in it, by question. The answers
+ * wait in `imported`: nothing is written into the work until the customer approves (see the next route).
+ */
+export async function importFromFiles(response: WorksheetResponseDoc, worksheet: Worksheet, files: SubmissionDoc[]): Promise<number> {
+  const read = await fileTextOf(files)
+  const fileText = read.text
+  if (!fileText) return 0
+  if (!response.fileText) response.fileText = fileText.slice(0, 8000)
+  const out = await importWork({ guide: worksheetGuide(worksheet, { ids: true }), fileText })
+  const fields = new Map(fieldsOf(worksheet).map((f) => [f.id, f]))
+  const answers: Record<string, string> = {}
+  for (const entry of out.answers) {
+    const field = fields.get(entry.field.replace(/[[\]]/g, '').trim())
+    const text = entry.text.trim()
+    // Only plain text answers and lists come over; a table or a choice is filled in by the customer.
+    if (!field || !text || !['short', 'long', 'list'].includes(field.type)) continue
+    answers[field.id] = text.slice(0, 8000)
+  }
+  response.set('imported', { answers, files: read.read, at: new Date() })
+  return Object.keys(answers).length
+}
+
+gameRouter.post('/tasks/:taskId/worksheet/import', async (req, res) => {
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  const worksheet = task.worksheet as Worksheet | null
+  const files = worksheet ? await documentsOf(customer, task.id) : []
+  if (!worksheet || files.length === 0) {
+    res.status(409).json({ error: 'אין קובץ שהגשתם למשימה הזו.' })
+    return
+  }
+  if (!aiWorks()) {
+    res.status(503).json({ error: 'ההעברה האוטומטית לא זמינה כרגע. הקובץ שלכם מופיע כאן, ואפשר להעתיק ממנו.' })
+    return
+  }
+  try {
+    await useAiQuota(customer._id)
+    const response = (await findResponse(customer, task.id)) ?? (await WorksheetResponse.create({ customerId: customer._id, planId: plan._id, taskId: task.id, answers: {} }))
+    const count = await importFromFiles(response, worksheet, files)
+    if (count === 0) {
+      res.status(409).json({ error: 'לא מצאנו בקובץ תשובות שאפשר להעביר. הקובץ נשאר כאן, ואפשר להעתיק ממנו.' })
+      return
+    }
+    await response.save()
+    res.json(await withPlan(customer, plan, response))
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+/** The customer approved the answers found in their file: they go into the empty questions only. */
+gameRouter.post('/tasks/:taskId/worksheet/import/accept', async (req, res) => {
+  const body = parseBody(z.object({ accept: z.boolean().default(true) }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  const worksheet = task.worksheet as Worksheet | null
+  const response = await findResponse(customer, task.id)
+  if (!worksheet || !response?.imported?.at) {
+    res.status(409).json({ error: 'אין תשובות שמחכות להעברה.' })
+    return
+  }
+  if (body.accept) {
+    const answers = { ...((response.answers ?? {}) as WorksheetAnswers) }
+    const found = (response.imported.answers ?? {}) as Record<string, string>
+    for (const field of fieldsOf(worksheet)) {
+      const text = found[field.id]
+      // What the customer already wrote in the portal is never written over.
+      if (!text || fieldAnswerText(field, answers[field.id])) continue
+      answers[field.id] = field.type === 'list' ? text.split('\n').map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean) : text
+    }
+    response.answers = answers
+    response.markModified('answers')
+    // The mark "this work came from a file" stays, so the document keeps showing next to the work screen.
+    if (!response.way) response.way = 'file'
+  }
+  response.set('imported', null)
+  await response.save()
   res.json(await withPlan(customer, plan, response))
 })
 
@@ -165,7 +338,7 @@ gameRouter.put('/tasks/:taskId/worksheet', async (req, res) => {
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
   const response = await saveAnswers(customer._id, found.plan._id, req.params.taskId, body.answers)
-  res.json({ view: responseView(response) })
+  res.json({ view: responseView(response, found.task) })
 })
 
 function filledFields(ws: Worksheet, answers: WorksheetAnswers): number {
@@ -237,17 +410,18 @@ async function awardReview(customer: CustomerDoc, task: TaskView, score: number,
 const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)
 
 /**
- * What the examiner gets besides the files. The work is done in the task's Word file, so usually this is the list
- * of questions that the file should answer. Work from the old in-app screen still comes as answers.
+ * What the examiner gets besides the files: the answers of the work screen, each with the id of its question (so a
+ * point can name its answer). Work that was done in a file has no answers here: then this is the list of questions
+ * that the file should answer.
  */
 const workText = (task: TaskView, answers: unknown) => {
   if (!task.worksheet) return '(this task has no worksheet; judge the files)'
-  if (hasAnswers(answers)) return answersAsText(task.worksheet as Worksheet, answers as WorksheetAnswers)
+  if (hasAnswers(answers)) return answersAsText(task.worksheet as Worksheet, answers as WorksheetAnswers, { ids: true })
   const guide = worksheetGuide(task.worksheet as Worksheet)
   const handIn = handInOf(task)
   if (handIn === 'video') return `(A camera task: the work is the video in the files below. The worksheet only helps them prepare, so it is not scored; if they handed it in too, read it only to understand what they meant to say. It asks:)\n${guide}`
   if (handIn === 'both') return `(The participant filled in the task's worksheet file (the plan) and filmed a video (the execution); both are in the files below. The worksheet asks:)\n${guide}`
-  return `(The participant filled in the task's worksheet file and handed it in; the work is in the files below. The worksheet asks:)\n${guide}`
+  return `(The work is in the files below. The worksheet asks:)\n${guide}`
 }
 
 /** The work as the examiner's defense reads it: the answers, or the text of the handed-in files. */
@@ -255,13 +429,47 @@ const defenseText = (task: TaskView, response: WorksheetResponseDoc) =>
   !hasAnswers(response.answers) && response.fileText ? `(The text of the files they handed in:)\n${response.fileText}` : workText(task, response.answers)
 
 /** The text of the handed-in files, kept for the business file (what the coaches and Adi know). */
-function textOf(content: { type: string; text?: string }[]): string {
+function textOf(content: { type: string; text?: string }[], limit = 8000): string {
   return content
     .flatMap((block) => (block.type === 'text' && block.text ? [block.text] : []))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, 8000)
+    .slice(0, limit)
+}
+
+/** A file that could not be opened is a technical fault, never a judgment of the work (Yarin, 2026-12-15). */
+class FileFault extends Error {
+  constructor(names: string[]) {
+    super(
+      `לא הצלחנו לפתוח את ${names.length === 1 ? `הקובץ "${names[0]}"` : 'הקבצים שהעליתם'}. זו תקלה טכנית ולא הערכה של העבודה: לא נרשמה בדיקה. העלו שוב כ-PDF, Word, תמונה או MP4, או בקשו מירין ואורן להסתכל.`,
+    )
+  }
+}
+
+/** What the participant did with an earlier point, in words the examiner reads on the re-check. */
+function didWith(point: StoredPoint, changed: boolean): string {
+  if (point.status === 'accepted') return 'accepted your proposed answer as it is (closed)'
+  if (point.status === 'dismissed') return 'skipped this recommendation'
+  if (point.status === 'answered') return `answered your question: "${point.answer.replace(/\s+/g, ' ').slice(0, 500)}"${changed ? ' and the answer changed' : ''}`
+  if (point.status === 'edited') return 'rewrote the answer themselves'
+  return changed ? 'changed the answer' : 'did not change the answer'
+}
+
+/** Where the participant is: the place in the program and the state of the business. */
+function stageOf(customer: CustomerDoc, plan: PlanDoc, taskId: string): string {
+  const chapters = plan.chapters
+  const index = chapters.findIndex((c) => c.tasks.some((t) => String(t._id) === taskId))
+  const chapter = chapters[index]
+  const number = chapters.slice(0, Math.max(0, index)).reduce((n, c) => n + c.tasks.length, 0) + (chapter?.tasks.findIndex((t) => String(t._id) === taskId) ?? 0) + 1
+  const total = chapters.reduce((n, c) => n + c.tasks.length, 0)
+  return [
+    chapter ? `Task ${number} of ${total} in the program, in level ${index + 1} of ${chapters.length} ("${chapter.title}").` : '',
+    customer.stage ? `Business stage: ${stageLabel(customer.stage)}.` : '',
+    number <= Math.ceil(total / 3) ? 'This is early in the program: a first hypothesis is a full answer here.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** Reads the work and stores the review. It runs after the answer, because a video can take minutes. */
@@ -276,14 +484,14 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   const before = doc.attempts.length > 1 ? doc.attempts[doc.attempts.length - 2]! : null
   // The examiner checks this version: the files handed in for it, and earlier parts that it did not replace.
   // Older files that newer ones replace stay out, so it never checks the old version again.
-  const earlier = versionTimes(doc).slice(0, -1)
-  const work = splitWork(files, earlier)
+  const earlierTimes = versionTimes(doc).slice(0, -1)
+  const work = splitWork(files, earlierTimes)
   const handIn = handInOf(task)
   const [read, method, standard, business, research] = await Promise.all([
     readFiles(
       [
         ...work.kept.map((f) => workFile(f, 'handed in with an earlier version and not replaced, so still part of this work')),
-        ...work.fresh.map((f) => workFile(f, earlier.length ? 'new in this version' : '')),
+        ...work.fresh.map((f) => workFile(f, earlierTimes.length ? 'new in this version' : '')),
       ],
       { camera: handIn !== 'file' },
     ),
@@ -293,32 +501,89 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     // The avatar lesson: the research that lives in the portal, and a first avatar that is still a hypothesis.
     researchNote(customer._id, task).catch(() => ''),
   ])
+  // Nothing could be read, and nothing was written in the portal: there is no work to judge, only a fault to report.
+  if (read.read.length === 0 && read.skipped.length > 0 && !hasAnswers(attempt.answers)) throw new FileFault(read.skipped)
+
+  const pass = passScoreOf(task)
+  const worksheet = (task.worksheet ?? null) as Worksheet | null
+  const fields = new Map(fieldsOf(worksheet).map((f) => [f.id, f]))
+  const answers = (attempt.answers ?? {}) as WorksheetAnswers
+  const oldAnswers = (before?.answers ?? {}) as WorksheetAnswers
+  const changed = (fieldId: string) => {
+    const field = fields.get(fieldId)
+    return Boolean(field && before && answerHash(field, answers[fieldId]) !== answerHash(field, oldAnswers[fieldId]))
+  }
+  // What the check before this one asked, and what the participant did with each point.
+  const last = doc.review && (doc.review.attempt ?? 1) < (attempt.number ?? versionOf(doc)) ? doc.review : null
+  const lastPoints = (last?.result ? ((last.points ?? []) as unknown as StoredPoint[]) : []).filter((p) => p.level === 'must' || p.status !== 'dismissed')
+  const earlier = last?.result
+    ? lastPoints.map((p, i) => ({ number: i + 1, level: p.level, field: p.fieldId, missing: p.missing, now: p.now, did: didWith(p, changed(p.fieldId)) }))
+    : (last?.improvements ?? []).slice(0, 3).map((text, i) => ({ number: i + 1, level: 'must', field: '', missing: '', now: text, did: 'handed in a new version' }))
+  const approvedBefore = (doc.approvedFields ?? []) as unknown as ApprovedField[]
+  const closed = last ? approvedNow(worksheet, answers, approvedBefore) : new Set<string>()
+  const failed = failedRounds(doc.rounds ?? [], doc.attempts.slice(0, -1), pass)
+
   const review = await reviewWork({
     task: { title: task.title, description: task.description, rubric: task.rubric },
     handIn,
-    passScore: passScoreOf(task),
+    passScore: pass,
     replaced: work.replaced.map((f) => f.fileName),
     method,
     standard,
     business,
+    stage: stageOf(customer, plan, task.id),
     worksheet: [workText(task, attempt.answers), research].filter(Boolean).join('\n\n'),
     files: read.content,
-    previous: before
-      ? { number: before.number ?? 1, score: before.score ?? null, improvements: doc.review?.improvements ?? [], worksheet: workText(task, before.answers) }
-      : null,
+    previous: before ? { number: before.number ?? 1, improvements: last?.improvements ?? [], worksheet: workText(task, before.answers) } : null,
+    earlier,
+    approved: [...closed].map((id) => `[${id}] ${fields.get(id)?.label ?? ''}`),
+    failed,
   })
   doc.fileText = textOf(read.content as { type: string; text?: string }[])
-  const score = settleScore(review.score, review.criteria)
-  const pass = passScoreOf(task)
-  const questions = review.questions.slice(0, 2)
+
+  // An answer that was approved and did not change is closed: a point about it is dropped, whatever the model said.
+  const kept = review.points.filter((p) => !closed.has(p.field.replace(/[[\]]/g, '').trim()))
+  const result: Result = review.result === 'fix' && !kept.some((p) => p.level === 'must') ? 'recommend' : review.result
+  const points: StoredPoint[] = kept.slice(0, 3).map((p) => {
+    const field = fields.get(p.field.replace(/[[\]]/g, '').trim())
+    // A ready answer only where it can go into the field with one click; never together with a question.
+    const proposal = isTextField(field) && !p.question.trim() ? p.proposal.trim() : ''
+    return {
+      id: randomUUID().slice(0, 8),
+      level: result === 'fix' ? p.level : 'nice',
+      fieldId: field?.id ?? '',
+      label: field?.label ?? '',
+      missing: p.missing.trim(),
+      now: p.now.trim(),
+      how: p.how.trim(),
+      why: p.why.trim(),
+      proposal,
+      reason: proposal ? p.reason.trim() : '',
+      question: proposal ? '' : p.question.trim(),
+      status: 'open',
+      answer: '',
+      resolvedAt: null,
+    }
+  })
+  const score = scoreOfResult(result, pass, review.criteria)
+  const nowFailed = result === 'fix' ? failed + 1 : 0
+  const number = attempt.number ?? versionOf(doc)
   doc.set('review', {
-    attempt: attempt.number ?? versionOf(doc),
+    attempt: number,
+    result,
+    headline: review.headline.slice(0, 300),
+    next: review.next.slice(0, 800),
+    points,
+    followUp: review.followUp.slice(0, 6).map((f) => ({ item: earlier.find((e) => e.number === f.number)?.now ?? '', status: f.status, note: f.note })).filter((f) => f.item),
+    // The different kind of help comes only after rounds that did not pass.
+    block: nowFailed >= ROUNDS_BEFORE_HELP && (review.block.what.trim() || review.block.help.trim()) ? { what: review.block.what.trim(), help: review.block.help.trim() } : null,
+    failed: nowFailed,
     score,
     verdict: verdictFor(score, pass),
     summary: review.summary,
     strengths: review.strengths.slice(0, 3),
-    improvements: review.improvements.slice(0, 3),
-    questions,
+    improvements: points.map((p) => p.now).filter(Boolean),
+    questions: [],
     criteria: review.criteria.slice(0, 12),
     progress: before ? review.progress : '',
     filesRead: read.read,
@@ -326,21 +591,36 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     finalScore: null,
     finalNote: '',
     reviewedAt: new Date(),
-    // Work that is not there yet goes back for a fix; only good work has a defense.
-    finishedAt: score >= pass && questions.length > 0 ? null : new Date(),
+    // The examiner asks its question inside the feedback, so there is no defense: the check is finished.
+    finishedAt: new Date(),
   })
+  doc.rounds.push({ attempt: number, result, points: points.map((p) => ({ fieldId: p.fieldId, level: p.level, missing: p.missing.slice(0, 600), now: p.now.slice(0, 600), status: p.status })), at: new Date() })
+  if (doc.rounds.length > 12) doc.rounds.splice(0, doc.rounds.length - 12)
+  // Parts that passed stay approved: the next check does not open them again.
+  doc.set('approvedFields', approveFields(worksheet, answers, points, approvedBefore, number, 'examiner'))
   attempt.score = score
   attempt.summary = review.summary.slice(0, 600)
   doc.markModified('attempts')
-  doc.set('chat', score >= pass && questions.length > 0 ? [{ role: 'assistant', text: questions.join('\n'), at: new Date() }] : [])
+  doc.set('chat', [])
   doc.reviewingSince = null
   doc.reviewError = ''
+  // An error that another process wrote while this check ran must not stay beside the result.
+  doc.markModified('reviewError')
   await doc.save()
   await awardReview(customer, task, score, `הבוחן בדק: ${task.title}`)
-  if (score >= pass && task.docSlot === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: task.id, by: 'examiner' })
+  if (result !== 'fix' && task.docSlot === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: task.id, by: 'examiner' })
   // The customer may have done something else meanwhile, so the progress is read again before it changes.
   const fresh = await Customer.findById(customerId)
   if (fresh) await syncTask(fresh, plan, task)
+}
+
+/** Runs the check in the background. A file that could not be opened is reported as a fault, and no version is counted. */
+function launchReview(customerId: string, taskId: string): void {
+  void runReview(customerId, taskId).catch(async (err: unknown) => {
+    if (!(err instanceof AiError) && !(err instanceof FileFault)) console.error(`Review of task ${taskId} failed`, err)
+    const why = err instanceof AiError || err instanceof FileFault ? err.message : 'הבדיקה נעצרה באמצע. נסו שוב בעוד רגע.'
+    await WorksheetResponse.updateOne({ customerId, taskId }, { $set: { reviewingSince: null, reviewError: why } }).catch(() => undefined)
+  })
 }
 
 /** Starts the check. The customer's screen follows it with GET. */
@@ -395,12 +675,7 @@ gameRouter.post('/tasks/:taskId/review', async (req, res) => {
     doc.reviewingSince = new Date()
     doc.reviewError = ''
     await doc.save()
-    const customerId = customer.id as string
-    void runReview(customerId, task.id).catch(async (err: unknown) => {
-      if (!(err instanceof AiError)) console.error(`Review of task ${task.id} failed`, err)
-      const why = err instanceof AiError ? err.message : 'הבדיקה נעצרה באמצע. נסו שוב בעוד רגע.'
-      await WorksheetResponse.updateOne({ customerId, taskId: task.id }, { $set: { reviewingSince: null, reviewError: why } }).catch(() => undefined)
-    })
+    launchReview(customer.id as string, task.id)
     res.status(202).json(await withPlan(customer, plan, doc))
   } catch (err) {
     if (!sendAiError(err, res)) throw err
@@ -508,6 +783,228 @@ gameRouter.post('/tasks/:taskId/human-check', async (req, res) => {
   await response.save()
   tellAdminsRequest(customer.name, response.id as string, found.task.title, body.message)
   res.json(await withPlan(customer, found.plan, response))
+})
+
+// ---------- Fixing inside the feedback (Yarin, 2026-12-15) ----------
+// The customer does not hand in the whole task again: a proposed answer is accepted with one click, a missing fact
+// is answered right in the feedback, and the right answer of the worksheet is updated.
+
+/**
+ * After the customer worked on a point: when no "must" point is left open, the work passes without another check
+ * (they took the examiner's own proposals). Returns true when the work passed just now.
+ */
+function settleReview(doc: WorksheetResponseDoc, task: TaskView): boolean {
+  const review = doc.review
+  if (!review?.result) return false
+  const pass = passScoreOf(task)
+  const worksheet = (task.worksheet ?? null) as Worksheet | null
+  const points = (review.points ?? []) as unknown as StoredPoint[]
+  const answers = (doc.answers ?? {}) as WorksheetAnswers
+  const number = review.attempt ?? versionOf(doc)
+  const passedNow = review.result === 'fix' && blocking(points).open === 0
+  if (passedNow) {
+    review.result = points.some((p) => p.level === 'nice' && p.status === 'open') ? 'recommend' : 'approved'
+    review.score = scoreOfResult(review.result as Result, pass, review.criteria ?? [])
+    review.verdict = verdictFor(review.score, pass)
+    review.headline = 'התיקון נסגר, והעבודה מאושרת'
+    review.next = 'אפשר להתקדם לשלב הבא. אין צורך להגיש שוב.'
+    review.failed = 0
+    review.block = null
+    const attempt = doc.attempts[doc.attempts.length - 1]
+    if (attempt) {
+      attempt.score = review.score
+      doc.markModified('attempts')
+    }
+    const round = doc.rounds[doc.rounds.length - 1]
+    if (round && round.attempt === number) round.result = review.result as Result
+    doc.markModified('rounds')
+  }
+  if (review.result !== 'fix' || passedNow) doc.set('approvedFields', approveFields(worksheet, answers, points, (doc.approvedFields ?? []) as unknown as ApprovedField[], number, 'examiner'))
+  doc.markModified('review')
+  return passedNow
+}
+
+gameRouter.post('/tasks/:taskId/review/points/:pointId', async (req, res) => {
+  const body = parseBody(z.object({ action: z.enum(['accept', 'edit', 'answer', 'dismiss']), text: z.string().trim().max(8000, 'הטקסט ארוך מדי').default('') }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  const response = await findResponse(customer, task.id)
+  const point = ((response?.review?.points ?? []) as unknown as StoredPoint[]).find((p) => p.id === req.params.pointId)
+  if (!response || !point) {
+    res.status(404).json({ error: 'ההערה לא נמצאה. רעננו את המסך.' })
+    return
+  }
+  if (isReviewing(response)) {
+    res.status(409).json({ error: 'הבוחן בודק עכשיו. חכו לתשובה.' })
+    return
+  }
+  const worksheet = (task.worksheet ?? null) as Worksheet | null
+  const field = fieldsOf(worksheet).find((f) => f.id === point.fieldId)
+  const answers = { ...((response.answers ?? {}) as WorksheetAnswers) }
+  const write = (text: string) => {
+    answers[field!.id] = text
+    response.answers = answers
+    response.markModified('answers')
+  }
+
+  if (body.action === 'accept') {
+    if (!point.proposal || !isTextField(field)) {
+      res.status(409).json({ error: 'אין כאן הצעה מוכנה לאישור.' })
+      return
+    }
+    write(point.proposal)
+    point.status = 'accepted'
+  } else if (body.action === 'edit') {
+    if (!body.text || !isTextField(field)) {
+      res.status(409).json({ error: 'כתבו את התשובה המתוקנת.' })
+      return
+    }
+    write(body.text)
+    // Their own text: the next focused check looks at it. Taking the proposal word for word closes the point.
+    point.status = point.proposal && body.text === point.proposal ? 'accepted' : 'edited'
+  } else if (body.action === 'answer') {
+    if (!body.text) {
+      res.status(409).json({ error: 'כתבו תשובה לשאלה.' })
+      return
+    }
+    point.answer = body.text.slice(0, 4000)
+    point.status = 'answered'
+    if (isTextField(field)) {
+      const current = fieldAnswerText(field, answers[field.id])
+      let proposal = ''
+      // With their answer the examiner can write the full answer for the field; they approve it with one click.
+      if (aiWorks() && (await botReleased('reviewer'))) {
+        try {
+          await useAiQuota(customer._id)
+          const out = await proposeFromAnswer({ label: field.label, current, missing: point.missing, question: point.question, answer: body.text })
+          proposal = out.proposal.trim()
+          point.reason = out.reason.trim().slice(0, 800)
+        } catch {
+          proposal = ''
+        }
+      }
+      if (proposal) point.proposal = proposal.slice(0, 8000)
+      // Without the AI their own words go into the answer as they are, under what they wrote before.
+      else if (!current.includes(body.text)) write([current, body.text].filter(Boolean).join('\n'))
+    }
+  } else {
+    if (point.level === 'must') {
+      res.status(409).json({ error: 'זה תיקון מהותי, אי אפשר לדלג עליו. אפשר להעביר לבדיקה של ירין.' })
+      return
+    }
+    point.status = 'dismissed'
+  }
+  point.resolvedAt = new Date()
+  const passed = settleReview(response, task)
+  await response.save()
+  if (passed) {
+    await awardReview(customer, task, response.review!.score ?? 0, `הבוחן אישר: ${task.title}`)
+    if (task.docSlot === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: task.id, by: 'examiner' })
+  }
+  const completed = await syncTask(customer, plan, task)
+  res.json(await withPlan(customer, plan, response, completed))
+})
+
+/**
+ * A focused check of what the customer fixed inside the feedback: the answers as they are now become the next
+ * version, and the examiner looks first at its earlier points. One button, no new hand-in of the task.
+ */
+gameRouter.post('/tasks/:taskId/review/recheck', async (req, res) => {
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  const response = await findResponse(customer, task.id)
+  if (!response?.review) {
+    res.status(409).json({ error: 'בקשו קודם בדיקה מהבוחן.' })
+    return
+  }
+  if (!aiWorks() || !(await botReleased('reviewer'))) {
+    res.status(503).json({ error: 'הבוחן לא פתוח כרגע. מה שעדכנתם נשמר, ואפשר לבקש מירין ואורן להסתכל על העבודה.' })
+    return
+  }
+  if (isReviewing(response)) {
+    res.status(202).json(await withPlan(customer, plan, response))
+    return
+  }
+  try {
+    await useAiQuota(customer._id)
+    const files = await Submission.find({ customerId: customer._id, taskId: task.id, status: 'ready' }).sort({ createdAt: 1 })
+    const work = splitWork(files, versionTimes(response))
+    // A reply to the examiner's question whose ready answer was not approved: their own words go into the answer,
+    // so that the check reads them. The examiner's text never goes in without their click.
+    const worksheet = (task.worksheet ?? null) as Worksheet | null
+    const answers = { ...((response.answers ?? {}) as WorksheetAnswers) }
+    for (const point of (response.review.points ?? []) as unknown as StoredPoint[]) {
+      const field = fieldsOf(worksheet).find((f) => f.id === point.fieldId)
+      if (point.status !== 'answered' || !point.answer || !isTextField(field)) continue
+      const current = fieldAnswerText(field, answers[field.id])
+      if (!current.includes(point.answer)) answers[field.id] = [current, point.answer].filter(Boolean).join('\n')
+    }
+    response.answers = answers
+    response.markModified('answers')
+    // A check that stopped before it gave a result left its version without a review: that version is used again.
+    const unchecked = response.attempts[response.attempts.length - 1]
+    if (unchecked && response.review.result && unchecked.score == null && (unchecked.number ?? 0) > (response.review.attempt ?? 0)) {
+      unchecked.answers = answers
+      unchecked.submittedAt = new Date()
+      response.markModified('attempts')
+    } else {
+      response.attempts.push({ number: versionOf(response) + 1, answers, files: [...work.kept, ...work.fresh].map((f) => f.fileName), submittedAt: new Date(), score: null, summary: '' })
+      if (response.attempts.length > 12) response.attempts.splice(1, 1)
+    }
+    response.submittedAt = new Date()
+    response.acceptedAt = null
+    response.seenAt = null
+    response.reviewingSince = new Date()
+    response.reviewError = ''
+    await response.save()
+    launchReview(customer.id as string, task.id)
+    res.status(202).json(await withPlan(customer, plan, response))
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+  }
+})
+
+/**
+ * Two rounds did not pass: the work goes to Yarin's personal check with the reason, and the customer is not kept in
+ * a loop. In a task that is not "must pass" they also go on to the next task meanwhile.
+ */
+gameRouter.post('/tasks/:taskId/review/escalate', async (req, res) => {
+  const body = parseBody(z.object({ message: z.string().trim().max(600, 'ההודעה ארוכה מדי').default('') }), req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const found = await openTask(customer, req.params.taskId, res)
+  if (!found) return
+  const { task, plan } = found
+  const response = await findResponse(customer, task.id)
+  const pass = passScoreOf(task)
+  const rounds = response ? failedRounds(response.rounds ?? [], response.attempts, pass) : 0
+  if (!response?.review || reviewPassed(response.review, pass) || rounds < ROUNDS_BEFORE_HELP) {
+    res.status(409).json({ error: 'אפשר להעביר לבדיקה אישית אחרי שני סבבי תיקון שלא עברו.' })
+    return
+  }
+  const open = ((response.review.points ?? []) as unknown as StoredPoint[]).filter((p) => p.level === 'must' && p.status !== 'accepted' && p.status !== 'fixed')
+  const left = (open.length ? open.map((p) => `${p.label ? `${p.label}: ` : ''}${p.missing || p.now}`) : (response.review.improvements ?? [])).map((x) => x.replace(/\s+/g, ' ').slice(0, 220))
+  const reason = [
+    `${rounds} בדיקות ברצף לא עברו את הבוחן.`,
+    left.length ? `מה נשאר פתוח: ${left.join(' | ')}` : '',
+    response.review.block?.what ? `החסם לפי הבוחן: ${response.review.block.what}` : '',
+    body.message ? `מהלקוח: ${body.message}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  response.set('stuck', { at: new Date(), rounds, reason: reason.slice(0, 2000) })
+  response.human = { status: 'requested', request: reason.slice(0, 1000), note: response.human?.note ?? '', comments: response.human?.comments ?? [], by: '', at: null }
+  response.seenAt = null
+  if (!task.mustPass) response.acceptedAt = new Date()
+  await response.save()
+  tellAdminsRequest(customer.name, response.id as string, task.title, reason.slice(0, 600))
+  const completed = await syncTask(customer, plan, task)
+  res.json(await withPlan(customer, plan, response, completed))
 })
 
 // ---------- Quiz ----------

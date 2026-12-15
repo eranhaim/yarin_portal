@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Mascot } from '../../components/mascot/Mascot'
-import { minutesLabel, missionLabel, SKILL_META } from '../../lib/game'
+import { minutesLabel, missionLabel, RESULT_LABEL, SKILL_META } from '../../lib/game'
 import type { Look, MyPlan, XpItem } from '../../lib/types'
 import { focusPath } from './customerContext'
 
@@ -117,9 +117,9 @@ function MissionDone({ taskId, plan, look, onDone }: { taskId: string; plan: MyP
         <p className="level-up__eyebrow">{levelDone ? 'שלב שלם הושלם' : 'המשימה הושלמה'}</p>
         <h2 className="mission-done__title">{levelDone ? chapter!.title : missionLabel(task.title, 1).label}</h2>
         <ul className="mission-done__facts">
-          {task.worksheetState?.score != null && (
+          {task.worksheetState?.result && task.worksheetState.result !== 'fix' && (
             <li>
-              <b>{task.worksheetState.score}</b> ציון הבוחן
+              <b>{RESULT_LABEL[task.worksheetState.result]}</b> הבוחן
             </li>
           )}
           {(task.worksheetState?.versions ?? 0) > 1 && (

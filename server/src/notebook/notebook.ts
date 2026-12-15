@@ -1,5 +1,5 @@
 import { COACHES } from '../ai/coaches.ts'
-import { finalScoreOf } from '../game/flow.ts'
+import { openAdvice } from '../game/verdict.ts'
 import { meetingGiver } from '../meetingTasks.ts'
 import { AdiMeeting } from '../models/Adi.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
@@ -111,10 +111,11 @@ export async function notebookOf(customer: CustomerDoc) {
         title: lesson.title,
         verdict: null,
         text: (review.finalNote || review.summary) ?? '',
-        points: clean(review.improvements, 6),
+        points: clean(openAdvice(r), 6),
         keep: clean(review.strengths, 3),
         next: '',
-        score: finalScoreOf(r) ?? review.score ?? null,
+        // Practical work has no number for the customer (2026-12-15).
+        score: null,
         at: review.finishedAt ?? review.reviewedAt ?? null,
         source,
       })

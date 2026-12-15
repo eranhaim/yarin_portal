@@ -1,4 +1,5 @@
 import { checkBefore } from '../game/compare.ts'
+import { openAdvice } from '../game/verdict.ts'
 import { answersAsText, type Worksheet, type WorksheetAnswers } from '../game/content.ts'
 import { businessSummary, currentMonth, monthBefore } from '../game/business.ts'
 import { crmMonths, israelDay } from '../game/crm.ts'
@@ -172,7 +173,8 @@ export async function businessFile(
             check.status !== 'approved' && must.length ? `\nTo fix: ${must.slice(0, 4).map((c) => `${c.label ? `${c.label.slice(0, 80)}: ` : ''}${c.problem.replace(/\s+/g, ' ').slice(0, 160)}${c.fix ? ` → ${c.fix.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`).join(' | ')}` : ''
           }${(response.attempts.at(-1)?.number ?? 0) > check.attempt ? `\nThey handed in a newer version (${response.attempts.at(-1)!.number}) after this check; it waits for a check.` : ''}`
         : ''
-      const toFix = !check && response.review?.improvements?.length ? `\nThe examiner asked to improve: ${response.review.improvements.join(' | ')}` : ''
+      const advice = check ? [] : openAdvice(response)
+      const toFix = advice.length ? `\nThe examiner asked to improve: ${advice.join(' | ')}` : ''
       parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${human}${toFix}`)
     }
   }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { aiJson, aiWorks } from '../ai/claude.ts'
 import { COACHES } from '../ai/coaches.ts'
-import { HEBREW, PROGRAM, settleScore } from '../ai/prompts.ts'
+import { HEBREW, PROGRAM } from '../ai/prompts.ts'
 import { coachReply, reviewWork } from '../ai/sessions.ts'
 import { worksheetGuide, type Worksheet } from '../game/content.ts'
 import { passScoreOf } from '../game/flow.ts'
@@ -263,7 +263,7 @@ export async function testCard(task: TaskDoc, input: CardTestInput, by: string):
       files: [],
       previous: null,
     })
-    const score = settleScore(review.score, review.criteria)
+    const score = review.score
     Object.assign(test, {
       sample: input.sample,
       set: level === 'own' ? null : set,

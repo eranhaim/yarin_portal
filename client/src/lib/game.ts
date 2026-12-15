@@ -20,6 +20,9 @@ const MEDIA_EXTENSION = /\.(mp4|mov|m4v|webm|mkv|mp3|m4a|wav|ogg|oga|opus|aac|am
 export const isMediaUpload = (file: { fileName: string; contentType: string }) =>
   file.contentType.startsWith('video/') || file.contentType.startsWith('audio/') || MEDIA_EXTENSION.test(file.fileName)
 
+/** The examiner's result on practical work: three results and no number (2026-12-15). Mirrors the server. */
+export const RESULT_LABEL = { approved: 'אושר', recommend: 'אושר עם המלצה', fix: 'נדרש תיקון' } as const
+
 /** The ladder of monthly income up to "the boss" (the business metric; mirrors the server). */
 export const RANKS = [
   { label: 'טירון', min: 0 },

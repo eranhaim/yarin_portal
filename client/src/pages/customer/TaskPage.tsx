@@ -53,6 +53,8 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
   const { flow } = task
   const [step, setStep] = useState<StepKey | null>(flow.current ?? flow.steps[0]?.key ?? null)
   const [view, setView] = useState<WorksheetView | null>(null)
+  /** The answer that the customer came to fix from the feedback: the work screen opens on its part. */
+  const [target, setTarget] = useState<string | null>(null)
   const [brief, setBrief] = useState<TaskBrief | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -107,17 +109,23 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
     [onPlan],
   )
 
-  /** Portal or Word file, for a task that has both (PDF tasks 29 and 37). The open step follows the choice. */
-  const switchWay = async (way: 'portal' | 'file') => {
-    setError(null)
-    try {
-      const result = await api<WorkResult>(`/me/tasks/${task.id}/way`, { method: 'PUT', body: { way } })
-      onWork(result)
-      setStep(way === 'file' ? 'files' : 'practice')
+  /** Opens the work to fix it, at the answer that a point of the feedback is about. */
+  const openWork = (fieldId?: string) => {
+    setTarget(fieldId ?? null)
+    setStep(onScreen ? 'practice' : 'files')
+    if (!fieldId) {
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch (err) {
-      setError(errorMessage(err))
+      return
     }
+    // The work screen mounts first; then the answer comes into view and takes the cursor.
+    window.setTimeout(() => {
+      const place = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(fieldId)}"]`)
+      if (!place) return
+      place.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      place.classList.add('is-target')
+      window.setTimeout(() => place.classList.remove('is-target'), 2600)
+      place.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true })
+    }, 350)
   }
 
   const goNext = () => {
@@ -139,6 +147,15 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
       setBusy(false)
     }
   }
+
+  // After work that passed: the next step of this task when one is left, else the next task.
+  const focus = plan!.focus
+  const afterCheck =
+    flow.current && flow.current !== 'check'
+      ? { label: 'לשלב הבא במשימה', go: goNext }
+      : focus.kind === 'task' && focus.taskId !== task.id
+        ? { label: 'למשימה הבאה', to: `/level/${focus.chapterId}/task/${focus.taskId}` }
+        : null
 
   const due = dueInfo(task.dueAt, task.completed)
   const taskIndex = chapter.tasks.findIndex((t) => t.id === task.id)
@@ -231,12 +248,12 @@ function Mission({ chapterIndex, task }: { chapterIndex: number; task: MyTask })
                 </Link>
               </section>
             ) : (
-              task.worksheet && (view ? <PracticeStep task={task} worksheet={task.worksheet} view={view} onView={setView} onWork={onWork} onPlan={onPlan} onWay={switchWay} /> : <Loading />)
+              task.worksheet && (view ? <PracticeStep task={task} worksheet={task.worksheet} view={view} onView={setView} onWork={onWork} onPlan={onPlan} target={target} /> : <Loading />)
             ))}
 
-          {step === 'files' && (onScreen ? <HomeworkPanel task={task} onPlan={onPlan} /> : <HandInStep task={task} view={view} onPlan={onPlan} onWay={switchWay} />)}
+          {step === 'files' && (onScreen ? <HomeworkPanel task={task} onPlan={onPlan} /> : <HandInStep task={task} view={view} onPlan={onPlan} />)}
 
-          {step === 'check' && (view ? <ReviewPanel task={task} view={view} onWork={(r) => (setView(r.view), onResult(r.plan, r.completed))} onFix={() => setStep(onScreen ? 'practice' : 'files')} /> : <Loading />)}
+          {step === 'check' && (view ? <ReviewPanel task={task} view={view} onWork={(r) => (setView(r.view), onResult(r.plan, r.completed))} onFix={openWork} next={afterCheck} /> : <Loading />)}
 
           {flow.manual && (
             <section className="panel mission__manual">

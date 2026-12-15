@@ -16,8 +16,10 @@ import {
   type DmAnalysis,
   type SessionScenario,
 } from './coaches.ts'
-import { REVIEW_REPLY_SYSTEM, REVIEW_SYSTEM, reviewReplySchema, reviewSchema } from './prompts.ts'
+import { z as zod } from 'zod'
+import { HEBREW, PROGRAM, REVIEW_REPLY_SYSTEM, REVIEW_SYSTEM, reviewReplySchema, reviewSchema, UNTRUSTED } from './prompts.ts'
 import { DEFAULT_PASS_SCORE, type HandIn } from '../models/Plan.ts'
+import { scoreOfResult } from '../game/verdict.ts'
 
 // The calls behind the examiner and the coaches. The routes and the lab's tests use the same functions,
 // so a test checks exactly what a customer gets.
@@ -38,7 +40,15 @@ export type ReviewInput = {
   business: string
   worksheet: string
   files: AiContent
-  previous: { number: number; score: number | null; improvements: string[]; worksheet: string } | null
+  previous: { number: number; score?: number | null; improvements: string[]; worksheet: string } | null
+  /** Where the participant is in the program and in the business (a first hypothesis is fine early on). */
+  stage?: string
+  /** Answers that were approved and did not change since: closed for this check. */
+  approved?: string[]
+  /** The points of the check before this one, and what the participant did with each. */
+  earlier?: { number: number; level: string; field: string; missing: string; now: string; did: string }[]
+  /** How many checked versions in a row did not pass before this one. */
+  failed?: number
 }
 
 /** What the examiner checks in camera tasks (Yarin, 2026-12-06): the skill on camera, not only that a file came. */
@@ -54,37 +64,120 @@ Two parts, and both are scored: the plan (the filled worksheet: what they unders
   return ''
 }
 
-export function reviewWork(input: ReviewInput) {
+export async function reviewWork(input: ReviewInput) {
   const { task } = input
   const replaced = input.replaced ?? []
+  const pass = input.passScore ?? DEFAULT_PASS_SCORE
   const system: SystemPart[] = [{ text: REVIEW_SYSTEM }]
   if (input.method) system.push({ text: `What the lesson of this task teaches:\n${input.method}`, cache: true })
   // The bar of this lesson, from its own material: what Yarin approves and what he sends back.
   if (input.standard) {
     system.push({
-      text: `The checking standard of this task. Judge the criteria by it: what it lists for approval is the bar, and a red line in it keeps the score under the pass score.\n${input.standard}`,
+      text: `The checking standard of this task. Judge the criteria by it: what it lists for approval is the bar, and a red line in it is a substantive problem (the result is "fix").\n${input.standard}`,
       cache: true,
     })
   }
+  const earlier = input.earlier ?? []
   const text = [
     `# The task\n${task.title}\n\nInstructions:\n${task.description || '(none)'}`,
     `# Review criteria\n${task.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n') || '1. Concrete, real, complete work that follows the instructions.'}`,
+    input.stage ? `# Where the participant is\n${input.stage}` : '',
     `# The business (known facts)\n${input.business || '(unknown)'}`,
     input.previous
-      ? `# The previous version (number ${input.previous.number}, score ${input.previous.score ?? 'none'})\nYou asked them to: ${input.previous.improvements.join(' | ') || '(nothing)'}\n<previous_work>\n${input.previous.worksheet.slice(0, 8000)}\n</previous_work>`
+      ? `# The previous version (number ${input.previous.number})\n${earlier.length ? '' : `You asked them to: ${input.previous.improvements.join(' | ') || '(nothing)'}\n`}<previous_work>\n${input.previous.worksheet.slice(0, 8000)}\n</previous_work>`
       : '',
-    handInFocus(input.handIn ?? 'file', input.passScore ?? DEFAULT_PASS_SCORE),
+    earlier.length
+      ? `# This is a re-check. Your earlier points, and what the participant did\n${earlier
+          .map((p) => `${p.number}. (${p.level}${p.field ? `, answer [${p.field}]` : ''}) Missing: ${p.missing} | You asked: ${p.now} | They: ${p.did}`)
+          .join('\n')}\nDecide first for each of them (followUp). Do not start over.`
+      : '',
+    input.approved?.length ? `# Approved answers that did not change (closed, no point about them)\n${input.approved.join('\n')}` : '',
+    (input.failed ?? 0) >= 1
+      ? `# The rounds before did not pass (${input.failed})\nIf this version still has a substantive problem, they are stuck: fill "block" with what really stops them and with a different kind of help. Do not repeat the same instruction in other words.`
+      : '',
+    handInFocus(input.handIn ?? 'file', pass),
     `# The work to check\n<work>\n${input.worksheet || '(no worksheet)'}\n</work>`,
     replaced.length ? `Older versions that the files below replace (you do not get them; do not judge them): ${replaced.join(', ')}` : '',
     input.files.length ? '# The files they handed in' : '# Files: none',
   ]
     .filter(Boolean)
     .join('\n\n')
-  return aiJson({
+  const out = await aiJson({
     schema: reviewSchema,
     system,
     messages: [{ role: 'user', content: [{ type: 'text', text }, ...input.files] }],
     effort: 'medium',
+    maxTokens: 12_000,
+  })
+  // A work cannot be blocked without a named substantive problem, and a passing work has no blocking points.
+  const must = out.points.filter((p) => p.level === 'must')
+  const result = out.result === 'fix' && must.length === 0 ? 'recommend' : out.result
+  const points = [...(result === 'fix' ? must : []), ...out.points.filter((p) => result !== 'fix' || p.level !== 'must').map((p) => ({ ...p, level: 'nice' as const }))].slice(0, 3)
+  return {
+    ...out,
+    result,
+    points,
+    /** For the parts that count points and for the lab: the number that stands for the result. */
+    score: scoreOfResult(result, pass, out.criteria),
+    improvements: points.map((p) => p.now).filter(Boolean),
+    questions: [] as string[],
+  }
+}
+
+// ---------- A proposed answer from the participant's own reply ----------
+
+const proposalSchema = zod.object({
+  proposal: zod.string().describe('The full answer for the field, in Hebrew: what they wrote, completed with what they answered. Empty when their reply does not hold the missing fact.'),
+  reason: zod.string().describe('One sentence in Hebrew: what changed in the answer and why.'),
+})
+
+const PROPOSAL_SYSTEM = `You help one participant of ${PROGRAM} complete one answer of their work.
+The examiner found that a fact was missing and asked one question. The participant answered it. Write the answer of the field again so that it holds what they wrote before and the fact from their reply.
+- Use only their own words and facts: the old answer and the reply. Never add a fact, a number, a quote, a price or a promise that is not there.
+- Keep their voice and their length. Do not polish what was already fine.
+- When the reply does not hold the missing fact, return an empty proposal.
+${UNTRUSTED}
+${HEBREW}`
+
+/** After the participant answered the examiner's question: the field's answer with that fact in it, for one click. */
+export function proposeFromAnswer(input: { label: string; current: string; missing: string; question: string; answer: string }) {
+  return aiJson({
+    schema: proposalSchema,
+    system: PROPOSAL_SYSTEM,
+    messages: [
+      {
+        role: 'user',
+        content: `The question of the worksheet: ${input.label}\n\n<their_answer>\n${input.current.slice(0, 4000) || '(empty)'}\n</their_answer>\n\nWhat was missing: ${input.missing}\nThe examiner asked: ${input.question}\n\n<their_reply>\n${input.answer.slice(0, 2000)}\n</their_reply>`,
+      },
+    ],
+    effort: 'low',
+    maxTokens: 3000,
+  })
+}
+
+// ---------- Work that was done in a file, moved into the portal ----------
+
+const importSchema = zod.object({
+  answers: zod
+    .array(zod.object({ field: zod.string().describe('The id of the question, from the square brackets.'), text: zod.string().describe('What they wrote for it, copied word for word. Empty when the file has no answer for it.') }))
+    .describe('One entry per question that has an answer in the file.'),
+})
+
+const IMPORT_SYSTEM = `You move one participant's work from a document into the fields of a form, in ${PROGRAM}
+You get the questions of the form (each with an id) and the text of the document they filled in.
+- For each question, copy what they wrote for it, word for word. Do not correct, shorten, improve or translate.
+- Never write an answer yourself. A question without an answer in the document gets no entry.
+- Leave out the questions' own text, the instructions and the examples that came with the document.
+- For a question that asks for a list, put each item on its own line.
+${UNTRUSTED}`
+
+/** The answers found in the text of a filled document, by field. Only text is copied; nothing is written for them. */
+export function importWork(input: { guide: string; fileText: string }) {
+  return aiJson({
+    schema: importSchema,
+    system: IMPORT_SYSTEM,
+    messages: [{ role: 'user', content: `# The questions of the form\n${input.guide}\n\n# The document they filled in\n<document>\n${input.fileText.slice(0, 30_000)}\n</document>` }],
+    effort: 'low',
     maxTokens: 12_000,
   })
 }

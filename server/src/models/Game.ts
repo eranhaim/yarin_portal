@@ -60,9 +60,47 @@ const chatTurnSchema = new Schema(
   { _id: false },
 )
 
+/**
+ * One point of the examiner's feedback (since 2026-12-15): what is missing, what to do now and how, with a ready
+ * proposed answer or one focused question. `status` says what the customer did with it (see game/verdict.ts).
+ */
+const reviewPointSchema = new Schema(
+  {
+    id: { type: String, required: true, maxlength: 20 },
+    level: { type: String, enum: ['must', 'nice'], default: 'nice' },
+    fieldId: { type: String, default: '', maxlength: 80 },
+    label: { type: String, default: '', maxlength: 300 },
+    missing: { type: String, default: '', maxlength: 1200 },
+    now: { type: String, default: '', maxlength: 1200 },
+    how: { type: String, default: '', maxlength: 1600 },
+    why: { type: String, default: '', maxlength: 2000 },
+    proposal: { type: String, default: '', maxlength: 8000 },
+    reason: { type: String, default: '', maxlength: 800 },
+    question: { type: String, default: '', maxlength: 800 },
+    status: { type: String, enum: ['open', 'accepted', 'edited', 'answered', 'dismissed', 'fixed'], default: 'open' },
+    answer: { type: String, default: '', maxlength: 4000 },
+    resolvedAt: { type: Date, default: null },
+  },
+  { _id: false },
+)
+
 const reviewSchema = new Schema(
   {
     attempt: { type: Number, default: 1 },
+    /** Practical work: approved / recommend / fix, and no number for the customer. null = a review from before 2026-12-15. */
+    result: { type: String, enum: ['approved', 'recommend', 'fix', null], default: null },
+    headline: { type: String, default: '', maxlength: 300 },
+    /** The one next action. */
+    next: { type: String, default: '', maxlength: 800 },
+    /** At most three points. */
+    points: { type: [reviewPointSchema], default: [] },
+    /** What the check found about the points of the check before it. */
+    followUp: { type: [new Schema({ item: { type: String, maxlength: 600 }, status: { type: String, enum: ['fixed', 'partly', 'open'] }, note: { type: String, maxlength: 400 } }, { _id: false })], default: [] },
+    /** After two rounds that did not pass: what stops the customer, and a different kind of help. */
+    block: { type: new Schema({ what: { type: String, default: '', maxlength: 800 }, help: { type: String, default: '', maxlength: 2000 } }, { _id: false }), default: null },
+    /** How many checked versions in a row did not pass, with this one. */
+    failed: { type: Number, default: 0 },
+    /** The number that stands for the result where points are counted (XP, the league, the team's lists). */
     score: Number,
     verdict: String,
     summary: String,
@@ -213,6 +251,39 @@ const worksheetResponseSchema = new Schema(
       default: [],
     },
     draft: { type: reviewDraftSchema, default: null },
+    /**
+     * The answers that passed a check and did not change since (by a mark of their text): they stay approved, and the
+     * next check does not open them again. `by` = 'examiner', or the name of the person who approved.
+     */
+    approvedFields: {
+      type: [new Schema({ fieldId: { type: String, maxlength: 80 }, hash: { type: String, maxlength: 40 }, attempt: Number, by: { type: String, maxlength: 120 }, at: Date }, { _id: false })],
+      default: [],
+    },
+    /** Every check of the examiner, oldest first, in short: so the next check knows what was asked and what was done. */
+    rounds: {
+      type: [
+        new Schema(
+          {
+            attempt: Number,
+            result: { type: String, enum: ['approved', 'recommend', 'fix'] },
+            points: {
+              type: [new Schema({ fieldId: { type: String, maxlength: 80 }, level: String, missing: { type: String, maxlength: 600 }, now: { type: String, maxlength: 600 }, status: String }, { _id: false })],
+              default: [],
+            },
+            at: Date,
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    /** The customer stayed stuck after two rounds and passed the work to Yarin's personal check: when and why. */
+    stuck: { type: new Schema({ at: Date, rounds: Number, reason: { type: String, maxlength: 2000 } }, { _id: false }), default: null },
+    /**
+     * Answers found in a document that the customer handed in as a file, before all work moved into the portal.
+     * They wait here for the customer's approval; nothing is written into the answers without it.
+     */
+    imported: { type: new Schema({ answers: { type: Schema.Types.Mixed, default: {} }, files: { type: [String], default: [] }, at: Date }, { _id: false }), default: null },
     /** The text of the handed-in files, as the examiner read it (for the business file). */
     fileText: { type: String, default: '', maxlength: 10_000 },
     /** When an admin last opened this work (for the review queue). */

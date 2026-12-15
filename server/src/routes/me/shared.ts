@@ -5,10 +5,11 @@ import { adminOfSession } from '../../auth/admin.ts'
 import { endSession, endViewSession, readSession, readViewSession, type ViewSession } from '../../auth/session.ts'
 import { runViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import type { Quiz } from '../../game/content.ts'
-import { finalScoreOf, focusFor, handInOf, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
+import { finalScoreOf, focusFor, handInOf, passScoreOf, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
+import { resultOf } from '../../game/verdict.ts'
 import { isSkill, XP, type SkillKey } from '../../game/rules.ts'
 import { isMediaFile } from '../../game/work.ts'
-import { googleDocCopyUrl, googleDocId } from '../../gdocs.ts'
+import { googleDocId } from '../../gdocs.ts'
 import { bottleneckLabel, stageLabel, TRACKS } from '../../game/tracks.ts'
 import { award, revoke } from '../../game/xp.ts'
 import { Asset, toAssetView, type AssetView } from '../../models/Asset.ts'
@@ -101,11 +102,12 @@ export const defaultWorkWay = async (): Promise<WorkWay> => ((await getSetting<s
 export const wayOf = (response: { way?: string | null } | null | undefined, fallback: WorkWay): WorkWay =>
   response?.way === 'file' || response?.way === 'portal' ? response.way : fallback
 
-/** The customer does this task in its Word file (download, fill in, upload), not on the in-portal document. */
-export async function worksInFile(customerId: Types.ObjectId, task: { id: string; docUrl?: string | null }): Promise<boolean> {
-  if (!(await hasOwnSheet(task))) return false
-  const [response, fallback] = await Promise.all([WorksheetResponse.findOne({ customerId, taskId: task.id }).select('way'), defaultWorkWay()])
-  return wayOf(response, fallback) === 'file'
+/**
+ * Whether the customer does this task in its Word file and not on the in-portal document. Since 2026-12-15 nobody
+ * does: all work is done inside the portal (Yarin). A file handed in before stays as reference material.
+ */
+export async function worksInFile(_customerId: Types.ObjectId, _task: { id: string; docUrl?: string | null }): Promise<boolean> {
+  return false
 }
 
 /** The files handed in for one task: how many, how many are videos, and when the newest came. */
@@ -120,7 +122,7 @@ function uploadsOf(files: { fileName: string; contentType: string; createdAt: Da
 /** What is known about the customer's work on every task (the input of the task flow). */
 export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: string) {
   const taskFilter = only ? { taskId: only } : {}
-  const [assets, submissions, responses, quizBest, watches, diagnosisDone, examinerOn, fallbackWay] = await Promise.all([
+  const [assets, submissions, responses, quizBest, watches, diagnosisDone, examinerOn] = await Promise.all([
     Asset.find({ planId: plan._id, status: 'ready', ...taskFilter }).sort({ order: 1, createdAt: 1 }),
     Submission.find({ customerId: customer._id, planId: plan._id, status: 'ready', ...taskFilter }).sort({ createdAt: 1 }),
     WorksheetResponse.find({ customerId: customer._id, planId: plan._id, ...taskFilter }),
@@ -131,7 +133,6 @@ export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: str
     WatchProgress.find({ customerId: customer._id }),
     Diagnosis.exists({ customerId: customer._id, submittedAt: { $ne: null } }),
     botReleased('reviewer'),
-    defaultWorkWay(),
   ])
   const responseByTask = new Map(responses.map((r) => [r.taskId.toString(), r]))
   const quizByTask = new Map(quizBest.map((q) => [q._id.toString(), q]))
@@ -140,8 +141,16 @@ export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: str
   const wordTasks = new Set(assets.filter((a) => a.kind === 'file' && a.taskId && isWordFile(a.fileName)).map((a) => a.taskId!.toString()))
   // A task with Yarin's Google Docs document can also be done outside the portal: in a personal copy of it.
   for (const chapter of plan.chapters) for (const task of chapter.tasks) if (googleDocId(task.docUrl ?? '')) wordTasks.add(String(task._id))
-  /** How the customer does a task that has its own Word file or Google Doc; null = the task has neither. */
-  const wayFor = (taskId: string): WorkWay | null => (wordTasks.has(taskId) ? wayOf(responseByTask.get(taskId), fallbackWay) : null)
+  /** Every task with a worksheet is done in the portal; null = the task has no Word file or Google Doc of its own. */
+  const wayFor = (taskId: string): WorkWay | null => (wordTasks.has(taskId) ? 'portal' : null)
+  /** The customer did this task in a file before all work moved into the portal: the document is there, and the in-portal answers are not (or the file was their choice). */
+  const fromFile = (taskId: string): boolean => {
+    if (!submissions.some((s) => s.taskId.toString() === taskId && !isMediaFile(s))) return false
+    const response = responseByTask.get(taskId)
+    if (response?.way === 'file') return true
+    const answers = response?.answers as Record<string, unknown> | undefined
+    return wordTasks.has(taskId) && (!answers || Object.keys(answers).length === 0)
+  }
   const factsOf = (taskId: string): TaskFacts => ({
     videos: assets.filter((a) => a.kind === 'video' && a.taskId?.toString() === taskId).map((a) => ({ id: a.id as string, seconds: a.durationSeconds ?? 0 })),
     watched,
@@ -149,11 +158,11 @@ export async function loadFacts(customer: CustomerDoc, plan: PlanDoc, only?: str
     response: responseByTask.get(taskId) ?? null,
     ...uploadsOf(submissions.filter((s) => s.taskId.toString() === taskId)),
     diagnosisDone: Boolean(diagnosisDone),
-    // The work is handed in as the filled Word file only when the customer works in the file.
-    sheet: wayFor(taskId) === 'file',
+    // Nobody hands in the filled Word file as the work any more: the worksheet is answered in the portal.
+    sheet: false,
     examinerOn,
   })
-  return { assets, submissions, responseByTask, quizByTask, watchByAsset, examinerOn, diagnosisDone: Boolean(diagnosisDone), factsOf, wayFor }
+  return { assets, submissions, responseByTask, quizByTask, watchByAsset, examinerOn, diagnosisDone: Boolean(diagnosisDone), factsOf, wayFor, fromFile }
 }
 
 /** The customer's plan: progress, media, homework and game state for every task, and the one thing to do now. */
@@ -225,9 +234,11 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
         worksheet: locked ? null : task.worksheet,
         /** A task with its own Word file and a worksheet: done in the portal or in the file. null = no choice. */
         workWay: task.worksheet && handInOf(task) !== 'video' ? facts.wayFor(task.id) : null,
-        /** Yarin's source document: the customer gets only the link that makes a personal copy. */
+        /** The customer has a document handed in as a file from before all work moved into the portal: it shows as reference. */
+        fromFile: Boolean(task.worksheet) && handInOf(task) !== 'video' && facts.fromFile(task.id),
+        /** Yarin's source document stays with the team. Working in a personal Google Docs copy ended on 2026-12-15. */
         docUrl: '',
-        docCopyUrl: !locked && googleDocId(task.docUrl) ? googleDocCopyUrl(googleDocId(task.docUrl)!) : null,
+        docCopyUrl: null as string | null,
         /** The customer's own copy of this lesson's document, from an earlier hand-in; null = none yet. */
         myDocUrl: !locked && sourceOf.has(task.id) ? (copyBySource.get(sourceOf.get(task.id)!) ?? null) : null,
         quiz: locked ? null : publicQuiz(task.quiz),
@@ -241,6 +252,10 @@ export async function planView(customer: CustomerDoc, plan: PlanDoc) {
               reviewed: Boolean(review),
               finished: Boolean(review?.finishedAt),
               score: finalScoreOf(response),
+              /** Practical work has no number for the customer: approved / recommend / fix. */
+              // One source, the flow: an approval of Yarin or Oran wins over the examiner, and a review of an older
+              // version (or of work the customer moved on from) is not the state of the work.
+              result: flow.check === 'approved' ? ('approved' as const) : flow.check === 'passed' || flow.check === 'fix' ? resultOf(review, passScoreOf(task)) : null,
             }
           : null,
         quizBest: quiz ? { correct: quiz.best, total: quiz.total, tries: quiz.tries } : null,
