@@ -278,14 +278,11 @@ function MeetingSummary({ meeting, open }: { meeting: CoachingMeeting; open: boo
                 )
                 return (
                   <li key={t.id} className={`is-${t.status}`}>
-                    {t.followTaskId ? (
-                      <Link to={`/focus/${t.followTaskId}`} className="coaching-tasks__item">
-                        {body}
-                        <Icon name="chevronLeft" size={15} />
-                      </Link>
-                    ) : (
-                      <div className="coaching-tasks__item">{body}</div>
-                    )}
+                    {/* Every line opens as a full task: the details, the files and the hand-in. */}
+                    <Link to={t.followTaskId ? `/focus/${t.followTaskId}` : `/focus/meeting/${meeting.id}/${t.id}`} className="coaching-tasks__item" title={t.details ? 'לפירוט ולהגשה' : 'לביצוע ולהגשה'}>
+                      {body}
+                      <Icon name="chevronLeft" size={15} />
+                    </Link>
                   </li>
                 )
               })}

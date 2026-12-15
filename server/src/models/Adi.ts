@@ -215,7 +215,12 @@ const adiMeetingSchema = new Schema(
     tasks: {
       type: [
         new Schema({
+          /** The short title of the task. */
           text: { type: String, maxlength: 400 },
+          /** The full guidance that opens on a click: line breaks, numbered points, links (Yarin, 15 Dec). */
+          details: { type: String, default: '', maxlength: 60_000 },
+          /** The level of importance P1–P4 set by hand (null: by rule, tasks/priority.ts). */
+          level: { type: Number, enum: [1, 2, 3, 4, null], default: null },
           doneAt: { type: Date, default: null },
           checkedAt: { type: Date, default: null },
           /** The customer's follow-up task for it (meetingTasks.ts). */

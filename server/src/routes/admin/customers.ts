@@ -17,6 +17,7 @@ import { forgetModelingUse } from '../../content/modelingUsage.ts'
 import { Plan, planTaskIds, toPlanProgressView, type PlanDoc } from '../../models/Plan.ts'
 import { deleteSubmissions, Submission } from '../../models/Submission.ts'
 import { deleteFollowTasks, FollowTask } from '../../models/FollowTask.ts'
+import { DayPlan, WorkPlan } from '../../models/WorkPlan.ts'
 import { BusinessDoc, deleteBusinessDocs } from '../../models/BusinessDoc.ts'
 import { NotebookNote } from '../../models/NotebookNote.ts'
 import { HistoryItem } from '../../models/HistoryItem.ts'
@@ -167,6 +168,7 @@ customersRouter.delete('/:id', async (req, res) => {
   await HistoryItem.deleteMany({ customerId: customer._id })
   const keys = await deleteGameData(customer._id)
   await deleteBusinessTools(customer._id)
+  await Promise.all([WorkPlan.deleteOne({ customerId: customer._id }), DayPlan.deleteMany({ customerId: customer._id })])
   await deleteModelings(customer._id)
   await deleteResearch(customer._id)
   await forgetModelingUse(customer.id as string)

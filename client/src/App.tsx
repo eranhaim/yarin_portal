@@ -21,7 +21,7 @@ import { CustomerLayout } from './pages/customer/CustomerLayout'
 import { DiagnosisPage } from './pages/customer/DiagnosisPage'
 import { DocsPage } from './pages/customer/learning/DocsPage'
 import { NotebookPage } from './pages/customer/learning/NotebookPage'
-import { FollowTasksPage } from './pages/customer/FollowTasksPage'
+import { FollowTasksPage, MeetingTaskOpener } from './pages/customer/FollowTasksPage'
 import { TasksPage } from './pages/customer/TasksPage'
 import { LeaguePage } from './pages/customer/league/LeaguePage'
 import { PlayerEditPage } from './pages/customer/league/PlayerEditPage'
@@ -83,6 +83,7 @@ export default function App() {
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/focus" element={<FollowTasksPage />} />
         <Route path="/focus/:taskId" element={<FollowTasksPage />} />
+        <Route path="/focus/meeting/:meetingId/:taskId" element={<MeetingTaskOpener />} />
         <Route path="/coaching" element={<CoachingPage />} />
         <Route path="/my-calendar" element={<MyCalendarPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />

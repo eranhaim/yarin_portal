@@ -76,7 +76,7 @@ followRouter.get('/meetings', async (_req, res) => {
       tasks: m.tasks.map((t) => {
         const followTaskId = t.followTaskId?.toString() ?? null
         const status = followTaskId ? statusOf.get(followTaskId) : undefined
-        return { id: t._id.toString(), text: t.text ?? '', followTaskId: status ? followTaskId : null, status: status ?? (t.doneAt ? 'done' : 'open') }
+        return { id: t._id.toString(), text: t.text ?? '', details: t.details ?? '', followTaskId: status ? followTaskId : null, status: status ?? (t.doneAt ? 'done' : 'open') }
       }),
     })),
   })
@@ -110,7 +110,7 @@ followRouter.delete('/follow-tasks/:id/files/:fileId', async (req, res) => {
   if (task && (await removeFile(task, 'draft', req.params.fileId, res))) await sendTask(res, task)
 })
 
-const handInBody = z.object({ note: z.string().trim().max(2000, 'ההערה ארוכה מדי').default('') })
+const handInBody = z.object({ note: z.string().trim().max(20_000, 'ההערה ארוכה מדי').default('') })
 
 /** Hands in the uploaded files (and a note) as a new version. Yarin sees it in his queue. */
 followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
@@ -118,11 +118,8 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   if (!body) return
   const task = await findOwnTask(customerOf(res), req.params.id, res)
   if (!task || !isOpen(task, res) || !notPractice(task, res)) return
+  // A hand-in can be only "I did it" (Yarin, 15 Dec: the customer marks the task done and hands it in for the check).
   const ready = task.draft.filter((f) => f.status === 'ready')
-  if (ready.length === 0 && !body.note) {
-    res.status(400).json({ error: 'צרפו קובץ או כתבו מה עשיתם', fields: { note: 'צרפו קובץ או כתבו מה עשיתם' } })
-    return
-  }
   if (task.handIns.length >= MAX_HAND_INS) {
     res.status(409).json({ error: 'הגעתם למספר ההגשות המרבי במשימה הזאת. כתבו לירין.' })
     return
@@ -132,7 +129,7 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   if (latest && !latest.verdict) latest.verdict = 'replaced'
   task.handIns.push({
     number: task.handIns.length + 1,
-    note: body.note,
+    note: body.note || (ready.length === 0 ? 'סימנתי שביצעתי את המשימה.' : ''),
     files: ready.map((f) => ({ key: f.key, fileName: f.fileName, contentType: f.contentType, size: f.size, status: 'ready', at: f.at })),
     at: new Date(),
   })

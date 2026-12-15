@@ -1,0 +1,33 @@
+/* The details of a task: paragraphs, numbered points, bullets and links. Long words and links wrap. */
+.rich {
+  display: grid;
+  gap: 10px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.rich p,
+.rich ol,
+.rich ul {
+  margin: 0;
+}
+.rich ol,
+.rich ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 1.5em;
+}
+.rich li::marker {
+  color: var(--accent, #f0b84a);
+  font-weight: 700;
+}
+.rich__link {
+  color: var(--learn, #58c7e8);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  unicode-bidi: isolate;
+}
+.rich__link:hover {
+  text-decoration-thickness: 2px;
+}

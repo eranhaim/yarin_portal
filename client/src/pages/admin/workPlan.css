@@ -1,0 +1,258 @@
+/* The team's side of the task system: the level chips P1–P4, the task form additions and the work plan panel. */
+.adm-level {
+  gap: 4px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.adm-level small {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.adm-level--1 {
+  border-color: #e3b1a8;
+  background: #fbeae6;
+  color: #9c2a17;
+}
+.adm-level--2 {
+  border-color: #ecc795;
+  background: #fdf1df;
+  color: #8a5207;
+}
+.adm-level--3 {
+  border-color: #b3cdea;
+  background: #e9f2fc;
+  color: #1f548f;
+}
+.adm-level--4 {
+  border-color: var(--border-strong);
+  background: var(--paper-2);
+  color: #51607a;
+}
+
+/* Links inside the details of a task, on the light pages of the team. */
+.admin .rich__link,
+.follow-form .rich__link,
+.follow-detail .rich__link,
+.adi-meetings .rich__link,
+.wplan .rich__link {
+  color: #1f548f;
+}
+.follow-form .rich li::marker,
+.follow-detail .rich li::marker,
+.adi-meetings .rich li::marker,
+.wplan .rich li::marker {
+  color: inherit;
+}
+
+.follow-form__preview-btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.follow-form__preview {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.follow-form__row .field.follow-form__minutes {
+  width: 150px;
+}
+.follow-form__similar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.follow-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 0.92rem;
+}
+.follow-handins__feedback .rich,
+.follow-handins__note.rich {
+  white-space: normal;
+}
+
+/* A task of a meeting summary: the title row and the details under it. */
+.adi-task-row {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.adi-task-row .adi-meeting-form__task {
+  flex-wrap: wrap;
+}
+.adi-task-row .adi-meeting-form__task .input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.adi-task-row__level {
+  flex: 0 1 190px;
+  width: auto;
+}
+.adi-task-details {
+  margin: 4px 0;
+  font-size: 0.92rem;
+}
+.adi-task-details summary {
+  cursor: pointer;
+  color: #1f548f;
+  font-weight: 600;
+}
+.adi-task-details .rich {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--border-strong);
+}
+
+/* ---------- The work plan of a customer (the "follow" tab of the customer page) ---------- */
+.wplan {
+  display: grid;
+  gap: 12px;
+}
+.wplan__lead,
+.wplan__note,
+.wplan__hint {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+.wplan__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 1rem;
+}
+.wplan__sub small {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.wplan__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wplan__metrics li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.wplan__metrics b {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.wplan__metrics small,
+.wplan__metrics span {
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+.wplan__form {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.wplan__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.wplan__wide {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.wplan__target {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.wplan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.wplan__saved {
+  color: var(--success);
+  font-weight: 700;
+}
+.wplan__today,
+.wplan__days,
+.wplan__tasks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wplan__today li,
+.wplan__days li,
+.wplan__tasks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.wplan__today li.is-done .wplan__title {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.wplan__today small,
+.wplan__days span {
+  color: var(--ink-2);
+}
+.wplan__title {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.wplan__title small {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.wplan__stuck {
+  flex-basis: 100%;
+  color: var(--danger);
+}
+.wplan__level {
+  flex: 0 0 auto;
+  width: 172px;
+  max-width: 100%;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .wplan__level {
+    width: 100%;
+  }
+}
+
+.wplan__fold > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: #1f548f;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wplan__fold[open] > summary {
+  margin-bottom: 8px;
+}

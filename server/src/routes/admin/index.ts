@@ -29,6 +29,7 @@ import { adminHelpRouter } from './help.ts'
 import { adminComplaintsRouter } from '../complaints.ts'
 import { blockersRouter } from './blockers.ts'
 import { followRouter } from './follow.ts'
+import { workPlanRouter } from './workPlan.ts'
 import { adminGameRouter } from './game.ts'
 import { worksheetSetupRouter } from './worksheetSetup.ts'
 import { adminLeagueRouter } from './league.ts'
@@ -138,6 +139,7 @@ adminRouter.use(adminGameRouter)
 adminRouter.use(worksheetSetupRouter)
 adminRouter.use(worksRouter)
 adminRouter.use(followRouter)
+adminRouter.use(workPlanRouter)
 adminRouter.use(blockersRouter)
 adminRouter.use(adminDocsRouter)
 adminRouter.use(adminNotebookRouter)

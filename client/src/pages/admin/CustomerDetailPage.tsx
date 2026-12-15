@@ -28,6 +28,7 @@ import { CustomerStatusPanel } from './CustomerStatusPanel'
 import { FollowTasksPanel } from './FollowTasks'
 import { HistoryPanel } from './HistoryPanel'
 import { TeamTasksPanel } from './TeamTasksPanel'
+import { WorkPlanPanel } from './WorkPlanPanel'
 import { useInbox } from './inbox'
 import { LevelBadge } from './LevelBadge'
 
@@ -50,6 +51,7 @@ const TAB_OF: Record<string, TabKey> = {
   plan: 'plan',
   tasks: 'plan',
   follow: 'follow',
+  'work-plan': 'follow',
   docs: 'docs',
   notebook: 'docs',
   adi: 'adi',
@@ -654,6 +656,7 @@ function CustomerDetail({ id }: { id: string }) {
           )}
           {visited.has('follow') && (
             <div className="adm-detail__panel" role="tabpanel" id="panel-follow" aria-labelledby="tab-follow" hidden={tab !== 'follow'}>
+              <WorkPlanPanel key={`work-plan-${synced}-${followVersion}`} customerId={customer.id} />
               <section className="adm-card" id="follow">
                 <h2>משימות המשך</h2>
                 <FollowTasksPanel key={`follow-${synced}-${followVersion}`} customerId={customer.id} />

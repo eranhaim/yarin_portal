@@ -25,6 +25,96 @@ export type MyTaskItem = {
   urgent: boolean
   isNew: boolean
   rank: number
+  /** The level of importance P1–P4: the one in force, the one the rules give, and whether the team set it by hand. */
+  level: TaskLevel
+  levelAuto: TaskLevel
+  levelManual: boolean
+  levelLabel: string
+  track: TaskTrack
+  trackLabel: string
+  /** The time it takes, in minutes. */
+  minutes: number
+  /** Why it matters, in one line. */
+  why: string
+  /** The other places of the same task, when two lines were joined into one. */
+  also: { label: string; path: string }[]
+  merged: number
+}
+
+export type TaskLevel = 1 | 2 | 3 | 4
+export type TaskTrack = 'income' | 'build'
+
+/** Yarin's four levels (15 Dec). */
+export const LEVELS: { level: TaskLevel; name: string; what: string }[] = [
+  { level: 1, name: 'יצירת הכנסות', what: 'פניות, פולואפים, שיחות מכירה, גבייה וסגירת עסקאות' },
+  { level: 2, name: 'חסם עסקי קריטי', what: 'בחירת קהל, הצעה ראשונית, תמחור, או בעיה שמונעת מכירה' },
+  { level: 3, name: 'צמיחה ובניית העסק', what: 'תוכן, מחקר לקוחות, שיפור שיחות מכירה ובניית אמון' },
+  { level: 4, name: 'שיפור שאינו דחוף', what: 'דיוק ניסוחים, השלמות ושדרוגים שלא מעכבים את התהליך' },
+]
+export const levelName = (level: TaskLevel) => LEVELS[level - 1]!.name
+
+export type GoalKey = 'income' | 'leads' | 'followUps' | 'calls' | 'deals'
+export type GoalMetric = {
+  key: GoalKey
+  label: string
+  /** null: no target was set. */
+  target: number | null
+  targetFrom: 'team' | 'plan' | 'rule' | null
+  /** null: the system has no data for it yet. */
+  value: number | null
+  from: string
+  path: string
+}
+export type Readiness = 'research' | 'outreach' | 'selling'
+export type WeeklyGoal = {
+  week: { from: string; to: string }
+  readiness: Readiness
+  readinessBy: 'team' | 'auto'
+  readinessLabel: string
+  headline: string
+  headlineBy: 'team' | 'auto'
+  metrics: GoalMetric[]
+  met: { done: number; total: number }
+  setBy: string
+  setAt: string | null
+}
+
+export type DayPick = {
+  key: string
+  title: string
+  level: TaskLevel
+  levelLabel: string
+  track: TaskTrack
+  trackLabel: string
+  minutes: number
+  why: string
+  output: string
+  where: { label: string; path: string }
+  done: boolean
+  stateLabel: string
+  /** The days in a row it was planned before today and not done. */
+  carried: number
+  stuck: boolean
+  extra: boolean
+}
+
+/** The home screen: today's tasks, the weekly goal, and the close of the last day. */
+export type Today = {
+  day: string
+  picks: DayPick[]
+  done: number
+  total: number
+  minutes: number
+  budget: number | null
+  windows: string[]
+  later: number
+  canAddMore: boolean
+  last: { day: string; done: string[]; missed: string[] } | null
+  tomorrow: { title: string; levelLabel: string } | null
+  evening: boolean
+  goal: WeeklyGoal
+  nextMeeting: TasksOverview['nextMeeting']
+  counts: TasksOverview['counts']
 }
 
 export type TasksOverview = {
@@ -34,6 +124,7 @@ export type TasksOverview = {
   nextMeeting: { at: string; with: string; url: string } | null
   counts: { open: number; late: number; waiting: number }
   today: string
+  goal: WeeklyGoal
 }
 
 export const GROUP_LABEL: Record<MyTaskGroup, string> = {
@@ -56,3 +147,32 @@ export function dueLabel(due: string | null, today: string): { label: string; to
   if (days <= 6) return { label: `עוד ${days} ימים · ${shortDay(due)}`, tone: 'soon' }
   return { label: `עד ${shortDay(due)}`, tone: 'ok' }
 }
+
+/** "25 דקות", "שעה", "שעה ו-10 דקות". */
+export function minutesText(minutes: number): string {
+  if (minutes < 60) return `${minutes} דקות`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  const hours = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`
+  return m === 0 ? hours : `${hours} ו-${m} דקות`
+}
+
+/** The places of the portal that a task can open directly ("the exact place in one click"). */
+export const TASK_PLACES: { path: string; label: string }[] = [
+  { path: '/business/crm', label: 'CRM ופניות' },
+  { path: '/business/money', label: 'כספים' },
+  { path: '/business/money/profit', label: 'תוכנית הרווח' },
+  { path: '/business/content', label: 'ניהול תוכן' },
+  { path: '/business/content/routine', label: 'שגרת התוכן' },
+  { path: '/business/content/modeling', label: 'מודלינג' },
+  { path: '/business/research', label: 'אווטאר ומחקר' },
+  { path: '/business/boosts', label: 'בוסטים' },
+  { path: '/business/docs', label: 'המסמכים של העסק' },
+  { path: '/coach', label: 'המאמנים' },
+  { path: '/learning', label: 'השיעורים' },
+  { path: '/my-calendar', label: 'היומן שלי' },
+]
+
+/** The team changed a personal task (the work plan of the customer reads again), or a level in the work plan (the list of personal tasks reads again). */
+export const FOLLOW_CHANGED = 'yp:follow-changed'
+export const LEVELS_CHANGED = 'yp:levels-changed'

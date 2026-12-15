@@ -1,5 +1,6 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
 import { deleteObjects, signedUrl } from '../storage.ts'
+import { isLevel, levelOf } from '../tasks/priority.ts'
 import { Customer } from './Customer.ts'
 
 // A follow-up task ("משימת המשך"): after Yarin or Oren check a customer's work (or in a meeting), they give the
@@ -7,6 +8,10 @@ import { Customer } from './Customer.ts'
 // files; Yarin approves the hand-in or returns it with a note. Open tasks show on the customer's home screen.
 //
 // Files live in the bucket under follow/<customerId>/<taskId>/…; these documents hold the details.
+
+/** The title is short on purpose; the details carry the content. The cap on the details is only technical. */
+export const MAX_TASK_TITLE = 300
+export const MAX_TASK_TEXT = 60_000
 
 const fileSchema = new Schema(
   {
@@ -24,12 +29,12 @@ const fileSchema = new Schema(
 const handInSchema = new Schema(
   {
     number: { type: Number, required: true },
-    note: { type: String, trim: true, default: '', maxlength: 2000 },
+    note: { type: String, trim: true, default: '', maxlength: MAX_TASK_TEXT },
     files: { type: [fileSchema], default: [] },
     at: { type: Date, default: Date.now },
     // Yarin's answer to this hand-in ("replaced": the customer handed in a newer version before he answered).
     verdict: { type: String, enum: ['approved', 'returned', 'replaced', null], default: null },
-    feedback: { type: String, trim: true, default: '', maxlength: 4000 },
+    feedback: { type: String, trim: true, default: '', maxlength: MAX_TASK_TEXT },
     feedbackBy: { type: String, default: '' },
     feedbackAt: { type: Date, default: null },
   },
@@ -42,9 +47,20 @@ export type FollowStatus = (typeof FOLLOW_STATUSES)[number]
 const followTaskSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
-    title: { type: String, required: true, trim: true, maxlength: 200 },
-    description: { type: String, trim: true, default: '', maxlength: 4000 },
+    /** The short line the customer sees in the list. */
+    title: { type: String, required: true, trim: true, maxlength: MAX_TASK_TITLE },
+    /** The full guidance, opened on a click: line breaks, numbered points and links (Yarin, 15 Dec: no short limit). */
+    description: { type: String, trim: true, default: '', maxlength: MAX_TASK_TEXT },
+    /** The old "urgent" mark. */
     priority: { type: String, enum: ['high', 'normal'], default: 'normal' },
+    /** The level of importance P1–P4 that Yarin and Oran set by hand. null: the rules decide (tasks/priority.ts). */
+    level: { type: Number, enum: [1, 2, 3, 4, null], default: null },
+    /** The time the task takes, in minutes. null: the usual time of such a task. */
+    minutes: { type: Number, min: 1, max: 600, default: null },
+    /** The result that is expected, in one or two lines ('' = taken from the details). */
+    result: { type: String, trim: true, default: '', maxlength: 1000 },
+    /** The page of the portal where the task is done ('' = the task's own page, with its hand-in). */
+    link: { type: String, trim: true, default: '', maxlength: 300 },
     dueAt: { type: Date, default: null },
     // Where the task came from: the check of a work (with the lesson's title), a meeting, by hand, or a practice
     // task that an AI coach suggested (PDF task 20: the customer marks it done; it never goes to Yarin's review).
@@ -134,6 +150,10 @@ export function sortFollowTasks<T extends { status: string; priority: string; du
   )
 }
 
+/** The level of importance of a task: set by hand, or by the rules. */
+export const followLevel = (t: Pick<FollowTaskDoc, 'source' | 'title' | 'description' | 'level' | 'priority' | 'required'>) =>
+  levelOf({ kind: t.source === 'coach' ? 'practice' : 'team', title: t.title, text: t.description, manual: isLevel(t.level) ? t.level : null, urgent: t.priority === 'high', required: Boolean(t.required) })
+
 export async function toFollowTaskView(t: FollowTaskDoc) {
   const [files, draft, handIns] = await Promise.all([
     readyFiles(t.files),
@@ -152,12 +172,20 @@ export async function toFollowTaskView(t: FollowTaskDoc) {
       })),
     ),
   ])
+  const importance = followLevel(t)
   return {
     id: t.id as string,
     customerId: t.customerId.toString(),
     title: t.title,
     description: t.description,
     priority: t.priority as 'high' | 'normal',
+    // The level of importance: the one in force, the one the rules give, and whether it was set by hand.
+    level: importance.level,
+    levelAuto: importance.auto,
+    levelManual: importance.manual,
+    minutes: t.minutes ?? null,
+    result: t.result ?? '',
+    link: t.link ?? '',
     dueAt: t.dueAt,
     source: t.source as 'review' | 'meeting' | 'manual' | 'coach',
     coachSessionId: t.coachSessionId?.toString() ?? null,

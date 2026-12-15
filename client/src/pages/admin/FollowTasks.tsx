@@ -3,11 +3,14 @@ import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
 import { Icon } from '../../components/Icon'
-import { api, errorMessage } from '../../lib/api'
+import { RichText } from '../../components/RichText'
+import { api, ApiError, errorMessage } from '../../lib/api'
 import { dueInfo, formatBytes, formatDate, formatDateTime, israelDay } from '../../lib/format'
+import { FOLLOW_CHANGED, LEVELS, LEVELS_CHANGED, levelName, minutesText, TASK_PLACES, type TaskLevel } from '../../lib/tasks'
 import type { FollowFile, FollowStatus, FollowTask } from '../../lib/types'
 import { uploadFollowFile } from '../../lib/upload'
 import { useInbox } from './inbox'
+import './workPlan.css'
 
 // Follow-up tasks on the admin side: Yarin and Oren give a customer a personal next step (often right after they
 // check a work), add files, and approve or return what the customer hands in.
@@ -17,6 +20,16 @@ const FOLLOW_STATUS: Record<FollowStatus, { label: string; tone: string }> = {
   submitted: { label: 'הוגשה · מחכה לכם', tone: 'danger' },
   returned: { label: 'חזרה לתיקון', tone: 'warn' },
   done: { label: 'אושרה', tone: 'success' },
+}
+
+/** The level of a task for the team: P1–P4, and "אוטומטי" when the rule chose it. */
+export function AdminLevel({ level, manual }: { level: TaskLevel; manual: boolean }) {
+  return (
+    <span className={`chip adm-level adm-level--${level}`} title={`${levelName(level)}${manual ? ' · קבעתם ידנית' : ' · נקבע אוטומטית לפי כלל'}`}>
+      P{level}
+      {!manual && <small>אוטו׳</small>}
+    </span>
+  )
 }
 
 const VERDICT = {
@@ -50,9 +63,18 @@ export function FollowTasksPanel({ customerId, workId }: Props) {
 
   useEffect(() => {
     void load()
+    // A level that was changed in the work plan of the customer shows here too.
+    const again = () => void load()
+    window.addEventListener(LEVELS_CHANGED, again)
+    return () => window.removeEventListener(LEVELS_CHANGED, again)
   }, [load])
 
-  const replace = (task: FollowTask) => setTasks((list) => (list ?? []).map((t) => (t.id === task.id ? task : t)))
+  // The work plan of the customer (the panel above) reads the list again after every change here.
+  const changed = () => window.dispatchEvent(new Event(FOLLOW_CHANGED))
+  const replace = (task: FollowTask) => {
+    setTasks((list) => (list ?? []).map((t) => (t.id === task.id ? task : t)))
+    changed()
+  }
 
   return (
     <div className="follow-admin">
@@ -82,6 +104,7 @@ export function FollowTasksPanel({ customerId, workId }: Props) {
           onCancel={() => setAdding(false)}
           onSaved={(task, uploadError) => {
             setTasks((list) => [task, ...(list ?? [])])
+            changed()
             setAdding(false)
             setOpenId(task.id)
             setError(uploadError)
@@ -117,6 +140,7 @@ export function FollowTasksPanel({ customerId, workId }: Props) {
                     onTask={replace}
                     onDeleted={() => {
                       setTasks((list) => (list ?? []).filter((x) => x.id !== t.id))
+                      changed()
                       setOpenId(null)
                     }}
                   />
@@ -134,6 +158,7 @@ export function TaskChips({ task }: { task: FollowTask }) {
   const due = task.status === 'done' ? null : dueInfo(task.dueAt, false)
   return (
     <span className="follow-chips">
+      {task.status !== 'done' && task.source !== 'coach' && <AdminLevel level={task.level} manual={task.levelManual} />}
       {task.priority === 'high' && task.status !== 'done' && <span className="chip chip--danger">דחוף</span>}
       {task.required && task.status !== 'done' && (
         <span className="chip chip--warn" title="השלב הבא של הלקוח נפתח רק אחרי שהמשימה מאושרת">
@@ -162,25 +187,46 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
   const [urgent, setUrgent] = useState(task?.priority === 'high')
   const [required, setRequired] = useState(task?.required ?? false)
   const [due, setDue] = useState(task ? israelDay(task.dueAt) : '')
+  // '' is "by rule": the server chooses the level from the words of the task.
+  const [level, setLevel] = useState<'' | TaskLevel>(task?.levelManual ? task.level : '')
+  const [minutes, setMinutes] = useState(task?.minutes ? String(task.minutes) : '')
+  const [result, setResult] = useState(task?.result ?? '')
+  const [link, setLink] = useState(task?.link ?? '')
+  const [otherLink, setOtherLink] = useState(!!task?.link && !TASK_PLACES.some((x) => x.path === task.link))
+  // A task like this one is already open: the team sees it and decides.
+  const [similar, setSimilar] = useState<string | null>(null)
+  const [preview, setPreview] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [progress, setProgress] = useState<{ name: string; value: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
+  const save = async (force: boolean) => {
     setBusy(true)
     setError(null)
-    const body = { title, description, priority: urgent ? 'high' : 'normal', dueAt: due || null, required }
+    setSimilar(null)
+    const mins = Math.round(Number(minutes))
+    const body = {
+      title,
+      description,
+      priority: urgent ? 'high' : 'normal',
+      dueAt: due || null,
+      required,
+      level: level === '' ? null : level,
+      minutes: minutes.trim() && mins >= 1 ? Math.min(600, mins) : null,
+      result,
+      link: link.trim(),
+    }
     let saved: FollowTask
     try {
       const res = task
         ? await api<{ task: FollowTask }>(`/admin/follow-tasks/${task.id}`, { method: 'PUT', body })
-        : await api<{ task: FollowTask }>(`/admin/customers/${customerId}/follow-tasks`, { body: { ...body, workId } })
+        : await api<{ task: FollowTask }>(`/admin/customers/${customerId}/follow-tasks`, { body: { ...body, workId, force } })
       saved = res.task
     } catch (err) {
-      setError(errorMessage(err))
+      if (err instanceof ApiError && err.status === 409 && err.fields.similar) setSimilar(err.fields.similar)
+      else setError(errorMessage(err))
       setBusy(false)
       return
     }
@@ -198,24 +244,90 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
     onSaved(saved, failed.length ? `המשימה נשמרה, אבל ${failed.length === 1 ? `הקובץ „${failed[0]}” לא עלה` : `${failed.length} קבצים לא עלו`}. פתחו את המשימה ונסו שוב.` : null)
   }
 
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void save(false)
+  }
+
   return (
-    <form className="follow-form" onSubmit={(e) => void submit(e)}>
+    <form className="follow-form" onSubmit={submit}>
       {!task && <h4>משימת המשך חדשה</h4>}
       <label className="field">
         <span className="field__label">כותרת</span>
-        <input className="input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="למשל: לתקן את המחירון לפי ההערות" required autoFocus />
+        <input className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת קצרה. למשל: לתקן את המחירון לפי ההערות" required autoFocus />
       </label>
-      <label className="field">
-        <span className="field__label">מה בדיוק לעשות</span>
+      <div className="field">
+        <label className="field__label" htmlFor={`task-details-${task?.id ?? 'new'}`}>
+          הפירוט המלא <small>(בלי הגבלת אורך. שורות, מספור 1. 2. 3., נקודות עם - , קישורים ו־*הדגשה* נשמרים)</small>
+        </label>
         <AutoTextarea
+          id={`task-details-${task?.id ?? 'new'}`}
           className="textarea"
-          rows={4}
-          maxLength={4000}
+          rows={5}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="ההערות שלכם, הצעדים, ומה להגיש בסוף"
+          placeholder="ההערות שלכם, הצעדים לפי הסדר, קישורים, ומה להגיש בסוף"
         />
+        {description.trim() && (
+          <button type="button" className="btn btn--ghost btn--sm follow-form__preview-btn" onClick={() => setPreview((v) => !v)} aria-expanded={preview}>
+            <Icon name="eye" size={14} /> {preview ? 'לסגור את התצוגה' : 'כך הלקוח יראה את זה'}
+          </button>
+        )}
+        {preview && description.trim() && <RichText text={description} className="follow-form__preview" />}
+      </div>
+      <label className="field">
+        <span className="field__label">
+          התוצאה הנדרשת <small>(מה צריך להיות מוכן בסוף. לא חובה)</small>
+        </span>
+        <input className="input" value={result} maxLength={1000} onChange={(e) => setResult(e.target.value)} placeholder="למשל: מחירון מעודכן בקובץ PDF" />
       </label>
+      <div className="follow-form__row">
+        <label className="field">
+          <span className="field__label">רמת חשיבות</span>
+          <select className="input" value={level} onChange={(e) => setLevel(e.target.value === '' ? '' : (Number(e.target.value) as TaskLevel))}>
+            <option value="">אוטומטי לפי כלל{task && !task.levelManual ? ` (עכשיו P${task.level})` : ''}</option>
+            {LEVELS.map((l) => (
+              <option key={l.level} value={l.level} title={l.what}>
+                P{l.level} · {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field follow-form__minutes">
+          <span className="field__label">
+            זמן משוער בדקות <small>(לא חובה)</small>
+          </span>
+          <input className="input" type="number" inputMode="numeric" min={1} max={600} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="30" />
+        </label>
+        <label className="field">
+          <span className="field__label">
+            איפה מבצעים <small>(קישור ישיר ללקוח)</small>
+          </span>
+          <select
+            className="input"
+            value={otherLink ? 'other' : link}
+            onChange={(e) => {
+              const v = e.target.value
+              setOtherLink(v === 'other')
+              setLink(v === 'other' ? '' : v)
+            }}
+          >
+            <option value="">במשימה עצמה (הגשה כאן)</option>
+            {TASK_PLACES.map((x) => (
+              <option key={x.path} value={x.path}>
+                {x.label}
+              </option>
+            ))}
+            <option value="other">עמוד אחר בפורטל…</option>
+          </select>
+        </label>
+        {otherLink && (
+          <label className="field">
+            <span className="field__label">כתובת העמוד בפורטל</span>
+            <input className="input ltr" dir="ltr" value={link} maxLength={300} onChange={(e) => setLink(e.target.value)} placeholder="/level/..." />
+          </label>
+        )}
+      </div>
       <div className="follow-form__row">
         <label className="field">
           <span className="field__label">
@@ -225,7 +337,7 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
         </label>
         <label className="toggle follow-form__urgent">
           <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
-          <span>דחוף: המשימה עולה ראשונה אצל הלקוח</span>
+          <span>דחוף: לפחות P2 (כשהרמה אוטומטית)</span>
         </label>
         <label className="toggle follow-form__urgent">
           <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
@@ -269,6 +381,18 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
         </div>
       )}
       {error && <div className="alert alert--error">{error}</div>}
+      {similar && (
+        <div className="alert alert--info follow-form__similar" role="alert">
+          <div>
+            <b>משימה דומה כבר פתוחה אצל הלקוח:</b> {similar}
+            <br />
+            <small>כדי שלא תהיה כפילות, עדיף לעדכן את המשימה הקיימת. אם זו משימה אחרת, אפשר לתת אותה בכל זאת.</small>
+          </div>
+          <button type="button" className="btn btn--outline btn--sm" onClick={() => void save(true)} disabled={busy}>
+            לתת בכל זאת
+          </button>
+        </div>
+      )}
       <div className="follow-form__actions">
         <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !title.trim()}>
           {busy ? <span className="spinner" /> : <Icon name="check" size={15} />} {task ? 'שמירה' : 'נתינת המשימה ללקוח'}
@@ -367,7 +491,26 @@ export function FollowTaskDetail({ task, onTask, onDeleted }: DetailProps) {
           </button>
         </span>
       </div>
-      {task.description && <p className="follow-detail__text">{task.description}</p>}
+      {(task.result || task.minutes || task.link) && (
+        <p className="follow-detail__facts">
+          {task.result && (
+            <span>
+              <b>התוצאה הנדרשת:</b> {task.result}
+            </span>
+          )}
+          {task.minutes ? (
+            <span>
+              <b>זמן משוער:</b> {minutesText(task.minutes)}
+            </span>
+          ) : null}
+          {task.link && (
+            <span>
+              <b>מבצעים ב:</b> {TASK_PLACES.find((x) => x.path === task.link)?.label ?? <bdi className="ltr">{task.link}</bdi>}
+            </span>
+          )}
+        </p>
+      )}
+      {task.description && <RichText text={task.description} className="follow-detail__text" />}
 
       <div className="follow-detail__block">
         <div className="follow-detail__block-head">
@@ -411,12 +554,13 @@ export function FollowTaskDetail({ task, onTask, onDeleted }: DetailProps) {
                   <small>{formatDateTime(h.at)}</small>
                   {h.verdict ? <span className={`chip${VERDICT[h.verdict].tone ? ` chip--${VERDICT[h.verdict].tone}` : ''}`}>{VERDICT[h.verdict].label}</span> : <span className="chip chip--danger">מחכה לכם</span>}
                 </header>
-                {h.note && <p className="follow-handins__note">„{h.note}”</p>}
+                {h.note && <RichText text={h.note} className="follow-handins__note" />}
                 {h.files.length > 0 && <AdminFiles files={h.files} />}
                 {h.feedback && (
-                  <p className="follow-handins__feedback">
-                    <b>{h.feedbackBy || 'אתם'}:</b> {h.feedback}
-                  </p>
+                  <div className="follow-handins__feedback">
+                    <b>{h.feedbackBy || 'אתם'}:</b>
+                    <RichText text={h.feedback} />
+                  </div>
                 )}
               </li>
             ))}
@@ -431,7 +575,6 @@ export function FollowTaskDetail({ task, onTask, onDeleted }: DetailProps) {
           <AutoTextarea
             className="textarea"
             rows={2}
-            maxLength={4000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={waiting ? 'הערה ללקוח: מה טוב, ומה בדיוק לתקן' : 'הערה ללקוח (לא חובה)'}
