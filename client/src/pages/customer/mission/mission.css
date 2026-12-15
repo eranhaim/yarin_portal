@@ -1934,6 +1934,16 @@
   align-self: flex-start;
 }
 
+/* A label with the coach's name can be long: it wraps on a phone instead of being cut. */
+.btn.verdict__go--long {
+  height: auto;
+  min-height: 52px;
+  padding-block: 10px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+
 .verdict__criteria summary {
   color: var(--text-muted);
   font-size: 0.9rem;

@@ -122,6 +122,8 @@ export function ReviewPanel({ task, view, onWork, onFix, next = null }: Props) {
   }
 
   const fault = !reading ? view.reviewError : null
+  // The responsible coach (Yarin, 15 Dec): their first name, or "המלווה שלכם" when none is set.
+  const coach = view.coach || 'המלווה שלכם'
   // After two rounds that did not pass, the next step is a different kind of help, not a third round.
   const offerCoach = Boolean(current && !coachApproved && view.canPass && !view.stuck && !waitingCoach)
   const passed = coachApproved || (current ? current.result !== 'fix' : false)
@@ -140,17 +142,17 @@ export function ReviewPanel({ task, view, onWork, onFix, next = null }: Props) {
     ) : null
   ) : offerCoach ? (
     <>
-      <button type="button" className="btn btn--game btn--lg verdict__go" disabled={busy !== null} onClick={() => void act('other', 'review/escalate', { message: reason })}>
-        {busy === 'other' ? <span className="spinner" /> : <Icon name="users" size={18} />} העברה לבדיקה אישית של ירין
+      <button type="button" className="btn btn--game btn--lg verdict__go verdict__go--long" disabled={busy !== null} onClick={() => void act('other', 'review/escalate', { message: reason })}>
+        {busy === 'other' ? <span className="spinner" /> : <Icon name="users" size={18} />} העברה לבדיקה אישית של {coach}
       </button>
       {adding ? (
         <label className="field verdict__message">
-          <span className="field__label">מה חשוב שירין ידע? (לא חובה)</span>
+          <span className="field__label">מה חשוב ש{coach === 'המלווה שלכם' ? 'המלווה' : coach} ידע? (לא חובה)</span>
           <AutoTextarea rows={2} maxLength={600} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="למשל: לא ברור לי מה ההבדל בין כאב לתוצאה" />
         </label>
       ) : (
         <button type="button" className="fix__link" onClick={() => setAdding(true)}>
-          להוסיף הודעה לירין
+          להוסיף הודעה ל{coach}
         </button>
       )}
     </>
@@ -166,7 +168,7 @@ export function ReviewPanel({ task, view, onWork, onFix, next = null }: Props) {
 
   return (
     <div className="check">
-      {!coachApproved && <HumanNote view={view} mustPass={Boolean(task.mustPass)} />}
+      {!coachApproved && <HumanNote view={view} mustPass={Boolean(task.mustPass)} coach={coach} />}
 
       {/* A file that did not open is said first: it is a fault of the system, not a result. */}
       {fault && (
@@ -227,10 +229,10 @@ export function ReviewPanel({ task, view, onWork, onFix, next = null }: Props) {
           )}
         </section>
       ) : (
-        <Verdict review={current} attempts={view.attempts} coach={coachApproved ? view.human?.by || 'ירין ואורן' : null} mustPass={Boolean(task.mustPass)} stuck={Boolean(view.stuck)} offer={offerCoach} action={action} />
+        <Verdict review={current} attempts={view.attempts} coach={coachApproved ? view.human?.by || 'ירין ואורן' : null} mustPass={Boolean(task.mustPass)} stuck={Boolean(view.stuck)} offer={offerCoach} action={action} coachName={coach} />
       )}
 
-      {coachApproved && <HumanNote view={view} mustPass={Boolean(task.mustPass)} />}
+      {coachApproved && <HumanNote view={view} mustPass={Boolean(task.mustPass)} coach={coach} />}
 
       {offerCoach && !reading && current && (current.block?.what || current.block?.help) && (
         <section className="panel check__stuck">
@@ -344,7 +346,7 @@ export function ReviewPanel({ task, view, onWork, onFix, next = null }: Props) {
 
 const CHECK_LABEL = { approved: 'אושר', returned: 'הוחזר לתיקון', note: 'הערה' } as const
 
-function HumanNote({ view, mustPass }: { view: WorksheetView; mustPass: boolean }) {
+function HumanNote({ view, mustPass, coach }: { view: WorksheetView; mustPass: boolean; coach: string }) {
   const human = view.human
   const current = human && human.status !== 'requested' ? human : null
   // Every earlier check stays here: a new check never hides the feedback before it (PDF task 39).
@@ -356,8 +358,8 @@ function HumanNote({ view, mustPass }: { view: WorksheetView; mustPass: boolean 
           <Icon name="clock" size={17} />
           {view.stuck ? (
             <div>
-              <b>העבודה עברה לבדיקה אישית של ירין.</b>
-              <p>{mustPass ? 'אין צורך בעוד סבב תיקון. המשימה תיסגר כשירין יאשר אותה, והתשובה תופיע כאן.' : 'אין צורך בעוד סבב תיקון. בינתיים ממשיכים למשימה הבאה, והתשובה תופיע כאן.'}</p>
+              <b>העבודה עברה לבדיקה אישית של {coach}.</b>
+              <p>{mustPass ? 'אין צורך בעוד סבב תיקון. בינתיים ממשיכים לשיעורים הבאים, והמשימה תיסגר כשהעבודה תאושר.' : 'אין צורך בעוד סבב תיקון. בינתיים ממשיכים למשימה הבאה, והתשובה תופיע כאן.'}</p>
             </div>
           ) : (
             'ביקשתם מירין ואורן להסתכל. התשובה תופיע כאן.'
@@ -434,18 +436,39 @@ function More({ text, className, lines = 3 }: { text: string; className: string;
   )
 }
 
-type VerdictProps = { review: MyReview; attempts: MyAttempt[]; coach: string | null; mustPass: boolean; stuck: boolean; /** Two rounds did not pass: the next action is Yarin's personal check. */ offer: boolean; action: ReactNode }
+type VerdictProps = {
+  review: MyReview
+  attempts: MyAttempt[]
+  coach: string | null
+  mustPass: boolean
+  stuck: boolean
+  /** The rounds and the second way did not pass: the next action is the responsible coach's personal check. */
+  offer: boolean
+  action: ReactNode
+  /** The responsible coach's name for the texts (or "המלווה שלכם"). */
+  coachName: string
+}
 
 /**
  * The result as one clear status: a headline, a short explanation, the next action and one button. No number.
  * Everything else (what improved, the earlier points, the criteria) opens on a click.
  */
-function Verdict({ review, attempts, coach, mustPass, stuck, offer, action }: VerdictProps) {
+function Verdict({ review, attempts, coach, mustPass, stuck, offer, action, coachName }: VerdictProps) {
   const result: ReviewResult = coach ? 'approved' : review.result
   const passed = result !== 'fix'
   const headline = coach ? `העבודה אושרה על ידי ${coach}` : review.headline || HEADLINE[result]
-  const toCoach = mustPass ? 'שני סבבי תיקון לא סגרו את הנקודה. עוד סבב לא יעזור: העבירו את העבודה לירין, והמשימה תיסגר כשהוא יאשר.' : 'שני סבבי תיקון לא סגרו את הנקודה. עוד סבב לא יעזור: העבירו את העבודה לירין, ובינתיים ממשיכים למשימה הבאה.'
-  const next = coach ? NEXT.approved : offer && !passed ? toCoach : stuck && !passed ? (mustPass ? 'העבודה אצל ירין. אין צורך בעוד סבב תיקון.' : 'העבודה אצל ירין, ואפשר להמשיך למשימה הבאה.') : review.next || (review.old && result === 'fix' ? 'תקנו במסך העבודה את מה שמופיע למטה, והגישו שוב לבדיקה.' : NEXT[result])
+  const toCoach = `סבבי התיקון לא סגרו את הנקודה, וכאן צריך החלטה מקצועית. העבירו את העבודה ל${coachName}, ובינתיים ממשיכים ${mustPass ? 'לשיעורים הבאים' : 'למשימה הבאה'}.`
+  // The second way (Yarin, 15 Dec): the points below hold a ready fix or one question, so nobody waits for a person.
+  const secondWay = 'הכנו לכם דרך אחרת בנקודות למטה: תשובה מוכנה לאישור בלחיצה, או שאלה אחת. בלי עוד סבב ארוך.'
+  const next = coach
+    ? NEXT.approved
+    : offer && !passed
+      ? toCoach
+      : stuck && !passed
+        ? `העבודה אצל ${coachName}. אין צורך בעוד סבב תיקון, ואפשר להמשיך ${mustPass ? 'לשיעורים הבאים' : 'למשימה הבאה'}.`
+        : review.second && !passed
+          ? secondWay
+          : review.next || (review.old && result === 'fix' ? 'תקנו במסך העבודה את מה שמופיע למטה, והגישו שוב לבדיקה.' : NEXT[result])
   const checked = attempts.filter((a) => a.result !== null)
   const more = Boolean(review.criteria.length > 0 || checked.length > 1 || review.filesRead.length > 0 || review.progress || review.followUp.length > 0 || review.strengths.length > 0 || (coach && review.summary))
   return (

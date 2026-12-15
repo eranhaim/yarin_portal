@@ -69,6 +69,8 @@ export type AdminCustomer = CustomerSelf & {
   lastLoginAt: string | null
   createdAt: string
   route: { track: TrackKey | null; stage: StageKey | null; bottleneck: BottleneckKey | null; by: 'diagnosis' | 'admin' | null }
+  /** The responsible coach (an admin id); null = every admin gets the hand-overs. */
+  coachId?: string | null
   plan: CustomerPlanSummary | null
   plans: AssignedPlan[]
 }
@@ -431,6 +433,8 @@ export type MyReview = {
   followUp: { item: string; status: 'fixed' | 'partly' | 'open'; note: string }[]
   /** After two rounds that did not pass: what stops the customer, and a different kind of help. */
   block: { what: string; help: string } | null
+  /** The system tried another way after the rounds that did not pass (Yarin, 15 Dec). */
+  second?: boolean
   criteria: ReviewCriterion[]
   progress: string
   filesRead: string[]
@@ -460,8 +464,11 @@ export type WorksheetView = {
   /** Checked versions in a row that did not pass. */
   failed: number
   /** After two rounds that did not pass: the work can go to Yarin's personal check. */
+  /** The work can go to the responsible coach (after the rounds and the second way). */
   canPass: boolean
   stuck: { at: string; rounds: number } | null
+  /** The name the customer sees for the responsible coach, or "המלווה שלכם". */
+  coach?: string
   /** Answers found in a document that was handed in as a file; they wait for the customer's approval. */
   imported: { answers: Record<string, string>; files: string[]; at: string } | null
   /** Work done in a file before all work moved into the portal: its text. */
@@ -850,7 +857,22 @@ export type ReviewDraft = {
   createdAt: string
 }
 export type ReviewExample = { id: string; source: 'pasted' | 'sent'; taskTitle: string; work: string; draft: string; final: string; edited: boolean; by: string; createdAt: string }
+/** The package of a work that went to the responsible coach (Yarin, 15 Dec). */
+export type HandOver = {
+  at: string
+  rounds: number
+  /** The responsible coach at the hand-over; null = every admin. */
+  coach: string | null
+  answers: { fieldId: string; label: string; answer: string; point: string }[]
+  history: { attempt: number; result: string; points: string[]; at: string | null }[]
+  why: string
+  recommend: string
+  message: string
+}
+
 export type WorkDetail = WorkItem & {
+  /** Set while the work waits for the responsible coach after the rounds and the second way. */
+  handOver?: HandOver | null
   description: string
   rubric: string[]
   /** The worksheet's answers of the newest version, one by one; a comment points at one of them. */
@@ -1546,11 +1568,22 @@ export type FinanceKind = 'income' | 'fixed' | 'expense' | 'debt'
  * `origin`: the row of the "money map" lesson that wrote the line ('' or none: the customer's own line).
  * `lesson`: what the lesson holds in each month of the line.
  */
-export type FinanceLine = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin?: string; lesson?: Record<string, number> }
+export type FinanceLine = {
+  id: string
+  kind: FinanceKind
+  name: string
+  values: Record<string, number>
+  origin?: string
+  lesson?: Record<string, number>
+  /** Per month: who wrote the number ('lesson', 'customer', '' = not known) and when (ISO date). */
+  cells?: Record<string, { s: string; at: string }>
+}
 /** A loan or a debt: what is left to pay and the monthly payment. */
 export type FinanceDebt = { id: string; name: string; left: number; monthly: number | null; origin?: string }
 /** Numbers of the lesson that wait: the month already has the customer's own numbers in the table. */
 export type FinanceHeld = { key: string; group: 'income' | 'expenses' | 'debt'; month: string; lesson: number; table: number }
+/** A month where a line of the lesson has one number in the lesson and another in the money area. */
+export type FinanceGap = { key: string; table: 'business' | 'personal'; lineId: string; name: string; month: string; lesson: number; finance: number; at: string | null }
 /** What the money area shows about the "money map" lesson, whose rows fill the tables. */
 export type FinanceLesson = {
   task: { id: string; chapterId: string; title: string }
@@ -1565,6 +1598,8 @@ export type FinanceLesson = {
   /** The business in each month as the lesson has it: the value of the deals closed and the money that came in. */
   deals: Record<string, { value: number | null; collected: number | null; note: string }>
   held: FinanceHeld[]
+  /** Months where a line has one number in the lesson and another here: the customer picks the right one. */
+  gaps?: FinanceGap[]
   balance: { text: string; savings: number | null }
   unclear: string[]
   unread: { where: string; text: string }[]

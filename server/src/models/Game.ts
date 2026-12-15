@@ -80,6 +80,11 @@ const reviewPointSchema = new Schema(
     status: { type: String, enum: ['open', 'accepted', 'edited', 'answered', 'dismissed', 'fixed'], default: 'open' },
     answer: { type: String, default: '', maxlength: 4000 },
     resolvedAt: { type: Date, default: null },
+    /**
+     * The second way (Yarin, 15 Dec), after two rounds that did not pass: how the system unblocks this point before
+     * any hand-over. '' = none yet. proposal / question / minor / coach (see game/verdict.ts).
+     */
+    way: { type: String, enum: ['', 'proposal', 'question', 'minor', 'coach'], default: '' },
   },
   { _id: false },
 )
@@ -100,6 +105,11 @@ const reviewSchema = new Schema(
     block: { type: new Schema({ what: { type: String, default: '', maxlength: 800 }, help: { type: String, default: '', maxlength: 2000 } }, { _id: false }), default: null },
     /** How many checked versions in a row did not pass, with this one. */
     failed: { type: Number, default: 0 },
+    /**
+     * The second way, after two rounds that did not pass: the system tried to unblock the customer itself. why = why
+     * the customer is stuck; recommend = the solution it recommends to the coach when a point needs a professional decision.
+     */
+    second: { type: new Schema({ at: Date, why: { type: String, default: '', maxlength: 1200 }, recommend: { type: String, default: '', maxlength: 2000 } }, { _id: false }), default: null },
     /** The number that stands for the result where points are counted (XP, the league, the team's lists). */
     score: Number,
     verdict: String,
@@ -277,8 +287,37 @@ const worksheetResponseSchema = new Schema(
       ],
       default: [],
     },
-    /** The customer stayed stuck after two rounds and passed the work to Yarin's personal check: when and why. */
-    stuck: { type: new Schema({ at: Date, rounds: Number, reason: { type: String, maxlength: 2000 } }, { _id: false }), default: null },
+    /** The customer stayed stuck after the rounds and the second way, and the work went to the responsible coach: when, why, the package. */
+    stuck: {
+      type: new Schema(
+        {
+          at: Date,
+          rounds: Number,
+          reason: { type: String, maxlength: 2000 },
+          /** The responsible coach at the hand-over (null = every admin). */
+          coachId: { type: Schema.Types.ObjectId, ref: 'Admin', default: null },
+          /**
+           * The package for the coach (Yarin, 15 Dec): the latest answer of each open point, the fix history, why the
+           * customer is stuck and the recommended solution. The coach decides without reading the whole history.
+           */
+          package: {
+            type: new Schema(
+              {
+                answers: { type: [new Schema({ fieldId: { type: String, maxlength: 80 }, label: { type: String, maxlength: 300 }, answer: { type: String, maxlength: 4000 }, point: { type: String, maxlength: 1200 } }, { _id: false })], default: [] },
+                history: { type: [new Schema({ attempt: Number, result: String, points: { type: [String], default: [] }, at: Date }, { _id: false })], default: [] },
+                why: { type: String, default: '', maxlength: 1200 },
+                recommend: { type: String, default: '', maxlength: 2000 },
+                message: { type: String, default: '', maxlength: 1500 },
+              },
+              { _id: false },
+            ),
+            default: null,
+          },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     /**
      * Answers found in a document that the customer handed in as a file, before all work moved into the portal.
      * They wait here for the customer's approval; nothing is written into the answers without it.

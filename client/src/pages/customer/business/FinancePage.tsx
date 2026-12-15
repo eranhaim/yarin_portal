@@ -244,7 +244,19 @@ export function FinancePage() {
       const res = await api<FinanceResponse>('/me/finance/lesson', { method: 'POST', body: patch })
       load(res)
       if (res.game) applyGame(res.game)
-      setNotice({ text: patch.restore ? 'מה שהסרתם חזר מהשיעור' : patch.choice ? (patch.choice.value === 'add' ? 'המספרים של השיעור נוספו לחודש' : 'השארנו את המספרים שלכם') : 'החודשים של השיעור עודכנו' })
+      setNotice({
+        text: patch.pick
+          ? patch.pick.value === 'lesson'
+            ? 'המספר מהשיעור נכנס לתא, ומעכשיו הוא מתעדכן מהשיעור'
+            : 'השארנו את המספר שלכם'
+          : patch.restore
+            ? 'מה שהסרתם חזר מהשיעור'
+            : patch.choice
+              ? patch.choice.value === 'add'
+                ? 'המספרים של השיעור נוספו לחודש'
+                : 'השארנו את המספרים שלכם'
+              : 'החודשים של השיעור עודכנו',
+      })
     } catch (err) {
       setNotice({ text: errorMessage(err) })
     } finally {

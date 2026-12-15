@@ -13,6 +13,7 @@ import { checkStateOf, finalScoreOf, passScoreOf, versionOf } from '../../game/f
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
 import { AdiThread } from '../../models/Adi.ts'
+import { Admin } from '../../models/Admin.ts'
 import { Customer, toCustomerView, type CustomerDoc } from '../../models/Customer.ts'
 import { FollowTask, MAX_FOLLOW_TASKS } from '../../models/FollowTask.ts'
 import { COMMENT_LEVELS, WorksheetResponse, type WorksheetResponseDoc } from '../../models/Game.ts'
@@ -82,6 +83,27 @@ worksRouter.get('/works', async (req, res) => {
   res.json({ works })
 })
 
+/**
+ * The package of a work that went to the responsible coach after the rounds and the second way (Yarin, 15 Dec):
+ * the latest answers of the open points, the fix history, why the customer is stuck and a recommended solution.
+ */
+async function handOverOf(response: WorksheetResponseDoc) {
+  const stuck = response.stuck
+  if (!stuck?.at || response.human?.status !== 'requested') return null
+  const coach = stuck.coachId ? await Admin.findById(stuck.coachId).select('name') : null
+  const pack = stuck.package
+  return {
+    at: stuck.at,
+    rounds: stuck.rounds ?? 0,
+    coach: coach?.name ?? null,
+    answers: (pack?.answers ?? []).map((a) => ({ fieldId: a.fieldId ?? '', label: a.label ?? '', answer: a.answer ?? '', point: a.point ?? '' })),
+    history: (pack?.history ?? []).map((h) => ({ attempt: h.attempt ?? 0, result: h.result ?? '', points: h.points ?? [], at: h.at ?? null })),
+    why: pack?.why ?? '',
+    recommend: pack?.recommend ?? '',
+    message: pack?.message ?? '',
+  }
+}
+
 worksRouter.get('/works/:id', async (req, res) => {
   const response = isValidObjectId(req.params.id) ? await WorksheetResponse.findById(req.params.id) : null
   const [item] = response ? await worksOf([response]) : []
@@ -129,6 +151,7 @@ worksRouter.get('/works/:id', async (req, res) => {
       // Newest first.
       checks: checkHistory(response).reverse(),
       summary: customer && task ? await workSummary(response, task, customer, draft, compare?.fields ?? null) : null,
+      handOver: await handOverOf(response),
     },
   })
 })

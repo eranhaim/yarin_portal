@@ -155,6 +155,69 @@ export function proposeFromAnswer(input: { label: string; current: string; missi
   })
 }
 
+// ---------- The second way (Yarin, 15 Dec) ----------
+// After two rounds that did not pass, before any hand-over, the system tries another way to unblock the customer.
+// This prompt is not part of the examiner's own prompts (REVIEW_SYSTEM), so it does not close the examiner.
+
+const secondWaySchema = zod.object({
+  points: zod
+    .array(
+      zod.object({
+        number: zod.number().describe('The number of the point, from the list.'),
+        way: zod.enum(['proposal', 'question', 'minor', 'coach']).describe('How to unblock this point.'),
+        proposal: zod.string().describe('way=proposal: the full fixed answer for the field, in Hebrew, built only from their own facts. Empty otherwise.'),
+        reason: zod.string().describe('way=proposal: one sentence in Hebrew, what changed and why. Empty otherwise.'),
+        question: zod.string().describe('way=question: one specific question in Hebrew that asks for the one missing fact. Empty otherwise.'),
+        decision: zod.string().describe('way=coach: in Hebrew, the professional decision the coach must make, in one sentence. Empty otherwise.'),
+      }),
+    )
+    .describe('One entry per point of the list.'),
+  why: zod.string().describe('In Hebrew, two sentences at most, for the coach: why the participant is stuck on this work.'),
+  recommend: zod.string().describe('In Hebrew, for the coach: the solution you recommend, concrete and short. Empty when no point is "coach".'),
+})
+
+const SECOND_WAY_SYSTEM = `You help one participant of ${PROGRAM} who is stuck. Their work failed the examiner twice or more on the same substantive points.
+Before a person of the team is asked, try another way to unblock them. For each open point, choose one way:
+- "proposal": their work and their business file hold enough facts to write the fixed answer. Write the full answer of the field from their own facts only. Only for a point about a text answer.
+- "question": one fact that only they know is missing. Ask one specific question that gets exactly that fact. Never ask what they already wrote.
+- "minor": the point is not substantive for this lesson (style, wording, a detail that does not change the business result). They can move on.
+- "coach": a real professional decision is needed that you cannot make from their data (a strategic choice, a price policy, a choice between two valid directions, a fact the examiner keeps misreading). Only this goes to the coach.
+Rules:
+- Never invent a fact, a number, a price, a quote or a promise. When a fact is missing, ask, do not guess.
+- Prefer "proposal" or "question" over "coach". Use "coach" only when the next step really is a professional decision.
+- "why" and "recommend" are read by the coach: short, concrete, no praise.
+${UNTRUSTED}
+${HEBREW}`
+
+export type SecondWayPoint = { number: number; field: string; label: string; answer: string; missing: string; now: string; textField: boolean }
+
+/** The second way for the open must points of a stuck work. */
+export function secondWay(input: { task: string; lesson: string; points: SecondWayPoint[]; history: string; business: string }) {
+  const points = input.points
+    .map((p) => `${p.number}. ${p.label ? `[${p.field}] ${p.label}` : 'The work as a whole'}${p.textField ? '' : ' (not a text answer: no proposal)'}\nWhat is missing: ${p.missing}\nWhat to do: ${p.now}\n<their_answer>\n${p.answer.slice(0, 3000) || '(empty)'}\n</their_answer>`)
+    .join('\n\n')
+  return aiJson({
+    schema: secondWaySchema,
+    system: SECOND_WAY_SYSTEM,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          `Task: ${input.task}`,
+          input.lesson ? `What the lesson teaches:\n${input.lesson.slice(0, 6000)}` : '',
+          input.business ? `<business_file>\n${input.business.slice(0, 6000)}\n</business_file>` : '',
+          `The rounds so far:\n${input.history}`,
+          `# The open points\n${points}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      },
+    ],
+    effort: 'low',
+    maxTokens: 6000,
+  })
+}
+
 // ---------- Work that was done in a file, moved into the portal ----------
 
 const importSchema = zod.object({

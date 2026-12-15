@@ -5,20 +5,26 @@ import { WorksheetResponse } from '../models/Game.ts'
 import { learnerTasks, Plan, type PlanDoc, type TaskDoc } from '../models/Plan.ts'
 import { currentMonth } from './business.ts'
 import type { Worksheet, WorksheetAnswers } from './content.ts'
-import { earliestMonth, lessonCells, SEED_EXPENSES, SEED_INCOME, sheetOf, sheetTotals, syncReports } from './finance.ts'
+import { earliestMonth, lessonCells, type CellsView, SEED_EXPENSES, SEED_INCOME, sheetOf, sheetTotals, syncReports } from './finance.ts'
 import {
+  applyPick,
   fromLesson,
+  gapsOf,
   GONE,
   isEmptyLesson,
   mergeDebts,
   mergeLines,
   moneyFields,
   readLesson,
+  stampLesson,
   wantedOf,
   withoutSeeds,
   type Debt,
   type DebtSynced,
   type DebtWant,
+  type Cells,
+  type Gap,
+  type GapPick,
   type Held,
   type Line,
   type MoneyFields,
@@ -67,13 +73,15 @@ export type LessonView = {
   /** The business in each month, as the lesson has it: the value of the deals closed and the money that came in. */
   deals: Record<string, { value: number | null; collected: number | null; note: string }>
   held: Held[]
+  /** Months where a line has one number in the lesson and another here: the customer picks the right one. */
+  gaps: Gap[]
   balance: { text: string; savings: number | null }
   unclear: string[]
   unread: Unread[]
   at: string | null
 }
 
-export type PersonalLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin: string; lesson?: Record<string, number> }
+export type PersonalLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin: string; lesson?: Record<string, number>; cells?: CellsView }
 export type PersonalView = { rev: number; lines: PersonalLineView[]; debts: { id: string; name: string; left: number; monthly: number | null; origin: string }[] }
 
 export async function personalOf(customerId: Types.ObjectId): Promise<PersonalView> {
@@ -86,9 +94,9 @@ export async function personalOf(customerId: Types.ObjectId): Promise<PersonalVi
 }
 
 /** What the customer decides in the money area about the lesson's numbers. */
-export type LinkPatch = { anchor?: string | null; choice?: { key: string; value: 'add' | 'skip' }; restore?: boolean }
+export type LinkPatch = { anchor?: string | null; choice?: { key: string; value: 'add' | 'skip' }; restore?: boolean; pick?: GapPick }
 
-type StoredLine = { _id: Types.ObjectId; kind: string; name: string; values?: Map<string, number> | null; origin?: string | null; synced?: unknown }
+type StoredLine = { _id: Types.ObjectId; kind: string; name: string; values?: Map<string, number> | null; origin?: string | null; synced?: unknown; cells?: unknown }
 type StoredDebt = { _id: Types.ObjectId; name: string; left: number; monthly?: number | null; origin?: string | null; synced?: unknown }
 
 // The database drops an empty object, so a stored `synced` can come back with no `values`: it is put back here.
@@ -101,10 +109,11 @@ const toLine = (l: StoredLine): Line => {
     values: Object.fromEntries(l.values ?? new Map()),
     origin: l.origin ?? '',
     synced: synced ? { name: synced.name ?? l.name, kind: synced.kind ?? l.kind, values: { ...(synced.values ?? {}) } } : null,
+    cells: (l.cells as Cells | null | undefined) ?? null,
   }
 }
 const toDebt = (d: StoredDebt): Debt => ({ id: d._id.toString(), name: d.name, left: d.left, monthly: d.monthly ?? null, origin: d.origin ?? '', synced: (d.synced as DebtSynced | null) ?? null })
-const storeLine = (l: Line) => ({ _id: new Types.ObjectId(l.id), kind: l.kind, name: l.name, values: new Map(Object.entries(l.values)), origin: l.origin, synced: l.synced })
+const storeLine = (l: Line) => ({ _id: new Types.ObjectId(l.id), kind: l.kind, name: l.name, values: new Map(Object.entries(l.values)), origin: l.origin, synced: l.synced, cells: l.cells ?? null })
 const storeDebt = (d: Debt) => ({ _id: new Types.ObjectId(d.id), name: d.name, left: d.left, monthly: d.monthly, origin: d.origin, synced: d.synced })
 const newId = () => new Types.ObjectId().toString()
 /** One text for a value, whatever the order of its keys: two tables with the same content give the same text. */
@@ -130,6 +139,7 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
   ])
 
   const now = currentMonth()
+  const stamp = new Date().toISOString()
   const earliest = earliestMonth()
   const inRange = (month: string) => month >= earliest && month <= now
   const link = {
@@ -163,6 +173,7 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
   let businessDiffers = false
   let reports = false
   let held: Held[] = []
+  let gaps: Gap[] = []
   let linked = 0
   let gone = 0
   let full = 0
@@ -176,7 +187,7 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
       const start = await sheetOf(customerId)
       from = start.from
       base = withoutSeeds(
-        start.lines.map((l) => ({ ...l, origin: '', synced: null })),
+        start.lines.map((l) => ({ ...l, origin: '', synced: null, cells: null })),
         { income: SEED_INCOME, expenses: SEED_EXPENSES },
         business,
       )
@@ -185,6 +196,9 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
     const removed = new Set(link.removed)
     const merged = mergeLines(base, business, { removed, choices: link.choices, hold: true, max: MAX_FINANCE_LINES, newId })
     const debts = mergeDebts(baseDebts, businessDebts, { removed, max: MAX_DEBTS, newId })
+    stampLesson(base, merged.lines, stamp)
+    if (patch?.pick?.table === 'business') applyPick(merged.lines, patch.pick, stamp)
+    gaps = gapsOf(merged.lines, 'business')
     held = merged.held
     full += merged.full + debts.full
     linked = merged.lines.filter((l) => fromLesson(l.origin)).length
@@ -228,6 +242,9 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
   const personalDebtsBase = (personalDoc?.debts ?? []).map((d) => toDebt(d as unknown as StoredDebt))
   const removedPersonal = new Set(personalRemoved)
   const mergedPersonal = mergeLines(personalBase, personal, { removed: removedPersonal, choices: {}, hold: false, max: MAX_PERSONAL_LINES, newId })
+  stampLesson(personalBase, mergedPersonal.lines, stamp)
+  if (patch?.pick?.table === 'personal') applyPick(mergedPersonal.lines, patch.pick, stamp)
+  gaps = [...gaps, ...gapsOf(mergedPersonal.lines, 'personal')]
   const mergedPersonalDebts = mergeDebts(personalDebtsBase, wanted.personalDebts, { removed: removedPersonal, max: MAX_DEBTS, newId })
   full += mergedPersonal.full + mergedPersonalDebts.full
   const personalChanged =
@@ -257,6 +274,7 @@ export async function syncLessonMoney(customer: CustomerDoc, plan: PlanDoc | nul
     removed: link.removed.length + personalRemoved.length + Object.values(link.choices).filter((c) => c === 'skip').length,
     deals: Object.fromEntries(Object.entries(money.business).flatMap(([month, b]) => (inRange(month) ? [[month, { value: b.deals, collected: b.received, note: b.note }]] : []))),
     held,
+    gaps,
     balance: money.balance,
     unclear: [...money.unclear, ...wanted.unplaced.map((name) => `${name} (לא צוין אם זו התחייבות אישית או עסקית)`)],
     unread: money.unread,

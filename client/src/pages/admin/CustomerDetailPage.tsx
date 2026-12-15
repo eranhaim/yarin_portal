@@ -20,6 +20,7 @@ import {
   type TaskStatus,
 } from '../../lib/types'
 import { CustomerFormModal } from './CustomerFormModal'
+import { CoachPicker } from './CoachPicker'
 import { AdiCustomerPanel } from './AdiCustomerPanel'
 import { BlockersPanel } from './BlockersPanel'
 import { BusinessToolsPanel } from './BusinessToolsPanel'
@@ -342,6 +343,14 @@ function CustomerDetail({ id }: { id: string }) {
                 <Icon name="users" size={15} /> לקוח/ה מאז
               </dt>
               <dd>{formatDate(customer.createdAt)}</dd>
+            </div>
+            <div>
+              <dt>
+                <Icon name="shield" size={15} /> מלווה אחראי/ת
+              </dt>
+              <dd>
+                <CoachPicker customer={customer} onSaved={setCustomer} />
+              </dd>
             </div>
           </dl>
           {customer.notes && <p className="adm-profile__notes">{customer.notes}</p>}

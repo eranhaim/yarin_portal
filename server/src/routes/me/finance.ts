@@ -6,7 +6,7 @@ import { crmMonths, israelDay } from '../../game/crm.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { earliestMonth, monthsFrom, sheetOf, sheetTotals, syncReports } from '../../game/finance.ts'
 import { MAX_PERSONAL_LINES, personalOf, syncLessonMoney, type LinkPatch } from '../../game/lessonMoney.ts'
-import { fromLesson, threeMonths } from '../../game/lessonMoneyRules.ts'
+import { fromLesson, stampCells, threeMonths, type Cells } from '../../game/lessonMoneyRules.ts'
 import { gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import {
@@ -172,6 +172,10 @@ const lessonSchema = z
     anchor: z.string().regex(MONTH, 'חודש לא תקין').nullable().optional(),
     choice: z.object({ key: z.string().regex(/^(income|expenses|debt):\d{4}-(0[1-9]|1[0-2])$/), value: z.enum(['add', 'skip']) }).optional(),
     restore: z.boolean().optional(),
+    // A gap between the lesson and the money area: the customer picks the right number for one cell.
+    pick: z
+      .object({ table: z.enum(['business', 'personal']), line: z.string().regex(/^[a-f\d]{24}$/i), month: z.string().regex(MONTH), value: z.enum(['lesson', 'finance']) })
+      .optional(),
   })
   .refine((b) => b.anchor == null || (b.anchor <= currentMonth() && threeMonths(b.anchor)[0]! >= earliestMonth()), { message: 'אפשר לבחור חודש עד החודש הנוכחי, ועד שלוש שנים אחורה', path: ['anchor'] })
 
@@ -216,8 +220,14 @@ const personalSchema = z.object({
 })
 
 /** What a saved line or debt keeps from the lesson: the customer's page does not send it back. */
-type Kept = { _id: Types.ObjectId; origin?: string | null; synced?: unknown }
+type Kept = { _id: Types.ObjectId; origin?: string | null; synced?: unknown; values?: Map<string, number> | null; cells?: unknown }
 const keptOf = (items: Kept[] | undefined) => new Map((items ?? []).map((item) => [item._id.toString(), item]))
+/**
+ * The meta of a saved line's cells: a number that the customer changed here gets the source 'customer' and the date
+ * (the earlier number goes into the cell's history). See stampCells in game/lessonMoneyRules.ts.
+ */
+const cellsOf = (kept: Kept | undefined, values: Map<string, number>, at: string) =>
+  stampCells(Object.fromEntries(kept?.values ?? new Map()), Object.fromEntries(values), kept?.cells as Cells | null | undefined, 'customer', at)
 /** The lesson's lines and debts that are in the saved copy and not in the new one: the customer removed them. */
 const removedOf = (items: Kept[] | undefined, ids: Set<string>) => (items ?? []).flatMap((item) => (fromLesson(item.origin) && !ids.has(item._id.toString()) ? [item.origin!] : []))
 
@@ -229,14 +239,20 @@ financeRouter.put('/finance/personal', async (req, res) => {
   const existing = await PersonalMoney.findOne({ customerId: customer._id })
   const keptLines = keptOf(existing?.lines as unknown as Kept[])
   const keptDebts = keptOf(existing?.debts as unknown as Kept[])
-  const lines = body.lines.map((line) => ({
-    _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
-    kind: line.kind,
-    name: line.name,
-    values: new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || m < earliest || m > now ? [] : [[m, Math.round(v * 100) / 100] as const]))),
-    origin: (line.id && keptLines.get(line.id)?.origin) || '',
-    synced: (line.id && keptLines.get(line.id)?.synced) || null,
-  }))
+  const at = new Date().toISOString()
+  const lines = body.lines.map((line) => {
+    const kept = line.id ? keptLines.get(line.id) : undefined
+    const values = new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || m < earliest || m > now ? [] : [[m, Math.round(v * 100) / 100] as const])))
+    return {
+      _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
+      kind: line.kind,
+      name: line.name,
+      values,
+      origin: kept?.origin || '',
+      synced: kept?.synced || null,
+      cells: cellsOf(kept, values, at),
+    }
+  })
   const set: Record<string, unknown> = { lines }
   const removed = removedOf(existing?.lines as unknown as Kept[], new Set(lines.map((l) => l._id.toString())))
   if (body.debts) {
@@ -319,17 +335,23 @@ financeRouter.put('/finance', async (req, res) => {
   // A line or a debt that the money-map lesson wrote keeps its link to the lesson (the page does not send it), so the
   // lesson goes on updating the cells that the customer did not change here. One that the customer removed here is
   // remembered, so the lesson does not bring it back.
-  const existing = await FinanceSheet.findOne({ customerId: customer._id }).select('lines._id lines.origin lines.synced debts._id debts.origin debts.synced lesson')
+  const existing = await FinanceSheet.findOne({ customerId: customer._id }).select('lines._id lines.origin lines.synced lines.values lines.cells debts._id debts.origin debts.synced lesson')
   const keptLines = keptOf(existing?.lines as unknown as Kept[])
   const keptDebts = keptOf(existing?.debts as unknown as Kept[])
-  const lines = body.lines.map((line) => ({
-    _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
-    kind: line.kind,
-    name: line.name,
-    values: new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || !months.has(m) ? [] : [[m, Math.round(v * 100) / 100] as const]))),
-    origin: (line.id && keptLines.get(line.id)?.origin) || '',
-    synced: (line.id && keptLines.get(line.id)?.synced) || null,
-  }))
+  const at = new Date().toISOString()
+  const lines = body.lines.map((line) => {
+    const kept = line.id ? keptLines.get(line.id) : undefined
+    const values = new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || !months.has(m) ? [] : [[m, Math.round(v * 100) / 100] as const])))
+    return {
+      _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
+      kind: line.kind,
+      name: line.name,
+      values,
+      origin: kept?.origin || '',
+      synced: kept?.synced || null,
+      cells: cellsOf(kept, values, at),
+    }
+  })
   const removed = removedOf(existing?.lines as unknown as Kept[], new Set(lines.map((l) => l._id.toString())))
 
   // Two open tabs cannot overwrite each other: the save names the version it started from.

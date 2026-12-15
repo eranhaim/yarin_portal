@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { monthBefore, signedShekels, totalsOf, type MonthTotal } from '../../../lib/business'
 import { monthLabel, monthShort } from '../../../lib/game'
-import type { FinanceHeld, FinanceLesson, FinancePersonal } from '../../../lib/types'
+import type { FinanceGap, FinanceHeld, FinanceLesson, FinancePersonal } from '../../../lib/types'
 import { Money } from './FinanceParts'
 import './financeLesson.css'
 
@@ -12,7 +12,13 @@ import './financeLesson.css'
 // question only where a number could be counted twice. The three months in full, the months of the lesson and what
 // did not come in open on a click.
 
-export type LessonPatch = { anchor?: string | null; choice?: { key: string; value: 'add' | 'skip' }; restore?: true }
+export type LessonPatch = {
+  anchor?: string | null
+  choice?: { key: string; value: 'add' | 'skip' }
+  restore?: true
+  /** A gap between the lesson and the money area: the right number for one cell. */
+  pick?: { table: FinanceGap['table']; line: string; month: string; value: 'lesson' | 'finance' }
+}
 
 const GROUP_LABEL: Record<FinanceHeld['group'], string> = { income: 'הכנסות', expenses: 'הוצאות', debt: 'החזרי חובות' }
 const MONTHS_FROM: Record<FinanceLesson['monthsFrom'], string> = {
@@ -22,6 +28,9 @@ const MONTHS_FROM: Record<FinanceLesson['monthsFrom'], string> = {
 }
 /** How many waiting notices show before "show more". */
 const HELD_SHOWN = 2
+/** How many gaps show before "show more": one, so the first view stays short. */
+const GAPS_SHOWN = 1
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })
 
 type Props = {
   lesson: FinanceLesson
@@ -39,6 +48,7 @@ const add = (a: number | null | undefined, b: number | null | undefined) => (a =
 export function FinanceLessonCard({ lesson, totals, personal, current, earliest, busy, onAction }: Props) {
   const [picking, setPicking] = useState<string | null>(null)
   const [allHeld, setAllHeld] = useState(false)
+  const [allGaps, setAllGaps] = useState(false)
   const months = lesson.months
   const last = months[months.length - 1] ?? current
   const lessonLink = `/level/${lesson.task.chapterId}/task/${lesson.task.id}`
@@ -105,6 +115,8 @@ export function FinanceLessonCard({ lesson, totals, personal, current, earliest,
         ['תזרים', top?.flow],
       ]
   const held = allHeld ? lesson.held : lesson.held.slice(0, HELD_SHOWN)
+  const allGapList = lesson.gaps ?? []
+  const gaps = allGaps ? allGapList : allGapList.slice(0, GAPS_SHOWN)
   const missing = lesson.unclear.length + lesson.unread.length + (lesson.full > 0 ? 1 : 0) + (lesson.gone > 0 ? 1 : 0)
 
   return (
@@ -147,6 +159,18 @@ export function FinanceLessonCard({ lesson, totals, personal, current, earliest,
           {lesson.held.length > HELD_SHOWN && !allHeld && (
             <button type="button" className="fin-goal__edit fin-lesson__more" onClick={() => setAllHeld(true)}>
               הצג עוד ({lesson.held.length - HELD_SHOWN})
+            </button>
+          )}
+
+          {/* Lesson 02 is the first input; after it the money area is the source of truth (Yarin, 15 Dec). Where the two
+              differ for the same month and line, the customer picks the right number. A pick sets one cell: nothing is
+              added twice. */}
+          {gaps.map((g) => (
+            <GapNotice key={g.key} gap={g} busy={busy} onPick={(value) => onAction({ pick: { table: g.table, line: g.lineId, month: g.month, value } })} />
+          ))}
+          {allGapList.length > GAPS_SHOWN && !allGaps && (
+            <button type="button" className="fin-goal__edit fin-lesson__more" onClick={() => setAllGaps(true)}>
+              הצג עוד פערים ({allGapList.length - GAPS_SHOWN})
             </button>
           )}
 
@@ -354,5 +378,31 @@ export function FinanceLessonCard({ lesson, totals, personal, current, earliest,
         </>
       )}
     </section>
+  )
+}
+
+/** One gap: the line and the month, the two numbers, and two buttons. The number of the money area comes first. */
+function GapNotice({ gap, busy, onPick }: { gap: FinanceGap; busy: boolean; onPick: (value: 'lesson' | 'finance') => void }) {
+  return (
+    <div className="fin-lesson__held fin-lesson__gap" role="status">
+      <div className="fin-gap__text">
+        <b>
+          {gap.name || 'שורה בלי שם'}
+          {gap.table === 'personal' ? ' (אישי)' : ''} · {monthLabel(gap.month)}: איזה מספר נכון?
+        </b>
+        <span>
+          כאן <bdi dir="ltr">{signedShekels(gap.finance)}</bdi>
+          {gap.at ? ` (עודכן ב־${dateOf(gap.at)})` : ''}, בשיעור <bdi dir="ltr">{signedShekels(gap.lesson)}</bdi>.
+        </span>
+      </div>
+      <div className="fin-gap__buttons">
+        <button type="button" className="btn btn--sm btn--game" disabled={busy} onClick={() => onPick('finance')}>
+          <Icon name="check" size={15} /> <bdi dir="ltr">{signedShekels(gap.finance)}</bdi> נכון
+        </button>
+        <button type="button" className="btn btn--sm btn--ghost-light" disabled={busy} onClick={() => onPick('lesson')}>
+          לקחת מהשיעור <bdi dir="ltr">{signedShekels(gap.lesson)}</bdi>
+        </button>
+      </div>
+    </div>
   )
 }

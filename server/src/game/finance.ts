@@ -128,11 +128,17 @@ export async function syncReports(customerId: Types.ObjectId, totals: Map<string
  * `lesson`: what the lesson holds in each month of the line, so the page can show which cells are the lesson's and
  * which the customer changed.
  */
-export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin: string; lesson?: Record<string, number> }
-/** The cells that the lesson wrote in a stored line. */
-export const lessonCells = (line: { origin?: string | null; synced?: unknown }): { lesson?: Record<string, number> } => {
+export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin: string; lesson?: Record<string, number>; cells?: CellsView }
+/** Per month: who wrote the number ('lesson', 'customer', '' = not known) and when (ISO date). */
+export type CellsView = Record<string, { s: string; at: string }>
+/** The cells that the lesson wrote in a stored line, and who wrote each number and when. */
+export const lessonCells = (line: { origin?: string | null; synced?: unknown; cells?: unknown }): { lesson?: Record<string, number>; cells?: CellsView } => {
   const values = (line.synced as { values?: Record<string, number> } | null | undefined)?.values
-  return line.origin && values && Object.keys(values).length ? { lesson: { ...values } } : {}
+  const meta = Object.entries((line.cells as Record<string, { s?: string; at?: string }> | null | undefined) ?? {}).flatMap(([m, c]) => (c?.at ? [[m, { s: c.s ?? '', at: c.at }] as const] : []))
+  return {
+    ...(line.origin && values && Object.keys(values).length ? { lesson: { ...values } } : {}),
+    ...(meta.length ? { cells: Object.fromEntries(meta) } : {}),
+  }
 }
 export type DebtView = { id: string; name: string; left: number; monthly: number | null; origin: string }
 
