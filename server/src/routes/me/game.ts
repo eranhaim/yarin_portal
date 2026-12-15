@@ -10,6 +10,7 @@ import { defendWork, reviewWork } from '../../ai/sessions.ts'
 import { checkHistory } from '../../game/compare.ts'
 import { answersAsText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers } from '../../game/content.ts'
 import { handInOf, passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf, workModeOf } from '../../game/flow.ts'
+import { moneyLessonSaved } from '../../game/lessonMoney.ts'
 import { XP } from '../../game/rules.ts'
 import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
@@ -113,6 +114,8 @@ async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, task
     await WorksheetResponse.updateOne({ _id: response._id, way: null }, { $set: { way: 'portal' } })
     response.way = 'portal'
   }
+  // The money-map lesson builds the money area of the business (game/lessonMoney.ts). It runs beside the save.
+  void moneyLessonSaved(customerId, planId, taskId)
   return response
 }
 

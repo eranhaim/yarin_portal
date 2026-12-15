@@ -1471,9 +1471,36 @@ export type ChatEvent =
 
 /** Income, fixed expenses, variable expenses ('expense') and debt repayments (cash flow, not profit). */
 export type FinanceKind = 'income' | 'fixed' | 'expense' | 'debt'
-export type FinanceLine = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
+/**
+ * `origin`: the row of the "money map" lesson that wrote the line ('' or none: the customer's own line).
+ * `lesson`: what the lesson holds in each month of the line.
+ */
+export type FinanceLine = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin?: string; lesson?: Record<string, number> }
 /** A loan or a debt: what is left to pay and the monthly payment. */
-export type FinanceDebt = { id: string; name: string; left: number; monthly: number | null }
+export type FinanceDebt = { id: string; name: string; left: number; monthly: number | null; origin?: string }
+/** Numbers of the lesson that wait: the month already has the customer's own numbers in the table. */
+export type FinanceHeld = { key: string; group: 'income' | 'expenses' | 'debt'; month: string; lesson: number; table: number }
+/** What the money area shows about the "money map" lesson, whose rows fill the tables. */
+export type FinanceLesson = {
+  task: { id: string; chapterId: string; title: string }
+  /** The lesson's three months, oldest first, and how they were found. */
+  months: string[]
+  monthsFrom: 'customer' | 'answers' | 'date'
+  filled: boolean
+  linked: number
+  gone: number
+  full: number
+  removed: number
+  /** The business in each month as the lesson has it: the value of the deals closed and the money that came in. */
+  deals: Record<string, { value: number | null; collected: number | null; note: string }>
+  held: FinanceHeld[]
+  balance: { text: string; savings: number | null }
+  unclear: string[]
+  unread: { where: string; text: string }[]
+  at: string | null
+}
+/** The customer's personal money: its own table, apart from the business. */
+export type FinancePersonal = { rev: number; lines: FinanceLine[]; debts: FinanceDebt[] }
 export type FinanceSheet = {
   from: string
   rev: number
@@ -1501,6 +1528,9 @@ export type FinanceResponse = {
   /** Only on load, not after a save. */
   sales?: FinanceSale[]
   game?: GameSummary
+  /** On load and after a choice about the lesson. null: the plan has no money-map lesson. */
+  lesson?: FinanceLesson | null
+  personal?: FinancePersonal
 }
 
 export type CrmSource = 'instagram' | 'whatsapp' | 'facebook' | 'referral' | 'website' | 'paid' | 'other'

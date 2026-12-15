@@ -1,0 +1,375 @@
+/* The "money map" lesson in the money area: its card, the three-month picture and the personal table. */
+
+.fin-lesson,
+.fin-personal {
+  margin-top: 18px;
+}
+
+.fin-lesson__stats {
+  margin-bottom: 4px;
+}
+
+.fin-lesson__more {
+  margin-bottom: 12px;
+}
+
+/* A part that opens on a click, so the card shows little at first. */
+.fin-fold {
+  border-top: 1px solid var(--line-c);
+}
+
+.fin-fold > summary,
+.fin-fold__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fin-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fin-fold > summary svg,
+.fin-fold__toggle svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.fin-fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.fin-fold[open] {
+  padding-bottom: 12px;
+}
+
+.fin-fold__toggle {
+  border-top: 1px solid var(--line-c);
+}
+
+.fin-lesson__months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.fin-lesson__months > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.fin-lesson__months b {
+  color: #fff;
+}
+
+.fin-lesson__pick {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fin-lesson__pick .field {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+.fin-lesson__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Numbers of the lesson that wait for the customer's choice (no double count). */
+.fin-lesson__held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 8%, transparent);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+/* ---------- The picture: months across, numbers down ---------- */
+
+.fin-map__wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+}
+
+.fin-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-map th,
+.fin-map td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line-c);
+  text-align: start;
+}
+
+.fin-map thead th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fin-map tbody th[scope='row'],
+.fin-map tfoot th[scope='row'] {
+  color: var(--text-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fin-map td {
+  position: relative;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.fin-map__section th {
+  padding-block: 9px 5px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.fin-map__strong th[scope='row'],
+.fin-map__strong td {
+  color: #fff;
+  font-weight: 800;
+}
+
+.fin-map tbody:last-child tr:last-child > *,
+.fin-map tfoot tr:last-child > * {
+  border-bottom: 0;
+}
+
+.fin-lesson__small {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.fin-lesson__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fin-lesson__notes li {
+  display: flex;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.fin-lesson__notes li > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--gold);
+}
+
+.fin-lesson__notes li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fin-lesson__notes b {
+  color: #fff;
+}
+
+.fin-lesson__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.fin-lesson__legend .fin-dot:not(:first-child) {
+  margin-inline-start: 10px;
+}
+
+/* ---------- Where a number comes from: a dot in the cell, and the words in its title ---------- */
+
+.fin-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.fin-dot--lesson,
+.sheet td.is-lesson::after,
+.fin-map td.is-lesson::after {
+  background: var(--gold);
+}
+
+.fin-dot--own,
+.sheet td.is-own::after,
+.fin-map td.is-own::after {
+  box-shadow: inset 0 0 0 1.5px var(--learn);
+}
+
+.sheet td.is-lesson::after,
+.sheet td.is-own::after,
+.fin-map td.is-lesson::after,
+.fin-map td.is-own::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.fin-from {
+  display: inline-flex;
+  margin-inline-end: 4px;
+  color: var(--gold);
+  vertical-align: -1px;
+}
+
+/* ---------- The personal table: editing ---------- */
+
+.fin-personal__debts {
+  margin-top: 12px;
+}
+
+.fin-personal__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.fin-personal__line {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line-c);
+  border-radius: 12px;
+}
+
+.fin-personal__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fin-personal__top .input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.fin-personal__top .select {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+
+.fin-personal__cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px;
+}
+
+.fin-personal__cells label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.fin-personal__cells .input {
+  min-width: 0;
+  width: 100%;
+}
+
+.fin-personal__sub {
+  margin-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+@media (max-width: 560px) {
+  .fin-map {
+    font-size: 0.82rem;
+  }
+
+  .fin-map th,
+  .fin-map td {
+    padding: 6px 7px;
+  }
+
+  .fin-personal__top {
+    flex-wrap: wrap;
+  }
+
+  .fin-personal__top .input {
+    flex-basis: 100%;
+  }
+
+  .fin-personal__top .select {
+    flex: 1 1 120px;
+  }
+
+  .fin-lesson__held .fin-gap__buttons,
+  .fin-lesson__held .fin-gap__buttons .btn {
+    flex: 1 1 100%;
+  }
+}

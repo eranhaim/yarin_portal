@@ -406,3 +406,17 @@ export function planProgress(leads: CrmLead[], today: string) {
     received,
   }
 }
+
+// ---------- The "money map" lesson in the money tables ----------
+
+/** A line that a row of the lesson wrote, and that still follows it. */
+export const isLessonLine = (origin: string | undefined) => Boolean(origin && origin.startsWith('l02:') && !origin.startsWith('l02:gone:'))
+
+/** Where a cell's number comes from: the lesson wrote it, or the customer changed it here. */
+export function cellOrigin(line: FinanceLine, month: string): { mark: 'lesson' | 'own'; title: string } | null {
+  if (!isLessonLine(line.origin)) return null
+  const fromLesson = line.lesson?.[month]
+  if (fromLesson === undefined) return null
+  if (line.values[month] === fromLesson) return { mark: 'lesson', title: 'מהשיעור ״מפת הכסף״. תיקון בשיעור מעדכן את המספר הזה.' }
+  return { mark: 'own', title: `שיניתם כאן, ולכן המספר נשאר שלכם. בשיעור כתוב ${signedShekels(fromLesson)}.` }
+}

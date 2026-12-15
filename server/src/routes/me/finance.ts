@@ -3,7 +3,10 @@ import { Types } from 'mongoose'
 import { z } from 'zod'
 import { currentMonth } from '../../game/business.ts'
 import { crmMonths, israelDay } from '../../game/crm.ts'
+import { isViewOnly } from '../../auth/viewOnly.ts'
 import { earliestMonth, monthsFrom, sheetOf, sheetTotals, syncReports } from '../../game/finance.ts'
+import { MAX_PERSONAL_LINES, personalOf, syncLessonMoney, type LinkPatch } from '../../game/lessonMoney.ts'
+import { fromLesson, threeMonths } from '../../game/lessonMoneyRules.ts'
 import { gameSummary } from '../../game/xp.ts'
 import { parseBody } from '../../http.ts'
 import {
@@ -18,7 +21,9 @@ import {
   MAX_FINANCE_LINES,
   MAX_FINANCE_MONTHS,
   MAX_MONTH_MONEY,
+  PersonalMoney,
 } from '../../models/Business.ts'
+import type { CustomerDoc } from '../../models/Customer.ts'
 import { customerOf, planOf } from './shared.ts'
 
 // The customer's finance table: lines of income and expenses, a column per month.
@@ -135,8 +140,132 @@ financeRouter.delete('/finance/incomes/:id', async (req, res) => {
   res.json({ ok: true })
 })
 
+/**
+ * The "money map" lesson in the money area (Yarin, 14 Dec): its numbers are brought in (see game/lessonMoney.ts), and
+ * the page gets what it shows about the lesson, and the customer's personal money. A fault here never hides the table.
+ */
+async function lessonPart(customer: CustomerDoc, patch?: LinkPatch) {
+  let lesson = null
+  let reports = false
+  let found = true
+  try {
+    const result = await syncLessonMoney(customer, await planOf(customer), { dryRun: isViewOnly(), patch })
+    found = result !== null
+    lesson = result?.view ?? null
+    reports = result?.reports ?? false
+  } catch (err) {
+    console.warn('The money-map lesson could not be read for the money page', err)
+  }
+  return { found, reports, part: { lesson, personal: await personalOf(customer._id) } }
+}
+
 financeRouter.get('/finance', async (_req, res) => {
-  res.json(await view(customerOf(res)._id))
+  const customer = customerOf(res)
+  const { part, reports } = await lessonPart(customer)
+  res.json({ ...(await view(customer._id)), ...part, ...(reports ? { game: await gameSummary(customer, await planOf(customer)) } : {}) })
+})
+
+// The customer's choices about the lesson's numbers: which three months the lesson is about, what to do with numbers
+// that waited because the month already had numbers in the table, and bringing back lines that were removed here.
+const lessonSchema = z
+  .object({
+    anchor: z.string().regex(MONTH, 'חודש לא תקין').nullable().optional(),
+    choice: z.object({ key: z.string().regex(/^(income|expenses|debt):\d{4}-(0[1-9]|1[0-2])$/), value: z.enum(['add', 'skip']) }).optional(),
+    restore: z.boolean().optional(),
+  })
+  .refine((b) => b.anchor == null || (b.anchor <= currentMonth() && threeMonths(b.anchor)[0]! >= earliestMonth()), { message: 'אפשר לבחור חודש עד החודש הנוכחי, ועד שלוש שנים אחורה', path: ['anchor'] })
+
+financeRouter.post('/finance/lesson', async (req, res) => {
+  const body = parseBody(lessonSchema, req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const { part, found, reports } = await lessonPart(customer, body)
+  if (!found) {
+    res.status(404).json({ error: 'בתוכנית שלכם אין שיעור של מפת הכסף' })
+    return
+  }
+  res.json({ ...(await view(customer._id)), ...part, ...(reports ? { game: await gameSummary(customer, await planOf(customer)) } : {}) })
+})
+
+// ---------- The personal money ----------
+
+const personalValue = z.number().min(0, 'סכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, 'יותר מ־5 מיליון ₪ בחודש? בדקו שאין אפס מיותר').nullable()
+const personalSchema = z.object({
+  rev: z.number().int().min(0),
+  lines: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+        kind: z.enum(FINANCE_KINDS),
+        name: z.string().trim().max(60, 'השם ארוך מדי'),
+        values: z.record(z.string().regex(MONTH), personalValue).refine((v) => Object.keys(v).length <= MAX_FINANCE_MONTHS + 12, 'יותר מדי חודשים'),
+      }),
+    )
+    .max(MAX_PERSONAL_LINES, `עד ${MAX_PERSONAL_LINES} שורות`),
+  debts: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+        name: z.string().trim().max(60, 'השם ארוך מדי'),
+        left: z.number().min(0, 'סכום לא יכול להיות שלילי').max(MAX_DEBT_LEFT, 'הסכום גבוה מדי'),
+        monthly: z.number().min(0, 'סכום לא יכול להיות שלילי').max(MAX_MONTH_MONEY, 'הסכום גבוה מדי').nullable(),
+      }),
+    )
+    .max(MAX_DEBTS, `עד ${MAX_DEBTS} חובות`)
+    .optional(),
+})
+
+/** What a saved line or debt keeps from the lesson: the customer's page does not send it back. */
+type Kept = { _id: Types.ObjectId; origin?: string | null; synced?: unknown }
+const keptOf = (items: Kept[] | undefined) => new Map((items ?? []).map((item) => [item._id.toString(), item]))
+/** The lesson's lines and debts that are in the saved copy and not in the new one: the customer removed them. */
+const removedOf = (items: Kept[] | undefined, ids: Set<string>) => (items ?? []).flatMap((item) => (fromLesson(item.origin) && !ids.has(item._id.toString()) ? [item.origin!] : []))
+
+financeRouter.put('/finance/personal', async (req, res) => {
+  const body = parseBody(personalSchema, req, res)
+  if (!body) return
+  const customer = customerOf(res)
+  const [earliest, now] = [earliestMonth(), currentMonth()]
+  const existing = await PersonalMoney.findOne({ customerId: customer._id })
+  const keptLines = keptOf(existing?.lines as unknown as Kept[])
+  const keptDebts = keptOf(existing?.debts as unknown as Kept[])
+  const lines = body.lines.map((line) => ({
+    _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
+    kind: line.kind,
+    name: line.name,
+    values: new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || m < earliest || m > now ? [] : [[m, Math.round(v * 100) / 100] as const]))),
+    origin: (line.id && keptLines.get(line.id)?.origin) || '',
+    synced: (line.id && keptLines.get(line.id)?.synced) || null,
+  }))
+  const set: Record<string, unknown> = { lines }
+  const removed = removedOf(existing?.lines as unknown as Kept[], new Set(lines.map((l) => l._id.toString())))
+  if (body.debts) {
+    const debts = body.debts.map((d) => ({
+      _id: d.id ? new Types.ObjectId(d.id) : new Types.ObjectId(),
+      name: d.name,
+      left: Math.round(d.left),
+      monthly: d.monthly === null ? null : Math.round(d.monthly),
+      origin: (d.id && keptDebts.get(d.id)?.origin) || '',
+      synced: (d.id && keptDebts.get(d.id)?.synced) || null,
+    }))
+    set.debts = debts
+    removed.push(...removedOf(existing?.debts as unknown as Kept[], new Set(debts.map((d) => d._id.toString()))))
+  }
+  let saved
+  try {
+    saved = await PersonalMoney.findOneAndUpdate(
+      { customerId: customer._id, rev: body.rev },
+      { $set: set, $inc: { rev: 1 }, ...(removed.length ? { $addToSet: { removed: { $each: removed } } } : {}) },
+      { returnDocument: 'after', upsert: body.rev === 0, runValidators: true },
+    )
+  } catch (err) {
+    if ((err as { code?: number }).code !== 11000) throw err
+  }
+  if (!saved) {
+    res.status(409).json({ error: 'הטבלה האישית השתנתה בחלון אחר. טענו את הגרסה החדשה.', personal: await personalOf(customer._id) })
+    return
+  }
+  res.json({ personal: await personalOf(customer._id) })
 })
 
 const TOO_MUCH = 'יותר מ־5 מיליון ₪ בחודש? בדקו שאין אפס מיותר'
@@ -187,27 +316,40 @@ financeRouter.put('/finance', async (req, res) => {
   const customer = customerOf(res)
   const months = new Set(monthsFrom(body.from))
   // Only the table's own months are kept; an empty cell has no key (empty is not zero).
+  // A line or a debt that the money-map lesson wrote keeps its link to the lesson (the page does not send it), so the
+  // lesson goes on updating the cells that the customer did not change here. One that the customer removed here is
+  // remembered, so the lesson does not bring it back.
+  const existing = await FinanceSheet.findOne({ customerId: customer._id }).select('lines._id lines.origin lines.synced debts._id debts.origin debts.synced lesson')
+  const keptLines = keptOf(existing?.lines as unknown as Kept[])
+  const keptDebts = keptOf(existing?.debts as unknown as Kept[])
   const lines = body.lines.map((line) => ({
     _id: line.id ? new Types.ObjectId(line.id) : new Types.ObjectId(),
     kind: line.kind,
     name: line.name,
     values: new Map(Object.entries(line.values).flatMap(([m, v]) => (v === null || !months.has(m) ? [] : [[m, Math.round(v * 100) / 100] as const]))),
+    origin: (line.id && keptLines.get(line.id)?.origin) || '',
+    synced: (line.id && keptLines.get(line.id)?.synced) || null,
   }))
+  const removed = removedOf(existing?.lines as unknown as Kept[], new Set(lines.map((l) => l._id.toString())))
 
   // Two open tabs cannot overwrite each other: the save names the version it started from.
   const set: Record<string, unknown> = { from: body.from, lines }
   if (body.goals) set.goals = new Map(Object.entries(body.goals).map(([m, v]) => [m, Math.round(v)]))
   if (body.sheetUrl !== undefined) set.sheetUrl = body.sheetUrl
   if (body.debts) {
-    set.debts = body.debts.map((d) => ({
+    const debts = body.debts.map((d) => ({
       _id: d.id ? new Types.ObjectId(d.id) : new Types.ObjectId(),
       name: d.name,
       left: Math.round(d.left),
       monthly: d.monthly === null ? null : Math.round(d.monthly),
+      origin: (d.id && keptDebts.get(d.id)?.origin) || '',
+      synced: (d.id && keptDebts.get(d.id)?.synced) || null,
     }))
+    set.debts = debts
+    removed.push(...removedOf(existing?.debts as unknown as Kept[], new Set(debts.map((d) => d._id.toString()))))
   }
   const filter = { customerId: customer._id, rev: body.rev }
-  const update = { $set: set, $inc: { rev: 1 } }
+  const update = { $set: set, $inc: { rev: 1 }, ...(removed.length && existing?.lesson ? { $addToSet: { 'lesson.removed': { $each: removed } } } : {}) }
   let saved
   try {
     saved = await FinanceSheet.findOneAndUpdate(filter, update, { returnDocument: 'after', upsert: body.rev === 0, runValidators: true })

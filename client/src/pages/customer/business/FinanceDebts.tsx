@@ -43,7 +43,8 @@ export function FinanceDebts({ debts, onChange }: { debts: FinanceDebt[]; onChan
     if (leftValue > MAX_LEFT) return setError('הסכום גבוה מדי. בדקו שאין אפס מיותר.')
     if (monthlyValue === undefined || (monthlyValue !== null && monthlyValue < 0)) return setError('ההחזר החודשי הוא סכום, למשל 1,500')
     if (monthlyValue !== null && monthlyValue > MAX_MONTH_MONEY) return setError(TOO_MUCH_TEXT)
-    const debt: FinanceDebt = { id: draft.id ?? newId(), name, left: Math.round(leftValue), monthly: monthlyValue === null ? null : Math.round(monthlyValue) }
+    const origin = debts.find((d) => d.id === draft.id)?.origin
+    const debt: FinanceDebt = { id: draft.id ?? newId(), name, left: Math.round(leftValue), monthly: monthlyValue === null ? null : Math.round(monthlyValue), ...(origin ? { origin } : {}) }
     if (draft.id) onChange(debts.map((d) => (d.id === draft.id ? debt : d)))
     else onChange([...debts, debt], debt)
     setDraft(null)
@@ -93,6 +94,11 @@ export function FinanceDebts({ debts, onChange }: { debts: FinanceDebt[]; onChan
                   </span>
                 ) : (
                   monthsLeft(debt) && <small>{monthsLeft(debt)}</small>
+                )}
+                {debt.origin?.startsWith('l02:') && !debt.origin.startsWith('l02:gone:') && (
+                  <span className="fin-chip fin-chip--info" title="החוב הגיע מהשיעור ״מפת הכסף״. תיקון בשיעור מעדכן אותו, חוץ ממה ששיניתם כאן.">
+                    <Icon name="map" size={12} /> מהשיעור
+                  </span>
                 )}
               </div>
               <div className="fin-debts__actions">
