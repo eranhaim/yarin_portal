@@ -162,7 +162,14 @@ const settingsBody = z.object({
   noReplyDays: z.number().int().min(2).max(30),
   personalize: z.boolean(),
   prepTime: time,
-  modes: z.object({ prep: z.enum(MESSAGE_MODES), overdue: z.enum(MESSAGE_MODES), followTask: z.enum(MESSAGE_MODES) }),
+  // A page from before the service centre sends no service modes: they stay off.
+  modes: z.object({
+    prep: z.enum(MESSAGE_MODES),
+    overdue: z.enum(MESSAGE_MODES),
+    followTask: z.enum(MESSAGE_MODES),
+    serviceRemind: z.enum(MESSAGE_MODES).default('off'),
+    serviceAdapt: z.enum(MESSAGE_MODES).default('off'),
+  }),
   paymentsOwner: z.enum(['yarin', 'oren', 'both']),
   // A page from before the brief sends no value: the brief stays as it was saved.
   brief: z.object({ on: z.boolean(), minutes: z.number().int().min(10).max(120) }).optional(),

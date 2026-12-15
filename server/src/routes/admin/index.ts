@@ -52,6 +52,7 @@ import { privacyRouter } from './privacy.ts'
 import { qualityRouter } from './quality.ts'
 import { adminRewardsRouter } from './rewards.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
+import { serviceRouter } from './service.ts'
 import { submissionsRouter } from './submissions.ts'
 import { teamTasksRouter } from './teamTasks.ts'
 import { viewAsRouter } from './viewAs.ts'
@@ -131,6 +132,7 @@ adminRouter.use(calendarRouter)
 adminRouter.use(googleCalendarRouter)
 adminRouter.use(calendarInvitesRouter)
 adminRouter.use(controlRouter)
+adminRouter.use(serviceRouter)
 adminRouter.use('/plans', plansRouter)
 adminRouter.use('/admins', adminsRouter)
 adminRouter.use(assetsRouter)

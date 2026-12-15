@@ -1282,12 +1282,12 @@ export type VoicesStatus = {
 
 export type AdiLevel = 'green' | 'yellow' | 'orange' | 'red'
 export type AdiSlot = 'weekStart' | 'midWeek' | 'weekEnd'
-export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'prep' | 'overdue' | 'followTask' | 'win' | 'stuck' | 'push'
+export type AdiTemplate = 'welcome' | 'intro' | 'weekStart' | 'midWeek' | 'weekEnd' | 'noTasks' | 'noReply' | 'followUp' | 'prep' | 'overdue' | 'followTask' | 'serviceRemind' | 'serviceAdapt' | 'win' | 'stuck' | 'push'
 export type AdiTicketKind = 'help' | 'question' | 'negative' | 'urgent' | 'win' | 'leave' | 'technical' | 'payment'
 export type AdiOwner = 'yarin' | 'oren' | 'both'
 /** off = not sent; team = rehearsal (to Yarin and Oren only); live = to the participant. */
 export type AdiMessageMode = 'off' | 'team' | 'live'
-export type AdiNewMessage = 'prep' | 'overdue' | 'followTask'
+export type AdiNewMessage = 'prep' | 'overdue' | 'followTask' | 'serviceRemind' | 'serviceAdapt'
 export type AdiBlockReason = 'understanding' | 'time' | 'ability' | 'motivation' | 'other'
 
 export type AdiSettings = {

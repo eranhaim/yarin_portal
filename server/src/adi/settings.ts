@@ -8,14 +8,14 @@ import { getSetting, putSetting } from '../models/Game.ts'
 export const ADI_SLOTS = ['weekStart', 'midWeek', 'weekEnd'] as const
 export type AdiSlot = (typeof ADI_SLOTS)[number]
 
-export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask', 'win', 'stuck', 'push'] as const
+export const ADI_TEMPLATES = ['welcome', 'intro', 'weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask', 'serviceRemind', 'serviceAdapt', 'win', 'stuck', 'push'] as const
 export type AdiTemplate = (typeof ADI_TEMPLATES)[number]
 
 /** off = not sent; team = rehearsal, the message goes to Yarin and Oren and not to the participant; live = to the participant. */
 export const MESSAGE_MODES = ['off', 'team', 'live'] as const
 export type MessageMode = (typeof MESSAGE_MODES)[number]
 /** The automatic messages that are new (since 2026-12-06), each with its own mode. */
-export const NEW_MESSAGES = ['prep', 'overdue', 'followTask'] as const
+export const NEW_MESSAGES = ['prep', 'overdue', 'followTask', 'serviceRemind', 'serviceAdapt'] as const
 export type NewMessage = (typeof NEW_MESSAGES)[number]
 
 export type AdiSettings = {
@@ -143,6 +143,18 @@ const TEMPLATES: Record<AdiTemplate, string> = {
 
 {בוא|בואי} נמצא ביחד את הצעד הראשון {שתוכל|שתוכלי} לעשות כבר היום`,
 
+  serviceRemind: `היי {שם} ❤️ רציתי לבדוק איך הולך היום
+
+ראיתי שהמשימה „{משימה}” עדיין מחכה לך. {תספיק|תספיקי} להתקדם בה היום, אפילו צעד קטן?
+
+אם משהו עוצר אותך, {תכתוב|תכתבי} לי ונמצא ביחד את הדרך`,
+
+  serviceAdapt: `היי {שם} ❤️ שמתי לב ש„{משימה}” לא זזה כבר כמה ימים, וזה לגמרי בסדר, זה קורה
+
+{ספר|ספרי} לי מה עוצר: לא ברור מה צריך לעשות, אין זמן, או שהביצוע עצמו קשה?
+
+לפי מה {שתגיד|שתגידי} נקטין את זה לצעד ראשון של רבע שעה, ואם צריך אעביר לירין ואורן כדי לעדכן את המשימות`,
+
   win: `איזה כיף לשמוע!! {אלוף|אלופה} ❤️
 
 אני ממש שמחה לראות שהעבודה שלך מתחילה להביא תוצאות
@@ -179,7 +191,8 @@ export const DEFAULT_ADI: AdiSettings = {
   noReplyDays: 4,
   personalize: true,
   prepTime: '12:00',
-  modes: { prep: 'team', overdue: 'team', followTask: 'team' },
+  // The service centre's messages (Yarin, 15 Dec) start OFF: Yarin turns them to a rehearsal, and only then to live.
+  modes: { prep: 'team', overdue: 'team', followTask: 'team', serviceRemind: 'off', serviceAdapt: 'off' },
   paymentsOwner: 'both',
   brief: { on: true, minutes: 30 },
   templates: TEMPLATES,

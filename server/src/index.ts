@@ -9,6 +9,7 @@ import { connectDb, disconnectDb } from './db.ts'
 import { startGoogleSync } from './googleCalendar.ts'
 import { startCustomerCalendarSync } from './gcal/customerSync.ts'
 import { startMeetingBriefs } from './meetingBrief.ts'
+import { startServiceWatch } from './service/tick.ts'
 import { migrate } from './migrate.ts'
 import { storageEnabled } from './storage.ts'
 import { loadVoiceSettings } from './voice/voices.ts'
@@ -30,6 +31,7 @@ if (isProduction) startChatSweep()
 // Adi's brief to the team before each customer meeting, and the meetings in the admins' Google calendars.
 if (isProduction) startMeetingBriefs()
 if (isProduction) startGoogleSync()
+if (isProduction) startServiceWatch()
 if (isProduction) startCustomerCalendarSync()
 
 const server = app.listen(env.PORT, () => {

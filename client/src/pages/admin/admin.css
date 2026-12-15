@@ -8898,3 +8898,205 @@
 .adm-detail__panel[hidden] {
   display: none;
 }
+
+/* Service centre (שירות וביצועים): the customers who need the team, then closed boxes. */
+.svc .ctl__kpi {
+  cursor: default;
+}
+
+.svc__list,
+.svc__mini,
+.svc__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.svc__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.svc__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.svc__item.is-danger .svc__dot {
+  background: var(--danger);
+}
+
+.svc__item.is-warn .svc__dot {
+  background: var(--warning);
+}
+
+.svc__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.svc__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.svc__head a {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.svc__text p,
+.svc__line {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.svc__text small,
+.svc__mini small {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.svc__advice {
+  color: var(--text-muted) !important;
+}
+
+.svc__advice b {
+  color: var(--ink);
+}
+
+.svc__link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.svc__away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.svc__away label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.svc__away input {
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.svc__error {
+  flex-basis: 100%;
+  color: var(--danger) !important;
+}
+
+.svc__more {
+  align-self: flex-start;
+}
+
+.svc__empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.svc__fine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--success-bg);
+  color: var(--success);
+  font-weight: 700;
+}
+
+.svc__box {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.svc__box > summary {
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.svc__box > summary span {
+  margin-inline-start: 4px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.svc__box[open] > summary {
+  margin-bottom: 10px;
+}
+
+.svc__box .svc__line {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.svc__mini {
+  gap: 8px;
+}
+
+.svc__mini li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.svc__mini a {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.svc__rules {
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+
+.svc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
