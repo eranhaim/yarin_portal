@@ -8,7 +8,7 @@ import { Quote, Unknown, type TabProps } from './shared'
 
 export function AnalysisTab({ m, patch }: TabProps) {
   const a = m.analysis
-  if (!a) return <p className="alert alert--info">אין ניתוח לדוגמנות הזו.</p>
+  if (!a) return <p className="alert alert--info">אין ניתוח למידול הזה.</p>
   const h = a.hooks
   const core = a.core ? CORE_KEYS.filter((key) => a.core?.[key]) : []
   const timed = m.timed && a.timeline.some((row) => row.from)

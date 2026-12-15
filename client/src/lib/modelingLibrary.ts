@@ -42,7 +42,7 @@ export const resetLabel = (usage: ModelingUsage) => resetDay.format(new Date(`${
 
 /** The one line the customer reads about the monthly limit. */
 export function usageLine(usage: ModelingUsage): string {
-  if (usage.limit <= 0) return 'הדוגמנות סגורה בחשבון שלכם כרגע'
+  if (usage.limit <= 0) return 'מידול התוכן סגור בחשבון שלכם כרגע'
   if (usage.left <= 0) return 'השתמשתם בכל הניתוחים של החודש'
   return usage.left === 1 ? 'נשאר לכם ניתוח אחד החודש' : `נשארו לכם ${usage.left} ניתוחים החודש`
 }

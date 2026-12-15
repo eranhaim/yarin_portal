@@ -279,9 +279,6 @@
 }
 
 .sr-ask {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   padding: 8px 10px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--warning) 9%, transparent);
@@ -293,11 +290,433 @@
 }
 
 .sr-ask ol {
-  margin: 0;
+  margin: 0 0 4px;
   padding-inline-start: 18px;
 }
 
 .sr-ask span {
   color: var(--text-muted);
   font-size: 0.8rem;
+}
+
+/* ---------- The check with a clear end: the verdict, the criteria and the points in two levels ---------- */
+
+/* What the last check asked for, and what became of it (closed: the summary line says it). */
+.sr-follow {
+  font-size: 0.86rem;
+}
+
+.sr-follow ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-follow li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.sr-follow li > svg {
+  flex: none;
+  transform: translateY(2px);
+}
+
+.sr-follow li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sr-follow li.is-done > svg,
+.sr-follow li.is-done b {
+  color: #6fd08c;
+}
+
+.sr-follow li.is-open > svg,
+.sr-follow li.is-open b {
+  color: #f0b84a;
+}
+
+/* The verdict: "ready to shoot" (green), "good, a recommendation is open" (amber) or "a must is open" (red). */
+.sr-verdict {
+  --tone: #6fd08c;
+  /* After a check the verdict comes to the top of the view, clear of the dialog's edge. */
+  scroll-margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 7%, rgba(0, 0, 0, 0.2));
+}
+
+.sr-verdict--improve {
+  --tone: #f0b84a;
+}
+
+.sr-verdict--fix {
+  --tone: #ef7a66;
+}
+
+.sr-verdict__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sr-verdict__head > div {
+  min-width: 0;
+}
+
+.sr-verdict__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #10161d;
+}
+
+.sr-verdict__head h5 {
+  margin: 0;
+  color: var(--tone);
+  font-size: 1.06rem;
+  line-height: 1.3;
+}
+
+.sr-verdict__head p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.sr-crit {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-c, var(--border));
+  list-style: none;
+}
+
+.sr-crit__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.sr-crit__row > svg {
+  flex: none;
+  color: #6fd08c;
+}
+
+.sr-crit__row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sr-crit__row small {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.sr-crit__row.is-better > svg,
+.sr-crit__row.is-better small {
+  color: #f0b84a;
+}
+
+.sr-crit__row.is-better small {
+  background: color-mix(in srgb, #f0b84a 14%, transparent);
+}
+
+.sr-crit__row.is-must > svg,
+.sr-crit__row.is-must small {
+  color: #ef7a66;
+}
+
+.sr-crit__row.is-must small {
+  background: color-mix(in srgb, #ef7a66 14%, transparent);
+}
+
+.sr-crit__row.is-self,
+.sr-crit__row.is-self > svg {
+  color: var(--text-muted);
+}
+
+.sr-crit__row.is-self small {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sr-final {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sr-final b {
+  display: block;
+  margin-bottom: 2px;
+  color: #fff;
+  font-size: 0.88rem;
+}
+
+.sr-final p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.sr-shoot {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.sr-points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-point {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line-c, var(--border));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sr-point__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sr-point__head .sr-ai {
+  margin-inline-start: 0;
+}
+
+.sr-point__head .sr-target {
+  margin-inline-start: auto;
+}
+
+.sr-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sr-level--must {
+  background: color-mix(in srgb, #ef7a66 16%, transparent);
+  color: #ffb3a6;
+}
+
+.sr-level--better {
+  background: color-mix(in srgb, #f0b84a 16%, transparent);
+  color: #f6d28a;
+}
+
+.sr-point__text,
+.sr-point__todo {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.sr-point__text {
+  color: #fff;
+}
+
+.sr-point__todo {
+  color: var(--text-muted);
+}
+
+.sr-point__todo b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.sr-point__fix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sr-applied {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-applied li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* Less at one time: everything beside the level and the next step is closed, and opens on a click. */
+.sr-fold {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line-c, var(--border));
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sr-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 28px;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sr-fold > summary > svg {
+  color: #6fd08c;
+}
+
+.sr-fold > summary small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.sr-fold[open] > summary {
+  margin-bottom: 8px;
+}
+
+.sr-fold--better {
+  border-color: color-mix(in srgb, #f0b84a 40%, transparent);
+}
+
+/* The criteria of a script that is not ready yet: a quiet line inside the verdict. */
+.sr-fold--crit {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sr-fold--crit > summary {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.sr-fold--crit .sr-crit {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sr-ask.sr-fold {
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+}
+
+.sr-ask.sr-fold > summary {
+  color: var(--warning);
+}
+
+.sr-more {
+  margin-top: 8px;
+}
+
+/* The must that shows now: one at a time, with its one next step. */
+.sr-now {
+  border-color: color-mix(in srgb, #ef7a66 40%, transparent);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.sr-now__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: #ffb3a6;
+  font-size: 0.8rem;
+}
+
+.sr-now .sr-apply,
+.sr-now .sr-field {
+  justify-content: center;
+  height: auto;
+  min-height: 40px;
+  padding-block: 6px;
+}
+
+/* The name of a proposal can be long: the button wraps, it does not push the card wider. */
+.sr-apply {
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding-block: 5px;
+  white-space: normal;
+  text-align: start;
+}
+
+/* On a phone the switch of the script views stays at the top of the dialog (scriptViews.css): the verdict stops under it. */
+@media (max-width: 760px) {
+  .sr-verdict {
+    scroll-margin-top: 104px;
+  }
+}
+
+@media (max-width: 560px) {
+  .sr-verdict {
+    padding: 12px;
+  }
+
+  .sr-point__head .sr-target {
+    margin-inline-start: 0;
+  }
+
+  .sr-now .sr-apply,
+  .sr-now .sr-field {
+    width: 100%;
+    white-space: normal;
+  }
 }

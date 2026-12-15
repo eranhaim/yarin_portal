@@ -185,12 +185,14 @@ export function ContentPage() {
     })
   }
 
-  async function saveDialog(item: ContentItem | null, fields: Partial<ContentFields>) {
+  async function saveDialog(item: ContentItem | null, fields: Partial<ContentFields>, options: { stay?: boolean } = {}) {
+    // "מעבר לשלב הצילום" saves the card and leaves it open, on the shoot prep.
+    const toShoot = options.stay && fields.stage === 'shoot'
     if (item) {
       const { request, isLast } = send(item.id, fields)
       const res = await request
       if (isLast()) replace(res.item)
-      setToast({ text: `${quote(res.item.title)} נשמר` })
+      setToast({ text: toShoot ? `${quote(res.item.title)} עבר לשלב הצילום` : `${quote(res.item.title)} נשמר` })
     } else {
       const res = await api<ItemResponse>('/me/content', { method: 'POST', body: fields })
       // The idea bank has no duplicates: the same idea again points to the one that exists.
@@ -200,9 +202,14 @@ export function ContentPage() {
         return
       }
       setItems((list) => [res.item, ...(list ?? [])])
-      setToast({ text: `נוסף: ${quote(res.item.title)}` })
+      setToast({ text: toShoot ? `${quote(res.item.title)} נשמר, בשלב הצילום` : `נוסף: ${quote(res.item.title)}` })
+      // A new card that stays open continues as the saved card.
+      if (options.stay) {
+        setDialog({ id: res.item.id, focus: 'shoot' })
+        return
+      }
     }
-    setDialog(null)
+    if (!options.stay) setDialog(null)
   }
 
   /** A ready idea goes into the bank as it is. */
@@ -425,7 +432,7 @@ export function ContentPage() {
         <div className="tool-head__actions">
           <Link className="btn btn--outline" to="/business/content/modeling">
             <Icon name="video" size={17} />
-            דוגמנות סרטון
+            מידול תוכן
           </Link>
           <button type="button" className="btn btn--game" onClick={() => setDialog({ id: null })} disabled={items.length >= max.items}>
             <Icon name="plus" size={17} />
@@ -677,7 +684,7 @@ export function ContentPage() {
           pastHooks={pastHooks}
           phone={phone}
           onClose={() => setDialog(null)}
-          onSave={(fields) => saveDialog(dialogItem, fields)}
+          onSave={(fields, options) => saveDialog(dialogItem, fields, options)}
           onDelete={() => removeItem(dialogItem!)}
           onSaveHook={addHook}
         />

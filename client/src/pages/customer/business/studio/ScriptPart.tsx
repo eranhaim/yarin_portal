@@ -38,9 +38,11 @@ type Props = {
   studio: StudioData | null
   studioError: string | null
   phone: boolean
+  /** "מעבר לשלב הצילום", from the script check. */
+  onShoot?: () => void
 }
 
-export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, itemId = null, studio, studioError, phone }: Props) {
+export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHook, scriptRef, itemId = null, studio, studioError, phone, onShoot }: Props) {
   const flow = useScriptFlow(draft, set, itemId)
   const [view, setView] = useScriptView(itemId)
   const [shoot, setShoot] = useState<ShootMode | null>(null)
@@ -240,7 +242,7 @@ export function ScriptPart({ draft, set, errors, hooks, pastHooks = [], onSaveHo
           <CtaPick draft={draft} set={set} ai={studio ? studio.ai.works : null} />
         </div>
 
-        <ScriptAi draft={draft} set={set} studio={studio} flow={flow} />
+        <ScriptAi draft={draft} set={set} studio={studio} flow={flow} onShoot={onShoot} />
       </div>
       {!phone && view !== 'points' && <aside className="stu-script__side">{sources}</aside>}
     </div>

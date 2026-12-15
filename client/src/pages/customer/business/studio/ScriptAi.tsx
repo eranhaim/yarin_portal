@@ -12,7 +12,7 @@ import { ScriptReview } from './ScriptReview'
 // and the customer's answers go with the next request.
 // With a writing template (the script system, items 4 and 5) it does not write a separate draft: it fills or improves
 // the template's parts, as a proposal that the customer approves part by part (scriptFlow.ts, ScriptDiff.tsx).
-// Under it, "בדקו את התסריט שלי" (ScriptReview.tsx): a review in three parts; it works also with the assistant off.
+// Under it, "בדקו את התסריט שלי" (ScriptReview.tsx): musts, recommendations and "ready to shoot"; it works also with the assistant off.
 
 type Mode = 'connect' | 'draft' | 'improve' | 'fill' | 'parts'
 type Result = {
@@ -29,6 +29,8 @@ type Props = {
   set: SetDraft
   studio: StudioData | null
   flow?: ScriptFlow
+  /** Moves the card to the shoot stage, from "the script is ready". */
+  onShoot?: () => void
 }
 
 const MODES: { mode: Mode; label: string; icon: 'route' | 'edit' | 'sparkles' }[] = [
@@ -44,7 +46,7 @@ const PART_MODES: typeof MODES = [
   { mode: 'parts', label: 'שפרו את החלקים', icon: 'sparkles' },
 ]
 
-export function ScriptAi({ draft, set, studio, flow }: Props) {
+export function ScriptAi({ draft, set, studio, flow, onShoot }: Props) {
   const [busy, setBusy] = useState<Mode | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -59,7 +61,7 @@ export function ScriptAi({ draft, set, studio, flow }: Props) {
           <Icon name="sparkles" size={15} />
           עוזר התסריט לא זמין כרגע. אפשר לכתוב לבד, והמקורות שבחרתם נשמרים בכרטיס.
         </p>
-        <ScriptReview draft={draft} set={set} studio={studio} flow={flow} />
+        <ScriptReview draft={draft} set={set} studio={studio} flow={flow} onShoot={onShoot} />
       </div>
     )
   }
@@ -240,7 +242,7 @@ export function ScriptAi({ draft, set, studio, flow }: Props) {
         </div>
       )}
 
-      <ScriptReview draft={draft} set={set} studio={studio} flow={flow} />
+      <ScriptReview draft={draft} set={set} studio={studio} flow={flow} onShoot={onShoot} />
     </div>
   )
 }

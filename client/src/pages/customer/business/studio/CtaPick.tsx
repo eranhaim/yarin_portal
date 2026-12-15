@@ -32,8 +32,11 @@ export function CtaPick({ draft, set, ai }: Props) {
   const [options, setOptions] = useState<Option[]>([])
   /** The field before the last insert from here, for "ביטול". */
   const [undo, setUndo] = useState<string | null>(null)
-  /** The customer chose to end without a call to action. */
-  const [none, setNone] = useState(false)
+  /** The customer chose to end without a call to action: the choice is a field of the card, so it is saved with it. */
+  const none = draft.noCta
+  const setNone = (on: boolean) => {
+    if (on !== draft.noCta) set('noCta', on)
+  }
   const goal = draft.goal
   const bank = BANK[goal || 'none']
   const script = draft.script.trim() || joinParts(draft.parts)

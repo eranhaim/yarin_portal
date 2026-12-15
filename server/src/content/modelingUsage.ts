@@ -7,7 +7,7 @@ import type { CustomerDoc } from '../models/Customer.ts'
 import { getSetting, putSetting } from '../models/Game.ts'
 import { deleteModelingMonths, ModelingCall, ModelingMonth, type ModelingCallKind } from '../models/ModelingUsage.ts'
 
-// The use of "דוגמנות סרטון" (Stage 3 of the plan): the monthly limit of analyses for a customer, and the cost of
+// The use of "מידול תוכן" (Stage 3 of the plan): the monthly limit of analyses for a customer, and the cost of
 // every request to the model, for the team's cost view. The modeling routes stay as they are: one middleware
 // (modelingGate) stands in front of them, checks the limit, counts an analysis that started, and listens to the
 // requests to the model that the route starts (also the background job).
@@ -81,7 +81,7 @@ export async function monthUsage(customerId: Types.ObjectId): Promise<ModelingUs
 export const monthlyLimitMessage = (limit: number) =>
   limit > 0
     ? `הגעתם למכסת הניתוחים החודשית (${limit === 1 ? 'ניתוח אחד' : `${limit} ניתוחים`}). המכסה מתחדשת ב־1 בחודש.`
-    : 'הדוגמנות סגורה בחשבון שלכם כרגע. פנו לצוות כדי לפתוח אותה.'
+    : 'מידול התוכן סגור בחשבון שלכם כרגע. פנו לצוות כדי לפתוח אותו.'
 
 async function countAnalysis(customerId: Types.ObjectId): Promise<void> {
   await ModelingMonth.updateOne({ customerId, month: monthKey() }, { $inc: { count: 1 } }, { upsert: true })

@@ -1,6 +1,6 @@
 import { model, Schema, type Types } from 'mongoose'
 
-// The use of "דוגמנות סרטון" (Stage 3 of the plan): how many analyses a customer started in a month (for the monthly
+// The use of "מידול תוכן" (Stage 3 of the plan): how many analyses a customer started in a month (for the monthly
 // limit), and what every request to the model cost (for the team's cost view). No words of the customer are kept
 // here: only counts, tokens and an estimated price.
 

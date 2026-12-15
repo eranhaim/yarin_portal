@@ -2,6 +2,7 @@ import { Router, type Response } from 'express'
 import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { israelDay } from '../../game/crm.ts'
+import { reviewStateSchema } from '../../content/reviewState.ts'
 import { parseBody } from '../../http.ts'
 import {
   CONTENT_CONCEPTS,
@@ -58,6 +59,10 @@ const fields = {
   hook: z.string().trim().max(300, 'עד 300 תווים'),
   script: z.string().trim().max(6000, 'עד 6,000 תווים'),
   cta: z.string().trim().max(300, 'עד 300 תווים'),
+  /** A video that ends without a call to action, on purpose. */
+  noCta: z.boolean(),
+  /** The card's script check and its memory (content/reviewState.ts). */
+  review: reviewStateSchema.nullable(),
   shootOn: day.nullable(),
   publishOn: day.nullable(),
   link: z

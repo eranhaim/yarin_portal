@@ -61,7 +61,7 @@ const SCREENS: [string, string][] = [
   ['/learning', 'הלמידה'],
   ['/business/money', 'כספים'],
   ['/business/crm', 'CRM'],
-  ['/business/content/modeling', 'דוגמנות סרטון'],
+  ['/business/content/modeling', 'מידול תוכן'],
   ['/business/content', 'ניהול תוכן'],
   ['/business/boosts', 'בוסטים'],
   ['/business/docs', 'מסמכי העסק'],

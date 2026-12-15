@@ -1,4 +1,4 @@
-// "דוגמנות סרטון" (PDF task 13): the types of /api/me/modeling and the Hebrew names of the video types.
+// "מידול תוכן" (PDF task 13): the types of /api/me/modeling and the Hebrew names of the video types.
 
 export type VideoType = 'value' | 'transformation' | 'bridge' | 'mistake' | 'myth' | 'story' | 'journey' | 'opinion' | 'trend'
 export type VisualConcept = 'direct' | 'action' | 'directBroll' | 'voiceover' | 'split' | 'green' | 'podcast' | 'selfTalk'

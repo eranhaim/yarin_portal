@@ -8,7 +8,7 @@ type Studio = Pick<
   'goal' | 'message' | 'source' | 'fit' | 'concept' | 'videoTypeId' | 'templateId' | 'hookTemplateId' | 'visualId' | 'parts' | 'savedParts' | 'picks' | 'scriptMode' | 'prep' | 'editNotes'
 >
 
-export type ContentFields = Pick<ContentItem, 'title' | 'stage' | 'format' | 'platform' | 'hook' | 'script' | 'cta' | 'shootOn' | 'publishOn' | 'link' | 'notes'> &
+export type ContentFields = Pick<ContentItem, 'title' | 'stage' | 'format' | 'platform' | 'hook' | 'script' | 'cta' | 'noCta' | 'review' | 'shootOn' | 'publishOn' | 'link' | 'notes'> &
   Studio & { stats: Partial<Record<ContentStat, number | null>> }
 
 export type Draft = Omit<ContentFields, 'shootOn' | 'publishOn' | 'stats'> & { shootOn: string; publishOn: string; stats: Record<ContentStat, string> }
@@ -25,6 +25,8 @@ export function draftOf(item: ContentItem | null, preset: Partial<ContentFields>
     hook: from.hook ?? '',
     script: from.script ?? '',
     cta: from.cta ?? '',
+    noCta: from.noCta ?? false,
+    review: from.review ?? null,
     shootOn: from.shootOn ?? '',
     publishOn: from.publishOn ?? '',
     link: from.link ?? '',

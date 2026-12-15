@@ -113,7 +113,7 @@ export function CardFill({ m, script, onFilled }: { m: Modeling; script: ScriptE
           <div className="mdr-fill">
             <p className="mdr-hint">
               {preview.linked
-                ? `לדוגמנות הזו כבר יש כרטיס תוכן („${preview.cardTitle}”). רק מה שתסמנו יוחלף. לפני החלפת התסריט או ההוק נשמרת גרסה של מה שהיה, ואפשר לשחזר אותה מהכרטיס.`
+                ? `למידול הזה כבר יש כרטיס תוכן („${preview.cardTitle}”). רק מה שתסמנו יוחלף. לפני החלפת התסריט או ההוק נשמרת גרסה של מה שהיה, ואפשר לשחזר אותה מהכרטיס.`
                 : 'ייפתח כרטיס חדש בעמודת „תסריט” בלוח התוכן. בטלו את הסימון ליד מה שאתם לא רוצים להכניס.'}
             </p>
             {changed.length === 0 && <p className="alert alert--info">הכרטיס כבר מעודכן: אין מה לשנות.</p>}
