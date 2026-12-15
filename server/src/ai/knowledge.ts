@@ -5,6 +5,7 @@ import { approvedRulesText } from '../knowledge/rules.ts'
 import { LessonCard } from '../models/LessonCard.ts'
 import { KnowledgeItem, LessonNote, MAX_KNOWLEDGE_VERSIONS, type CoachPersona, type KnowledgeCategory, type KnowledgeItemDoc } from '../models/Game.ts'
 import { Plan } from '../models/Plan.ts'
+import { reviewRulesText } from '../review/rules.ts'
 
 // Yarin and Oren's method, for the AI: one note per recorded lesson (written from the recording and the slides),
 // and the material they add to the brain. Admins can edit both. The notes live in the database only; they are the
@@ -121,17 +122,21 @@ export async function methodOfTask(taskId: string): Promise<string> {
  * approved checking rules of the whole program. Only what the team approved.
  */
 export async function standardOfTask(taskId: string): Promise<string> {
-  const [note, card, rules] = await Promise.all([
+  const [note, card, rules, lessonRules] = await Promise.all([
     LessonNote.findOne({ taskId }, { review: 1 }),
     LessonCard.findOne({ taskId, $or: [{ published: { $ne: null } }, { barApproved: { $ne: null } }] }, { published: 1, barApproved: 1 }),
     approvedRulesText(),
+    // The lesson's approved review instructions and approved examples (review/rules.ts): read at run time, so the
+    // examiner's own prompt and its release gate do not change.
+    reviewRulesText(taskId).catch(() => ''),
   ])
   return joinParts(
     note?.review ?? '',
     card?.barApproved ? barStandardText(cleanBar(card.barApproved.content)) : '',
     card?.published ? cardStandardText(cleanContent(card.published.content)) : '',
+    lessonRules,
     // Without a lesson standard there is nothing to apply the rules to.
-    note?.review || card?.barApproved || card?.published ? rules : '',
+    note?.review || card?.barApproved || card?.published || lessonRules ? rules : '',
   )
 }
 

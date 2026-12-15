@@ -40,6 +40,7 @@ import { QualityPage } from './QualityPage'
 import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
 import { WorksPage } from './WorksPage'
+import { ReviewCenterPage } from './review/ReviewCenterPage'
 import './admin.css'
 
 /** undefined = still checking; null = signed out. */
@@ -370,6 +371,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="plans" element={<PlansPage />} />
             <Route path="plans/:id" element={<PlanEditorPage />} />
             <Route path="works" element={<WorksPage />} />
+            <Route path="works/:id/review" element={<ReviewCenterPage />} />
             <Route path="follow" element={<FollowPage />} />
             <Route path="review-style" element={<ReviewStylePage />} />
             <Route path="inbox" element={<InboxPage />} />
