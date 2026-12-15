@@ -860,6 +860,16 @@ export type FollowTask = {
   title: string
   description: string
   priority: 'high' | 'normal'
+  /** The level of importance P1–P4: the one in force, the one the rules give, and whether the team set it by hand. */
+  level: 1 | 2 | 3 | 4
+  levelAuto: 1 | 2 | 3 | 4
+  levelManual: boolean
+  /** The time in minutes that the team gave (null: the usual time). */
+  minutes: number | null
+  /** The result that is expected. */
+  result: string
+  /** The page of the portal where the task is done ('' = the task's own page). */
+  link: string
   dueAt: string | null
   /** coach: a practice task that an AI coach suggested (the customer marks it done; PDF task 20). */
   source: 'review' | 'meeting' | 'manual' | 'coach'
@@ -931,7 +941,7 @@ export type CoachingMeeting = {
   recordingUrl: string
   due: string | null
   /** followTaskId is set while the follow-up task exists, so the customer can open it. */
-  tasks: { id: string; text: string; followTaskId: string | null; status: FollowStatus }[]
+  tasks: { id: string; text: string; details?: string; followTaskId: string | null; status: FollowStatus }[]
 }
 
 // ---------- "מסמכי העסק" (PDF task 13) ----------
@@ -1243,7 +1253,8 @@ export type AdiMeeting = {
   with: AdiOwner
   workedOn: string
   problem: string
-  tasks: { id: string; text: string; doneAt: string | null; checkedAt: string | null }[]
+  /** details: the full guidance under the short title; level: P1–P4 set by hand (null: by rule). */
+  tasks: { id: string; text: string; details?: string; level?: 1 | 2 | 3 | 4 | null; doneAt: string | null; checkedAt: string | null; followTaskId?: string | null }[]
   due: string | null
   goal: string
   personal: string

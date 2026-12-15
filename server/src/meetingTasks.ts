@@ -1,5 +1,5 @@
 import { AdiMeeting, type AdiMeetingDoc } from './models/Adi.ts'
-import { deleteFollowTasks, FollowTask, type FollowTaskDoc } from './models/FollowTask.ts'
+import { deleteFollowTasks, FollowTask, MAX_TASK_TITLE, type FollowTaskDoc } from './models/FollowTask.ts'
 
 // The tasks of a meeting summary and the customer's follow-up tasks (PDF tasks 07, 08 and 47).
 // Since 2026-12-09 (Eran: "stop automatically giving continuation tasks to customers") a summary does NOT make new
@@ -35,11 +35,13 @@ export async function syncMeetingTasks(meeting: AdiMeetingDoc): Promise<void> {
   const kept = new Set<string>()
 
   for (const sub of meeting.tasks) {
-    const title = (sub.text ?? '').slice(0, 200)
+    const title = (sub.text ?? '').slice(0, MAX_TASK_TITLE)
     const existing = sub.followTaskId ? byId.get(sub.followTaskId.toString()) : undefined
     if (existing) {
       kept.add(existing.id as string)
       existing.title = title
+      existing.description = sub.details ?? ''
+      existing.level = sub.level ?? null
       existing.dueAt = meeting.due ?? null
       existing.sourceTitle = sourceTitle
       existing.by = by
@@ -106,7 +108,9 @@ export async function mirrorToMeeting(task: FollowTaskDoc): Promise<void> {
   if (!meeting || !sub) return
   if (handedIn(task) && !sub.doneAt) sub.doneAt = task.status === 'done' ? (task.doneAt ?? new Date()) : (task.submittedAt ?? new Date())
   if (!handedIn(task) && sub.doneAt) sub.doneAt = null
-  if (sub.text !== task.title) sub.text = task.title
+  if (sub.text !== task.title) sub.text = task.title.slice(0, 400)
+  if ((sub.details ?? '') !== task.description) sub.details = task.description
+  if ((sub.level ?? null) !== (task.level ?? null)) sub.level = task.level ?? null
   if (meeting.isModified()) await meeting.save()
 }
 
@@ -114,4 +118,46 @@ export async function mirrorToMeeting(task: FollowTaskDoc): Promise<void> {
 export async function forgetMeetingTask(task: FollowTaskDoc): Promise<void> {
   if (!task.meetingId) return
   await AdiMeeting.updateOne({ _id: task.meetingId }, { $pull: { tasks: { followTaskId: task._id } } })
+}
+
+/**
+ * A task of a summary as a full task of the customer (Yarin, 15 Dec: the customer marks a meeting task done and hands
+ * it in, Yarin and Oran approve it or return it with a note, and files can be added to it).
+ *
+ * A summary still does not GIVE tasks by itself (2026-12-09): the full task is made only when somebody acts on the
+ * line: the customer opens it to do it, or Yarin and Oran open it to add files or to check it. Until then the line
+ * lives in the summary and in "המשימות שלי". The call is safe to repeat: one meeting task has one full task.
+ */
+export async function openMeetingTask(meeting: AdiMeetingDoc, subId: string, opts: { seen: boolean }): Promise<FollowTaskDoc | null> {
+  const sub = meeting.tasks.find((t) => t._id.toString() === subId)
+  if (!sub || !sub.text?.trim()) return null
+  if (sub.followTaskId) {
+    const existing = await FollowTask.findById(sub.followTaskId)
+    if (existing) return existing
+  }
+  const task = new FollowTask({
+    customerId: meeting.customerId,
+    title: sub.text.trim().slice(0, MAX_TASK_TITLE),
+    description: sub.details ?? '',
+    level: sub.level ?? null,
+    dueAt: meeting.due ?? null,
+    source: 'meeting',
+    meetingId: meeting._id,
+    sourceTitle: meetingSource(meeting),
+    by: meetingGiver(meeting),
+    customerSeenAt: opts.seen ? new Date() : null,
+    // A task that Yarin and Oran already ticked in the summary stays closed.
+    status: sub.doneAt ? 'done' : 'open',
+    doneAt: sub.doneAt ?? null,
+  })
+  // Only one caller links the task: a second call at the same moment finds the link and uses the first task.
+  const linked = await AdiMeeting.updateOne({ _id: meeting._id, tasks: { $elemMatch: { _id: sub._id, followTaskId: null } } }, { $set: { 'tasks.$.followTaskId': task._id } })
+  if (linked.modifiedCount === 0) {
+    const fresh = await AdiMeeting.findById(meeting._id).select('tasks')
+    const id = fresh?.tasks.find((t) => t._id.equals(sub._id))?.followTaskId
+    return id ? await FollowTask.findById(id) : null
+  }
+  await task.save()
+  sub.followTaskId = task._id
+  return task
 }

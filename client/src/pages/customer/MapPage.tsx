@@ -1,16 +1,111 @@
 import { useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { CityMap } from '../../components/city/CityMap'
-import { Icon } from '../../components/Icon'
+import { Icon, type IconName } from '../../components/Icon'
 import { DISTRICT_COLORS, formatShekels, minutesLabel, missionLabel, monthLabel, STEP_ICON } from '../../lib/game'
 import type { GameSummary, MyPlan } from '../../lib/types'
 import { focusPath, useCustomer } from './customerContext'
 import { FollowCard } from './FollowCard'
 import './map.css'
 import { NoPlan } from './NoPlan'
+import { TodayCard } from './TodayCard'
+import { useToday } from './useToday'
 
 // The home screen. The city is the background; the one thing to do now is in front, and the two metrics
 // (learning and business) sit side by side, apart.
+//
+// Yarin, 15 Dec: the 3D world stays (it is what sets the portal apart), and beside it there is a direct work mode:
+// the plan of the day on a plain page, without the world. The customer switches between the two with one button,
+// and the portal remembers the choice on this device. Both show the same three tasks of today.
+//
+// The first view of the home screen is the greeting, the goal of the week and the tasks of today (the owner's rule:
+// less at one time), so a customer who did not choose yet starts in the work mode. The world is one tap away.
+
+type HomeMode = 'world' | 'work'
+const DEFAULT_MODE: HomeMode = 'work'
+
+function useHomeMode(customerId: string): [HomeMode, (mode: HomeMode) => void] {
+  const key = `yp:home-mode:${customerId}`
+  const [mode, setMode] = useState<HomeMode>(() => {
+    try {
+      return localStorage.getItem(key) === 'world' ? 'world' : DEFAULT_MODE
+    } catch {
+      return DEFAULT_MODE
+    }
+  })
+  const change = (next: HomeMode) => {
+    setMode(next)
+    try {
+      localStorage.setItem(key, next)
+    } catch {
+      // Storage can be blocked (private mode): the choice holds until the page is closed.
+    }
+  }
+  return [mode, change]
+}
+
+function ModeSwitch({ mode, onChange, city = false }: { mode: HomeMode; onChange: (mode: HomeMode) => void; city?: boolean }) {
+  return (
+    <div className={`home-mode${city ? ' home-mode--city' : ''}`} role="group" aria-label="תצוגת מסך הבית">
+      <button type="button" className={mode === 'world' ? 'is-on' : ''} aria-pressed={mode === 'world'} onClick={() => onChange('world')}>
+        <Icon name="map" size={15} /> העולם
+      </button>
+      <button type="button" className={mode === 'work' ? 'is-on' : ''} aria-pressed={mode === 'work'} onClick={() => onChange('work')}>
+        <Icon name="list" size={15} /> מצב עבודה
+      </button>
+    </div>
+  )
+}
+
+const TOOLS: { to: string; label: string; icon: IconName }[] = [
+  { to: '/business/crm', label: 'CRM ופניות', icon: 'users' },
+  { to: '/business/money', label: 'כספים', icon: 'wallet' },
+  { to: '/business/content', label: 'ניהול תוכן', icon: 'video' },
+  { to: '/business/research', label: 'אווטאר ומחקר', icon: 'search' },
+  { to: '/coach', label: 'המאמנים', icon: 'brain' },
+  { to: '/coaching', label: 'הליווי האישי', icon: 'chat' },
+  { to: '/my-calendar', label: 'היומן שלי', icon: 'calendar' },
+  { to: '/learning', label: 'השיעורים', icon: 'star' },
+]
+
+/** The direct work mode: the plan of the day and the way to every tool, on a plain page. */
+function WorkHome({ name, onMode }: { name: string; onMode: (mode: HomeMode) => void }) {
+  const { data, error, more } = useToday()
+  const [allTools, setAllTools] = useState(false)
+  return (
+    <div className="work-home">
+      <div className="work-home__bar">
+        <ModeSwitch mode="work" onChange={onMode} />
+      </div>
+      {data ? (
+        <TodayCard data={data} name={name} onMore={() => void more()} />
+      ) : error ? (
+        <div className="alert alert--error" role="alert">
+          <Icon name="alert" size={18} /> {error}
+        </div>
+      ) : (
+        <div className="page-loader">
+          <span className="spinner" />
+        </div>
+      )}
+      <h2>כלי העבודה</h2>
+      <ul className="work-home__tools">
+        {(allTools ? TOOLS : TOOLS.slice(0, 4)).map((t) => (
+          <li key={t.to}>
+            <Link to={t.to}>
+              <Icon name={t.icon} size={18} /> {t.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!allTools && (
+        <button type="button" className="work-home__more" onClick={() => setAllTools(true)}>
+          הצג עוד <Icon name="chevronDown" size={15} />
+        </button>
+      )}
+    </div>
+  )
+}
 
 /** Remembers the last mission the customer saw, so the car drives from there to a new one. */
 function useLastSeenPosition(key: string, current: number) {
@@ -35,11 +130,13 @@ function useLastSeenPosition(key: string, current: number) {
 
 export function MapPage() {
   const { me, plan } = useCustomer()
+  const [mode, setMode] = useHomeMode(me.id)
   if (!plan) return <NoPlan name={me.name} />
-  return <PlanCity key={plan.id} plan={plan} />
+  if (mode === 'work') return <WorkHome name={me.name} onMode={setMode} />
+  return <PlanCity key={plan.id} plan={plan} onMode={setMode} />
 }
 
-function PlanCity({ plan }: { plan: MyPlan }) {
+function PlanCity({ plan, onMode }: { plan: MyPlan; onMode: (mode: HomeMode) => void }) {
   const { me, game, look, hosts } = useCustomer()
   const navigate = useNavigate()
   const { position } = plan.level
@@ -67,7 +164,8 @@ function PlanCity({ plan }: { plan: MyPlan }) {
       />
       <FocusCard plan={plan} onGo={go} leaving={leaving} />
       {game && <Meters plan={plan} game={game} />}
-      <FollowCard />
+      <FollowCard onWorkMode={() => onMode('work')} />
+      <ModeSwitch mode="world" onChange={onMode} city />
     </div>
   )
 }

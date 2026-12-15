@@ -11,12 +11,16 @@ import {
   deleteFollowTasks,
   FollowTask,
   MAX_FOLLOW_TASKS,
+  MAX_TASK_TEXT,
+  MAX_TASK_TITLE,
   sortFollowTasks,
   toFollowTaskView,
   type FollowTaskDoc,
 } from '../../models/FollowTask.ts'
 import { WorksheetResponse } from '../../models/Game.ts'
 import { levelState, Plan } from '../../models/Plan.ts'
+import { tasksOverview } from '../../tasks/overview.ts'
+import { sameTask } from '../../tasks/priority.ts'
 
 // Follow-up tasks, the admin side: Yarin and Oren give a customer personal next steps (often right after they
 // check a work), add files, and approve or return what the customer hands in.
@@ -25,15 +29,26 @@ export const followRouter = Router()
 const localDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך')
 
 const taskBody = z.object({
-  title: z.string().trim().min(1, 'כתבו כותרת למשימה').max(200, 'הכותרת ארוכה מדי'),
-  description: z.string().trim().max(4000, 'התיאור ארוך מדי').default(''),
+  // A short title, and the full guidance under it (Yarin, 15 Dec: the details have no short limit).
+  title: z.string().trim().min(1, 'כתבו כותרת למשימה').max(MAX_TASK_TITLE, 'הכותרת ארוכה מדי. העבירו את הפירוט לשדה הפירוט'),
+  description: z.string().trim().max(MAX_TASK_TEXT, 'הפירוט ארוך מדי').default(''),
   priority: z.enum(['high', 'normal']).default('normal'),
   dueAt: localDay.nullable().default(null),
+  // The level of importance P1–P4 by hand (null: by rule), the time in minutes, the result and the place of the work.
+  level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable().default(null),
+  minutes: z.number().int().min(1).max(600).nullable().default(null),
+  result: z.string().trim().max(1000, 'התוצאה הנדרשת ארוכה מדי').default(''),
+  link: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === '' || /^\/[A-Za-z0-9/_\-?=&#:.%]*$/.test(v), 'קישור לעמוד בפורטל מתחיל ב־/')
+    .default(''),
   // A required task holds the customer's current level until it is approved (PDF task 46).
   required: z.boolean().default(false),
 })
 
-const createBody = taskBody.extend({ workId: z.string().nullable().default(null) })
+const createBody = taskBody.extend({ workId: z.string().nullable().default(null), /** Give the task also when a task like it is already open. */ force: z.boolean().default(false) })
 
 /** The level that a required task holds: where the customer is now (the last level when the plan is done). */
 async function holdChapterOf(customer: CustomerDoc): Promise<Types.ObjectId | null> {
@@ -97,6 +112,23 @@ followRouter.post('/customers/:id/follow-tasks', async (req, res) => {
     res.status(409).json({ error: 'ללקוח יש יותר מדי משימות המשך. מחקו משימות ישנות ונסו שוב.' })
     return
   }
+  // One task for one thing (Yarin, 15 Dec): when a task like this one is already open (a lesson, a task from a
+  // meeting, another personal task), the team sees it first and decides.
+  if (!body.force) {
+    const plan = customer.planId ? await Plan.findById(customer.planId) : null
+    const overview = await tasksOverview(customer, plan).catch(() => null)
+    const similar = (overview?.tasks ?? []).filter((t) => t.group !== 'practice' && t.group !== 'business' && (sameTask(t.title, body.title) || (body.link && t.where.path === body.link)))
+    if (similar.length > 0) {
+      res.status(409).json({
+        error: 'משימה דומה כבר פתוחה אצל הלקוח. אפשר לעדכן אותה, או לתת את המשימה בכל זאת.',
+        code: 'similar',
+        // The client's error object keeps "fields": the titles of the tasks, for the warning in the form.
+        fields: { similar: similar.slice(0, 3).map((t) => `„${t.title}” (${t.from})`).join(' · ') },
+        similar: similar.slice(0, 3).map((t) => ({ id: t.id, title: t.title, from: t.from, stateLabel: t.stateLabel })),
+      })
+      return
+    }
+  }
   // From the check of a work: remember the lesson, so the customer sees where the task came from.
   let source: { source: 'review' | 'manual'; workId: Types.ObjectId | null; planTaskId: Types.ObjectId | null; sourceTitle: string } = { source: 'manual', workId: null, planTaskId: null, sourceTitle: '' }
   if (body.workId) {
@@ -116,6 +148,10 @@ followRouter.post('/customers/:id/follow-tasks', async (req, res) => {
     description: body.description,
     priority: body.priority,
     dueAt: dueOf(body.dueAt),
+    level: body.level,
+    minutes: body.minutes,
+    result: body.result,
+    link: body.link,
     ...source,
     required: body.required,
     holdChapterId: body.required ? await holdChapterOf(customer) : null,
@@ -145,6 +181,10 @@ followRouter.put('/follow-tasks/:id', async (req, res) => {
   task.description = body.description
   task.priority = body.priority
   task.dueAt = dueOf(body.dueAt)
+  task.level = body.level
+  task.minutes = body.minutes
+  task.result = body.result
+  task.link = body.link
   if (body.required !== task.required) {
     const customer = body.required ? await Customer.findById(task.customerId) : null
     task.required = body.required
@@ -185,7 +225,7 @@ followRouter.delete('/follow-tasks/:id/files/:fileId', async (req, res) => {
 // ---------- The answer to a hand-in ----------
 
 const reviewBody = z
-  .object({ action: z.enum(['approve', 'return', 'reopen']), note: z.string().trim().max(4000, 'ההערה ארוכה מדי').default('') })
+  .object({ action: z.enum(['approve', 'return', 'reopen']), note: z.string().trim().max(MAX_TASK_TEXT, 'ההערה ארוכה מדי').default('') })
   .refine((b) => b.action !== 'return' || b.note.length > 0, { message: 'כתבו ללקוח מה לתקן', path: ['note'] })
 
 followRouter.post('/follow-tasks/:id/review', async (req, res) => {

@@ -8,7 +8,7 @@ import { buildReport, compose, followTaskCheck, inAudience, israelAt, meetingVal
 import { adiSettings, ADI_SLOTS, ADI_TEMPLATES, MESSAGE_MODES, PROFILE, saveAdiSettings, type AdiSettings } from '../../adi/settings.ts'
 import { adminOf } from '../../auth/admin.ts'
 import { parseBody } from '../../http.ts'
-import { dropMeetingTasks, syncMeetingTasks, teamMarkedMeetingTask } from '../../meetingTasks.ts'
+import { dropMeetingTasks, openMeetingTask, syncMeetingTasks, teamMarkedMeetingTask } from '../../meetingTasks.ts'
 import { logAction } from '../../models/ActionLog.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket, ADI_LEVELS, type AdiLevel, type AdiMeetingDoc } from '../../models/Adi.ts'
 import { AutoDraft } from '../../models/AutoDraft.ts'
@@ -45,7 +45,7 @@ const meetingView = (m: AdiMeetingDoc) => ({
   with: m.with,
   workedOn: m.workedOn,
   problem: m.problem,
-  tasks: m.tasks.map((t) => ({ id: t._id.toString(), text: t.text, doneAt: t.doneAt, checkedAt: t.checkedAt, followTaskId: t.followTaskId?.toString() ?? null })),
+  tasks: m.tasks.map((t) => ({ id: t._id.toString(), text: t.text, details: t.details ?? '', level: t.level ?? null, doneAt: t.doneAt, checkedAt: t.checkedAt, followTaskId: t.followTaskId?.toString() ?? null })),
   due: m.due,
   goal: m.goal,
   personal: m.personal,
@@ -304,7 +304,17 @@ const meetingBody = z.object({
   with: z.enum(['yarin', 'oren', 'both']),
   workedOn: z.string().trim().max(3000),
   problem: z.string().trim().max(2000),
-  tasks: z.array(z.object({ id: z.string().optional(), text: z.string().trim().min(1).max(400) })).max(15),
+  // A task is a short title and the full guidance under it (Yarin, 15 Dec: the details have no short limit).
+  tasks: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        text: z.string().trim().min(1).max(400, 'הכותרת ארוכה מדי. העבירו את הפירוט לשדה הפירוט'),
+        details: z.string().trim().max(60_000, 'הפירוט ארוך מדי').default(''),
+        level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable().default(null),
+      }),
+    )
+    .max(30),
   due: localDay.or(z.literal('')),
   goal: z.string().trim().max(2000),
   personal: z.string().trim().max(2000),
@@ -331,7 +341,7 @@ async function saveMeeting(meeting: AdiMeetingDoc, body: z.infer<typeof meetingB
     'tasks',
     body.tasks.map((t) => {
       const before = t.id ? old.get(t.id) : undefined
-      return before ? { _id: before._id, text: t.text, doneAt: before.doneAt, checkedAt: before.checkedAt, followTaskId: before.followTaskId } : { text: t.text }
+      return before ? { _id: before._id, text: t.text, details: t.details, level: t.level, doneAt: before.doneAt, checkedAt: before.checkedAt, followTaskId: before.followTaskId } : { text: t.text, details: t.details, level: t.level }
     }),
   )
   // The tasks are due at the end of that day.
@@ -394,6 +404,21 @@ adiRouter.patch('/adi/meetings/:id/tasks/:taskId', async (req, res) => {
   const admin = adminOf(res)
   await teamMarkedMeetingTask(task, body.done, admin.owner ? 'ירין ואורן' : admin.name)
   res.json({ meeting: meetingView(meeting) })
+})
+
+/**
+ * Opens a task of a summary as a full task of the customer, so that Yarin and Oran can add files to it and check what
+ * the customer hands in. The same task is returned on a second call.
+ */
+adiRouter.post('/adi/meetings/:id/tasks/:taskId/open', async (req, res) => {
+  const meeting = await findMeeting(req.params.id, res)
+  if (!meeting) return
+  const task = await openMeetingTask(meeting, req.params.taskId, { seen: false })
+  if (!task) {
+    res.status(404).json({ error: 'המשימה לא נמצאה' })
+    return
+  }
+  res.json({ followTaskId: task.id as string })
 })
 
 adiRouter.delete('/adi/meetings/:id', async (req, res) => {

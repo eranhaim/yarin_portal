@@ -1,52 +1,39 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
-import { api } from '../../lib/api'
 import { formatDateTime, formatShortDateTime } from '../../lib/format'
-import { dueLabel, type MyTaskItem, type TasksOverview } from '../../lib/tasks'
+import { minutesText } from '../../lib/tasks'
+import { useToday } from './useToday'
 
-// The critical zone on the home screen: the next meeting with Yarin and Oren, and what waits besides the lesson (the
-// lesson has its own card): the personal next steps from Yarin and Oran, and the running work of the business that
-// is due (follow-ups in the CRM, a shoot day, the month's numbers). It reads the same list as "המשימות שלי"
-// (Yarin, 10 Dec, item 17), so the home screen and the tasks page always agree. Sent back for a fix comes first.
+// The critical zone on the home screen, over the 3D world: the next meeting with Yarin and Oren and the plan of the
+// day (Yarin, 15 Dec): at most three main tasks for today, by importance, each one a link to the exact place where
+// it is done. It reads the same plan as the work mode and as "המשימות שלי", so the three always agree.
+// The card stays small, so the street stays in view: a phone shows the count, the next open task and one link to
+// the full plan of the day; a wide screen shows the three tasks in one line each.
 
-const SHOWN = 3
-
-export function FollowCard() {
-  const [tasks, setTasks] = useState<MyTaskItem[]>([])
-  const [today, setToday] = useState('')
-  const [meeting, setMeeting] = useState<TasksOverview['nextMeeting']>(null)
-
-  useEffect(() => {
-    let alive = true
-    api<TasksOverview>('/me/my-tasks')
-      .then((res) => {
-        if (!alive) return
-        // The lesson is in the mission card; the practice tasks of the coaches (PDF task 20) stay on the tasks page.
-        setTasks(res.tasks.filter((t) => t.group === 'team' || t.group === 'business'))
-        setToday(res.today)
-        setMeeting(res.nextMeeting)
-      })
-      // The card is extra: without it the home screen still works.
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  if (tasks.length === 0 && !meeting) return null
-  const waiting = tasks.filter((t) => t.state !== 'waiting').length
-  const moreText = (shown: number) => {
-    const more = tasks.length - shown
-    return more > 0 ? `עוד ${more} ${more === 1 ? 'משימה' : 'משימות'} · כל המשימות שלי` : 'כל המשימות שלי'
-  }
+export function FollowCard({ onWorkMode }: { onWorkMode: () => void }) {
+  const { data } = useToday()
+  // The card is extra: without it the home screen still works.
+  if (!data || (data.picks.length === 0 && !data.nextMeeting)) return null
+  const { picks, nextMeeting: meeting } = data
+  // The open tasks first, so a phone (one row) shows what is next and not what is done.
+  const rows = [...picks.filter((p) => !p.done), ...picks.filter((p) => p.done)]
+  const allDone = picks.length > 0 && data.done === picks.length
 
   return (
-    <section className="follow-card" aria-label="המיקוד שלכם">
+    <section className="follow-card" aria-label="תוכנית היום שלכם">
       <p className="follow-card__eyebrow">
         <Icon name="flag" size={15} />
-        המיקוד שלכם כרגע
-        {waiting > 0 && <span className="follow-card__count">{waiting}</span>}
+        <span className="follow-card__label-wide">{picks.length === 0 ? 'היום שלכם' : picks.length === 1 ? 'המשימה שלכם להיום' : `${picks.length} המשימות שלכם להיום`}</span>
+        <span className="follow-card__label-narrow">היום</span>
+        {picks.length > 0 && (
+          <span className={`follow-card__count${allDone ? ' is-done' : ''}`} title={`הושלמו ${data.done} מתוך ${picks.length}`}>
+            {data.done}/{picks.length}
+          </span>
+        )}
+        <button type="button" className="follow-card__all follow-card__plan" onClick={onWorkMode}>
+          תוכנית היום
+          <Icon name="arrowLeft" size={14} />
+        </button>
       </p>
       {meeting && (
         <Link to="/coaching" className="follow-card__meeting">
@@ -63,41 +50,26 @@ export function FollowCard() {
           <Icon name="external" size={14} /> הצטרפות לפגישה ב-Google Meet
         </a>
       )}
-      {tasks.length > 0 && (
-        <ul className="follow-card__list">
-          {tasks.slice(0, SHOWN).map((t) => {
-            const due = dueLabel(t.due, today)
-            const sent = t.state === 'waiting'
-            return (
-              <li key={t.id}>
-                <Link to={t.where.path} className={`follow-card__item${t.state === 'fix' ? ' is-returned' : sent ? ' is-submitted' : ''}`} title={`התוצר: ${t.output}`}>
-                  <span className="follow-card__title">{t.title}</span>
-                  <span className="follow-card__tags">
-                    {t.isNew && <b className="follow-tag follow-tag--new">חדש</b>}
-                    {t.state === 'fix' && <b className="follow-tag follow-tag--fix">חזר לתיקון</b>}
-                    {sent && <b className="follow-tag follow-tag--sent">הוגש · מחכה לירין</b>}
-                    {t.urgent && !sent && <b className="follow-tag follow-tag--urgent">דחוף</b>}
-                    {t.required && (
-                      <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">
-                        משימת חובה
-                      </b>
-                    )}
-                    {t.group === 'business' && <b className="follow-tag follow-tag--practice">{t.from}</b>}
-                    {due && !sent && <small className={`follow-card__due${due.tone === 'late' ? ' is-danger' : due.tone === 'soon' ? ' is-warn' : ''}`}>{due.label}</small>}
-                  </span>
-                  <Icon name="chevronLeft" size={16} />
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+      {rows.length > 0 && (
+        <ol className="follow-card__list">
+          {rows.map((p) => (
+            <li key={p.key}>
+              <Link to={p.where.path} className={`follow-card__item${p.done ? ' is-done' : ''}`} title={p.why || p.output}>
+                <span className="follow-card__title">{p.title}</span>
+                <Icon name={p.done ? 'check' : 'chevronLeft'} size={16} />
+                <small className={`follow-card__due follow-card__meta${p.stuck ? ' is-warn' : ''}`}>
+                  P{p.level} · {p.done ? p.stateLabel : p.stuck ? `מחכה ${p.carried} ימים` : minutesText(p.minutes)}
+                </small>
+              </Link>
+            </li>
+          ))}
+        </ol>
       )}
-      <Link to="/tasks" className="follow-card__all">
-        {/* A phone shows only the first task, so its link counts the rest from one. */}
-        <span className="follow-card__all-wide">{moreText(Math.min(SHOWN, tasks.length))}</span>
-        <span className="follow-card__all-narrow">{moreText(Math.min(1, tasks.length))}</span>
-        <Icon name="arrowLeft" size={14} />
-      </Link>
+      {data.later > 0 && (
+        <Link to="/tasks" className="follow-card__all follow-card__all--week">
+          עוד {data.later} בהמשך השבוע
+        </Link>
+      )}
     </section>
   )
 }

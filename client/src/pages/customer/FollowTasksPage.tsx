@@ -4,9 +4,13 @@ import { AutoTextarea } from '../../components/AutoTextarea'
 import { FileBadge } from '../../components/FileList'
 import { UploadRows, useFollowUploads } from '../../components/FollowUploads'
 import { Icon } from '../../components/Icon'
+import { RichText } from '../../components/RichText'
 import { api, errorMessage } from '../../lib/api'
 import { dueInfo, formatBytes, formatDate, formatDateTime } from '../../lib/format'
+import { minutesText } from '../../lib/tasks'
 import type { FollowFile, FollowStatus, FollowTask } from '../../lib/types'
+import { LevelChip } from './TodayCard'
+import './today.css'
 
 // The customer's follow-up tasks: the personal next steps from Yarin and Oren. The customer uploads the finished
 // files, hands them in together, and sees Yarin's answer here.
@@ -106,6 +110,45 @@ export function FollowTasksPage() {
   )
 }
 
+/**
+ * A task line of a meeting summary ("/focus/meeting/<meeting>/<task>"). The line becomes a full task the first time
+ * somebody opens it, so the customer can read the details, attach files and hand it in like any other task.
+ */
+export function MeetingTaskOpener() {
+  const { meetingId, taskId } = useParams()
+  const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    api<{ followTaskId: string }>(`/me/meetings/${meetingId}/tasks/${taskId}/open`, { method: 'POST' })
+      .then((res) => live && void navigate(`/focus/${res.followTaskId}`, { replace: true }))
+      .catch((err) => live && setError(errorMessage(err)))
+    return () => {
+      live = false
+    }
+  }, [meetingId, taskId, navigate])
+
+  if (error) {
+    return (
+      <div className="follow-page">
+        <BackLink />
+        <div className="alert alert--error" role="alert">
+          <Icon name="alert" size={18} /> {error}
+        </div>
+        <Link to="/coaching" className="btn btn--ghost">
+          <Icon name="users" size={16} /> לסיכומי הפגישות
+        </Link>
+      </div>
+    )
+  }
+  return (
+    <div className="page-loader">
+      <span className="spinner" />
+    </div>
+  )
+}
+
 /** Where the task came from: a meeting ("מהפגישה עם ירין ב-7.12") or the check of a lesson. */
 function sourceLabel(t: FollowTask): string {
   if (!t.sourceTitle) return ''
@@ -138,7 +181,7 @@ function TaskList({ tasks }: { tasks: FollowTask[] }) {
               <span className="follow-card__tags">
                 {!t.seen && <b className="follow-tag follow-tag--new">חדש</b>}
                 {isPractice(t) && PRACTICE_TAG}
-                {t.priority === 'high' && t.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+                {!isPractice(t) && t.status !== 'done' && <LevelChip level={t.level} short />}
                 {t.required && t.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
                 {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
                 <span className={`chip chip--${statusOf(t).tone}`}>{statusOf(t).label}</span>
@@ -163,7 +206,12 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
   const { uploads, busy: uploading, start, dismiss } = useFollowUploads(base, onTask)
   const latest = task.handIns.at(-1)
   const due = task.status === 'done' ? null : dueInfo(task.dueAt, task.status === 'submitted')
-  const canHandIn = task.draft.length > 0 || note.trim().length > 0
+  // Yarin, 15 Dec: the customer marks the task as done and hands it in for a check. A file or a note is welcome,
+  // but a task with nothing to upload ("call three leads") is handed in with one click.
+  const plain = task.draft.length === 0 && note.trim().length === 0
+  // The details open on a click (three lines show first), so the page starts with the title and the one action.
+  const long = task.description.length > 220 || task.description.split('\n').length > 3
+  const [open, setOpen] = useState(!long)
 
   // Opening the task marks it as seen ("new" goes away, on the home screen too).
   const seen = task.seen
@@ -214,7 +262,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
       <header className="follow-view__head">
         <span className="follow-card__tags">
           <span className={`chip chip--${STATUS[task.status].tone}`}>{STATUS[task.status].label}</span>
-          {task.priority === 'high' && task.status !== 'done' && <b className="follow-tag follow-tag--urgent">דחוף</b>}
+          {task.status !== 'done' && <LevelChip level={task.level} />}
           {task.required && task.status !== 'done' && <b className="follow-tag follow-tag--required" title="השלב הבא נפתח אחרי שירין ואורן יאשרו את המשימה">משימת חובה</b>}
           {due && <small className={`follow-card__due is-${due.tone}`}>{due.label}</small>}
         </span>
@@ -222,6 +270,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
         <p>
           מאת {task.by || 'ירין ואורן'} · {formatDate(task.createdAt)}
           {task.sourceTitle && (task.source === 'meeting' ? ` · מ${task.sourceTitle}` : ` · אחרי השיעור „${task.sourceTitle}”`)}
+          {task.minutes && task.status !== 'done' ? ` · בערך ${minutesText(task.minutes)}` : ''}
         </p>
       </header>
 
@@ -230,7 +279,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
           <Icon name="edit" size={18} />
           <div>
             <b>{latest.feedbackBy || 'ירין ואורן'} ביקשו לתקן:</b>
-            <p>{latest.feedback}</p>
+            <RichText text={latest.feedback} />
           </div>
         </div>
       )}
@@ -239,7 +288,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
           <Icon name="check" size={18} />
           <div>
             <b>המשימה אושרה{task.doneAt ? ` ב־${formatDate(task.doneAt)}` : ''}. כל הכבוד!</b>
-            {latest?.verdict === 'approved' && latest.feedback && <p>{latest.feedback}</p>}
+            {latest?.verdict === 'approved' && latest.feedback && <RichText text={latest.feedback} />}
           </div>
         </div>
       )}
@@ -248,7 +297,31 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
         <h2 className="panel__title">
           <Icon name="list" size={18} /> מה לעשות
         </h2>
-        {task.description ? <p className="follow-view__text">{task.description}</p> : <p className="follow-view__muted">אין פירוט נוסף. הכותרת אומרת הכול.</p>}
+        {task.result && task.status !== 'done' && (
+          <p className="follow-result">
+            <small>התוצאה הנדרשת</small>
+            {task.result}
+          </p>
+        )}
+        {task.description ? (
+          <div className={`follow-details${open ? ' is-open' : ''}`}>
+            <div className="follow-details__body" id={`details-${task.id}`}>
+              <RichText text={task.description} />
+            </div>
+            {long && (
+              <button type="button" className="follow-details__toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={`details-${task.id}`}>
+                <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} /> {open ? 'לסגור את הפירוט' : 'לפתוח את כל הפירוט'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="follow-view__muted">אין פירוט נוסף. הכותרת אומרת הכול.</p>
+        )}
+        {task.link && task.status !== 'done' && (
+          <Link to={task.link} className="btn btn--game follow-view__go">
+            <Icon name="arrowLeft" size={17} /> מעבר למקום שבו מבצעים
+          </Link>
+        )}
         {task.files.length > 0 && (
           <>
             <h3 className="follow-view__sub">קבצים מירין ואורן</h3>
@@ -268,7 +341,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
               <p>
                 {task.status === 'submitted'
                   ? 'כבר הגשתם, וירין ואורן יענו כאן. רוצים לשנות משהו? אפשר להגיש גרסה חדשה במקום.'
-                  : 'העלו את הקבצים המוכנים, כתבו מה עשיתם, ולחצו „הגשה”. ירין ואורן יקבלו את הכול יחד.'}
+                  : 'סיימתם? לחצו „ביצעתי”. יש קובץ או משהו לספר? צרפו וכתבו, וירין ואורן יקבלו את הכול יחד ויאשרו או יחזירו עם הערות.'}
               </p>
             </div>
           </header>
@@ -305,13 +378,13 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
             </div>
             <label className="field">
               <span className="field__label">
-                מה עשיתם <small>(לא חובה כשיש קובץ)</small>
+                מה עשיתם <small>(לא חובה)</small>
               </span>
-              <AutoTextarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: תיקנתי את המחירון ושיניתי את הכותרת לפי ההערה" />
+              <AutoTextarea rows={3} maxLength={20000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: תיקנתי את המחירון ושיניתי את הכותרת לפי ההערה" />
             </label>
             <div className="cx-homework__actions">
-              <button type="button" className="btn btn--game" onClick={() => void handIn()} disabled={busy || uploading || !canHandIn}>
-                {busy ? <span className="spinner" /> : <Icon name="send" size={18} />} הגשה לירין ואורן
+              <button type="button" className="btn btn--game" onClick={() => void handIn()} disabled={busy || uploading}>
+                {busy ? <span className="spinner" /> : <Icon name={plain ? 'check' : 'send'} size={18} />} {plain ? 'ביצעתי · הגשה לבדיקה' : 'הגשה לירין ואורן'}
               </button>
               {task.draft.length > 0 && <span>{task.draft.length === 1 ? 'קובץ אחד מוכן להגשה' : `${task.draft.length} קבצים מוכנים להגשה`}</span>}
             </div>
@@ -346,12 +419,13 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
                     {h.verdict === 'approved' ? 'אושר' : h.verdict === 'returned' ? 'חזר לתיקון' : h.verdict === 'replaced' ? 'הוחלף בגרסה חדשה' : 'מחכה לירין'}
                   </span>
                 </header>
-                {h.note && <p className="follow-history__note">{h.note}</p>}
+                {h.note && <RichText text={h.note} className="follow-history__note" />}
                 {h.files.length > 0 && <FileRows files={h.files} />}
                 {h.feedback && (
-                  <p className="follow-history__feedback">
-                    <b>{h.feedbackBy || 'ירין ואורן'}:</b> {h.feedback}
-                  </p>
+                  <div className="follow-history__feedback">
+                    <b>{h.feedbackBy || 'ירין ואורן'}:</b>
+                    <RichText text={h.feedback} />
+                  </div>
                 )}
               </li>
             ))}
@@ -425,7 +499,7 @@ function PracticeView({ task, onTask, onRemoved }: { task: FollowTask; onTask: (
         <h2 className="panel__title">
           <Icon name="list" size={18} /> מה לתרגל
         </h2>
-        {task.description ? <p className="follow-view__text">{task.description}</p> : <p className="follow-view__muted">אין פירוט נוסף.</p>}
+        {task.description ? <RichText text={task.description} /> : <p className="follow-view__muted">אין פירוט נוסף.</p>}
         {error && (
           <div className="alert alert--error" role="alert">
             <Icon name="alert" size={18} /> {error}

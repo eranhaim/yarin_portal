@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { AutoTextarea } from '../../components/AutoTextarea'
 import { Icon } from '../../components/Icon'
+import { RichText } from '../../components/RichText'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime, israelDay, israelInput } from '../../lib/format'
+import { LEVELS, type TaskLevel } from '../../lib/tasks'
 import type { AdiCustomerView, AdiMeeting, AdiOwner } from '../../lib/types'
 import { BLOCK_REASON, WITH } from './adiParts'
 import { MeetingDraftBox, type DraftFields } from './MeetingDraftBox'
+import './workPlan.css'
 
 // The meetings with Yarin and Oren in the customer's card: the next meeting, and a summary after each meeting
 // (Yarin's six fields). Adi works from them: she follows the tasks, does not ask what a summary already answers,
@@ -17,6 +21,7 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
   const [editing, setEditing] = useState<AdiMeeting | 'new' | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const navigate = useNavigate()
   const thread = data.thread
   // The server sends only a meeting that did not pass yet.
   const upcoming = thread?.nextMeetingAt ?? null
@@ -32,6 +37,23 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
     } finally {
       setBusy(null)
     }
+  }
+
+  // A line of a summary opens as a full task (files, hand-ins, approve or return). It is made the first time
+  // somebody opens it; the summary alone still gives the customer no new task.
+  const openTask = (meetingId: string, taskId: string, followTaskId: string | null) => {
+    if (followTaskId) {
+      void navigate(`/admin/follow?task=${followTaskId}`)
+      return
+    }
+    setBusy(`open-${taskId}`)
+    setError(null)
+    api<{ followTaskId: string }>(`/admin/adi/meetings/${meetingId}/tasks/${taskId}/open`, { method: 'POST' })
+      .then((res) => void navigate(`/admin/follow?task=${res.followTaskId}`))
+      .catch((err) => {
+        setError(errorMessage(err))
+        setBusy(null)
+      })
   }
 
   return (
@@ -115,10 +137,19 @@ export function AdiMeetings({ customerId, data, onChange }: Props) {
                             onChange={(e) => void run(`task-${t.id}`, () => api(`/admin/adi/meetings/${m.id}/tasks/${t.id}`, { method: 'PATCH', body: { done: e.target.checked } }))}
                           />
                           <span>
-                            {t.text}
+                            {t.level ? <b className={`chip adm-level adm-level--${t.level}`}>P{t.level}</b> : null} {t.text}
                             {t.doneAt ? <small>בוצע {formatDate(t.doneAt)}</small> : t.checkedAt ? <small>עדי בדקה איתו {formatDate(t.checkedAt)}</small> : null}
                           </span>
                         </label>
+                        {t.details && (
+                          <details className="adi-task-details">
+                            <summary>פירוט</summary>
+                            <RichText text={t.details} />
+                          </details>
+                        )}
+                        <button type="button" className="adm-link-btn" disabled={busy !== null} onClick={() => openTask(m.id, t.id, t.followTaskId ?? null)}>
+                          <Icon name="clip" size={13} /> קבצים, הגשות ובדיקה
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -203,12 +234,27 @@ function NextMeeting({ at, who, url, busy, onSave }: { at: string | null; who: A
 
 const today = () => israelDay(new Date().toISOString())
 
+type TaskDraft = { id?: string; text: string; details: string; level: TaskLevel | null }
+const EMPTY_TASK: TaskDraft = { text: '', details: '', level: null }
+
+/** A long or multi-line text becomes a short title (the first line) and the details (all of it). */
+function splitTask(raw: string): TaskDraft {
+  const text = raw.trim()
+  const first = (text.split('\n').find((line) => line.trim()) ?? '').replace(/^\s*(\d{1,3}[.)]|[-•*])\s+/, '').trim()
+  if (!text.includes('\n') && text.length <= 160) return { text, details: '', level: null }
+  const title = first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first
+  return { text: title, details: text, level: null }
+}
+
 function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: string; meeting: AdiMeeting | null; onCancel: () => void; onSaved: () => Promise<void> }) {
   const [at, setAt] = useState(meeting ? israelDay(meeting.at) : today())
   const [person, setPerson] = useState<AdiOwner>(meeting?.with ?? 'yarin')
   const [workedOn, setWorkedOn] = useState(meeting?.workedOn ?? '')
   const [problem, setProblem] = useState(meeting?.problem ?? '')
-  const [tasks, setTasks] = useState<{ id?: string; text: string }[]>(meeting?.tasks.length ? meeting.tasks.map((t) => ({ id: t.id, text: t.text })) : [{ text: '' }])
+  const [tasks, setTasks] = useState<TaskDraft[]>(meeting?.tasks.length ? meeting.tasks.map((t) => ({ id: t.id, text: t.text, details: t.details ?? '', level: t.level ?? null })) : [EMPTY_TASK])
+  // The rows whose details are open (a row with details opens by itself).
+  const [openRows, setOpenRows] = useState<Set<number>>(() => new Set())
+  const setTask = (i: number, patch: Partial<TaskDraft>) => setTasks((list) => list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   const [due, setDue] = useState(meeting?.due ? israelDay(meeting.due) : '')
   const [goal, setGoal] = useState(meeting?.goal ?? '')
   const [personal, setPersonal] = useState(meeting?.personal ?? '')
@@ -221,12 +267,12 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
 
   // The AI draft (PDF task 48) fills the fields; the mentor reads, corrects and saves.
   const applyDraft = (d: DraftFields) => {
-    const typed = [workedOn, problem, goal, personal, decisions, ...tasks.map((t) => t.text)].some((v) => v.trim())
+    const typed = [workedOn, problem, goal, personal, decisions, ...tasks.map((t) => t.text + t.details)].some((v) => v.trim())
     if (typed && !window.confirm('הטיוטה מוכנה. להחליף בה את מה שכבר כתוב בטופס?')) return
     setWorkedOn(d.workedOn)
     setDecisions(d.decisions)
     setProblem(d.problem)
-    setTasks(d.tasks.length ? d.tasks.map((text) => ({ text })) : [{ text: '' }])
+    setTasks(d.tasks.length ? d.tasks.map((text) => splitTask(text)) : [EMPTY_TASK])
     if (d.due) setDue(d.due)
     setGoal(d.goal)
     setPersonal(d.personal)
@@ -241,7 +287,7 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
       with: person,
       workedOn,
       problem,
-      tasks: tasks.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text),
+      tasks: tasks.map((t) => ({ ...t, text: t.text.trim(), details: t.details.trim() })).filter((t) => t.text),
       due,
       goal,
       personal,
@@ -285,23 +331,53 @@ function MeetingForm({ customerId, meeting, onCancel, onSaved }: { customerId: s
       <Text label="הבעיה המרכזית" hint="רק לכם ולעדי." value={problem} onChange={setProblem} max={2000} />
       <fieldset className="adi-meeting-form__tasks">
         <legend className="field__label">המשימות שקיבל</legend>
-        {tasks.map((t, i) => (
-          <div key={t.id ?? `new-${i}`} className="adi-meeting-form__task">
-            <input
-              className="input"
-              value={t.text}
-              maxLength={400}
-              placeholder={`משימה ${i + 1}`}
-              aria-label={`משימה ${i + 1}`}
-              onChange={(e) => setTasks(tasks.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-            />
-            <button type="button" className="icon-btn" title="הסרה" aria-label={`הסרת משימה ${i + 1}`} onClick={() => setTasks(tasks.length > 1 ? tasks.filter((_, j) => j !== i) : [{ text: '' }])}>
-              <Icon name="x" size={15} />
-            </button>
-          </div>
-        ))}
-        {tasks.length < 15 && (
-          <button type="button" className="adm-link-btn" onClick={() => setTasks([...tasks, { text: '' }])}>
+        <small className="adi-hint">כותרת קצרה לכל משימה. את ההסבר המלא (שורות, מספור, קישורים) כותבים ב„פירוט”, בלי הגבלת אורך. הלקוח רואה את הכותרת ופותח את הפירוט בלחיצה.</small>
+        {tasks.map((t, i) => {
+          const open = openRows.has(i) || t.details.length > 0
+          return (
+            <div key={t.id ?? `new-${i}`} className="adi-task-row">
+              <div className="adi-meeting-form__task">
+                <input
+                  className="input"
+                  value={t.text}
+                  maxLength={400}
+                  placeholder={`משימה ${i + 1}: כותרת קצרה`}
+                  aria-label={`משימה ${i + 1}`}
+                  onChange={(e) => setTask(i, { text: e.target.value })}
+                  onPaste={(e) => {
+                    // A long message pasted into the title: the first line is the title, all of it goes to the details.
+                    const pasted = e.clipboardData.getData('text')
+                    if (!t.text.trim() && (pasted.trim().includes('\n') || pasted.length > 160)) {
+                      e.preventDefault()
+                      const split = splitTask(pasted)
+                      setTask(i, { text: split.text, details: split.details })
+                    }
+                  }}
+                />
+                <select className="select adi-task-row__level" value={t.level ?? ''} aria-label={`רמת החשיבות של משימה ${i + 1}`} onChange={(e) => setTask(i, { level: e.target.value === '' ? null : (Number(e.target.value) as TaskLevel) })}>
+                  <option value="">רמה אוטומטית</option>
+                  {LEVELS.map((l) => (
+                    <option key={l.level} value={l.level} title={l.what}>
+                      P{l.level} · {l.name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="icon-btn" title="הסרה" aria-label={`הסרת משימה ${i + 1}`} onClick={() => setTasks(tasks.length > 1 ? tasks.filter((_, j) => j !== i) : [EMPTY_TASK])}>
+                  <Icon name="x" size={15} />
+                </button>
+              </div>
+              {open ? (
+                <AutoTextarea className="textarea" rows={3} value={t.details} placeholder="פירוט: מה בדיוק לעשות, לפי הסדר, ומה להגיש" aria-label={`הפירוט של משימה ${i + 1}`} onChange={(e) => setTask(i, { details: e.target.value })} />
+              ) : (
+                <button type="button" className="adm-link-btn" onClick={() => setOpenRows(new Set([...openRows, i]))}>
+                  <Icon name="plus" size={13} /> פירוט
+                </button>
+              )}
+            </div>
+          )
+        })}
+        {tasks.length < 30 && (
+          <button type="button" className="adm-link-btn" onClick={() => setTasks([...tasks, EMPTY_TASK])}>
             <Icon name="plus" size={14} /> עוד משימה
           </button>
         )}
