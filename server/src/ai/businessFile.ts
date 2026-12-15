@@ -173,9 +173,11 @@ export async function businessFile(
             check.status !== 'approved' && must.length ? `\nTo fix: ${must.slice(0, 4).map((c) => `${c.label ? `${c.label.slice(0, 80)}: ` : ''}${c.problem.replace(/\s+/g, ' ').slice(0, 160)}${c.fix ? ` → ${c.fix.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`).join(' | ')}` : ''
           }${(response.attempts.at(-1)?.number ?? 0) > check.attempt ? `\nThey handed in a newer version (${response.attempts.at(-1)!.number}) after this check; it waits for a check.` : ''}`
         : ''
-      const advice = check ? [] : openAdvice(response)
+      const open = openAdvice(response)
+      const advice = check ? [] : open.points
       const toFix = advice.length ? `\nThe examiner asked to improve: ${advice.join(' | ')}` : ''
-      parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${human}${toFix}`)
+      const waiting = open.waitingOnTeam ? '\nThis work waits for a coach\'s personal check: the next step is with the team, not with the customer.' : ''
+      parts.push(`## Their work: ${task.title}\n${text.slice(0, 1700)}${human}${toFix}${waiting}`)
     }
   }
 

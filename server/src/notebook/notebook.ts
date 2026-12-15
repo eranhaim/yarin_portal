@@ -111,7 +111,7 @@ export async function notebookOf(customer: CustomerDoc) {
         title: lesson.title,
         verdict: null,
         text: (review.finalNote || review.summary) ?? '',
-        points: clean(openAdvice(r), 6),
+        points: clean(openAdvice(r).points, 6),
         keep: clean(review.strengths, 3),
         next: '',
         // Practical work has no number for the customer (2026-12-15).

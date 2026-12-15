@@ -6,6 +6,10 @@ import assert from 'node:assert/strict'
 import type { Worksheet, WorksheetAnswers } from '../src/game/content.ts'
 import {
   amountOf,
+  applyPick,
+  gapsOf,
+  stampCells,
+  stampLesson,
   BUSINESS_INCOME_NAME,
   fromLesson,
   leftOf,
@@ -290,5 +294,45 @@ eq(debts2.debts.map((d) => [d.name, d.left, d.monthly]), [['הלוואה לצי�
 eq(mergeDebts(debts1.debts, [], options()).debts, [], 'a debt that left the lesson and was not touched goes')
 eq(mergeDebts(paid, [], options()).debts.map((d) => [d.name, d.origin.startsWith('l02:gone:')]), [['הלוואה לציוד', true]], 'a debt that the customer updated stays')
 eq(mergeDebts([], wanted.businessDebts, options({ removed: new Set(['l02:bd:חוב לספק']) })).debts.length, 1, 'a removed debt does not come back')
+
+// ---------- 13. Gaps between the lesson and the money area; source, date and history of each cell ----------
+// Lesson 02 is the first input; after it the money area is the source of truth. The customer typed 1,500 for October
+// advertising while the lesson says 1,000: one gap, and the customer picks the right number.
+const gapsNow = gapsOf(second.lines, 'business')
+eq(gapsNow.map((g) => [g.name, g.month, g.lesson, g.finance]), [['פרסום', '2026-10', 1000, 1500]], 'one gap: October advertising, 1,000 in the lesson and 1,500 here')
+eq(gapsOf(first.lines, 'business'), [], 'no gap when the money area follows the lesson')
+eq(gapsOf(gone.lines, 'business'), [], 'a line that left the lesson has no gap (it is the customer\'s now)')
+// "The lesson is right": the cell takes the lesson's number and follows the lesson again. One cell; no line is added.
+const pickLesson = second.lines.map((l) => ({ ...l, values: { ...l.values } }))
+eq(applyPick(pickLesson, { table: 'business', line: ads.id, month: '2026-10', value: 'lesson' }, '2026-12-15T10:00:00.000Z'), true, 'the pick is applied')
+const adsPicked = pickLesson.find((l) => l.id === ads.id)!
+eq([adsPicked.values['2026-10'], pickLesson.length, gapsOf(pickLesson, 'business')], [1000, 5, []], 'October is 1,000, still five lines, no gap')
+eq([adsPicked.cells?.['2026-10']?.s, adsPicked.cells?.['2026-10']?.h?.[0]?.v], ['lesson', 1500], 'the cell says "the lesson", and remembers the 1,500')
+const followsAgain = mergeLines(pickLesson, fixedLesson.map((w) => (w.name === 'פרסום' ? { ...w, values: all(900) } : w)), options())
+eq(followsAgain.lines.find((l) => l.id === ads.id)!.values['2026-10'], 900, 'after the pick, a fix in the lesson updates the cell again')
+// "My number is right": the number stays and the gap goes, until the lesson itself changes.
+const pickOwn = second.lines.map((l) => ({ ...l, values: { ...l.values } }))
+applyPick(pickOwn, { table: 'business', line: ads.id, month: '2026-10', value: 'finance' }, '2026-12-15T10:00:00.000Z')
+eq([pickOwn.find((l) => l.id === ads.id)!.values['2026-10'], gapsOf(pickOwn, 'business')], [1500, []], 'the 1,500 stays and no gap shows')
+const lessonMoves = mergeLines(pickOwn, fixedLesson.map((w) => (w.name === 'פרסום' ? { ...w, values: all(1100) } : w)), options())
+eq(gapsOf(lessonMoves.lines, 'business').map((g) => [g.month, g.lesson, g.finance]), [['2026-10', 1100, 1500]], 'the lesson changed to 1,100: the gap shows again')
+eq(applyPick(pickOwn, { table: 'business', line: ads.id, month: '2026-09', value: 'lesson' }, 'x'), true, 'a pick on a month without a gap does no harm')
+eq(applyPick(pickOwn, { table: 'business', line: 'no-such-line', month: '2026-10', value: 'lesson' }, 'x'), false, 'a pick on an unknown line does nothing')
+// Each cell keeps its source, its date and its history (at most 4 earlier numbers).
+let meta = stampCells({}, { '2026-10': 100 }, null, 'lesson', 't1')
+eq(meta, { '2026-10': { s: 'lesson', at: 't1' } }, 'a new number: the source and the date')
+meta = stampCells({ '2026-10': 100 }, { '2026-10': 150 }, meta, 'customer', 't2')
+eq(meta?.['2026-10'], { s: 'customer', at: 't2', h: [{ v: 100, s: 'lesson', at: 't1' }] }, 'a change: the old number goes into the history')
+for (let i = 3; i <= 8; i++) meta = stampCells({ '2026-10': i }, { '2026-10': i + 1 }, meta, 'customer', `t${i}`)
+eq(meta?.['2026-10']?.h?.length, 4, 'the history keeps the last 4 numbers')
+const same = { '2026-10': { s: 'lesson' as const, at: 't1' } }
+eq(stampCells({ '2026-10': 5 }, { '2026-10': 5 }, same, 'customer', 't9') === same, true, 'no change: the same meta (nothing is written)')
+// The lesson stamps the cells it writes; a run that changes nothing does not stamp.
+const stamped = mergeLines([], wanted.business, options())
+stampLesson([], stamped.lines, 't0')
+eq(stamped.lines.every((l) => Object.values(l.cells ?? {}).every((c) => c.s === 'lesson' && c.at === 't0')), true, 'the first run: every cell says "the lesson"')
+const rerun = mergeLines(stamped.lines, wanted.business, options())
+stampLesson(stamped.lines, rerun.lines, 't1')
+eq(rerun.lines, stamped.lines, 'a second run is the same table, with the same dates')
 
 console.log(`money-lesson-check: ${checks} checks passed`)

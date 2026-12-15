@@ -15,6 +15,7 @@ import { AnswerSheet, MAX_COMMENTS, QuotePicker } from './AnswerSheet'
 import { ReviewView } from './ReviewView'
 import { CheckHistory, VersionCompare } from './WorkCompare'
 import { WorkSummary } from './WorkSummary'
+import { HandOverCard } from './HandOverCard'
 
 // The review queue. The AI checked the work already; Yarin and Oren approve it, send it back, or add a note.
 // Their decision always wins.
@@ -307,10 +308,15 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
                 </select>
               )}
             </p>
-            {work.human?.status === 'requested' && work.human.request && (
-              <div className="alert alert--info">
-                <Icon name="users" size={17} /> הלקוח ביקש: {work.human.request}
-              </div>
+            {work.handOver ? (
+              <HandOverCard handOver={work.handOver} />
+            ) : (
+              work.human?.status === 'requested' &&
+              work.human.request && (
+                <div className="alert alert--info">
+                  <Icon name="users" size={17} /> הלקוח ביקש: {work.human.request}
+                </div>
+              )
             )}
             <QuotePicker onPick={addComment} full={full}>
               {showChanges ? (

@@ -8898,3 +8898,58 @@
 .adm-detail__panel[hidden] {
   display: none;
 }
+
+/* The responsible coach picker in the profile facts. */
+.adm-coach-pick {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.adm-coach-pick__error {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger, #b42318);
+}
+
+/* The package of a work that went to the responsible coach. */
+.handover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.handover__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.handover p {
+  margin: 0;
+}
+
+.handover__more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.handover__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface, #fff);
+}
+
+.handover__answer p {
+  white-space: pre-wrap;
+}
+
+.handover__history {
+  margin: 0;
+  padding-inline-start: 20px;
+}

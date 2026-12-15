@@ -27,6 +27,7 @@ import { deleteShotsOf } from '../complaints.ts'
 import { WhatsAppMessage } from '../../models/WhatsApp.ts'
 import { AdiMeeting, AdiMessage, AdiReport, AdiThread, AdiTicket } from '../../models/Adi.ts'
 import { CoachUpdate } from '../../models/CoachUpdate.ts'
+import { Admin } from '../../models/Admin.ts'
 import { TeamTask } from '../../models/TeamTask.ts'
 import { forgetChats } from '../../adi/engine.ts'
 import { welcomeCustomer } from '../../whatsapp/notify.ts'
@@ -202,6 +203,25 @@ customersRouter.put('/:id/route', async (req, res) => {
     customer: await adminView(customer),
     plan: plan ? toPlanProgressView(plan, customer.planAssignedAt, customer) : null,
   })
+})
+
+// ---------- Responsible coach ----------
+// The admin who gets this customer's hand-overs. Null: every admin gets them.
+
+const coachSchema = z.object({ coachId: objectId.nullable() })
+
+customersRouter.put('/:id/coach', async (req, res) => {
+  const body = parseBody(coachSchema, req, res)
+  if (!body) return
+  const customer = await findCustomer(req.params.id, res)
+  if (!customer) return
+  if (body.coachId && !(await Admin.exists({ _id: body.coachId }))) {
+    res.status(400).json({ error: 'המלווה לא נמצא' })
+    return
+  }
+  customer.set('coachId', body.coachId)
+  await customer.save()
+  res.json({ customer: await adminView(customer) })
 })
 
 // ---------- Avatar ----------

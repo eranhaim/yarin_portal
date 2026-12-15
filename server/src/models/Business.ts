@@ -52,6 +52,8 @@ const financeLineSchema = new Schema({
    * a cell that the customer changed here is theirs, and the lesson does not write over it.
    */
   synced: { type: Schema.Types.Mixed, default: null },
+  /** Per month: who wrote the number, when, and its earlier numbers (see CellMeta in game/lessonMoneyRules.ts). */
+  cells: { type: Schema.Types.Mixed, default: null },
 })
 
 /** The link of a money table to the "money map" lesson. */

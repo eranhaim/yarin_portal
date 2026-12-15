@@ -103,7 +103,7 @@ function lessonFeedback(response: WorksheetResponseDoc, check: CheckState, lates
       by: 'הבוחן',
       verdict: check === 'passed' || check === 'approved' ? 'passed' : check === 'fix' || check === 'defense' ? 'fix' : null,
       text: review.summary ?? '',
-      points: clean(openAdvice(response), 6),
+      points: clean(openAdvice(response).points, 6),
       // Practical work has no number for the customer (2026-12-15).
       score: null,
       at: review.reviewedAt ?? null,

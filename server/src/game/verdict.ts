@@ -47,7 +47,20 @@ export type Point = {
   status: PointStatus
   answer: string
   resolvedAt: Date | null
+  /** The second way that was chosen for this point ('' = none yet). See `WAYS`. */
+  way?: Way | ''
 }
+
+/**
+ * The second way (Yarin, 15 Dec). After two rounds that did not pass, before any hand-over, the system tries to unblock
+ * the customer itself, point by point:
+ *   proposal  enough information: a ready fix that the customer takes with one click
+ *   question  information is missing: one specific question
+ *   minor     the point is not substantive: the customer moves on (it becomes a recommendation)
+ *   coach     a real professional decision: only this goes to the responsible coach, with a package
+ */
+export const WAYS = ['proposal', 'question', 'minor', 'coach'] as const
+export type Way = (typeof WAYS)[number]
 
 type ReviewLike = { result?: string | null; score?: number | null; finalScore?: number | null } | null | undefined
 
@@ -156,9 +169,45 @@ export function failedRounds(rounds: { result?: string | null }[], attempts: { s
 
 export const ROUNDS_BEFORE_HELP = 2
 
+type HandOverReview = {
+  result?: string | null
+  score?: number | null
+  finalScore?: number | null
+  second?: { at?: Date | null } | null
+  points?: { level?: string | null; status?: string | null; way?: string | null }[] | null
+} | null | undefined
+
+/**
+ * May the work go to the responsible coach now? Only after the rounds that did not pass, and only when the second way
+ * could not unblock it: a must point needs a professional decision ('coach'), the second way did not run (the AI was
+ * down), or the customer failed again after it (one more round: they are not trapped in fix rounds).
+ */
+export function canHandOver(review: HandOverReview, failed: number, pass: number): boolean {
+  if (failed < ROUNDS_BEFORE_HELP || resultOf(review, pass) !== 'fix') return false
+  if (!review?.second?.at || failed > ROUNDS_BEFORE_HELP) return true
+  return (review.points ?? []).some((p) => p.level === 'must' && p.way === 'coach' && !CLOSED.includes((p.status ?? 'open') as PointStatus))
+}
+
 type AdviceWork = {
   human?: { status?: string | null } | null
   review?: { result?: string | null; improvements?: string[] | null; points?: { now?: string | null; missing?: string | null; status?: string | null }[] | null } | null
+}
+
+/** What is still open on a work, for every screen that lists it outside the task page. */
+export type OpenAdvice = {
+  /** What the examiner still asks of the customer. */
+  points: string[]
+  /**
+   * The ball is with the team, not with the customer: the work waits for a coach's personal check (a hand-over after
+   * the fix rounds, or a check the customer asked for). Yarin's answer of 15 Dec: this never counts as "the customer
+   * does not execute" (tasks, the service centre, dropout risk), and nothing else of the customer waits for it.
+   */
+  waitingOnTeam: boolean
+}
+
+/** The work waits for the team (a coach's personal check). See `OpenAdvice.waitingOnTeam`. */
+export function isWaitingOnTeam(work: Pick<AdviceWork, 'human'> | null | undefined): boolean {
+  return work?.human?.status === 'requested'
 }
 
 /**
@@ -166,9 +215,11 @@ type AdviceWork = {
  * documents, the notebook, the business file of the AI). One source: an approval of Yarin or Oran wins over the
  * examiner, so approved work never shows something to fix; a point that the customer closed is not listed either.
  */
-export function openAdvice(work: AdviceWork | null | undefined): string[] {
+export function openAdvice(work: AdviceWork | null | undefined): OpenAdvice {
   const review = work?.review
-  if (!review || work?.human?.status === 'approved') return []
-  if (!review.result) return review.improvements ?? []
-  return (review.points ?? []).filter((p) => !CLOSED.includes((p.status ?? 'open') as PointStatus)).flatMap((p) => (p.now || p.missing ? [(p.now || p.missing)!] : []))
+  const waitingOnTeam = isWaitingOnTeam(work)
+  if (!review || work?.human?.status === 'approved') return { points: [], waitingOnTeam }
+  if (!review.result) return { points: review.improvements ?? [], waitingOnTeam }
+  const points = (review.points ?? []).filter((p) => !CLOSED.includes((p.status ?? 'open') as PointStatus)).flatMap((p) => (p.now || p.missing ? [(p.now || p.missing)!] : []))
+  return { points, waitingOnTeam }
 }

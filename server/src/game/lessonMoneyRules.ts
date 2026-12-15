@@ -328,7 +328,7 @@ export const isEmptyLesson = (m: LessonMoney) =>
 export type Kind = 'income' | 'fixed' | 'expense' | 'debt'
 /** What the lesson last wrote in a line: its name, its kind and its cells. */
 export type Synced = { name: string; kind: string; values: Record<string, number> }
-export type Line = { id: string; kind: Kind; name: string; values: Record<string, number>; origin: string; synced: Synced | null }
+export type Line = { id: string; kind: Kind; name: string; values: Record<string, number>; origin: string; synced: Synced | null; cells?: Cells | null }
 export type Want = { origin: string; kind: Kind; name: string; values: Record<string, number> }
 export type DebtSynced = { name: string; left: number; monthly: number | null }
 export type Debt = { id: string; name: string; left: number; monthly: number | null; origin: string; synced: DebtSynced | null }
@@ -577,4 +577,95 @@ export function leftOf(lines: Pick<Line, 'kind' | 'values'>[], month: string): n
     else out += value
   }
   return income === null ? null : income - out
+}
+
+// ---------- Each cell: its source, its date, its history; gaps between the lesson and the money area ----------
+// Yarin (15 Dec): lesson 02 is the first input; after it, the money area is the source of truth. When the two differ
+// for the same month and line, the customer sees the gap and picks the right number. Nothing is added twice: a pick
+// only sets the one cell.
+
+/** Who wrote a cell's number: the money-map lesson, or the customer in the money area. '' = not known (older data). */
+export type CellSource = 'lesson' | 'customer' | ''
+export type CellMeta = {
+  s: CellSource
+  /** When the number changed (ISO date). */
+  at: string
+  /** The earlier numbers of the cell, newest first (null = the cell was empty). */
+  h?: { v: number | null; s: CellSource; at: string }[]
+  /** The customer kept their number against this number of the lesson: the gap shows again only if the lesson changes. */
+  kept?: number
+}
+/** By month ("YYYY-MM"). */
+export type Cells = Record<string, CellMeta>
+export const CELL_HISTORY = 4
+
+/**
+ * The cells' meta after a change from `before` to `after`: a cell whose number changed gets the source and the date,
+ * and its old number goes into the history. A cell that did not change keeps its meta. It returns a new object.
+ */
+export function stampCells(before: Record<string, number>, after: Record<string, number>, cells: Cells | null | undefined, source: Exclude<CellSource, ''>, at: string): Cells | null {
+  const out: Cells = { ...(cells ?? {}) }
+  let changed = false
+  for (const month of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (before[month] === after[month]) continue
+    changed = true
+    const old = out[month]
+    const history = before[month] === undefined && !old ? [] : [{ v: before[month] ?? null, s: old?.s ?? '', at: old?.at ?? '' }, ...(old?.h ?? [])].slice(0, CELL_HISTORY)
+    out[month] = { s: source, at, ...(history.length ? { h: history } : {}), ...(old?.kept !== undefined ? { kept: old.kept } : {}) }
+  }
+  // Nothing changed: the same meta (so a run that changes no number writes nothing).
+  if (!changed) return cells ?? null
+  return out
+}
+
+export type Table = 'business' | 'personal'
+/** A month where a line of the lesson has one number in the lesson and another in the money area. */
+export type Gap = { key: string; table: Table; lineId: string; name: string; month: string; lesson: number; finance: number; at: string | null }
+
+/** The gaps of a table: a line that follows the lesson, a month with a number on both sides, and the numbers differ. */
+export function gapsOf(lines: Line[], table: Table): Gap[] {
+  const gaps: Gap[] = []
+  for (const line of lines) {
+    if (!fromLesson(line.origin) || !line.synced) continue
+    for (const [month, lesson] of Object.entries(line.synced.values)) {
+      const finance = line.values[month]
+      if (typeof finance !== 'number' || finance === lesson || line.cells?.[month]?.kept === lesson) continue
+      gaps.push({ key: `${table}:${line.id}:${month}`, table, lineId: line.id, name: line.name, month, lesson, finance, at: line.cells?.[month]?.at || null })
+    }
+  }
+  return gaps.sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name))
+}
+
+/** The customer's pick for a gap: the lesson's number, or the number of the money area. */
+export type GapPick = { table: Table; line: string; month: string; value: 'lesson' | 'finance' }
+
+/**
+ * Applies a pick to the lines (new objects of the merge: it changes them in place). 'lesson' puts the lesson's number
+ * in the cell, which then follows the lesson again; 'finance' keeps the number and remembers the lesson's number it was
+ * kept against. Returns false when there is no such gap.
+ */
+export function applyPick(lines: Line[], pick: GapPick, at: string): boolean {
+  const line = lines.find((l) => l.id === pick.line)
+  const lesson = line?.synced?.values[pick.month]
+  if (!line || !fromLesson(line.origin) || lesson === undefined || typeof line.values[pick.month] !== 'number') return false
+  if (pick.value === 'lesson') {
+    const before = line.values
+    line.values = { ...line.values, [pick.month]: lesson }
+    const cells = stampCells(before, line.values, line.cells, 'lesson', at) ?? {}
+    const { kept: _kept, ...meta } = cells[pick.month] ?? { s: 'lesson' as const, at }
+    line.cells = { ...cells, [pick.month]: meta }
+    return true
+  }
+  const meta = line.cells?.[pick.month] ?? { s: '' as const, at: '' }
+  line.cells = { ...(line.cells ?? {}), [pick.month]: { ...meta, kept: lesson } }
+  return true
+}
+
+/** Stamps the lesson's changes: each line of `after` against the line with the same id in `before`. */
+export function stampLesson(before: Line[], after: Line[], at: string): void {
+  const old = new Map(before.map((l) => [l.id, l]))
+  for (const line of after) {
+    const prev = old.get(line.id)
+    line.cells = stampCells(prev?.values ?? {}, line.values, prev?.cells ?? line.cells, 'lesson', at)
+  }
 }

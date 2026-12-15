@@ -6,13 +6,14 @@ import { AiError, aiWorks, sendAiError, useAiQuota } from '../../ai/claude.ts'
 import { readFiles, type WorkFile } from '../../ai/files.ts'
 import { methodOfTask, standardOfTask } from '../../ai/knowledge.ts'
 import { verdictFor } from '../../ai/prompts.ts'
-import { defendWork, importWork, proposeFromAnswer, reviewWork } from '../../ai/sessions.ts'
+import { defendWork, importWork, proposeFromAnswer, reviewWork, secondWay } from '../../ai/sessions.ts'
 import { checkHistory } from '../../game/compare.ts'
 import { answersAsText, fieldAnswerText, worksheetAnswersSchema, worksheetGuide, type Quiz, type Worksheet, type WorksheetAnswers, type WorksheetField } from '../../game/content.ts'
 import { handInOf, passScoreOf, TRIES_BEFORE_MOVING_ON, versionOf, workModeOf } from '../../game/flow.ts'
 import { moneyLessonSaved } from '../../game/lessonMoney.ts'
 import { XP } from '../../game/rules.ts'
-import { answerHash, approvedNow, approveFields, blocking, failedRounds, resultOf, reviewPassed, ROUNDS_BEFORE_HELP, scoreOfResult, type ApprovedField, type Point, type Result } from '../../game/verdict.ts'
+import { answerHash, approvedNow, approveFields, blocking, canHandOver, failedRounds, resultOf, reviewPassed, ROUNDS_BEFORE_HELP, scoreOfResult, type ApprovedField, type Point, type Result } from '../../game/verdict.ts'
+import { coachLabel, coachOf, NO_COACH_LABEL } from '../../game/coach.ts'
 import { stageLabel } from '../../game/tracks.ts'
 import { isMediaFile, splitWork } from '../../game/work.ts'
 import { award, gameSummary } from '../../game/xp.ts'
@@ -93,6 +94,8 @@ function reviewView(response: WorksheetResponseDoc, pass: number) {
     points,
     followUp: (review.followUp ?? []).map((f) => ({ item: f.item ?? '', status: f.status ?? 'open', note: f.note ?? '' })),
     block: review.block?.what || review.block?.help ? { what: review.block.what ?? '', help: review.block.help ?? '' } : null,
+    /** The system tried another way after the rounds that did not pass (ready fixes, one question, or move on). */
+    second: Boolean(review.second?.at),
     criteria: (review.criteria ?? []).map((c) => ({ criterion: c.criterion ?? '', status: c.status ?? 'missing', evidence: c.evidence ?? '', fix: c.fix ?? '' })),
     progress: review.progress ?? '',
     filesRead: review.filesRead ?? [],
@@ -103,9 +106,9 @@ function reviewView(response: WorksheetResponseDoc, pass: number) {
   }
 }
 
-export function responseView(response: WorksheetResponseDoc | null, task: TaskOf = null) {
+export function responseView(response: WorksheetResponseDoc | null, task: TaskOf = null, coach = NO_COACH_LABEL) {
   if (!response) {
-    return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null, checks: [], approved: [], failed: 0, canPass: false, stuck: null, imported: null, fileText: '' }
+    return { answers: {}, submittedAt: null, review: null, reviewing: false, reviewError: null, chat: [], attempts: [], accepted: false, human: null, checks: [], approved: [], failed: 0, canPass: false, stuck: null, coach, imported: null, fileText: '' }
   }
   const pass = task?.passScore ?? DEFAULT_PASS_SCORE
   const worksheet = (task?.worksheet ?? null) as Worksheet | null
@@ -145,9 +148,14 @@ export function responseView(response: WorksheetResponseDoc | null, task: TaskOf
     approved: [...approvedNow(worksheet, answers, (response.approvedFields ?? []) as unknown as ApprovedField[])],
     /** Checked versions in a row that did not pass. */
     failed,
-    /** After two rounds that did not pass, the work can go to Yarin's personal check. */
-    canPass: failed >= ROUNDS_BEFORE_HELP && resultOf(response.review, pass) === 'fix',
+    /**
+     * The work can go to the responsible coach: after two rounds that did not pass, and only when the second way
+     * could not unblock it (see canHandOver).
+     */
+    canPass: canHandOver(response.review, failed, pass),
     stuck: response.stuck?.at && response.human?.status === 'requested' ? { at: response.stuck.at, rounds: response.stuck.rounds ?? failed } : null,
+    /** The name the customer sees for the responsible coach (or "המלווה שלכם"). */
+    coach,
     /** Answers found in the document that was handed in as a file; they wait for the customer's approval. */
     imported: response.imported?.at ? { answers: (response.imported.answers ?? {}) as Record<string, string>, files: response.imported.files ?? [], at: response.imported.at } : null,
     /** Work done in a file before all work moved into the portal: its text, to read next to the work screen. */
@@ -166,7 +174,7 @@ function taskOfPlan(plan: PlanDoc, taskId: string): TaskOf {
 
 /** The worksheet state, and the plan (its steps, the focus and the level can change). */
 async function withPlan(customer: CustomerDoc, plan: PlanDoc, response: WorksheetResponseDoc | null, completed = false) {
-  return { view: responseView(response, response ? taskOfPlan(plan, response.taskId.toString()) : null), plan: await planView(customer, plan), completed }
+  return { view: responseView(response, response ? taskOfPlan(plan, response.taskId.toString()) : null, await coachLabel(customer)), plan: await planView(customer, plan), completed }
 }
 
 const findResponse = (customer: CustomerDoc, taskId: string) => WorksheetResponse.findOne({ customerId: customer._id, taskId })
@@ -180,7 +188,7 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
   if (response?.human?.at && !isViewOnly() && (!response.customerSeenAt || response.customerSeenAt < response.human.at)) {
     await WorksheetResponse.updateOne({ _id: response._id }, { $set: { customerSeenAt: new Date() } })
   }
-  res.json({ view: responseView(response, found.task) })
+  res.json({ view: responseView(response, found.task, await coachLabel(customer)) })
 })
 
 const answersBody = z.object({ answers: worksheetAnswersSchema })
@@ -338,7 +346,7 @@ gameRouter.put('/tasks/:taskId/worksheet', async (req, res) => {
   const found = await openTask(customer, req.params.taskId, res)
   if (!found) return
   const response = await saveAnswers(customer._id, found.plan._id, req.params.taskId, body.answers)
-  res.json({ view: responseView(response, found.task) })
+  res.json({ view: responseView(response, found.task, await coachLabel(customer)) })
 })
 
 function filledFields(ws: Worksheet, answers: WorksheetAnswers): number {
@@ -472,6 +480,78 @@ function stageOf(customer: CustomerDoc, plan: PlanDoc, taskId: string): string {
     .join(' ')
 }
 
+type RoundLike = { attempt?: number | null; result?: string | null; points?: { level?: string | null; now?: string | null; missing?: string | null }[] | null; at?: Date | null }
+
+/** The fix history of a work, for the second way and for the coach's package: one line per round. */
+function historyOf(rounds: RoundLike[]): { attempt: number; result: string; points: string[]; at: Date | null }[] {
+  return rounds.slice(-6).map((r) => ({
+    attempt: r.attempt ?? 0,
+    result: r.result ?? '',
+    points: (r.points ?? []).filter((p) => p.level === 'must').map((p) => (p.now || p.missing || '').replace(/\s+/g, ' ').slice(0, 220)).filter(Boolean),
+    at: r.at ?? null,
+  }))
+}
+
+/**
+ * The second way for the open must points (Yarin, 15 Dec). It changes the points in place: a ready fix, one question,
+ * a recommendation instead of a must (not substantive), or 'coach'. Returns why the customer is stuck and the
+ * recommended solution, or null when it could not run (then the work may go to the coach as before).
+ */
+async function tryAnotherWay(input: {
+  task: TaskView
+  method: string
+  business: string
+  points: StoredPoint[]
+  answers: WorksheetAnswers
+  fields: Map<string, WorksheetField>
+  rounds: RoundLike[]
+}): Promise<{ why: string; recommend: string } | null> {
+  const must = input.points.filter((p) => p.level === 'must')
+  if (!must.length || !aiWorks()) return null
+  try {
+    const history = historyOf(input.rounds)
+      .map((r) => `Version ${r.attempt}: ${r.result}${r.points.length ? `. Asked: ${r.points.join(' | ')}` : ''}`)
+      .join('\n')
+    const out = await secondWay({
+      task: input.task.title,
+      lesson: input.method,
+      business: input.business,
+      history: history || '(the rounds before this one)',
+      points: must.map((p, i) => {
+        const field = input.fields.get(p.fieldId)
+        return { number: i + 1, field: p.fieldId, label: p.label, answer: field ? fieldAnswerText(field, input.answers[p.fieldId]) : '', missing: p.missing, now: p.now, textField: isTextField(field) }
+      }),
+    })
+    for (const [i, p] of must.entries()) {
+      const way = out.points.find((w) => w.number === i + 1)
+      if (!way) {
+        p.way = 'coach'
+        continue
+      }
+      p.way = way.way
+      if (way.way === 'proposal' && isTextField(input.fields.get(p.fieldId)) && way.proposal.trim()) {
+        p.proposal = way.proposal.trim().slice(0, 8000)
+        p.reason = way.reason.trim().slice(0, 800)
+        p.question = ''
+      } else if (way.way === 'question' && way.question.trim()) {
+        p.question = way.question.trim().slice(0, 800)
+        p.proposal = ''
+        p.reason = ''
+      } else if (way.way === 'minor') {
+        p.level = 'nice'
+      } else {
+        // A proposal or a question without text, or a decision: it goes to the coach.
+        p.way = 'coach'
+        if (way.decision.trim()) p.why = [p.why, `ההחלטה המקצועית שנדרשת: ${way.decision.trim()}`].filter(Boolean).join('\n').slice(0, 2000)
+      }
+    }
+    return { why: out.why.trim(), recommend: out.recommend.trim() }
+  } catch (err) {
+    if (!(err instanceof AiError)) console.error('The second way failed', err)
+    return null
+  }
+}
+
 /** Reads the work and stores the review. It runs after the answer, because a video can take minutes. */
 async function runReview(customerId: string, taskId: string): Promise<void> {
   const customer = await Customer.findById(customerId)
@@ -543,7 +623,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
 
   // An answer that was approved and did not change is closed: a point about it is dropped, whatever the model said.
   const kept = review.points.filter((p) => !closed.has(p.field.replace(/[[\]]/g, '').trim()))
-  const result: Result = review.result === 'fix' && !kept.some((p) => p.level === 'must') ? 'recommend' : review.result
+  let result: Result = review.result === 'fix' && !kept.some((p) => p.level === 'must') ? 'recommend' : review.result
   const points: StoredPoint[] = kept.slice(0, 3).map((p) => {
     const field = fields.get(p.field.replace(/[[\]]/g, '').trim())
     // A ready answer only where it can go into the field with one click; never together with a question.
@@ -563,8 +643,16 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
       status: 'open',
       answer: '',
       resolvedAt: null,
+      way: '',
     }
   })
+  // The second way (Yarin, 15 Dec): after two rounds that did not pass, the system first tries to unblock the customer
+  // itself. Only a real professional decision is left for the responsible coach.
+  const second = result === 'fix' && failed + 1 >= ROUNDS_BEFORE_HELP ? await tryAnotherWay({ task, method, business, points, answers, fields, rounds: doc.rounds ?? [] }) : null
+  if (second && !points.some((p) => p.level === 'must')) {
+    result = 'recommend'
+    for (const p of points) p.level = 'nice'
+  }
   const score = scoreOfResult(result, pass, review.criteria)
   const nowFailed = result === 'fix' ? failed + 1 : 0
   const number = attempt.number ?? versionOf(doc)
@@ -578,6 +666,7 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
     // The different kind of help comes only after rounds that did not pass.
     block: nowFailed >= ROUNDS_BEFORE_HELP && (review.block.what.trim() || review.block.help.trim()) ? { what: review.block.what.trim(), help: review.block.help.trim() } : null,
     failed: nowFailed,
+    second: second ? { at: new Date(), why: second.why.slice(0, 1200), recommend: second.recommend.slice(0, 2000) } : null,
     score,
     verdict: verdictFor(score, pass),
     summary: review.summary,
@@ -613,6 +702,12 @@ async function runReview(customerId: string, taskId: string): Promise<void> {
   const fresh = await Customer.findById(customerId)
   if (fresh) await syncTask(fresh, plan, task)
 }
+
+/**
+ * Checks the newest version of a work again with the examiner of today (scripts/recheck-stuck-works.ts). The same path
+ * as a check that the customer asks for: the result, the points, the task and the XP are all updated.
+ */
+export const recheckWork = (customerId: string, taskId: string): Promise<void> => runReview(customerId, taskId)
 
 /** Runs the check in the background. A file that could not be opened is reported as a fault, and no version is counted. */
 function launchReview(customerId: string, taskId: string): void {
@@ -892,7 +987,7 @@ gameRouter.post('/tasks/:taskId/review/points/:pointId', async (req, res) => {
     }
   } else {
     if (point.level === 'must') {
-      res.status(409).json({ error: 'זה תיקון מהותי, אי אפשר לדלג עליו. אפשר להעביר לבדיקה של ירין.' })
+      res.status(409).json({ error: 'זה תיקון מהותי, אי אפשר לדלג עליו. אם נתקעתם, אפשר להעביר אותו למלווה שלכם.' })
       return
     }
     point.status = 'dismissed'
@@ -970,8 +1065,10 @@ gameRouter.post('/tasks/:taskId/review/recheck', async (req, res) => {
 })
 
 /**
- * Two rounds did not pass: the work goes to Yarin's personal check with the reason, and the customer is not kept in
- * a loop. In a task that is not "must pass" they also go on to the next task meanwhile.
+ * The rounds and the second way did not unblock the work: it goes to the responsible coach (Yarin, 15 Dec) with a
+ * package (the latest answers, the fix history, why the customer is stuck, a recommended solution). The customer is
+ * not kept waiting: in a task that is not "must pass" they go on to the next task, and in a "must pass" task the next
+ * chapter opens, so nothing that does not depend on this work waits for the coach. No message to the customer.
  */
 gameRouter.post('/tasks/:taskId/review/escalate', async (req, res) => {
   const body = parseBody(z.object({ message: z.string().trim().max(600, 'ההודעה ארוכה מדי').default('') }), req, res)
@@ -987,25 +1084,65 @@ gameRouter.post('/tasks/:taskId/review/escalate', async (req, res) => {
     res.status(409).json({ error: 'אפשר להעביר לבדיקה אישית אחרי שני סבבי תיקון שלא עברו.' })
     return
   }
+  if (!canHandOver(response.review, rounds, pass)) {
+    res.status(409).json({ error: 'יש בפידבק דרך להתקדם בלי לחכות: תשובה מוכנה או שאלה אחת. נסו אותה קודם.' })
+    return
+  }
+  const worksheet = (task.worksheet ?? null) as Worksheet | null
+  const answers = (response.answers ?? {}) as WorksheetAnswers
   const open = ((response.review.points ?? []) as unknown as StoredPoint[]).filter((p) => p.level === 'must' && p.status !== 'accepted' && p.status !== 'fixed')
   const left = (open.length ? open.map((p) => `${p.label ? `${p.label}: ` : ''}${p.missing || p.now}`) : (response.review.improvements ?? [])).map((x) => x.replace(/\s+/g, ' ').slice(0, 220))
+  const second = response.review.second
+  const why = second?.why || response.review.block?.what || ''
+  const recommend = second?.recommend || response.review.block?.help || ''
+  const coach = await coachOf(customer)
   const reason = [
+    coach ? `למלווה האחראי/ת: ${coach.name}` : '',
     `${rounds} בדיקות ברצף לא עברו את הבוחן.`,
     left.length ? `מה נשאר פתוח: ${left.join(' | ')}` : '',
-    response.review.block?.what ? `החסם לפי הבוחן: ${response.review.block.what}` : '',
+    why ? `למה הלקוח תקוע: ${why}` : '',
+    recommend ? `הפתרון המומלץ: ${recommend}` : '',
     body.message ? `מהלקוח: ${body.message}` : '',
   ]
     .filter(Boolean)
     .join('\n')
-  response.set('stuck', { at: new Date(), rounds, reason: reason.slice(0, 2000) })
+  const fields = new Map(fieldsOf(worksheet).map((f) => [f.id, f]))
+  const pack = {
+    answers: open.slice(0, 6).map((p) => {
+      const field = fields.get(p.fieldId)
+      return { fieldId: p.fieldId, label: p.label.slice(0, 300), answer: field ? fieldAnswerText(field, answers[p.fieldId]).slice(0, 4000) : '', point: (p.now || p.missing).slice(0, 1200) }
+    }),
+    history: historyOf(response.rounds ?? []),
+    why: why.slice(0, 1200),
+    recommend: recommend.slice(0, 2000),
+    message: body.message.slice(0, 1500),
+  }
+  response.set('stuck', { at: new Date(), rounds, reason: reason.slice(0, 2000), coachId: coach?._id ?? null, package: pack })
   response.human = { status: 'requested', request: reason.slice(0, 1000), note: response.human?.note ?? '', comments: response.human?.comments ?? [], by: '', at: null }
   response.seenAt = null
   if (!task.mustPass) response.acceptedAt = new Date()
   await response.save()
+  if (task.mustPass) await openNextChapter(customer, plan, task.id)
+  // The existing alert path of the team (the admin phones of the WhatsApp settings). Nothing goes to the customer.
   tellAdminsRequest(customer.name, response.id as string, task.title, reason.slice(0, 600))
   const completed = await syncTask(customer, plan, task)
   res.json(await withPlan(customer, plan, response, completed))
 })
+
+/**
+ * A "must pass" work waits for the coach: the chapter after it opens, so the customer keeps working on the next
+ * lessons meanwhile (Yarin, 15 Dec). The opening is marked, so the team sees why the chapter is open.
+ */
+async function openNextChapter(customer: CustomerDoc, plan: PlanDoc, taskId: string): Promise<void> {
+  const at = plan.chapters.findIndex((c) => c.tasks.some((t) => String(t._id) === taskId))
+  const next = at >= 0 ? plan.chapters[at + 1] : undefined
+  if (!next || customer.openedChapters.some((o) => o.chapterId.toString() === next._id.toString())) return
+  customer.openedChapters.push({ chapterId: next._id, by: WAITING_ON_TEAM_BY, at: new Date() })
+  await customer.save()
+}
+
+/** The mark on a chapter that opened because a work waits for the coach. */
+const WAITING_ON_TEAM_BY = 'waiting-on-team'
 
 // ---------- Quiz ----------
 

@@ -417,6 +417,8 @@ export function cellOrigin(line: FinanceLine, month: string): { mark: 'lesson' |
   if (!isLessonLine(line.origin)) return null
   const fromLesson = line.lesson?.[month]
   if (fromLesson === undefined) return null
-  if (line.values[month] === fromLesson) return { mark: 'lesson', title: 'מהשיעור ״מפת הכסף״. תיקון בשיעור מעדכן את המספר הזה.' }
-  return { mark: 'own', title: `שיניתם כאן, ולכן המספר נשאר שלכם. בשיעור כתוב ${signedShekels(fromLesson)}.` }
+  const at = line.cells?.[month]?.at
+  const when = at ? ` עודכן ב־${new Date(at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}.` : ''
+  if (line.values[month] === fromLesson) return { mark: 'lesson', title: `מהשיעור ״מפת הכסף״. תיקון בשיעור מעדכן את המספר הזה.${when}` }
+  return { mark: 'own', title: `שיניתם כאן, ולכן המספר נשאר שלכם. בשיעור כתוב ${signedShekels(fromLesson)}.${when}` }
 }

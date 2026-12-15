@@ -81,6 +81,8 @@ const customerSchema = new Schema(
     stage: { type: String, default: null },
     bottleneck: { type: String, default: null },
     routeBy: { type: String, enum: ['diagnosis', 'admin', null], default: null },
+    /** The responsible coach: the admin who gets this customer's hand-overs. Null: all admins (the fallback). */
+    coachId: { type: Schema.Types.ObjectId, ref: 'Admin', default: null },
 
     // planId is the active plan: the one the customer sees now (map, missions, league). plans holds every plan the
     // customer has, the active one included. Progress is kept by task id, so it stays when the active plan changes.
@@ -174,6 +176,7 @@ export async function toAdminView(c: CustomerDoc, plan: PlanDoc | null, others: 
     lastLoginAt: c.lastLoginAt,
     createdAt: c.createdAt,
     route: { track: c.track ?? null, stage: c.stage ?? null, bottleneck: c.bottleneck ?? null, by: c.routeBy ?? null },
+    coachId: c.coachId ? c.coachId.toString() : null,
     plan: plan ? planSummary(c, plan) : null,
     plans: assignedPlans(c).flatMap((a) => {
       const p = a.planId === plan?.id ? plan : others.find((o) => o.id === a.planId)
