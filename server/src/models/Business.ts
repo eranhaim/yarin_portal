@@ -34,6 +34,10 @@ const debtSchema = new Schema({
   name: { type: String, trim: true, maxlength: 60, default: '' },
   left: { type: Number, min: 0, default: 0 },
   monthly: { type: Number, min: 0, default: null },
+  /** The row of the "money map" lesson that wrote this debt ('' = the customer added it here). See game/lessonMoneyRules.ts. */
+  origin: { type: String, default: '', maxlength: 160 },
+  /** What the lesson last wrote ({ name, left, monthly }): a field that still equals it follows the lesson. */
+  synced: { type: Schema.Types.Mixed, default: null },
 })
 
 const financeLineSchema = new Schema({
@@ -41,7 +45,30 @@ const financeLineSchema = new Schema({
   name: { type: String, trim: true, maxlength: 60, default: '' },
   /** ₪ per month ("YYYY-MM"). A month without a key is empty, which is not the same as zero. */
   values: { type: Map, of: Number, default: () => new Map() },
+  /** The row of the "money map" lesson that wrote this line ('' = the customer made it here). */
+  origin: { type: String, default: '', maxlength: 160 },
+  /**
+   * What the lesson last wrote in the line ({ name, kind, values }). A cell that still equals it follows the lesson;
+   * a cell that the customer changed here is theirs, and the lesson does not write over it.
+   */
+  synced: { type: Schema.Types.Mixed, default: null },
 })
+
+/** The link of a money table to the "money map" lesson. */
+export const lessonLinkSchema = new Schema(
+  {
+    taskId: { type: String, default: '' },
+    /** The last of the lesson's three months, when the customer set it ('' = worked out from the answers). */
+    anchor: { type: String, default: '' },
+    /** Lines and debts of the lesson that the customer removed here: the lesson does not bring them back. */
+    removed: { type: [String], default: [] },
+    /** The customer's answer for numbers that waited ("income:2026-10"): 'add' or 'skip'. */
+    choices: { type: Map, of: String, default: () => new Map() },
+    /** When the lesson last changed something here. */
+    at: { type: Date, default: null },
+  },
+  { _id: false },
+)
 
 const financeSheetSchema = new Schema(
   {
@@ -57,6 +84,7 @@ const financeSheetSchema = new Schema(
     /** A link to the customer's own sheet (Google Sheets, Excel online), so they open it from here. */
     sheetUrl: { type: String, trim: true, maxlength: 500, default: '' },
     debts: { type: [debtSchema], default: [] },
+    lesson: { type: lessonLinkSchema, default: null },
     /** Grows on every save, so two open tabs cannot overwrite each other in silence. */
     rev: { type: Number, default: 0 },
   },
@@ -252,7 +280,29 @@ export function salesPlanNumbers(p: { income: number; deal: number; closeRate: n
   return { month: { clients, calls, leads }, week: { clients: week(clients), calls: week(calls), leads: week(leads) } }
 }
 
+// ---------- The customer's personal money ----------
+
+/**
+ * The customer's own money, apart from the business (Yarin, 14 Dec: "personal and business income apart"): the
+ * personal income, expenses and repayments of the "money map" lesson, month by month, and the personal debts.
+ * It never goes into the numbers of the business (the monthly reports, the rank, the prizes), and the team does not
+ * see it here: it is the customer's.
+ */
+const personalMoneySchema = new Schema(
+  {
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, unique: true },
+    lines: { type: [financeLineSchema], default: [] },
+    debts: { type: [debtSchema], default: [] },
+    /** Lines and debts of the lesson that the customer removed here. */
+    removed: { type: [String], default: [] },
+    rev: { type: Number, default: 0 },
+  },
+  { timestamps: true },
+)
+export type PersonalMoneyDoc = HydratedDocument<InferSchemaType<typeof personalMoneySchema>>
+export const PersonalMoney = model('PersonalMoney', personalMoneySchema)
+
 /** Removes a deleted customer's business tools: the finance table, the CRM, the content board and the boosts. */
 export async function deleteBusinessTools(customerId: Types.ObjectId): Promise<void> {
-  await Promise.all([FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), SalesPlan.deleteMany({ customerId }), ProfitPlan.deleteMany({ customerId }), deleteContent(customerId), deleteBoosts(customerId)])
+  await Promise.all([PersonalMoney.deleteMany({ customerId }), FinanceSheet.deleteMany({ customerId }), CrmLead.deleteMany({ customerId }), OtherIncome.deleteMany({ customerId }), SalesPlan.deleteMany({ customerId }), ProfitPlan.deleteMany({ customerId }), deleteContent(customerId), deleteBoosts(customerId)])
 }

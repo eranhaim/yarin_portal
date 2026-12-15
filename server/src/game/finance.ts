@@ -123,8 +123,22 @@ export async function syncReports(customerId: Types.ObjectId, totals: Map<string
   return changed
 }
 
-export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number> }
-export type DebtView = { id: string; name: string; left: number; monthly: number | null }
+/**
+ * `origin`: the row of the "money map" lesson that wrote the line or the debt ('' = the customer's own).
+ * `lesson`: what the lesson holds in each month of the line, so the page can show which cells are the lesson's and
+ * which the customer changed.
+ */
+export type SheetLineView = { id: string; kind: FinanceKind; name: string; values: Record<string, number>; origin: string; lesson?: Record<string, number> }
+/** The cells that the lesson wrote in a stored line. */
+export const lessonCells = (line: { origin?: string | null; synced?: unknown }): { lesson?: Record<string, number> } => {
+  const values = (line.synced as { values?: Record<string, number> } | null | undefined)?.values
+  return line.origin && values && Object.keys(values).length ? { lesson: { ...values } } : {}
+}
+export type DebtView = { id: string; name: string; left: number; monthly: number | null; origin: string }
+
+/** The two lines of the starting table that hold the rough numbers of the monthly update. */
+export const SEED_INCOME = 'הכנסות (מהעדכון החודשי)'
+export const SEED_EXPENSES = 'הוצאות (מהעדכון החודשי)'
 export type SheetView = {
   from: string
   rev: number
@@ -146,10 +160,10 @@ export async function sheetOf(customerId: Types.ObjectId): Promise<SheetView> {
       from: sheet.from,
       rev: sheet.rev,
       saved: true,
-      lines: sheet.lines.map((l) => ({ id: l._id.toString(), kind: l.kind as FinanceKind, name: l.name, values: Object.fromEntries(l.values ?? new Map()) })),
+      lines: sheet.lines.map((l) => ({ id: l._id.toString(), kind: l.kind as FinanceKind, name: l.name, values: Object.fromEntries(l.values ?? new Map()), origin: l.origin ?? '', ...lessonCells(l) })),
       goals: Object.fromEntries(sheet.goals ?? new Map()),
       sheetUrl: sheet.sheetUrl ?? '',
-      debts: sheet.debts.map((d) => ({ id: d._id.toString(), name: d.name, left: d.left, monthly: d.monthly ?? null })),
+      debts: sheet.debts.map((d) => ({ id: d._id.toString(), name: d.name, left: d.left, monthly: d.monthly ?? null, origin: d.origin ?? '' })),
     }
   }
 
@@ -170,23 +184,9 @@ export async function sheetOf(customerId: Types.ObjectId): Promise<SheetView> {
     income[r.month] = r.amount
     if (r.expenses != null) expenses[r.month] = r.expenses
   }
-  const id = () => new Types.ObjectId().toString()
+  const line = (kind: FinanceKind, name: string, values: Record<string, number> = {}): SheetLineView => ({ id: new Types.ObjectId().toString(), kind, name, values, origin: '' })
   const lines: SheetLineView[] = Object.keys(income).length
-    ? [
-        { id: id(), kind: 'income', name: 'הכנסות (מהעדכון החודשי)', values: income },
-        { id: id(), kind: 'income', name: 'מכירות', values: {} },
-        { id: id(), kind: 'fixed', name: 'שכירות', values: {} },
-        { id: id(), kind: 'fixed', name: 'כלים ותוכנות', values: {} },
-        { id: id(), kind: 'expense', name: 'הוצאות (מהעדכון החודשי)', values: expenses },
-        { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
-      ]
-    : [
-        { id: id(), kind: 'income', name: 'מכירות', values: {} },
-        { id: id(), kind: 'income', name: 'שירותים', values: {} },
-        { id: id(), kind: 'fixed', name: 'שכירות', values: {} },
-        { id: id(), kind: 'fixed', name: 'כלים ותוכנות', values: {} },
-        { id: id(), kind: 'expense', name: 'פרסום ושיווק', values: {} },
-        { id: id(), kind: 'expense', name: 'ספקים וחומרים', values: {} },
-      ]
+    ? [line('income', SEED_INCOME, income), line('income', 'מכירות'), line('fixed', 'שכירות'), line('fixed', 'כלים ותוכנות'), line('expense', SEED_EXPENSES, expenses), line('expense', 'פרסום ושיווק')]
+    : [line('income', 'מכירות'), line('income', 'שירותים'), line('fixed', 'שכירות'), line('fixed', 'כלים ותוכנות'), line('expense', 'פרסום ושיווק'), line('expense', 'ספקים וחומרים')]
   return { from, rev: 0, saved: false, lines, goals: {}, sheetUrl: '', debts: [] }
 }
