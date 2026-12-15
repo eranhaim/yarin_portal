@@ -10,7 +10,6 @@ import type { AdminCustomer, Asset, Plan, Quiz, RouteOptions, TaskContent, Zone,
 import { MediaManager } from './MediaManager'
 import { TaskGameContent } from './TaskGameContent'
 import { BoostLimitsSetting } from './BoostLimitsSetting'
-import { WorkWaySetting } from './WorkWaySetting'
 
 // ---------- Draft model (what the form edits) ----------
 
@@ -423,7 +422,7 @@ function PlanEditor({ id, focusTask }: { id: string; focusTask: string | null })
             <input type="checkbox" checked={draft.libraryOpen} onChange={(e) => setDraft((d) => ({ ...d, libraryOpen: e.target.checked }))} />
             כל השיעורים המוקלטים פתוחים בספרייה (כבוי: רק השיעורים של השלבים הפתוחים)
           </label>
-          {!isNew && <WorkWaySetting />}
+          {/* The choice "portal or Word file" ended on 2026-12-15: every worksheet is done in the portal. */}
           {!isNew && <BoostLimitsSetting />}
         </div>
       </section>

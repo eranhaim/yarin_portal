@@ -65,6 +65,8 @@ async function worksOf(responses: WorksheetResponseDoc[]) {
         score: finalScoreOf(r),
         check: checkStateOf(toTaskView(found.task), { response: r, files: 1, examinerOn: true }),
         human: r.human ?? null,
+        /** The customer passed the work to a personal check after two rounds that the examiner did not pass. */
+        stuck: Boolean(r.stuck?.at && r.human?.status === 'requested'),
         seen: Boolean(r.seenAt),
       },
     ]

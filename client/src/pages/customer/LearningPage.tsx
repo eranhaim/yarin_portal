@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import { DISTRICT_COLORS, missionLabel, SKILL_META } from '../../lib/game'
+import { DISTRICT_COLORS, missionLabel, RESULT_LABEL, SKILL_META } from '../../lib/game'
 import type { GameSummary, ProgressExtras } from '../../lib/types'
 import { useCustomer } from './customerContext'
 import { LearningTabs } from './learning/LearningTabs'
@@ -86,7 +86,7 @@ export function LearningPage() {
                         {label.label}
                         {special && <em>במסלול שלכם</em>}
                       </span>
-                      {task.worksheetState?.score != null && <small>{task.worksheetState.score}</small>}
+                      {task.worksheetState?.result && <small>{RESULT_LABEL[task.worksheetState.result]}</small>}
                     </>
                   )
                   return (

@@ -7,7 +7,8 @@ import { WorksheetResponse, type WorksheetResponseDoc } from '../models/Game.ts'
 import { docSlotOf, Plan, toTaskView } from '../models/Plan.ts'
 import { Submission, type SubmissionDoc } from '../models/Submission.ts'
 import { botReleased } from '../ai/release.ts'
-import { checkStateOf, finalScoreOf, type CheckState } from '../game/flow.ts'
+import { checkStateOf, type CheckState } from '../game/flow.ts'
+import { openAdvice } from '../game/verdict.ts'
 import { signedUrl } from '../storage.ts'
 import type { Worksheet } from '../game/content.ts'
 import { DOC_SLOTS } from './slots.ts'
@@ -102,8 +103,9 @@ function lessonFeedback(response: WorksheetResponseDoc, check: CheckState, lates
       by: 'הבוחן',
       verdict: check === 'passed' || check === 'approved' ? 'passed' : check === 'fix' || check === 'defense' ? 'fix' : null,
       text: review.summary ?? '',
-      points: clean(review.improvements, 6),
-      score: finalScoreOf(response),
+      points: clean(openAdvice(response), 6),
+      // Practical work has no number for the customer (2026-12-15).
+      score: null,
       at: review.reviewedAt ?? null,
     }
   }

@@ -249,6 +249,8 @@ export type MyTask = Omit<ProgressTask, 'quiz' | 'worksheet'> & {
   worksheet: Worksheet | null
   /** A task with both a Word file and an in-portal document: how the customer does it. null = one way only. */
   workWay: 'portal' | 'file' | null
+  /** A document handed in as a file before all work moved into the portal: it shows as reference next to the work. */
+  fromFile?: boolean
   /** Opens a personal copy of the lesson's Google Docs document in the customer's own Drive. null = no Google Doc. */
   docCopyUrl: string | null
   /** The customer's own copy of the lesson's Google Doc, from an earlier hand-in (shared documents). */
@@ -256,7 +258,7 @@ export type MyTask = Omit<ProgressTask, 'quiz' | 'worksheet'> & {
   quiz: PublicQuiz | null
   lesson: LessonInfo | null
   flow: TaskFlow
-  worksheetState: { submitted: boolean; versions: number; reviewed: boolean; finished: boolean; score: number | null } | null
+  worksheetState: { submitted: boolean; versions: number; reviewed: boolean; finished: boolean; score: number | null; result?: ReviewResult | null } | null
   quizBest: { correct: number; total: number; tries: number } | null
 }
 
@@ -394,20 +396,76 @@ export type Attempt = { number: number; files: string[]; submittedAt: string; sc
 /** One comment of a person's check, next to one answer ('' fieldId = the work as a whole). "must" blocks approval. */
 export type HumanComment = { fieldId: string; label: string; quote: string; problem: string; why: string; fix: string; output: string; level: 'must' | 'nice' }
 export type HumanCheck = { status: 'none' | 'requested' | 'approved' | 'returned'; request: string; note: string; comments?: HumanComment[]; by: string; at: string | null }
+/** The examiner's result on practical work (since 2026-12-15): no number. Only "fix" blocks. */
+export type ReviewResult = 'approved' | 'recommend' | 'fix'
+/** One point of the examiner's feedback, and what the customer did with it. */
+export type ReviewPoint = {
+  id: string
+  level: 'must' | 'nice'
+  /** The answer it is about ('' = the work as a whole, or a file). */
+  fieldId: string
+  label: string
+  missing: string
+  now: string
+  how: string
+  why: string
+  /** A ready answer for the field, to accept with one click ('' = none). */
+  proposal: string
+  reason: string
+  /** One focused question, when a fact is missing ('' = none). */
+  question: string
+  status: 'open' | 'accepted' | 'edited' | 'answered' | 'dismissed' | 'fixed'
+  answer: string
+}
+/** The examiner's review as the customer reads it. */
+export type MyReview = {
+  attempt: number
+  result: ReviewResult
+  /** Made before the three results: its points have no proposals; the fix is a new version. */
+  old: boolean
+  headline: string
+  summary: string
+  next: string
+  strengths: string[]
+  points: ReviewPoint[]
+  followUp: { item: string; status: 'fixed' | 'partly' | 'open'; note: string }[]
+  /** After two rounds that did not pass: what stops the customer, and a different kind of help. */
+  block: { what: string; help: string } | null
+  criteria: ReviewCriterion[]
+  progress: string
+  filesRead: string[]
+  filesSkipped: string[]
+  finalNote: string
+  reviewedAt: string | null
+  finishedAt: string | null
+}
+/** One version that the customer handed in, with the examiner's result (null = not checked). */
+export type MyAttempt = { number: number; files: string[]; submittedAt: string; result: ReviewResult | null; summary: string }
 export type WorksheetView = {
   answers: WorksheetAnswers
   submittedAt: string | null
-  review: Review | null
+  review: MyReview | null
   /** A check runs now, in the background. */
   reviewing: boolean
   /** Why the last check stopped. */
   reviewError: string | null
   chat: ChatTurn[]
-  attempts: Attempt[]
+  attempts: MyAttempt[]
   accepted: boolean
   human: HumanCheck | null
   /** Every check of Yarin and Oran, newest first. */
   checks: CheckEntry[]
+  /** The answers (field ids) that were approved and did not change since. */
+  approved: string[]
+  /** Checked versions in a row that did not pass. */
+  failed: number
+  /** After two rounds that did not pass: the work can go to Yarin's personal check. */
+  canPass: boolean
+  stuck: { at: string; rounds: number } | null
+  /** Answers found in a document that was handed in as a file; they wait for the customer's approval. */
+  imported: { answers: Record<string, string>; files: string[]; at: string } | null
+  /** Work done in a file before all work moved into the portal: its text. */
+  fileText: string
 }
 /** One check that Yarin or Oran sent on one version of a work. */
 export type CheckEntry = { attempt: number; status: 'approved' | 'returned' | 'note'; note: string; comments: HumanComment[]; by: string; at: string }
@@ -774,6 +832,8 @@ export type WorkItem = {
   score: number | null
   check: CheckState
   human: HumanCheck | null
+  /** Passed to a personal check after two rounds that the examiner did not pass. */
+  stuck?: boolean
   seen: boolean
 }
 /** The AI's draft of Yarin's check, for him to edit and send. */

@@ -107,8 +107,15 @@ homeworkRouter.post('/submissions/:id/complete', async (req, res) => {
   res.json({ submission: await toSubmissionView(submission), plan: plan ? await planView(customer, plan) : null })
 })
 
+const GDOC_HAND_IN_CLOSED = true
+
 // Work done in Google Docs, handed in as a link: the server takes a Word copy of the document as it is now.
 homeworkRouter.post('/tasks/:taskId/gdoc', async (req, res) => {
+  // Since 2026-12-15 the work is done inside the portal (Yarin). Documents handed in before stay with the work.
+  if (GDOC_HAND_IN_CLOSED) {
+    res.status(410).json({ error: 'את המשימות ממלאים עכשיו כאן בפורטל, בלי Google Docs. מסמכים שהגשתם בעבר נשארים לצד העבודה.' })
+    return
+  }
   if (!storageEnabled) {
     res.status(503).json({ error: 'אחסון הקבצים לא מוגדר' })
     return

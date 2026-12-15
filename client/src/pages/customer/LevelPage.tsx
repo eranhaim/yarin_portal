@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Mascot } from '../../components/mascot/Mascot'
 import { StatusPill } from '../../components/TaskStatusControl'
 import { dueInfo } from '../../lib/format'
-import { DISTRICT_COLORS, missionLabel } from '../../lib/game'
+import { DISTRICT_COLORS, missionLabel, RESULT_LABEL } from '../../lib/game'
 import { taskStatus } from '../../lib/types'
 import { useCustomer } from './customerContext'
 import { NoPlan } from './NoPlan'
@@ -131,9 +131,9 @@ export function LevelPage() {
                           <Icon name="file" size={14} /> {task.fileCount}
                         </span>
                       )}
-                      {task.worksheetState?.score != null && (
+                      {task.worksheetState?.result && (
                         <span className="cx-task__media cx-task__media--score">
-                          <Icon name="sparkles" size={14} /> הבוחן: {task.worksheetState.score}
+                          <Icon name="sparkles" size={14} /> הבוחן: {RESULT_LABEL[task.worksheetState.result]}
                         </span>
                       )}
                       {task.quizBest && (

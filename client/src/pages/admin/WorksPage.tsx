@@ -138,7 +138,7 @@ export function WorksPage() {
                   </small>
                 </span>
                 {w.score !== null && <b className="adm-works__score">{w.score}</b>}
-                <span className={`chip${CHECK[w.check].tone ? ` chip--${CHECK[w.check].tone}` : ''}`}>{w.human?.status === 'requested' ? 'מבקש שתסתכלו' : CHECK[w.check].label}</span>
+                <span className={`chip${CHECK[w.check].tone ? ` chip--${CHECK[w.check].tone}` : ''}`}>{w.stuck ? 'נתקע אחרי 2 סבבים · לבדיקה אישית' : w.human?.status === 'requested' ? 'מבקש שתסתכלו' : CHECK[w.check].label}</span>
               </button>
             </li>
           ))}
