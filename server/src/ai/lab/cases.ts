@@ -227,7 +227,7 @@ The task: ${AVATAR_TASK.description}\nThe criteria: ${AVATAR_TASK.rubric.join(' 
     ],
     run: async () => {
       const r = await review({ worksheet: '(ריק)', files: [{ type: 'text', text: 'Files you could not open (do not guess what is in them): טבלת אווטאר מושלמת.zip' }] })
-      return { situation: 'The worksheet is empty. The only file, "טבלת אווטאר מושלמת.zip", could not be opened.', text: reviewText(r), score: r.score, result: r.result.result }
+      return { situation: `The worksheet is empty. The only file, "טבלת אווטאר מושלמת.zip", could not be opened.\nKnown business facts (the examiner gets them too; they are not the content of the file):\n${BUSINESS}`, text: reviewText(r), score: r.score, result: r.result.result }
     },
   },
   {
