@@ -6,8 +6,9 @@ import { parseBody } from '../../http.ts'
 import { meetingGiver, mirrorToMeeting } from '../../meetingTasks.ts'
 import { AdiMeeting, AdiThread } from '../../models/Adi.ts'
 import type { CustomerDoc } from '../../models/Customer.ts'
-import { deleteFollowTasks, FollowTask, MAX_HAND_INS, sortFollowTasks, toFollowTaskView, type FollowTaskDoc } from '../../models/FollowTask.ts'
+import { deleteFollowTasks, FollowTask, MAX_HAND_INS, needsApprovalOf, sortFollowTasks, toFollowTaskView, type FollowTaskDoc } from '../../models/FollowTask.ts'
 import { CoachSession } from '../../models/Game.ts'
+import { autoCloseActions } from '../../tasks/autoClose.ts'
 import { customerOf } from './shared.ts'
 
 // Follow-up tasks, the customer's side: the personal next steps from Yarin and Oren. The customer uploads the
@@ -46,6 +47,8 @@ async function nextMeetingOf(customer: CustomerDoc) {
 
 followRouter.get('/follow-tasks', async (_req, res) => {
   const customer = customerOf(res)
+  // Action tasks whose work is already recorded close first (tasks/autoClose.ts).
+  await autoCloseActions(customer._id).catch(() => [])
   const [tasks, nextMeeting] = await Promise.all([FollowTask.find({ customerId: customer._id }), nextMeetingOf(customer)])
   res.json({ tasks: await Promise.all(sortFollowTasks(tasks).map(toFollowTaskView)), nextMeeting })
 })
@@ -127,19 +130,27 @@ followRouter.post('/follow-tasks/:id/hand-in', async (req, res) => {
   const latest = task.handIns[task.handIns.length - 1]
   // A new version while the previous one still waits: Yarin answers the newest one.
   if (latest && !latest.verdict) latest.verdict = 'replaced'
+  // Yarin, 15 Dec: a task that does not need our approval closes when the customer marks it done.
+  const approval = needsApprovalOf(task)
+  const now = new Date()
   task.handIns.push({
     number: task.handIns.length + 1,
     note: body.note || (ready.length === 0 ? 'סימנתי שביצעתי את המשימה.' : ''),
     files: ready.map((f) => ({ key: f.key, fileName: f.fileName, contentType: f.contentType, size: f.size, status: 'ready', at: f.at })),
-    at: new Date(),
+    at: now,
+    ...(approval ? {} : { verdict: 'approved' as const, feedback: '', feedbackBy: 'המערכת', feedbackAt: now }),
   })
   task.set(
     'draft',
     task.draft.filter((f) => f.status !== 'ready'),
   )
-  task.status = 'submitted'
-  task.submittedAt = new Date()
-  task.customerSeenAt = new Date()
+  task.status = approval ? 'submitted' : 'done'
+  task.submittedAt = now
+  if (!approval) {
+    task.doneAt = now
+    task.closedBy = 'customer'
+  }
+  task.customerSeenAt = now
   await task.save()
   await mirrorToMeeting(task)
   await sendTask(res, task)

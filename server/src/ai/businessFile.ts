@@ -13,7 +13,9 @@ import { FollowTask, sortFollowTasks } from '../models/FollowTask.ts'
 import { BusinessReport, CoachMemory, Diagnosis, WorksheetResponse, type CoachPersona } from '../models/Game.ts'
 import { HistoryItem } from '../models/HistoryItem.ts'
 import { learnerTasks, levelState, Plan, type PlanDoc } from '../models/Plan.ts'
+import { WorkPlan } from '../models/WorkPlan.ts'
 import { privacySettings } from '../privacy.ts'
+import { readinessText, salesReadiness } from '../tasks/readiness.ts'
 
 // The "business file" (תיק העסק): everything the AI may know about one customer, in one text.
 // It comes from what the customer told us: the diagnosis, the monthly numbers, the worksheets, what the
@@ -195,6 +197,25 @@ export async function businessFile(
       .slice(0, 3)
       .map(({ t, h }) => `- ${h.feedbackAt?.toISOString().slice(0, 10) ?? ''} on "${t.title}" (${h.verdict === 'approved' ? 'approved' : 'returned for a fix'}): ${h.feedback.replace(/\s+/g, ' ').slice(0, 300)}`)
     if (feedback.length) parts.push(`## The last personal feedback from Yarin and Oran (theirs, not automatic)\n${feedback.join('\n')}`)
+  }
+
+  // The coaches are open from day one (Yarin, 15 Dec, answer 10): they never wait for a lesson. They see what is known
+  // of the sales readiness, and ask one focused question when a fact they need is missing.
+  if (forCoach) {
+    const readiness = await WorkPlan.findOne({ customerId: customer._id })
+      .then((wp) => salesReadiness(customer._id, wp))
+      .catch(() => null)
+    // Near the top, so the length limit of the file never cuts it.
+    parts.splice(
+      1,
+      0,
+      ...(readiness ? [readinessText(readiness)] : []),
+      [
+        '## Open from day one (rule of Yarin and Oran)',
+        'Help them now, whatever lesson or stage they are in. Never tell them to finish a lesson, the diagnosis or a stage before you help, and never refuse because data is missing.',
+        'When a fact you need is missing (what they sell, to whom, the price, the offer, their numbers), ask ONE short, focused question about it, then work with their answer. Never invent a number or a fact about their business.',
+      ].join('\n'),
+    )
   }
 
   for (const memory of memories) {

@@ -3,6 +3,19 @@
 // Run: node server/scripts/tasks-check.ts
 import assert from 'node:assert/strict'
 import { autoLevel, byImportance, defaultMinutes, levelOf, levelOfText, mergeDuplicates, pickDay, sameTask, trackOf, type Level, type Mergeable, type Pickable } from '../src/tasks/priority.ts'
+import type { ReadinessFacts } from '../src/tasks/readiness.ts'
+import type { GoalFacts } from '../src/tasks/goal.ts'
+import type { TemplateFacts } from '../src/tasks/templates.ts'
+import { lessonWaitsOnTeam, waitingOf } from '../src/tasks/waiting.ts'
+
+// The modules of wave 2 read the settings when they load. The checks never open the database, so stand-in values do.
+process.env.MONGO_URI ??= 'mongodb://127.0.0.1:1/tasks-check'
+process.env.ADMIN_PASSWORD ??= 'tasks-check-only'
+process.env.SESSION_SECRET ??= 'tasks-check-only-not-a-secret-0000000000'
+const { checksOf, proposeReadiness } = await import('../src/tasks/readiness.ts')
+const { DEFAULT_CALL_RATE, DEFAULT_CLOSE_RATE, proposeGoal } = await import('../src/tasks/goal.ts')
+const { DEFAULT_TEMPLATES, TEMPLATE_KEYS, templateLines } = await import('../src/tasks/templates.ts')
+const { needsApprovalOf } = await import('../src/models/FollowTask.ts')
 
 let n = 0
 const ok = (name: string, fn: () => void) => {
@@ -149,5 +162,141 @@ ok('a short day takes fewer tasks, and never zero', () => {
   assert.deepEqual(pickDay([t('a', 1, { minutes: 30 }), t('long', 2, { minutes: 60 }), t('short', 3, { minutes: 15 })], { budget: 48 }).map((p) => p.id), ['a', 'short'])
 })
 ok('an empty list gives an empty day', () => assert.deepEqual(pickDay([]), []))
+
+// ---------- Wave 2 (Yarin, 15 Dec): sales readiness, the weekly goal, the P1 templates, approval and who waits ----------
+const facts = (over: Partial<ReadinessFacts> = {}): ReadinessFacts => ({
+  diagnosis: null,
+  crm: { leads: 0, won: 0, withValue: 0 },
+  income: 0,
+  salesPlanDeal: null,
+  lessons: { customer: null, offer: null },
+  researchCalls: 0,
+  ...over,
+})
+const diag = (over: Partial<NonNullable<ReadinessFacts['diagnosis']>> = {}): NonNullable<ReadinessFacts['diagnosis']> => ({
+  what: '', revenue: null, leads: null, calls: null, deals: null, price: null, sources: [], selling: null, hours: null, goalRevenue: null, ...over,
+})
+const valuesOf = (f: ReadinessFacts) => Object.fromEntries(Object.entries(checksOf(f)).map(([k, v]) => [k, v.value])) as Parameters<typeof proposeReadiness>[0]
+
+ok('no data gives "unknown" on every check, never a guess', () => {
+  for (const v of Object.values(checksOf(facts()))) assert.equal(v.value, 'unknown')
+  assert.equal(proposeReadiness(valuesOf(facts()), false).ready, 'research')
+})
+ok('a business that already sells is sales-ready from day one', () => {
+  const f = facts({ crm: { leads: 12, won: 3, withValue: 5 } })
+  const v = valuesOf(f)
+  assert.equal(v.service, 'yes')
+  assert.equal(v.deliver, 'yes')
+  assert.equal(proposeReadiness(v, true).ready, 'selling')
+})
+ok('an existing business with a clear "no" is still in outreach, not research', () => {
+  const v = valuesOf(facts({ income: 4000, diagnosis: diag({ price: 0 }) }))
+  assert.equal(v.offer, 'no')
+  assert.equal(proposeReadiness(v, true).ready, 'outreach')
+})
+ok('an audience and an offer without a sale give outreach; a diagnosis of "nothing yet" gives research', () => {
+  const v = valuesOf(facts({ crm: { leads: 4, won: 0, withValue: 0 }, diagnosis: diag({ price: 900, revenue: 0, deals: 0 }) }))
+  assert.equal(v.service, 'no')
+  assert.equal(proposeReadiness(v, false).ready, 'outreach')
+  const r = proposeReadiness(valuesOf(facts({ diagnosis: diag({ revenue: 0, deals: 0, sources: ['none'], price: 0 }) })), false)
+  assert.equal(r.ready, 'research')
+  assert.match(r.why, /חסר/)
+})
+
+const goalFacts = (over: Partial<GoalFacts> = {}): GoalFacts => ({
+  readiness: 'selling',
+  price: null,
+  income: null,
+  callRate: { value: DEFAULT_CALL_RATE, from: 'נקודת התחלה', isDefault: true },
+  closeRate: { value: DEFAULT_CLOSE_RATE, from: 'נקודת התחלה', isDefault: true },
+  hours: null,
+  followUpsDue: null,
+  ...over,
+})
+ok('without their data the goal is the starting point 50 → 5 → 1, and it says so', () => {
+  const g = proposeGoal(goalFacts())
+  assert.equal(g.targets.leads, 50)
+  assert.equal(g.targets.calls, 5)
+  assert.equal(g.targets.deals, 1)
+  assert.equal(g.targets.income, null, 'no price and no income target: no income number is invented')
+  assert.ok(g.defaults)
+  assert.notEqual(g.note, '')
+})
+ok('their own conversion rates drive the funnel, and then there is no note', () => {
+  const g = proposeGoal(goalFacts({ price: { value: 2000, from: 'CRM' }, income: { value: 6000, from: 'יעד' }, callRate: { value: 0.25, from: 'CRM', isDefault: false }, closeRate: { value: 0.5, from: 'CRM', isDefault: false } }))
+  assert.equal(g.targets.deals, 3)
+  assert.equal(g.targets.calls, 6)
+  assert.equal(g.targets.leads, 24)
+  assert.equal(g.targets.income, 6000)
+  assert.equal(g.defaults, false)
+  assert.equal(g.note, '')
+})
+ok('the free time caps the deals of the week, and the income follows the cap', () => {
+  const g = proposeGoal(goalFacts({ hours: '2', price: { value: 1000, from: 'אבחון' }, income: { value: 5000, from: 'יעד' } }))
+  assert.equal(g.targets.deals, 1)
+  assert.equal(g.targets.income, 1000)
+  assert.match(g.how.deals, /מוגבל/)
+})
+ok('at the research step there is no sales target, only the follow-ups that are due', () => {
+  const g = proposeGoal(goalFacts({ readiness: 'research', followUpsDue: 2 }))
+  assert.equal(g.targets.leads, null)
+  assert.equal(g.targets.deals, null)
+  assert.equal(g.targets.income, null)
+  assert.equal(g.targets.followUps, 2)
+})
+ok('at the outreach step the funnel aims at one deal, and there is no deals target', () => {
+  const g = proposeGoal(goalFacts({ readiness: 'outreach' }))
+  assert.equal(g.targets.deals, null)
+  assert.equal(g.targets.calls, 5)
+})
+
+const noFacts = (): TemplateFacts => Object.fromEntries(TEMPLATE_KEYS.map((k) => [k, { count: 0, doneToday: false, detail: '' }])) as TemplateFacts
+const allNo = { service: 'no', audience: 'no', problem: 'no', offer: 'no', deliver: 'no' } as const
+const allYes = { service: 'yes', audience: 'yes', problem: 'yes', offer: 'yes', deliver: 'yes' } as const
+ok('a sales-ready customer gets sales templates only; a CRM line shows only when there is work for it', () => {
+  const f = noFacts()
+  f['open-quotes'] = { count: 2, doneToday: false, detail: '2 הצעות פתוחות' }
+  const keys = templateLines(DEFAULT_TEMPLATES, 'selling', allYes, f).map((t) => t.key)
+  assert.deepEqual(keys, ['open-quotes', 'outreach'], 'money that is close comes first, by the order of the team')
+})
+ok('a customer who is not ready gets the build templates, by the checks that failed', () => {
+  const keys = templateLines(DEFAULT_TEMPLATES, 'research', allNo, noFacts()).map((t) => t.key)
+  assert.deepEqual(keys, ['direction', 'research-calls', 'demand-check', 'first-offer'])
+  const some = templateLines(DEFAULT_TEMPLATES, 'research', { ...allNo, service: 'yes', problem: 'yes', offer: 'yes' }, noFacts()).map((t) => t.key)
+  assert.deepEqual(some, ['research-calls', 'demand-check'])
+})
+ok('a template turned off by the team never shows, and the max holds', () => {
+  const off = DEFAULT_TEMPLATES.map((t) => (t.key === 'outreach' ? { ...t, active: false } : t))
+  assert.ok(!templateLines(off, 'selling', allYes, noFacts()).some((t) => t.key === 'outreach'))
+  assert.equal(templateLines(DEFAULT_TEMPLATES, 'outreach', allNo, noFacts(), 2).length, 2)
+})
+ok('who waits: a work in Yarin and Oran\'s check or a new version for the examiner waits on us; a fix waits on them', () => {
+  assert.equal(lessonWaitsOnTeam({ check: 'waiting' }), true)
+  assert.equal(lessonWaitsOnTeam({ check: 'none', fresh: true }), true)
+  assert.equal(lessonWaitsOnTeam({ check: 'fix', fresh: true }), false)
+  assert.equal(lessonWaitsOnTeam({ check: 'returned' }), false)
+  assert.equal(lessonWaitsOnTeam({ check: 'none' }), false)
+  assert.equal(waitingOf('waiting'), 'team')
+  assert.equal(waitingOf('fix'), 'customer')
+})
+ok('every task says if it needs our approval: the team\'s choice wins, else team tasks yes, practice and self-closing tasks no', () => {
+  assert.equal(needsApprovalOf({ source: 'team' }), true)
+  assert.equal(needsApprovalOf({ source: 'coach' }), false)
+  assert.equal(needsApprovalOf({ source: 'team', closeOn: 'lead' }), false)
+  assert.equal(needsApprovalOf({ source: 'team', closeOn: 'lead', needsApproval: true }), true)
+  assert.equal(needsApprovalOf({ source: 'team', needsApproval: false }), false)
+})
+ok('a task from a meeting summary that repeats a lesson still joins the lesson line', () => {
+  const out = mergeDuplicates([
+    line({ id: 'meeting:m1:0', title: 'ההצעה הראשונה שלי', level: 1, due: '2026-12-19' }),
+    line({ id: 'lesson:7', group: 'lesson', title: 'ההצעה הראשונה שלי', level: 2, where: { label: 'לשיעור', path: '/level/b/task/2' } }),
+    line({ id: 'meeting:m2:3', title: 'ההצעה הראשונה שלי', level: 3 }),
+    line({ id: 'meeting:m2:4', title: 'לתקן לפי מה שדיברנו', link: '/level/b/task/2' }),
+  ])
+  assert.deepEqual(out.map((t) => t.id), ['lesson:7'])
+  assert.equal(out[0]!.level, 1, 'the higher level of the meeting is kept')
+  assert.equal(out[0]!.due, '2026-12-19')
+  assert.equal(out[0]!.merged, 4)
+})
 
 console.log(`task rules: all ${n} checks pass`)

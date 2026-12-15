@@ -256,3 +256,115 @@
 .wplan__fold[open] > summary {
   margin-bottom: 8px;
 }
+
+/* The sales readiness of a customer: the five checks, each with the team's choice. */
+.wplan__ready {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+.wplan__ready b {
+  font-size: 1.02rem;
+}
+.wplan__checks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wplan__checks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.wplan__check-value {
+  flex: 0 0 auto;
+  min-width: 64px;
+  font-weight: 800;
+}
+.wplan__check-value.is-yes {
+  color: var(--success);
+}
+.wplan__check-value.is-no {
+  color: var(--danger);
+}
+.wplan__check-value.is-unknown {
+  color: var(--ink-2);
+}
+.wplan__checks .select {
+  flex: 0 0 auto;
+  width: 150px;
+  max-width: 100%;
+}
+.wplan__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.wplan__modes label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+.wplan__how {
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .wplan__checks .select {
+    width: 100%;
+  }
+}
+
+/* The P1 templates page. */
+.ttpl {
+  display: grid;
+  gap: 14px;
+}
+.ttpl__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ttpl__list > li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ttpl__list > li.is-off {
+  opacity: 0.6;
+}
+.ttpl__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.ttpl__on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 0.9rem;
+}
+.ttpl__title {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.ttpl__move {
+  display: inline-flex;
+  gap: 2px;
+}

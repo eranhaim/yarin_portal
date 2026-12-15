@@ -70,7 +70,10 @@ export function TasksPage() {
     )
   }
 
-  const { tasks, done, counts, today, nextMeeting, goal } = data
+  const { done, counts, today, nextMeeting, goal } = data
+  // Yarin, 15 Dec: what waits on us is apart from what waits on them, and it sits folded at the end.
+  const ours = data.tasks.filter((t) => t.waitingOn === 'team')
+  const tasks = data.tasks.filter((t) => t.waitingOn !== 'team')
   // Today's tasks: the plan of the day when it is loaded, and the first tasks of the list until then.
   const todayKeys = day ? day.picks.filter((p) => !p.done).map((p) => p.key) : null
   const main = todayKeys ? todayKeys.map((key) => tasks.find((t) => t.id === key)).filter((t): t is MyTaskItem => Boolean(t)) : data.main
@@ -197,6 +200,27 @@ export function TasksPage() {
             </section>
           )}
         </>
+      )}
+
+      {ours.length > 0 && (
+        <details className="tasks-ours">
+          <summary>
+            <Icon name="clock" size={16} /> מחכה לנו: <b>{ours.length === 1 ? 'משימה אחת' : `${ours.length} משימות`}</b> אצל ירין ואורן
+            <Icon name="chevronDown" size={15} />
+          </summary>
+          <p>הגשתם, ועכשיו התור שלנו. אין מה לעשות כאן עד שנחזיר תשובה.</p>
+          <ul className="tasks-done">
+            {ours.map((t) => (
+              <li key={t.id}>
+                <Link to={t.where.path}>
+                  <Icon name="send" size={16} />
+                  <span>{t.title}</span>
+                  <small>{t.stateLabel}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {done.length > 0 && (

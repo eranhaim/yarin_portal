@@ -9,6 +9,14 @@ import { Customer } from './Customer.ts'
 //
 // Files live in the bucket under follow/<customerId>/<taskId>/…; these documents hold the details.
 
+/**
+ * An action task that closes by itself when the work is recorded in the system (Yarin, 15 Dec): new leads in the CRM,
+ * follow-ups or messages logged in the CRM, sales calls or meetings logged, money that came in, or the finance table
+ * updated. See tasks/autoClose.ts.
+ */
+export const CLOSE_ON = ['lead', 'followup', 'call', 'payment', 'finance'] as const
+export type CloseOn = (typeof CLOSE_ON)[number]
+
 /** The title is short on purpose; the details carry the content. The cap on the details is only technical. */
 export const MAX_TASK_TITLE = 300
 export const MAX_TASK_TEXT = 60_000
@@ -88,6 +96,16 @@ const followTaskSchema = new Schema(
     // current level until Yarin or Oran approve the task. The customer keeps the copy in Customer.holds.
     required: { type: Boolean, default: false },
     holdChapterId: { type: Schema.Types.ObjectId, default: null },
+    /**
+     * The hand-in waits for Yarin and Oran's approval (Yarin, 15 Dec: "needs our approval" on every task).
+     * null: the usual way (a task from the team needs approval, a practice task of a coach does not).
+     */
+    needsApproval: { type: Boolean, default: null },
+    /** An action task: what in the system closes it, and how many of it (null: it closes by a hand-in). */
+    closeOn: { type: String, enum: [...CLOSE_ON, null], default: null },
+    closeCount: { type: Number, min: 1, max: 500, default: 1 },
+    /** Who closed the task: the team's approval, the customer (no approval needed), or the system (the work was recorded). */
+    closedBy: { type: String, enum: ['', 'team', 'customer', 'system'], default: '' },
   },
   { timestamps: true },
 )
@@ -150,6 +168,13 @@ export function sortFollowTasks<T extends { status: string; priority: string; du
   )
 }
 
+/**
+ * The hand-in of the task waits for Yarin and Oran. When the team did not say: a task from the team needs approval,
+ * except an action task that closes by itself (closeOn); a practice task of a coach never does.
+ */
+export const needsApprovalOf = (t: { needsApproval?: boolean | null; source?: string | null; closeOn?: string | null }) =>
+  typeof t.needsApproval === 'boolean' ? t.needsApproval : t.source !== 'coach' && !t.closeOn
+
 /** The level of importance of a task: set by hand, or by the rules. */
 export const followLevel = (t: Pick<FollowTaskDoc, 'source' | 'title' | 'description' | 'level' | 'priority' | 'required'>) =>
   levelOf({ kind: t.source === 'coach' ? 'practice' : 'team', title: t.title, text: t.description, manual: isLevel(t.level) ? t.level : null, urgent: t.priority === 'high', required: Boolean(t.required) })
@@ -194,6 +219,11 @@ export async function toFollowTaskView(t: FollowTaskDoc) {
     meetingId: t.meetingId?.toString() ?? null,
     sourceTitle: t.sourceTitle,
     required: Boolean(t.required),
+    needsApproval: needsApprovalOf(t),
+    needsApprovalSet: typeof t.needsApproval === 'boolean',
+    closeOn: (t.closeOn ?? null) as CloseOn | null,
+    closeCount: t.closeCount ?? 1,
+    closedBy: (t.closedBy || '') as '' | 'team' | 'customer' | 'system',
     files,
     draft,
     handIns,

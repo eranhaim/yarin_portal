@@ -7,7 +7,8 @@ import { RichText } from '../../components/RichText'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import { dueInfo, formatBytes, formatDate, formatDateTime, israelDay } from '../../lib/format'
 import { FOLLOW_CHANGED, LEVELS, LEVELS_CHANGED, levelName, minutesText, TASK_PLACES, type TaskLevel } from '../../lib/tasks'
-import type { FollowFile, FollowStatus, FollowTask } from '../../lib/types'
+import { CLOSE_ON_LABEL } from '../../lib/types'
+import type { FollowCloseOn, FollowFile, FollowStatus, FollowTask } from '../../lib/types'
 import { uploadFollowFile } from '../../lib/upload'
 import { useInbox } from './inbox'
 import './workPlan.css'
@@ -192,6 +193,10 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
   const [minutes, setMinutes] = useState(task?.minutes ? String(task.minutes) : '')
   const [result, setResult] = useState(task?.result ?? '')
   const [link, setLink] = useState(task?.link ?? '')
+  // Yarin, 15 Dec: every task says whether it needs our approval. An action task can close by itself.
+  const [closeOn, setCloseOn] = useState<FollowCloseOn | ''>(task?.closeOn ?? '')
+  const [closeCount, setCloseCount] = useState(String(task?.closeCount ?? 1))
+  const [approval, setApproval] = useState(task ? task.needsApproval : true)
   const [otherLink, setOtherLink] = useState(!!task?.link && !TASK_PLACES.some((x) => x.path === task.link))
   // A task like this one is already open: the team sees it and decides.
   const [similar, setSimilar] = useState<string | null>(null)
@@ -217,6 +222,9 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
       minutes: minutes.trim() && mins >= 1 ? Math.min(600, mins) : null,
       result,
       link: link.trim(),
+      needsApproval: approval,
+      closeOn: closeOn || null,
+      closeCount: Math.min(500, Math.max(1, Math.round(Number(closeCount)) || 1)),
     }
     let saved: FollowTask
     try {
@@ -342,6 +350,41 @@ export function FollowTaskForm({ customerId, workId, task, onCancel, onSaved }: 
         <label className="toggle follow-form__urgent">
           <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
           <span>משימת חובה: השלב הבא נפתח רק אחרי שהיא מאושרת</span>
+        </label>
+      </div>
+      <div className="follow-form__row">
+        <label className="field">
+          <span className="field__label">
+            נסגרת לבד כשנרשם במערכת <small>(משימת פעולה)</small>
+          </span>
+          <select
+            className="input"
+            value={closeOn}
+            onChange={(e) => {
+              const v = e.target.value as FollowCloseOn | ''
+              setCloseOn(v)
+              // An action task that closes by itself needs no approval, unless the team ticks it again.
+              if (v && !closeOn) setApproval(false)
+              if (!v && closeOn) setApproval(true)
+            }}
+          >
+            <option value="">לא, הלקוח מסמן שביצע</option>
+            {(Object.keys(CLOSE_ON_LABEL) as FollowCloseOn[]).map((k) => (
+              <option key={k} value={k}>
+                {CLOSE_ON_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {closeOn && closeOn !== 'finance' && (
+          <label className="field follow-form__minutes">
+            <span className="field__label">כמה</span>
+            <input className="input" type="number" inputMode="numeric" min={1} max={500} value={closeCount} onChange={(e) => setCloseCount(e.target.value)} />
+          </label>
+        )}
+        <label className="toggle follow-form__urgent">
+          <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+          <span>צריכה את האישור שלנו כדי להיסגר</span>
         </label>
       </div>
       {!task && (

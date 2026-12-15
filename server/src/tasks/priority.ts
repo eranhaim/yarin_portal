@@ -50,6 +50,7 @@ export type TaskKind =
   | 'content-publish'
   | 'boosts'
   | 'profit-step'
+  | 'p1-template'
 
 export type LevelFacts = {
   kind: TaskKind
@@ -62,6 +63,8 @@ export type LevelFacts = {
   urgent?: boolean
   /** A required task (holds the level of the plan). */
   required?: boolean
+  /** The level of a P1 template line, as Yarin and Oran set it in the templates (tasks/templates.ts). */
+  base?: Level
 }
 
 /** The level by rule, before a level set by hand. */
@@ -71,6 +74,8 @@ export function autoLevel(f: Omit<LevelFacts, 'manual'>): Level {
     case 'crm-followups':
     case 'sales-week':
       return 1
+    case 'p1-template':
+      return f.base ?? 1
     case 'diagnosis':
       return 2
     case 'lesson':
@@ -109,6 +114,7 @@ export function defaultMinutes(kind: TaskKind, n = 1): number {
     case 'crm-followups':
       return Math.min(45, Math.max(10, n * 5))
     case 'sales-week':
+    case 'p1-template':
       return 30
     case 'numbers':
       return 20
@@ -140,6 +146,8 @@ export function whyOf(kind: TaskKind, level: Level): string {
       return 'רוב העסקאות נסגרות בפולואפ. ליד שלא חוזרים אליו מתקרר.'
     case 'sales-week':
       return 'זה היעד שמביא את ההכנסה של החודש: פניות הופכות לשיחות, ושיחות לעסקאות.'
+    case 'p1-template':
+      return level === 1 ? 'עבודת המכירות של כל יום: היא מה שמביא את העסקה של השבוע.' : 'זה הצעד שמקרב את המכירה הראשונה.'
     case 'numbers':
       return 'בלי המספרים של החודש אי אפשר לדעת מה באמת נשאר לכם, ומה לשנות.'
     case 'content-shoot':

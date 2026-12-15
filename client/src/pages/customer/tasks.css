@@ -602,3 +602,39 @@
 .tasks-card__due.is-soon {
   color: var(--gold);
 }
+
+/* Yarin, 15 Dec: the tasks that wait on us, folded apart from the customer's own. */
+.tasks-ours {
+  border: 1px solid var(--line-c);
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: transparent;
+}
+
+.tasks-ours summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.tasks-ours summary::-webkit-details-marker {
+  display: none;
+}
+
+.tasks-ours summary > svg:last-child {
+  margin-inline-start: auto;
+  transition: transform 0.2s;
+}
+
+.tasks-ours[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.tasks-ours > p {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}

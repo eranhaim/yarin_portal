@@ -8,6 +8,7 @@ import { parseBody } from '../../http.ts'
 import { forgetMeetingTask, mirrorToMeeting } from '../../meetingTasks.ts'
 import { Customer, toCustomerView, type CustomerDoc } from '../../models/Customer.ts'
 import {
+  CLOSE_ON,
   deleteFollowTasks,
   FollowTask,
   MAX_FOLLOW_TASKS,
@@ -46,6 +47,11 @@ const taskBody = z.object({
     .default(''),
   // A required task holds the customer's current level until it is approved (PDF task 46).
   required: z.boolean().default(false),
+  // Yarin, 15 Dec: every task says whether it needs our approval (null: by rule, models/FollowTask.ts needsApprovalOf).
+  needsApproval: z.boolean().nullable().default(null),
+  // An action task closes by itself when this work is recorded in the system (tasks/autoClose.ts).
+  closeOn: z.enum(CLOSE_ON).nullable().default(null),
+  closeCount: z.number().int().min(1).max(500).default(1),
 })
 
 const createBody = taskBody.extend({ workId: z.string().nullable().default(null), /** Give the task also when a task like it is already open. */ force: z.boolean().default(false) })
@@ -152,6 +158,9 @@ followRouter.post('/customers/:id/follow-tasks', async (req, res) => {
     minutes: body.minutes,
     result: body.result,
     link: body.link,
+    needsApproval: body.needsApproval,
+    closeOn: body.closeOn,
+    closeCount: body.closeCount,
     ...source,
     required: body.required,
     holdChapterId: body.required ? await holdChapterOf(customer) : null,
@@ -185,6 +194,9 @@ followRouter.put('/follow-tasks/:id', async (req, res) => {
   task.minutes = body.minutes
   task.result = body.result
   task.link = body.link
+  task.needsApproval = body.needsApproval
+  task.closeOn = body.closeOn
+  task.closeCount = body.closeCount
   if (body.required !== task.required) {
     const customer = body.required ? await Customer.findById(task.customerId) : null
     task.required = body.required
@@ -240,6 +252,7 @@ followRouter.post('/follow-tasks/:id/review', async (req, res) => {
   if (body.action === 'reopen') {
     task.status = task.handIns.length ? 'returned' : 'open'
     task.doneAt = null
+    task.closedBy = ''
   } else if (body.action === 'return') {
     if (!waiting) {
       res.status(409).json({ error: 'אין הגשה שמחכה לתשובה' })
@@ -251,6 +264,7 @@ followRouter.post('/follow-tasks/:id/review', async (req, res) => {
     // An approval closes the task, with or without a hand-in.
     task.status = 'done'
     task.doneAt = new Date()
+    task.closedBy = 'team'
   }
   if (waiting && body.action !== 'reopen') {
     waiting.verdict = body.action === 'approve' ? 'approved' : 'returned'
