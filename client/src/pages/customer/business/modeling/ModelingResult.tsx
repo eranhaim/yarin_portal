@@ -67,7 +67,7 @@ export function ModelingResult({ id, ai, onBack }: { id: string; ai: boolean; on
 
   const back = (
     <button type="button" className="btn btn--ghost btn--sm mdl-back" onClick={onBack}>
-      <Icon name="chevronRight" size={16} /> לכל הדוגמנויות
+      <Icon name="chevronRight" size={16} /> לכל המידולים
     </button>
   )
   if (!m)
@@ -144,11 +144,11 @@ function Ready({ m, ai, setM, busy, onUpgrade }: { m: Modeling; ai: boolean; set
       {old && (
         <div className="alert alert--info mdr-upgrade">
           <div>
-            <strong>הדוגמנות הזו נוצרה לפני השדרוג.</strong>
+            <strong>המידול הזה נוצר לפני השדרוג.</strong>
             <span>
               {m.canUpgrade
-                ? ' אפשר להוסיף לה את הניתוח המלא (תרגום, שלושה הוקים, טבלת זמנים, צילום ועריכה) ותוכנית צילום. התסריט שכתבתם נשאר בדיוק כמו שהוא.'
-                : ' מוצג כאן מה שנשמר בה. לניתוח המלא, התחילו דוגמנות חדשה.'}
+                ? ' אפשר להוסיף לו את הניתוח המלא (תרגום, שלושה הוקים, טבלת זמנים, צילום ועריכה) ותוכנית צילום. התסריט שכתבתם נשאר בדיוק כמו שהוא.'
+                : ' מוצג כאן מה שנשמר בו. לניתוח המלא, התחילו מידול חדש.'}
             </span>
           </div>
           {m.canUpgrade && (
@@ -159,7 +159,7 @@ function Ready({ m, ai, setM, busy, onUpgrade }: { m: Modeling; ai: boolean; set
           {m.canUpgrade && !ai && <small className="mdr-off">{AI_OFF_HINT}</small>}
         </div>
       )}
-      <div className="mdr-tabs" role="tablist" aria-label="חלקי הדוגמנות">
+      <div className="mdr-tabs" role="tablist" aria-label="חלקי המידול">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" id={`mdr-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`mdr-panel-${t.id}`} className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>
             {t.label}

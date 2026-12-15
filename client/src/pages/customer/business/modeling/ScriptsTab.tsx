@@ -66,7 +66,7 @@ export function ScriptsTab({ m, ai, script, setM }: Props) {
             </div>
           ) : (
             <div className="mdr-read">
-              <p className="mdr-hint">לדוגמנות הזו אין תרגום מסודר של המקור. זה מה שנאמר בסרטון:</p>
+              <p className="mdr-hint">למידול הזה אין תרגום מסודר של המקור. זה מה שנאמר בסרטון:</p>
               <p dir="auto" className="mdr-read__body">
                 {m.transcript || 'אין דיבור בסרטון הזה.'}
               </p>

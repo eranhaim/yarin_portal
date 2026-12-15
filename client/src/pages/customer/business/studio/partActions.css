@@ -140,3 +140,41 @@
     min-height: 36px;
   }
 }
+
+/* Without the assistant: the tip of the chosen action (how to do the change by hand). */
+.pa__chip.is-on {
+  border-color: color-mix(in srgb, var(--learn) 55%, transparent);
+  color: #fff;
+}
+
+.pa__tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--learn) 9%, transparent);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.pa__tip > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--learn);
+}
+
+.pa__tip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pa__tip b {
+  color: #fff;
+}
+
+.pa__tip small {
+  display: block;
+  color: var(--text-muted);
+}

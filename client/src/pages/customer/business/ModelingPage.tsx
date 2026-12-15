@@ -12,7 +12,7 @@ import { ModelingQuota } from './ModelingQuota'
 import './crm.css'
 import './modeling.css'
 
-// "דוגמנות סרטון" (PDF task 13): bring a video that worked for someone else (or its text), see why it works, and get
+// "מידול תוכן" (PDF task 13): bring a video that worked for someone else (or its text), see why it works, and get
 // a new script for your business with the same structure. The work runs on the server; this page polls it.
 
 export function ModelingPage() {
@@ -39,7 +39,7 @@ export function ModelingPage() {
       <BusinessTabs />
       <header className="tool-head">
         <div className="tool-head__text">
-          <span className="gta-eyebrow">דוגמנות סרטון</span>
+          <span className="gta-eyebrow">מידול תוכן</span>
           <h1 className="gta-title">{openId ? 'לוקחים סרטון שעבד, וכותבים אחד כזה לעסק שלכם' : 'מצאתם סרטון שאתם רוצים למדל?'}</h1>
           <p>העלו את הסרטון, או הדביקו את מה שנאמר בו. אנחנו ננתח את התסריט, ההוק, המבנה, הצילום והעריכה, ונבנה לכם גרסה אישית שמתאימה לעסק ולקהל היעד שלכם.</p>
         </div>
@@ -69,7 +69,7 @@ export function ModelingPage() {
           <NewModeling home={home} first={params.get('mode') === 'text' ? 'text' : undefined} onStarted={(id) => open(id)} />
           {home.items.length > 0 && (
             <section className="panel mdl-list" aria-labelledby="mdl-list-title">
-              <h2 id="mdl-list-title">הדוגמנויות שלכם</h2>
+              <h2 id="mdl-list-title">המידולים שלכם</h2>
               <ul>
                 {home.items.map((m) => (
                   <li key={m.id}>
@@ -158,9 +158,9 @@ function NewModeling({ home, first, onStarted }: { home: ModelingHome; first?: '
   return (
     <form className="panel mdl-new" onSubmit={(e) => void submit(e)}>
       <div className="mdl-new__head">
-        <h2>דוגמנות חדשה</h2>
+        <h2>מידול חדש</h2>
         <p className="mdl-left">
-          {home.left > 0 ? `נשארו לכם היום ${home.left} מתוך ${home.limits.perDay} דוגמנויות.` : 'השתמשתם בכל הדוגמנויות של היום. מחר ממשיכים!'}
+          {home.left > 0 ? `נשארו לכם היום ${home.left} מתוך ${home.limits.perDay} מידולים.` : 'השתמשתם בכל המידולים של היום. מחר ממשיכים!'}
         </p>
       </div>
       <div className="mdl-modes" role="radiogroup" aria-label="מה יש לכם מהסרטון?">

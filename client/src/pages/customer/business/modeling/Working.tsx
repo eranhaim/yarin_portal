@@ -59,7 +59,7 @@ export function Working({ m }: { m: Modeling }) {
           )
         })}
       </ol>
-      <p className="mdr-working__note">זה לוקח בערך שתיים עד ארבע דקות. אפשר לצאת ולחזור: התוצאה תחכה כאן, ברשימת הדוגמנויות.</p>
+      <p className="mdr-working__note">זה לוקח בערך שתיים עד ארבע דקות. אפשר לצאת ולחזור: התוצאה תחכה כאן, ברשימת המידולים.</p>
     </section>
   )
 }

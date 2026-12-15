@@ -136,7 +136,7 @@ export function PlanTab({ m, ai, patch, script }: Props) {
     return (
       <section className="panel mdr-empty">
         <h2>תוכנית צילום</h2>
-        <p className="mdr-hint">עוד אין תוכנית צילום לדוגמנות הזו. אפשר לבנות אותה מהתסריט שלכם, או לכתוב אותה בעצמכם.</p>
+        <p className="mdr-hint">עוד אין תוכנית צילום למידול הזה. אפשר לבנות אותה מהתסריט שלכם, או לכתוב אותה בעצמכם.</p>
         <div className="mdr-actions">
           {aiButton('בנו לי תוכנית צילום מהתסריט', 'btn btn--game')}
           <button type="button" className="btn btn--outline" onClick={() => keep({ ...EMPTY_PLAN, rows: [{ time: '', say: '', shoot: '', screen: '', edit: '' }] })}>

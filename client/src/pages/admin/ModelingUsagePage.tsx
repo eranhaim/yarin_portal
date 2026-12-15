@@ -5,7 +5,7 @@ import { api, ApiError, errorMessage } from '../../lib/api'
 import { formatShortDateTime, LOCALE } from '../../lib/format'
 import './modelingUsage.css'
 
-// The cost of "דוגמנות סרטון" for the team (Stage 3): the use of every customer in a month, the estimated price of
+// The cost of "מידול תוכן" for the team (Stage 3): the use of every customer in a month, the estimated price of
 // the requests to the model, the totals of the last months, and the monthly limit (for everyone, and for one
 // customer). The price is always shown as an estimate ("≈", "הערכה"): it comes from list prices, not from a bill.
 
@@ -96,7 +96,7 @@ export function ModelingUsagePage() {
     <div className="adm-page musage">
       <header className="adm-page__head">
         <div>
-          <h1>עלויות דוגמנות סרטון</h1>
+          <h1>עלויות מידול תוכן</h1>
           <p>כמה ניתוחים כל לקוח עשה, כמה זה עלה בערך, ומה המכסה החודשית.</p>
         </div>
         <div className="adm-page__actions">
@@ -160,7 +160,7 @@ export function ModelingUsagePage() {
               </div>
             </div>
             {rows.length === 0 ? (
-              <div className="adm-card musage-empty">{report.rows.length === 0 ? 'עוד אין לקוחות.' : onlyUsed && !query ? 'אף לקוח לא השתמש בדוגמנות בחודש הזה.' : 'אין לקוחות שמתאימים לחיפוש.'}</div>
+              <div className="adm-card musage-empty">{report.rows.length === 0 ? 'עוד אין לקוחות.' : onlyUsed && !query ? 'אף לקוח לא השתמש במידול תוכן בחודש הזה.' : 'אין לקוחות שמתאימים לחיפוש.'}</div>
             ) : (
               <div className="adm-card musage-table-wrap">
                 <table className="musage-table">

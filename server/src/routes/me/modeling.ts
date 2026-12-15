@@ -17,14 +17,14 @@ import { deleteObject, headObject, signedUploadUrl, storageEnabled } from '../..
 import { safeFileName } from '../../uploads.ts'
 import { customerOf } from './shared.ts'
 
-// "דוגמנות סרטון" (PDF task 13), the customer's side: bring a reference video (or its text), get the breakdown and
+// "מידול תוכן" (PDF task 13), the customer's side: bring a reference video (or its text), get the breakdown and
 // a new script for the business, edit it, and save it as a content card. Every modeling belongs to the signed-in
 // customer; one of someone else answers "not found".
 export const modelingRouter = Router()
 // The monthly limit and the cost lines (Stage 3): the logic is in content/modelingUsage.ts.
 modelingRouter.use('/modeling', modelingGate)
 
-const LIMIT_MESSAGE = `אפשר לדגמן עד ${MODELING_LIMITS.perDay} סרטונים ביום. מחר ממשיכים!`
+const LIMIT_MESSAGE = `אפשר למדל עד ${MODELING_LIMITS.perDay} סרטונים ביום. מחר ממשיכים!`
 const MB = 1024 ** 2
 const URL_RE = /https?:\/\/\S+|www\.\S+/gi
 
@@ -86,7 +86,7 @@ async function videoReady(): Promise<boolean> {
 
 async function findModeling(id: string, res: Response) {
   const m = isValidObjectId(id) ? await Modeling.findOne({ _id: id, customerId: customerOf(res)._id }) : null
-  if (!m) res.status(404).json({ error: 'הדוגמנות לא נמצאה' })
+  if (!m) res.status(404).json({ error: 'המידול לא נמצא' })
   return m
 }
 
@@ -303,7 +303,7 @@ modelingRouter.post('/modeling/:id/upgrade', async (req, res) => {
   const m = await findModeling(req.params.id, res)
   if (!m) return
   if (!modelingView(m).canUpgrade) {
-    res.status(409).json({ error: 'אין מה לשדרג בדוגמנות הזו.' })
+    res.status(409).json({ error: 'אין מה לשדרג במידול הזה.' })
     return
   }
   if (!(await aiFor(m, res))) return
@@ -357,7 +357,7 @@ modelingRouter.post('/modeling/:id/retry', async (req, res) => {
     throw err
   }
   if (!(await retryModeling(m))) {
-    res.status(409).json({ error: 'אי אפשר לנסות שוב את הדוגמנות הזו. התחילו דוגמנות חדשה.' })
+    res.status(409).json({ error: 'אי אפשר לנסות שוב את המידול הזה. התחילו מידול חדש.' })
     return
   }
   res.status(202).json({ modeling: modelingView(m) })
@@ -369,7 +369,7 @@ modelingRouter.delete('/modeling/:id', async (req, res) => {
   if (!m) return
   const status = modelingView(m).status
   if (status === 'listening' || status === 'writing') {
-    res.status(409).json({ error: 'הדוגמנות עוד רצה. חכו שתסתיים.' })
+    res.status(409).json({ error: 'המידול עוד רץ. חכו שיסתיים.' })
     return
   }
   if (m.key) await deleteObject(m.key).catch(() => undefined)

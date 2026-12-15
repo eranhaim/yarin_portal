@@ -127,7 +127,7 @@ modelingLibraryRouter.put('/modeling-library/:id/favorite', async (req, res) => 
     ? await Modeling.updateOne({ _id: req.params.id, customerId: customerOf(res)._id }, { $set: { favorite: body.favorite } }, { timestamps: false })
     : null
   if (!done?.matchedCount) {
-    res.status(404).json({ error: 'הדוגמנות לא נמצאה' })
+    res.status(404).json({ error: 'המידול לא נמצא' })
     return
   }
   res.json({ ok: true, favorite: body.favorite })

@@ -150,6 +150,43 @@ const scriptVersionSchema = new Schema(
   { _id: true },
 )
 
+/** One point of a script check ("בדקו את התסריט שלי"): a must or a recommendation, with what became of it. */
+const reviewPointSchema = new Schema(
+  {
+    id: { type: String, trim: true, maxlength: 16, required: true },
+    level: { type: String, enum: ['must', 'better'], required: true },
+    criterion: { type: String, trim: true, maxlength: 20, default: '' },
+    target: { type: String, enum: ['hook', 'part', 'script', 'cta'], required: true },
+    part: { type: Number, min: 0, max: MAX_PARTS, default: 0 },
+    text: { type: String, trim: true, maxlength: 300, default: '' },
+    todo: { type: String, trim: true, maxlength: 300, default: '' },
+    state: { type: String, enum: ['open', 'done', 'dropped'], default: 'open' },
+    round: { type: Number, min: 0, default: 0 },
+    fix: {
+      type: new Schema({ title: { type: String, trim: true, maxlength: 80, default: '' }, text: { type: String, trim: true, maxlength: 6000, default: '' }, why: { type: String, trim: true, maxlength: 200, default: '' } }, { _id: false }),
+      default: null,
+    },
+  },
+  { _id: false },
+)
+
+/** What a card keeps of its script checks: the status, and the memory that lets a repeat check stay focused (content/reviewState.ts). */
+const reviewSchema = new Schema(
+  {
+    status: { type: String, enum: ['', 'fix', 'improve', 'ready'], default: '' },
+    round: { type: Number, min: 0, default: 0 },
+    at: { type: Date, default: null },
+    ai: { type: Boolean, default: false },
+    final: { type: String, trim: true, maxlength: 400, default: '' },
+    hash: { type: String, trim: true, maxlength: 8, default: '' },
+    seen: { type: new Schema({ hook: { type: String, maxlength: 8 }, cta: { type: String, maxlength: 8 }, body: { type: [String], default: [] } }, { _id: false }), default: null },
+    points: { type: [reviewPointSchema], default: [] },
+    wordings: { type: [String], default: [] },
+    skipped: { type: [String], default: [] },
+  },
+  { _id: false },
+)
+
 const contentItemSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
@@ -163,6 +200,10 @@ const contentItemSchema = new Schema(
     script: { type: String, trim: true, maxlength: 6000, default: '' },
     /** What the viewer should do at the end: send a message, comment a word, click the link. */
     cta: { type: String, trim: true, maxlength: 300, default: '' },
+    /** The customer chose a video that ends without a call to action (a choice, not a missing field). */
+    noCta: { type: Boolean, default: false },
+    /** The last script check and its memory. Null = never checked (all the cards from before 2026-12-15). */
+    review: { type: reviewSchema, default: null },
     /** Israel days ("YYYY-MM-DD"). `publishOn` is the plan; once published, it is the day it went out. */
     shootOn: { type: String, match: DAY, default: null },
     publishOn: { type: String, match: DAY, default: null },
@@ -279,6 +320,35 @@ export function applyAutoStats(
   return changed
 }
 
+/** The card's script check as the screens read it (plain data; null when the card was never checked). */
+function reviewView(item: ContentItemDoc) {
+  const r = item.review
+  if (!r || !r.status) return null
+  return {
+    status: r.status as 'fix' | 'improve' | 'ready',
+    round: r.round ?? 0,
+    at: r.at ?? null,
+    ai: Boolean(r.ai),
+    final: r.final ?? '',
+    hash: r.hash ?? '',
+    seen: r.seen ? { hook: r.seen.hook ?? '', cta: r.seen.cta ?? '', body: [...(r.seen.body ?? [])] } : null,
+    points: (r.points ?? []).map((p) => ({
+      id: p.id,
+      level: p.level as 'must' | 'better',
+      criterion: p.criterion ?? '',
+      target: p.target as 'hook' | 'part' | 'script' | 'cta',
+      part: p.part ?? 0,
+      text: p.text ?? '',
+      todo: p.todo ?? '',
+      state: (p.state ?? 'open') as 'open' | 'done' | 'dropped',
+      round: p.round ?? 0,
+      fix: p.fix ? { title: p.fix.title ?? '', text: p.fix.text ?? '', why: p.fix.why ?? '' } : null,
+    })),
+    wordings: [...(r.wordings ?? [])],
+    skipped: [...(r.skipped ?? [])],
+  }
+}
+
 export function toContentItemView(item: ContentItemDoc) {
   const stats = Object.fromEntries(CONTENT_STATS.map((key) => [key, item.stats?.[key] ?? null])) as Record<ContentStat, number | null>
   const statsFrom = Object.fromEntries(CONTENT_STATS.map((key) => [key, statOrigin(item, key)])) as Record<ContentStat, StatOrigin | null>
@@ -291,6 +361,8 @@ export function toContentItemView(item: ContentItemDoc) {
     hook: item.hook,
     script: item.script,
     cta: item.cta,
+    noCta: Boolean(item.noCta),
+    review: reviewView(item),
     shootOn: item.shootOn ?? null,
     publishOn: item.publishOn ?? null,
     link: item.link,

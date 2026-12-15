@@ -1650,6 +1650,42 @@ export type ContentPlatform = 'instagram' | 'tiktok' | 'facebook' | 'youtube' | 
 export type ContentStat = 'views' | 'likes' | 'comments' | 'saves' | 'shares' | 'follows' | 'leads'
 /** Where a number came from: typed by the customer, or read by a connection to the platform (later). */
 export type StatOrigin = 'manual' | 'auto'
+/** "בדקו את התסריט שלי": a point is a must (תיקון חובה) or a recommendation (שיפור מומלץ). */
+export type ScriptReviewLevel = 'must' | 'better'
+export type ScriptReviewTarget = 'hook' | 'part' | 'script' | 'cta'
+/** The seven things that a script which is ready to shoot has ('' = about the script as a whole). */
+export type ScriptCriterion = 'hook' | 'avatar' | 'message' | 'view' | 'value' | 'cta' | 'pace'
+export type ScriptReviewPoint = {
+  id: string
+  level: ScriptReviewLevel
+  criterion: ScriptCriterion | ''
+  target: ScriptReviewTarget
+  /** With the target "part": the number of the part, from 1. */
+  part: number
+  text: string
+  todo: string
+  state: 'open' | 'done' | 'dropped'
+  round: number
+  /** A ready text for the field, from the customer's own material (null when a fact is missing). */
+  fix: { title: string; text: string; why: string } | null
+}
+/** What a card keeps of its script checks; the server reads it back as the memory of the next check. */
+export type ScriptReviewState = {
+  status: '' | 'fix' | 'improve' | 'ready'
+  /** How many times the assistant checked the card. */
+  round: number
+  at: string | null
+  ai: boolean
+  final: string
+  /** The text that the last check saw, as hashes. */
+  hash: string
+  seen: { hook: string; cta: string; body: string[] } | null
+  points: ScriptReviewPoint[]
+  wordings: string[]
+  /** The recommendations of the rule checks that the customer chose not to take. */
+  skipped: string[]
+}
+
 export type ContentItem = {
   id: string
   title: string
@@ -1659,6 +1695,10 @@ export type ContentItem = {
   hook: string
   script: string
   cta: string
+  /** A video that ends without a call to action, on purpose. */
+  noCta: boolean
+  /** The last script check and its memory (null = never checked). */
+  review: ScriptReviewState | null
   shootOn: string | null
   /** The planned day; once published, the day it went out. */
   publishOn: string | null

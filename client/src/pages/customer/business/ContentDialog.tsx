@@ -14,6 +14,7 @@ import { GuideHelp, GuideHelpButton } from './studio/GuideHelp'
 import { GuideTour } from './studio/GuideTour'
 import { IdeaPart } from './studio/IdeaPart'
 import { DayField, StageSection } from './studio/parts'
+import { noCtaChosen, statusNow } from './studio/reviewRules'
 import { ScriptPart } from './studio/ScriptPart'
 import { ShootPart } from './studio/ShootPart'
 import { ReadyChips } from './studio/Suggestions'
@@ -44,7 +45,7 @@ type Props = {
   phone: boolean
   onClose: () => void
   /** Sends the fields (only the changed ones for an item that exists). Throws an ApiError when the server says no. */
-  onSave: (fields: Partial<ContentFields>) => Promise<void>
+  onSave: (fields: Partial<ContentFields>, options?: { /** The card stays open after the save (the move to the shoot stage). */ stay?: boolean }) => Promise<void>
   onDelete: () => Promise<void>
   onSaveHook: (text: string, meta?: HookMeta) => Promise<unknown>
 }
@@ -174,10 +175,22 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
     requestAnimationFrame(() => document.getElementById(`stu-sec-${stage}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
   }
 
+  /** "מעבר לשלב הצילום", from the script check: the card moves to the shoot stage, is saved, and opens the shoot prep. */
+  const toShoot = () => {
+    if (draft.stage === 'idea' || draft.stage === 'script') {
+      moveTo('shoot')
+      void submit(undefined, 'shoot')
+      return
+    }
+    setOpen((s) => new Set([...s, 'shoot']))
+    requestAnimationFrame(() => document.getElementById('stu-sec-shoot')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+
   const published = draft.stage === 'published'
   const stageIndex = CONTENT_STAGES.indexOf(draft.stage)
 
-  async function submit(e?: FormEvent) {
+  /** Saves the card. `to` also moves it to a stage, and keeps the card open ("מעבר לשלב הצילום"). */
+  async function submit(e?: FormEvent, to?: ContentStage) {
     e?.preventDefault()
     const found: Record<string, string> = {}
     if (!draft.title.trim()) found.title = 'מה הרעיון? משפט אחד מספיק'
@@ -199,6 +212,11 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
     }
     const fields: ContentFields = {
       ...draft,
+      stage: to ?? draft.stage,
+      // A call that is written wins over "בלי קריאה לפעולה"; the check's status is counted from the card as it is saved.
+      noCta: noCtaChosen(draft),
+      // The assistant's last word belongs to the status that it was written for: it goes when the status moved.
+      review: draft.review ? { ...draft.review, status: statusNow(draft), final: statusNow(draft) === draft.review.status ? draft.review.final : '' } : null,
       title: draft.title.trim(),
       hook: draft.hook.trim(),
       script: draft.script.trim(),
@@ -219,15 +237,17 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
       // An item that exists sends only what changed.
       changes = changedFields(item, fields)
       if (Object.keys(changes).length === 0) {
-        onClose()
+        if (!to) onClose()
         return
       }
     }
     setBusy(true)
     setError(null)
     try {
-      await onSave(changes)
+      await onSave(changes, { stay: Boolean(to) })
       if (!item && picked) usedSuggestion(picked, fields.title)
+      // The card stays open: the customer goes on to the shoot prep.
+      if (to) setBusy(false)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setErrors(err.fields)
       setError(errorMessage(err))
@@ -367,7 +387,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
 
         <div className="stu-secs">
           {section('idea', <IdeaPart draft={draft} set={set} errors={errors} />)}
-          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} pastHooks={pastHooks} onSaveHook={onSaveHook} scriptRef={scriptRef} itemId={item?.id ?? null} studio={studio} studioError={studioError} phone={phone} />)}
+          {section('script', <ScriptPart draft={draft} set={set} errors={errors} hooks={hooks} pastHooks={pastHooks} onSaveHook={onSaveHook} scriptRef={scriptRef} itemId={item?.id ?? null} studio={studio} studioError={studioError} phone={phone} onShoot={toShoot} />)}
           {section('shoot', <ShootPart draft={draft} set={set} today={today} errors={errors} shootRef={shootRef} library={studio?.library ?? []} />)}
           {section(
             'edit',

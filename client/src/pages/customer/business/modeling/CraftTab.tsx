@@ -33,7 +33,7 @@ function Group<K extends string>({ title, icon, group, keys, labels, values, m, 
 
 export function CraftTab({ m, patch }: TabProps) {
   const a = m.analysis
-  if (!a) return <p className="alert alert--info">אין ניתוח לדוגמנות הזו.</p>
+  if (!a) return <p className="alert alert--info">אין ניתוח למידול הזה.</p>
   return (
     <div className="mdr-stack">
       <section className="panel" aria-labelledby="mdr-concept-title">

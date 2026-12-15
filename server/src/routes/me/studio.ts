@@ -8,6 +8,7 @@ import { PART_MODES, partHelp, type PartSource } from '../../content/partAi.ts'
 import { FILL_MODES, fillParts, mergeAnswer } from '../../content/scriptFill.ts'
 import { CTA_COUNT, ctaIdeas, REWRITE_ACTIONS, rewritePart } from '../../content/rewrite.ts'
 import { reviewScript } from '../../content/review.ts'
+import { reviewStateSchema, sameCheck } from '../../content/reviewState.ts'
 import { cardGuide } from '../../content/cardGuide.ts'
 import { publishedLibrary } from '../../content/library.ts'
 import { dismissSuggestion, suggestionsFor } from '../../content/suggest.ts'
@@ -523,13 +524,15 @@ studioRouter.post('/content/ai/cta', async (req, res) => {
   }
 })
 
-// ---------- "בדקו את התסריט שלי" (Stage 2) ----------
-// A short review in three parts, with 1-3 improvements as proposals. Nothing is saved here; the client shows each
-// improvement as a diff and changes the card only when the customer approves.
+// ---------- "בדקו את התסריט שלי" ----------
+// One check: the points in two levels (a must, a recommendation), the fixes as proposals and the status ("ready to
+// shoot" = no open must). The card's memory of its earlier checks comes in as `previous` and goes back as `review`;
+// the card keeps it when the customer saves. Nothing of the customer's text is saved or changed here.
 
 const reviewBody = z.object({
   title: z.string().trim().max(120).default(''),
   goal: z.string().trim().max(60).default(''),
+  message: z.string().trim().max(300).default(''),
   hook: z.string().trim().max(300).default(''),
   script: z.string().trim().max(6000).default(''),
   cta: z.string().trim().max(300).default(''),
@@ -539,6 +542,8 @@ const reviewBody = z.object({
   checks: z.array(z.string().trim().max(300)).max(20).default([]),
   videoTypeId: objectId.nullable().default(null),
   templateId: objectId.nullable().default(null),
+  /** What the card kept of its earlier checks (null = a first check). */
+  previous: reviewStateSchema.nullable().default(null),
 })
 
 studioRouter.post('/content/ai/review', async (req, res) => {
@@ -552,9 +557,15 @@ studioRouter.post('/content/ai/review', async (req, res) => {
   }
   try {
     const ctx = await aiContext(res)
-    await useAiQuota(ctx.customer._id)
+    const card = { hook: body.hook, script: body.script, cta: body.cta, noCta: body.noCta, parts }
+    // The same card again is the same answer: no call, and nothing off the day's count.
+    if (!sameCheck(card, body.previous)) await useAiQuota(ctx.customer._id)
     const method = await methodText([body.videoTypeId, body.templateId])
-    const out = await reviewScript(ctx.business, { ...body, parts, picks: ctx.readsWorks ? body.picks : [], method: method.text })
+    const out = await reviewScript(
+      ctx.business,
+      { ...card, title: body.title, goal: body.goal, message: body.message, picks: ctx.readsWorks ? body.picks : [], method: method.text, checks: body.checks },
+      body.previous,
+    )
     res.json(out)
   } catch (err) {
     if (!sendAiError(err, res)) throw err

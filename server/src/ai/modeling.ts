@@ -303,7 +303,7 @@ export const modelingSummary = (m: ModelingDoc) => {
   return {
     id: m.id as string,
     status,
-    title: m.script?.title || m.topic || m.fileName || m.transcript.slice(0, 60) || 'דוגמנות',
+    title: m.script?.title || m.topic || m.fileName || m.transcript.slice(0, 60) || 'מידול תוכן',
     type: (m.analysis?.type ?? null) as VideoType | null,
     saved: Boolean(m.contentId),
     createdAt: m.createdAt,
@@ -325,7 +325,7 @@ function cardValues(m: ModelingDoc): Record<CardField, string> {
   const a = m.analysis
   const p = m.plan
   const notes = [
-    `נוצר בדוגמנות סרטון${a?.type && a.visual ? ` (${TYPE_LABELS[a.type as VideoType]} · ${VISUAL_LABELS[a.visual as VisualConcept]})` : ''}.`,
+    `נוצר במידול תוכן${a?.type && a.visual ? ` (${TYPE_LABELS[a.type as VideoType]} · ${VISUAL_LABELS[a.visual as VisualConcept]})` : ''}.`,
     p?.where && `איפה מצלמים: ${p.where}`,
     p?.opening && `פתיחה ויזואלית: ${p.opening}`,
     bullets('מה להכין', p?.prepare),
@@ -380,7 +380,7 @@ export async function fillCard(m: ModelingDoc, fields: readonly CardField[] | nu
     if (!fields || fields.length === 0) throw new AiError(400, 'בחרו מה לעדכן בכרטיס.')
     if (chosen.includes('title') && !values.title) throw new AiError(400, 'כתבו כותרת לסרטון.')
     if ((chosen.includes('script') || chosen.includes('hook')) && (card.script.trim() || card.hook.trim())) {
-      card.scriptVersions.push({ label: 'לפני מילוי מהדוגמנות', templateId: card.templateId, parts: card.parts, script: card.script, hook: card.hook })
+      card.scriptVersions.push({ label: 'לפני מילוי מהמידול', templateId: card.templateId, parts: card.parts, script: card.script, hook: card.hook })
       while (card.scriptVersions.length > MAX_SCRIPT_VERSIONS) card.scriptVersions.shift()
     }
     for (const field of chosen) card.set(field, values[field])
@@ -403,7 +403,7 @@ export async function fillCard(m: ModelingDoc, fields: readonly CardField[] | nu
     customerId: m.customerId,
     stage: 'script',
     format: 'reel',
-    source: { kind: 'model', label: `דוגמנות סרטון: ${(m.fileName || a?.hooks?.verbal?.text || a?.hook?.text || m.topic || 'סרטון השראה').trim()}`.slice(0, 120) },
+    source: { kind: 'model', label: `מידול תוכן: ${(m.fileName || a?.hooks?.verbal?.text || a?.hook?.text || m.topic || 'סרטון השראה').trim()}`.slice(0, 120) },
     videoTypeId,
     visualId,
     rank: (first?.rank ?? 0) - 1,

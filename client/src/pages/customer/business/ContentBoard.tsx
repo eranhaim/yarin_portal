@@ -5,6 +5,8 @@ import { CONTENT_COLUMN_LABEL, CONTENT_FORMAT_LABEL, CONTENT_NEXT, CONTENT_PLATF
 import type { ContentItem, ContentStage } from '../../../lib/types'
 import type { DialogFocus } from './ContentDialog'
 import { ContentDay, StageTag } from './ContentParts'
+import { draftOf } from './studio/card'
+import { readyToShoot } from './studio/reviewRules'
 
 // The board: a column for every stage, from an idea to a post that is out. On a computer you drag a card to another
 // column; every card also has one button for its next step. A phone shows one column at a time, with a chip per stage.
@@ -112,6 +114,12 @@ export function ContentBoard({ items, today, phone, onOpen, onMove }: Props) {
                             <span className="cnt-card__has">
                               <Icon name="file" size={13} />
                               תסריט
+                            </span>
+                          )}
+                          {item.review && readyToShoot(draftOf(item)) && (
+                            <span className="cnt-card__has cnt-card__ready" title="בדיקת התסריט עברה: אין תיקון חובה פתוח">
+                              <Icon name="check" size={13} />
+                              עבר בדיקה
                             </span>
                           )}
                         </span>

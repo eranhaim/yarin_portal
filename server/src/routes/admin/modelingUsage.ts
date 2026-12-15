@@ -7,7 +7,7 @@ import { parseBody } from '../../http.ts'
 import { Customer } from '../../models/Customer.ts'
 import { ModelingCall, ModelingMonth } from '../../models/ModelingUsage.ts'
 
-// The cost of "דוגמנות סרטון" for the team (Stage 3): what the customers used in a month, the estimated price of
+// The cost of "מידול תוכן" for the team (Stage 3): what the customers used in a month, the estimated price of
 // the requests to the model, and the monthly limit. Only names of customers are sent: no phone, email or chat id.
 // The prices are an estimate from list prices, never a bill.
 export const modelingUsageRouter = Router()

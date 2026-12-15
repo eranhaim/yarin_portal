@@ -1602,6 +1602,16 @@ button.stu-link {
   font-size: 0.88rem;
 }
 
+/* The link carries a lesson's name, which can be long: it wraps, so a phone does not scroll sideways. */
+.stu-ready__empty .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding-block: 5px;
+  white-space: normal;
+  text-align: start;
+}
+
 .stu-ready-pick {
   display: flex;
   flex-direction: column;

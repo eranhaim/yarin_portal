@@ -167,7 +167,7 @@ export function ModelingLibraryPage() {
       <BusinessTabs />
       <header className="tool-head">
         <div className="tool-head__text">
-          <span className="gta-eyebrow">דוגמנות סרטון</span>
+          <span className="gta-eyebrow">מידול תוכן</span>
           <h1 className="gta-title">הספרייה שלכם</h1>
           <p>כל הניתוחים ששמרתם במקום אחד. חפשו, סננו, וחזרו לתסריט או לפריט התוכן שנוצר ממנו.</p>
         </div>

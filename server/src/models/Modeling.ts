@@ -1,7 +1,7 @@
 import { model, Schema, type HydratedDocument, type InferSchemaType, type Types } from 'mongoose'
 import { deleteObject } from '../storage.ts'
 
-// "דוגמנות סרטון" (PDF task 13): the customer brings a short video that worked for another creator (the video
+// "מידול תוכן" (PDF task 13): the customer brings a short video that worked for another creator (the video
 // itself, or its text). The AI breaks it down (hook, beats, type, visual concept) and writes a new script for the
 // customer's business with the same structure. The record keeps the reference, the breakdown and the script, so
 // the customer can come back to it; "save as a content card" copies the script to the content board.

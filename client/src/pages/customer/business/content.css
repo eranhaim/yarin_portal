@@ -195,6 +195,12 @@ button.cnt-now__what:hover b {
   gap: 4px;
 }
 
+/* The script check passed: the card is ready for the shoot. */
+.cnt-card__ready {
+  color: #6fd08c;
+  font-weight: 600;
+}
+
 .cnt-card__stats {
   display: flex;
   flex-wrap: wrap;
