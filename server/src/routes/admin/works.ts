@@ -297,29 +297,29 @@ async function workSummary(response: WorksheetResponseDoc, task: TaskDoc, custom
 }
 
 /** The worksheet's answers by id → label (a comment points at one of them). */
-function fieldsOf(task: TaskDoc): Map<string, string> {
+export function fieldsOf(task: TaskDoc): Map<string, string> {
   const ws = task.worksheet as Worksheet | null | undefined
   return new Map((ws?.sections ?? []).flatMap((s) => s.fields.map((f) => [f.id, f.label] as const)))
 }
 
 /** The worksheet's questions with the customer's answers, in the order of the worksheet. */
-function answerFields(task: TaskDoc, answers: unknown): { id: string; label: string; section: string; answer: string }[] {
+export function answerFields(task: TaskDoc, answers: unknown): { id: string; label: string; section: string; answer: string }[] {
   const ws = task.worksheet as Worksheet | null | undefined
   const values = (answers ?? {}) as WorksheetAnswers
   return (ws?.sections ?? []).flatMap((s) => s.fields.map((f) => ({ id: f.id, label: f.label, section: s.title, answer: fieldAnswerText(f, values[f.id]) })))
 }
 
-const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)
+export const hasAnswers = (answers: unknown) => Boolean(answers && typeof answers === 'object' && Object.keys(answers).length > 0)
 
 /** The work as the draft reads it: the answers with their ids, or (for work done in a file) what the file asks. */
-function draftWorkText(task: TaskDoc, answers: unknown): string {
+export function draftWorkText(task: TaskDoc, answers: unknown): string {
   const ws = task.worksheet as Worksheet | null | undefined
   if (!ws) return '(this task has no worksheet; the work is in the files)'
   if (hasAnswers(answers)) return answersAsText(ws, answers as WorksheetAnswers, { ids: true })
   return `(The participant did the work in the task's file; its text is in the files part. The file asks:)\n${worksheetGuide(ws, { ids: true })}`
 }
 
-async function findWork(id: string) {
+export async function findWork(id: string) {
   const response = isValidObjectId(id) ? await WorksheetResponse.findById(id) : null
   const [customer, plan] = response ? await Promise.all([Customer.findById(response.customerId), Plan.findById(response.planId)]) : [null, null]
   const task = plan?.chapters.flatMap((c) => c.tasks).find((t) => t._id.equals(response!.taskId))
@@ -328,10 +328,10 @@ async function findWork(id: string) {
 
 const draftBody = z.object({ points: z.string().trim().max(6000, 'הנקודות ארוכות מדי').default('') })
 
-/** The AI writes a draft of the check in Yarin's style; Yarin edits it and sends it himself. */
 /** The version a draft belongs to. A work handed in before versions were kept counts as version 1. */
-const workVersion = (response: WorksheetResponseDoc) => Math.max(versionOf(response), response.submittedAt ? 1 : 0)
+export const workVersion = (response: WorksheetResponseDoc) => Math.max(versionOf(response), response.submittedAt ? 1 : 0)
 
+/** The AI writes a draft of the check in Yarin's style; Yarin edits it and sends it himself. */
 worksRouter.post('/works/:id/draft', async (req, res) => {
   const body = parseBody(draftBody, req, res)
   if (!body) return
@@ -416,6 +416,22 @@ const newTaskBody = z.object({
   dueAt: localDay.nullable().default(null),
 })
 
+/**
+ * What an approval of Yarin or Oran does besides the work itself (the decision here and the publish of the review
+ * centre, review/center.ts): the first idea bank after the avatar, the avatar event, and the plan's task.
+ */
+export async function afterApproval(customer: CustomerDoc, plan: PlanDoc, planTask: TaskDoc, response: WorksheetResponseDoc, before: string): Promise<void> {
+  // The first idea bank is built when the avatar is approved (content/starter.ts): in the background, never holds the check.
+  void starterOnApproval(customer._id, response.taskId)
+  if (before !== 'approved' && docSlotOf(planTask) === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: String(planTask._id), by: 'team' })
+  // An approval closes the check, and maybe the task.
+  if (customer.planId?.equals(plan._id)) {
+    const view = toPlanProgressView(plan, customer.planAssignedAt, customer)
+    const task = view.chapters.flatMap((c) => c.tasks).find((t) => t.id === response.taskId.toString())
+    if (task) await syncTask(customer, plan, task)
+  }
+}
+
 const decisionBody = z
   .object({
     action: z.enum(['approve', 'return', 'note']),
@@ -472,9 +488,7 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
   response.seenAt = new Date()
   response.draft = null
   await response.save()
-  // The first idea bank is built when the avatar is approved (content/starter.ts): in the background, never holds the check.
-  if (body.action === 'approve') void starterOnApproval(customer._id, response.taskId)
-  if (body.action === 'approve' && before !== 'approved' && docSlotOf(planTask) === 'avatar') avatarApproved({ customerId: customer._id, planId: plan._id, taskId: String(planTask._id), by: 'team' })
+  if (body.action === 'approve') await afterApproval(customer, plan, planTask, response, before)
 
   // Personal next steps, from the same check.
   if (body.tasks.length) {
@@ -519,12 +533,6 @@ worksRouter.post('/works/:id/decision', async (req, res) => {
     await trimExamples()
   }
 
-  // An approval closes the check, and maybe the task.
-  if (body.action === 'approve' && customer.planId?.equals(plan._id)) {
-    const view = toPlanProgressView(plan, customer.planAssignedAt, customer)
-    const task = view.chapters.flatMap((c) => c.tasks).find((t) => t.id === response.taskId.toString())
-    if (task) await syncTask(customer, plan, task)
-  }
   // The customer hears about it on WhatsApp (a note alone too).
   tellDecision(customer, response.id as string, response.human.at!, body.action, planTask.title || 'המשימה', body.note, by)
   const [work] = await worksOf([response])

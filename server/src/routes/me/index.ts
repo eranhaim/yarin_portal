@@ -24,6 +24,7 @@ import { profileRouter } from './profile.ts'
 import { profitRouter } from './profit.ts'
 import { progressRouter } from './progress.ts'
 import { researchRouter } from './research.ts'
+import { reviewsRouter } from './reviews.ts'
 import { requireCustomer } from './shared.ts'
 import { studioRouter } from './studio.ts'
 import { starterRouter } from './starter.ts'
@@ -58,6 +59,7 @@ meRouter.use(contentRouter)
 meRouter.use(modelingRouter)
 meRouter.use(modelingLibraryRouter)
 meRouter.use(researchRouter)
+meRouter.use(reviewsRouter)
 meRouter.use(boostsRouter)
 meRouter.use(coachRouter)
 meRouter.use(profileRouter)

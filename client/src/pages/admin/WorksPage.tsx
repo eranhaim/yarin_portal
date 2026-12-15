@@ -125,7 +125,7 @@ export function WorksPage() {
         <ul className="adm-works">
           {items.map((w) => (
             <li key={w.id} className={w.human?.status === 'requested' ? 'is-requested' : ''}>
-              <button type="button" onClick={() => setOpenId(w.id)}>
+              <Link to={`/admin/works/${w.id}/review`} className="adm-works__row">
                 <Avatar name={w.customer.name} url={w.customer.avatarUrl} size={42} />
                 <span className="adm-works__who">
                   <strong>{w.customer.name}</strong>
@@ -140,6 +140,9 @@ export function WorksPage() {
                 </span>
                 {w.score !== null && <b className="adm-works__score">{w.score}</b>}
                 <span className={`chip${CHECK[w.check].tone ? ` chip--${CHECK[w.check].tone}` : ''}`}>{w.stuck ? 'נתקע אחרי 2 סבבים · לבדיקה אישית' : w.human?.status === 'requested' ? 'מבקש שתסתכלו' : CHECK[w.check].label}</span>
+              </Link>
+              <button type="button" className="adm-works__quick" onClick={() => setOpenId(w.id)} aria-label="חלון מהיר" title="חלון מהיר">
+                <Icon name="eye" size={18} />
               </button>
             </li>
           ))}

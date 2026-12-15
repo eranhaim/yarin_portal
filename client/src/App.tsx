@@ -23,6 +23,7 @@ import { DocsPage } from './pages/customer/learning/DocsPage'
 import { NotebookPage } from './pages/customer/learning/NotebookPage'
 import { FollowTasksPage, MeetingTaskOpener } from './pages/customer/FollowTasksPage'
 import { TasksPage } from './pages/customer/TasksPage'
+import { ReviewPage } from './pages/customer/ReviewPage'
 import { LeaguePage } from './pages/customer/league/LeaguePage'
 import { PlayerEditPage } from './pages/customer/league/PlayerEditPage'
 import { PlayerPage } from './pages/customer/league/PlayerPage'
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="/my-calendar" element={<MyCalendarPage />} />
         <Route path="/level/:chapterId" element={<LevelPage />} />
         <Route path="/level/:chapterId/task/:taskId" element={<TaskPage />} />
+        <Route path="/reviews/:id" element={<ReviewPage />} />
         <Route path="/diagnosis" element={<DiagnosisPage />} />
         <Route path="/learning" element={<LearningPage />} />
         <Route path="/learning/notebook" element={<NotebookPage />} />

@@ -7,6 +7,7 @@ import type { LessonNote } from '../../../lib/types'
 import { BarEditor } from './BarEditor'
 import { CardCheck, CardEditor } from './CardPanel'
 import { KnowledgePanel } from './KnowledgePanel'
+import { ReviewRulesPanel } from './ReviewRulesPanel'
 import { GAP_LABEL, MATERIAL_KEYS, MATERIALS, sameCard, STATE_ICON, STATE_LABEL, type CardContent, type CardReply, type CompareView, type GapKind, type GapView, type LessonAudit, type MaterialKey } from './types'
 import './lessons.css'
 
@@ -14,13 +15,15 @@ import './lessons.css'
 // lesson's Google Docs document with what the portal holds.
 
 type Loaded = { lesson: LessonAudit | null; compare: CompareView | null; ai: boolean }
-type Tab = 'materials' | 'knowledge' | 'card' | 'bar' | 'test'
+type Tab = 'materials' | 'knowledge' | 'card' | 'bar' | 'test' | 'review'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'materials', label: 'חומרים' },
   { key: 'knowledge', label: 'ידע מקצועי' },
   { key: 'card', label: 'כרטיס ידע' },
   { key: 'bar', label: 'רף ודוגמאות' },
   { key: 'test', label: 'בדיקה ופרסום' },
+  // How Yarin and Oran check the work of this lesson (15 Dec): every lesson, with or without a card.
+  { key: 'review', label: 'הוראות בדיקה' },
 ]
 
 export function LessonPage() {
@@ -38,9 +41,9 @@ export function LessonPage() {
   const asked = params.get('tab')
   const lesson = data?.lesson
   const hasCard = lesson ? lesson.items.card.state !== 'na' : true
-  const tab: Tab = asked === 'knowledge' ? 'knowledge' : hasCard && (asked === 'card' || asked === 'bar' || asked === 'test') ? asked : 'materials'
+  const tab: Tab = asked === 'knowledge' || asked === 'review' ? asked : hasCard && (asked === 'card' || asked === 'bar' || asked === 'test') ? asked : 'materials'
   // A lesson without a knowledge card (a diagnosis lesson) has the materials and the knowledge only.
-  const tabs = TABS.filter((t) => hasCard || t.key === 'materials' || t.key === 'knowledge')
+  const tabs = TABS.filter((t) => hasCard || t.key === 'materials' || t.key === 'knowledge' || t.key === 'review')
   const dirty = !!card && !!edit && !sameCard(edit, card.card.draft)
 
   const load = useCallback(() => {
@@ -64,7 +67,7 @@ export function LessonPage() {
   }, [])
 
   useEffect(() => {
-    if (tab === 'materials' || card) return
+    if (tab === 'materials' || tab === 'review' || card) return
     api<CardReply>(`${base}/card`)
       .then((r) => onReply(r))
       .catch((err) => setCardError(errorMessage(err)))
@@ -193,8 +196,8 @@ export function LessonPage() {
             </>
           )}
 
-          {tab !== 'materials' && cardError && <div className="alert alert--error">{cardError}</div>}
-          {tab !== 'materials' && !card && !cardError && (
+          {tab !== 'materials' && tab !== 'review' && cardError && <div className="alert alert--error">{cardError}</div>}
+          {tab !== 'materials' && tab !== 'review' && !card && !cardError && (
             <div className="page-loader">
               <span className="spinner" />
             </div>
@@ -217,6 +220,7 @@ export function LessonPage() {
               />
             </section>
           )}
+          {tab === 'review' && <ReviewRulesPanel taskId={taskId} />}
           {tab === 'test' && card && <CardCheck reply={card} base={base} dirty={dirty} saving={saving} onSave={saveCard} onReply={(r) => onReply(r, !dirty)} goTab={goTab} />}
 
           {(tab === 'card' || tab === 'knowledge') && (dirty || notice) && (

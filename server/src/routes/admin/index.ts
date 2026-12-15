@@ -53,6 +53,8 @@ import { qualityRouter } from './quality.ts'
 import { adminRewardsRouter } from './rewards.ts'
 import { reviewStyleRouter } from './reviewStyle.ts'
 import { serviceRouter } from './service.ts'
+import { reviewCenterRouter } from './reviewCenter.ts'
+import { reviewRulesRouter } from './reviewRules.ts'
 import { submissionsRouter } from './submissions.ts'
 import { teamTasksRouter } from './teamTasks.ts'
 import { viewAsRouter } from './viewAs.ts'
@@ -140,6 +142,8 @@ adminRouter.use(submissionsRouter)
 adminRouter.use(adminGameRouter)
 adminRouter.use(worksheetSetupRouter)
 adminRouter.use(worksRouter)
+adminRouter.use(reviewCenterRouter)
+adminRouter.use(reviewRulesRouter)
 adminRouter.use(followRouter)
 adminRouter.use(workPlanRouter)
 adminRouter.use(blockersRouter)

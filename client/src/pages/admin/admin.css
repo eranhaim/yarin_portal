@@ -1712,6 +1712,7 @@
 
 .adm-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -2571,12 +2572,32 @@
   list-style: none;
 }
 
-.adm-works button {
+.adm-works li {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+/* The quick window (the decision modal of before the review centre). */
+.adm-works__quick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.adm-works__row {
   display: grid;
   grid-template-columns: auto minmax(120px, 0.7fr) minmax(0, 1.6fr) auto auto;
   align-items: center;
   gap: 14px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 12px 16px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -2584,14 +2605,15 @@
   color: var(--text);
   font: inherit;
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.adm-works button:hover {
+.adm-works__row:hover {
   background: #fff;
 }
 
-.adm-works .is-requested button {
+.adm-works .is-requested .adm-works__row {
   border-inline-start: 8px solid var(--red);
 }
 
@@ -2612,13 +2634,20 @@
 }
 
 @media (max-width: 760px) {
-  .adm-works button {
-    grid-template-columns: auto 1fr auto;
+  .adm-works__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .adm-works__task {
     grid-column: 1 / -1;
     order: 5;
+  }
+
+  .adm-works__row > .chip {
+    grid-column: 1 / -1;
+    order: 6;
+    justify-self: start;
+    white-space: normal;
   }
 }
 
