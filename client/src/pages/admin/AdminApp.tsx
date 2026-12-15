@@ -20,6 +20,7 @@ import { CalendarPage } from './CalendarPage'
 import { ComplaintsPage } from './ComplaintsPage'
 import { ComplaintFab } from '../../components/complaints/ComplaintFab'
 import { ControlPage } from './ControlPage'
+import { ServicePage } from './ServicePage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { CustomersPage } from './CustomersPage'
 import { FollowPage } from './FollowPage'
@@ -256,6 +257,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       title: 'יום העבודה',
       items: [
         { to: '/admin/control', paths: ['/admin/control'], label: 'מרכז שליטה', icon: 'gauge' },
+        { to: '/admin/service', paths: ['/admin/service'], label: 'שירות וביצועים', icon: 'heart' },
         { to: '/admin/customers', paths: ['/admin/customers'], label: 'לקוחות', icon: 'users' },
         { to: worksTo, paths: ['/admin/works', '/admin/follow', '/admin/inbox', '/admin/review-style'], label: 'עבודות', icon: 'inbox', badge: unread, badgeLabel: `עבודות, ${unread} חדשות` },
         { to: '/admin/calendar', paths: ['/admin/calendar'], label: 'יומן', icon: 'calendar' },
@@ -363,6 +365,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
           <Routes>
             <Route index element={<Navigate to="control" replace />} />
             <Route path="control" element={<ControlPage me={me} />} />
+            <Route path="service" element={<ServicePage />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerDetailPage />} />
             <Route path="customers/:id/prep" element={<MeetingPrepPage />} />

@@ -68,8 +68,8 @@ export async function programOverview(plan: PlanDoc | null): Promise<string> {
   const parts = [
     `## The platform that participants use${site ? ` (${site})` : ''}
 - They log in with their email and a password. A forgotten password: Adi passes it to Yarin, who sends new login details.
-- "עכשיו" (the map): a street in a 3D city. At every moment there is one clear mission: watch the lesson, a short quiz, then the work on their own business: for the lessons, by default they fill the lesson's document right in the portal (it saves by itself, and they can download it as a Word file); a participant who prefers Google Docs taps "מעדיפים לעבוד ב-Google Docs?": it opens a personal copy of the lesson's document in their own Google Drive; they fill it in and hand it in at the step "ממלאים ומגישים" by pasting the document's link (shared as "anyone with the link can view") or by uploading the file (Word, PDF and screenshots are fine too); a lesson without a Google Docs copy offers its Word file ("מעדיפים לעבוד בקובץ?"); they can switch back to the portal at any time; the personal-route tasks are answered on an in-app work screen ("מסך העבודה"). Camera lessons are handed in as a video (marked in the list of lessons below): some need only the video (the worksheet only helps to prepare), some need the worksheet and the video.
-- "הבוחן" (an AI examiner) reads the uploaded file (or the work screen) and watches uploaded videos, against what the lesson teaches, gives a score and asks to fix what is missing; they fix it, upload the new version and ask for a check again ("בדיקה של גרסה 2"). After two checked versions they may usually move on and improve later, except in lessons marked "must pass". A participant can ask Yarin and Oren for a personal check; their decision always wins.
+- "עכשיו" (the map): a street in a 3D city. At every moment there is one clear mission: watch the lesson, a short quiz, then the work on their own business. All the work is done only inside the portal: for the lessons they fill the lesson's document right in the portal (it saves by itself, and they can download it as a Word file); the personal-route tasks are answered on an in-app work screen ("מסך העבודה"). There is no Google Docs option and no file upload for the worksheets any more: never suggest them. Camera lessons are handed in as a video (marked in the list of lessons below): some need only the video (the worksheet only helps to prepare), some need the worksheet and the video.
+- "הבוחן" (an AI examiner, a business companion) reads the work in the portal and watches uploaded videos, against what the lesson teaches. It gives no score: it gives one of three results: "אושר" (approved), "אושר עם המלצה לשיפור" (approved, with a recommendation to improve: they may move on) or "נדרש תיקון מהותי" (a material fix is needed: only this result blocks the next step). After a fix it checks again only the points it asked to fix. A participant can ask Yarin and Oran for a personal check; their decision always wins over the examiner and over Adi.
 - "מאמנים": three AI coaches that know the participant's business. The sales simulator (in Oren's voice): practice a sales call with a simulated client, or upload a real call recording for analysis. The marketer "המשווק" (in Yarin's voice): hooks, video scripts, a content plan, messages. The mental coach (in Yarin's voice): fear of selling or of the camera, consistency, setbacks. They can talk by voice too.
 - "העסק": the monthly numbers (leads, sales calls, new customers, revenue, expenses) and the business rank. "הלמידה": learning points and levels. "פרסים": prizes for progress. "ספרייה": all the lesson videos. A "bring a friend" link.
 - Yarin and Oren see everything in their admin panel, including Adi's reports.`,
@@ -155,6 +155,16 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
       })
     const waiting = works.filter((w) => w.human?.status === 'requested').map((w) => `- ${tasks.get(w.taskId.toString()) ?? 'a task'}${w.human?.request ? `: "${w.human.request.slice(0, 200)}"` : ''}`)
     if (decided.length) lines.push(`Yarin's and Oren's checks of their work (14 days):\n${decided.join('\n')}`)
+    // The team's latest word, of any age (Yarin, 15 Dec, point 11): Adi never contradicts it.
+    const recentIds = new Set(works.map((w) => w.id))
+    const older = await WorksheetResponse.find({ customerId: c._id, 'human.status': { $in: ['approved', 'returned'] }, 'human.note': { $nin: [null, ''] } })
+      .sort({ 'human.at': -1 })
+      .limit(3)
+      .select('taskId human')
+    const latest = older
+      .filter((w) => !recentIds.has(w.id))
+      .map((w) => `- ${tasks.get(w.taskId.toString()) ?? 'a task'} (${w.human!.status === 'approved' ? 'approved' : 'returned'} by ${w.human!.by || 'Yarin or Oran'} on ${day(w.human!.at)}): "${w.human!.note!.slice(0, 300)}"`)
+    if (latest.length) lines.push(`Earlier feedback from Yarin and Oran that still holds:\n${latest.join('\n')}`)
     if (waiting.length) lines.push(`Work waiting for Yarin's or Oren's personal check:\n${waiting.join('\n')}`)
     parts.push(`## In the program\n${lines.join('\n')}`)
   } else {
@@ -187,7 +197,11 @@ export async function participantFacts(c: CustomerDoc, plan: PlanDoc | null): Pr
   // The one task list of the portal (Yarin, 10 Dec, item 17): Adi sees the tasks in the order the participant sees them.
   try {
     const { tasksOverview, tasksOverviewText } = await import('../tasks/overview.ts')
-    parts.push(tasksOverviewText(await tasksOverview(c, plan)))
+    const overview = await tasksOverview(c, plan)
+    parts.push(tasksOverviewText(overview))
+    // The plan of the day that the participant sees now, so that Adi asks for the same tasks (Yarin, 15 Dec, point 11).
+    const { todayPlan, todayText } = await import('../tasks/daily.ts')
+    parts.push(todayText(await todayPlan(c, plan, { overview, readOnly: true })))
   } catch {
     // The list is extra: the sections above already hold the lessons and the personal tasks.
   }

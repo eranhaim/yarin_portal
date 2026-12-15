@@ -8,6 +8,7 @@ import { AdiMessage } from '../../models/Adi.ts'
 import { Admin } from '../../models/Admin.ts'
 import { AdminAlert, type AdminAlertDoc, type AlertOwner } from '../../models/AdminAlert.ts'
 import { Customer } from '../../models/Customer.ts'
+import { ServiceState } from '../../models/Service.ts'
 import { TeamTask } from '../../models/TeamTask.ts'
 import { alertTeamMember, setTeamAlertMode, teamAlertMode, TEAM_ALERT_MODES } from '../../teamAlerts.ts'
 import { israelTime } from '../../whatsapp/notify.ts'
@@ -313,6 +314,35 @@ async function buildSnapshot(): Promise<Snapshot> {
     }
 
     if (rows.length === before && s.level === 'ok') calm.push({ id, name: c.name })
+  }
+
+  // The service centre (Yarin, 15 Dec): alarm words at once, and cases that Adi did not solve in 3 working days. A
+  // customer who already has a drop-out risk row gets no second row for the same days.
+  const serviceCases = await ServiceState.find({ customerId: { $in: statuses.map((x) => x.c._id) }, caseAt: { $ne: null }, $or: [{ urgent: true }, { step: { $gte: 3 } }] })
+  for (const sc of serviceCases) {
+    const x = statuses.find((y) => String(y.c._id) === String(sc.customerId))
+    if (!x) continue
+    const id = x.c.id as string
+    if (!sc.urgent && rows.some((r) => r.key === `risk:${id}`)) continue
+    const first = x.c.name.trim().split(/\s+/)[0] ?? x.c.name
+    rows.push({
+      key: `service:${sc.urgent ? 'urgent' : 'case'}:${id}:${sc.caseAt!.getTime()}`,
+      section: 'risk',
+      kind: 'service',
+      customer: { id, name: x.c.name, phone: x.c.phone ?? '' },
+      title: sc.reason || 'לא מבצע',
+      why: sc.urgent ? 'מרכז השירות זיהה את זה בהודעה של הלקוח.' : 'עדי לא פתרה את זה תוך 3 ימי עבודה.',
+      tone: sc.urgent || sc.step >= 7 ? 'danger' : 'warn',
+      tag: sc.urgent ? 'תסכול / תלונה' : sc.step >= 7 ? 'בדיקת נשירה' : 'לא מבצע',
+      advice: sc.urgent ? `לדבר עם ${first} עוד היום, להקשיב ולסכם צעד אחד.` : sc.step >= 7 ? `בדיקת נשירה אישית: שיחת טלפון אל ${first}.` : `לברר עם ${first} מה עוצר ולבנות יחד תוכנית ביצוע.`,
+      owner: 'both',
+      dueAt: endOfToday(now),
+      id: null,
+      link: '/admin/service',
+      at: sc.caseAt ?? null,
+    })
+    const i = calm.findIndex((y) => y.id === id)
+    if (i >= 0) calm.splice(i, 1)
   }
 
   // The worst first (a drop-out risk before a late task), then the oldest (it waits the longest). Meetings go by the hour.

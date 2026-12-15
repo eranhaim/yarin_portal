@@ -131,6 +131,9 @@ export const ADI_MESSAGE_KINDS = [
   'prep',
   'overdue',
   'followTask',
+  // The service centre (Yarin, 15 Dec): a reminder after a working day with no execution, and the search for the block after two.
+  'serviceRemind',
+  'serviceAdapt',
   // A message from Yarin or Oran to all the participants (role team), sent by Adi.
   'broadcast',
 ] as const

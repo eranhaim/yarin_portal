@@ -108,7 +108,7 @@ export async function noteWelcome(c: CustomerDoc, text: string, key: string, pas
 // ---------- No double or crowded messages (PDF task 55) ----------
 
 /** The messages that Adi sends on her own schedule (not her answers, not the welcome, not the team's messages). */
-const SCHEDULED: readonly AdiMessageKind[] = ['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask']
+const SCHEDULED: readonly AdiMessageKind[] = ['weekStart', 'midWeek', 'weekEnd', 'noTasks', 'noReply', 'followUp', 'prep', 'overdue', 'followTask', 'serviceRemind', 'serviceAdapt']
 const SCHEDULED_NAME: Partial<Record<AdiMessageKind, string>> = {
   weekStart: 'פתיחת שבוע',
   midWeek: 'בקרת אמצע שבוע',
@@ -119,6 +119,8 @@ const SCHEDULED_NAME: Partial<Record<AdiMessageKind, string>> = {
   prep: 'הכנה לפגישה',
   overdue: 'בדיקת משימה מהפגישה',
   followTask: 'בדיקת משימת המשך',
+  serviceRemind: 'שירות: תזכורת ביצוע',
+  serviceAdapt: 'שירות: בירור חסם',
 }
 const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
 
@@ -610,7 +612,13 @@ async function followUps(s: AdiSettings, now: ReturnType<typeof israelTime>): Pr
 
 const WEEKDAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const WITH_HE = { yarin: 'ירין', oren: 'אורן', both: 'ירין ואורן' } as const
-const KIND_HE: Record<NewMessage, string> = { prep: 'ההכנה לפגישה', overdue: 'הבדיקה של משימה מהפגישה', followTask: 'הבדיקה של משימת המשך' }
+const KIND_HE: Record<NewMessage, string> = {
+  prep: 'ההכנה לפגישה',
+  overdue: 'הבדיקה של משימה מהפגישה',
+  followTask: 'הבדיקה של משימת המשך',
+  serviceRemind: 'תזכורת הביצוע',
+  serviceAdapt: 'בירור החסם',
+}
 const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 
 /** The moment of `date` (YYYY-MM-DD) at `minutes` after midnight, Israel time. */
@@ -670,11 +678,22 @@ async function deliver(c: CustomerDoc, thread: AdiThreadDoc, kind: NewMessage, e
   }
   if (done) {
     // Keep the marks of the last 60 days.
-    for (const [key, at] of Object.entries(marks)) if (/^(prep|overdue|follow):/.test(key) && Date.now() - new Date(at).getTime() > 60 * DAY) delete marks[key]
+    for (const [key, at] of Object.entries(marks)) if (/^(prep|overdue|follow|service):/.test(key) && Date.now() - new Date(at).getTime() > 60 * DAY) delete marks[key]
     thread.set('nudgedAt', { ...marks, [event]: new Date().toISOString() })
     await thread.save()
   }
   return done
+}
+
+/** The service centre's messages (server/src/service): one per event, by the mode of the kind (off by default). */
+export async function deliverService(c: CustomerDoc, kind: 'serviceRemind' | 'serviceAdapt', event: string, extra: Record<string, string>): Promise<'off' | 'held' | 'team' | 'live'> {
+  const s = await adiSettings()
+  const mode = s.modes[kind]
+  if (mode === 'off') return 'off'
+  if (!(await adiTalksTo(c, s))) return 'held'
+  const thread = await threadOf(c._id)
+  if (thread.paused) return 'held'
+  return (await deliver(c, thread, kind, `service:${event}`, extra, s)) ? mode : 'held'
 }
 
 /** The day before a meeting: a personal message (what they did, what is open, what to prepare). */
