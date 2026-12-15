@@ -39,6 +39,7 @@ import { ResearchGuidePage } from './ResearchGuidePage'
 import { QualityPage } from './QualityPage'
 import { RewardsAdminPage } from './RewardsAdminPage'
 import { ReviewStylePage } from './ReviewStylePage'
+import { TaskTemplatesPage } from './TaskTemplatesPage'
 import { WorksPage } from './WorksPage'
 import './admin.css'
 
@@ -283,6 +284,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
       items: [
         { to: '/admin/plans', paths: ['/admin/plans'], label: 'תוכניות', icon: 'layers' },
         { to: '/admin/lessons', paths: ['/admin/lessons'], label: 'חומרי השיעורים', icon: 'list' },
+        { to: '/admin/task-templates', paths: ['/admin/task-templates'], label: 'תבניות משימות P1', icon: 'check' },
         { to: '/admin/brain', paths: ['/admin/brain'], label: 'המוח', icon: 'brain' },
         { to: '/admin/lab', paths: ['/admin/lab'], label: 'מאמנים', icon: 'shield' },
         { to: '/admin/methods', paths: ['/admin/methods'], label: 'ספריית השיטות', icon: 'cards' },
@@ -372,6 +374,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="works" element={<WorksPage />} />
             <Route path="follow" element={<FollowPage />} />
             <Route path="review-style" element={<ReviewStylePage />} />
+            <Route path="task-templates" element={<TaskTemplatesPage />} />
             <Route path="inbox" element={<InboxPage />} />
             <Route path="lessons" element={<LessonsCenterPage />} />
             <Route path="lessons/:planId/:taskId" element={<LessonPage />} />

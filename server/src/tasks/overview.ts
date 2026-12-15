@@ -7,13 +7,17 @@ import { Boost, BoostReview, nextReviewOn } from '../models/Boost.ts'
 import { CRM_OPEN_STATUSES, CrmLead } from '../models/Business.ts'
 import { ContentItem } from '../models/Content.ts'
 import type { CustomerDoc } from '../models/Customer.ts'
-import { FollowTask, sortFollowTasks, type FollowTaskDoc } from '../models/FollowTask.ts'
+import { FollowTask, needsApprovalOf, sortFollowTasks, type FollowTaskDoc } from '../models/FollowTask.ts'
 import { BusinessReport } from '../models/Game.ts'
 import { learnerTasks, type PlanDoc } from '../models/Plan.ts'
 import { ProfitPlan } from '../models/ProfitPlan.ts'
 import { WorkPlan, type WorkPlanDoc } from '../models/WorkPlan.ts'
+import { CLOSE_LABEL, autoCloseActions } from './autoClose.ts'
 import { salesWorkOn, weeklyGoal, type WeeklyGoal } from './goal.ts'
 import { byImportance, defaultMinutes, isLevel, LEVEL_LABEL, levelOf, mergeDuplicates, TRACK_LABEL, trackOf, whyOf, type Level, type TaskKind, type Track } from './priority.ts'
+import type { CheckValue } from './readiness.ts'
+import { taskTemplates, templateFacts, templateLines, type TemplateKey } from './templates.ts'
+import { lessonWaitsOnTeam, waitingOf, type WaitingOn } from './waiting.ts'
 
 // "המשימות שלי" (Yarin, 10 Dec, item 17): one list of what the customer has to do now, from three places: the
 // lessons of the plan, the personal tasks from Yarin and Oran (after a check or a meeting), and the running work of
@@ -72,10 +76,14 @@ export type MyTask = {
    * the day counts it as done for today, and it comes back tomorrow.
    */
   doneToday?: boolean
+  /** The task needs Yarin and Oran's approval to close (Yarin, 15 Dec: on every task). */
+  needsApproval: boolean
+  /** Who the task waits for now: the customer, or us (Yarin, Oran or the examiner). */
+  waitingOn: WaitingOn
 }
 
 /** A line before its level, its time and its reason are worked out. */
-type RawTask = Omit<MyTask, 'level' | 'levelAuto' | 'levelManual' | 'levelLabel' | 'track' | 'trackLabel' | 'minutes' | 'why' | 'also' | 'merged' | 'link'> & {
+type RawTask = Omit<MyTask, 'level' | 'levelAuto' | 'levelManual' | 'levelLabel' | 'track' | 'trackLabel' | 'minutes' | 'why' | 'also' | 'merged' | 'link' | 'needsApproval' | 'waitingOn'> & {
   kind: TaskKind
   /** More text of the task, for the rules of the level. */
   text?: string
@@ -85,12 +93,16 @@ type RawTask = Omit<MyTask, 'level' | 'levelAuto' | 'levelManual' | 'levelLabel'
   link?: string | null
   /** How many items the line stands for (follow-ups), for the time. */
   n?: number
+  /** The level of a P1 template line (tasks/templates.ts). */
+  base?: Level
+  /** Default: a lesson's work and a team task need the approval; the running work of the business does not. */
+  needsApproval?: boolean
 }
 
 /** Adds the level, the track, the time and the reason. A level set by hand (on the task or in the work plan) wins. */
 function finish(raw: RawTask, levels: Map<string, Level>): MyTask {
-  const { kind, text, manual, minutes, link, n, ...task } = raw
-  const importance = levelOf({ kind, title: task.title, text, manual: manual ?? levels.get(task.id) ?? null, urgent: task.urgent, required: task.required })
+  const { kind, text, manual, minutes, link, n, base, needsApproval, ...task } = raw
+  const importance = levelOf({ kind, title: task.title, text, manual: manual ?? levels.get(task.id) ?? null, urgent: task.urgent, required: task.required, base })
   return {
     ...task,
     level: importance.level,
@@ -104,6 +116,8 @@ function finish(raw: RawTask, levels: Map<string, Level>): MyTask {
     also: [],
     merged: 1,
     link: link || null,
+    needsApproval: needsApproval ?? (task.group === 'lesson' || task.group === 'team'),
+    waitingOn: waitingOf(task.state),
   }
 }
 
@@ -115,7 +129,8 @@ export type TasksOverview = {
   /** What was finished in the last 7 days. */
   done: { id: string; group: MyTaskGroup; title: string; on: string; path: string }[]
   nextMeeting: { at: Date; with: string; url: string } | null
-  counts: { open: number; late: number; waiting: number }
+  /** waiting: handed in and waits for us (the same as waitingOnTeam, kept for the screens that read it). */
+  counts: { open: number; late: number; waiting: number; waitingOnTeam: number }
   today: string
   /** The weekly business goal and what was done of it (tasks/goal.ts). */
   goal: WeeklyGoal
@@ -153,6 +168,7 @@ function lessonTasks(view: PlanViewLike, today: string): RawTask[] {
   const item = (chapter: PlanViewLike['chapters'][number], index: number, task: PlanViewLike['chapters'][number]['tasks'][number], cta: string, rank: number): RawTask => {
     const due = dayOf(task.dueAt)
     const fix = task.flow.check === 'returned' || task.flow.check === 'fix'
+    const waiting = !fix && lessonWaitsOnTeam(task.flow)
     const done = task.flow.steps.filter((s) => s.state === 'done').length
     return {
       id: `lesson:${task.id}`,
@@ -164,14 +180,14 @@ function lessonTasks(view: PlanViewLike, today: string): RawTask[] {
       from: `שלב ${index + 1} · ${chapter.title}`,
       due,
       late: Boolean(due && due < today),
-      state: fix ? 'fix' : 'todo',
-      stateLabel: task.flow.check === 'returned' ? 'חזר לתיקון מירין ואורן' : task.flow.check === 'fix' ? 'הבוחן ביקש תיקון' : done > 0 ? 'באמצע' : 'מחכה לכם',
+      state: fix ? 'fix' : waiting ? 'waiting' : 'todo',
+      stateLabel: task.flow.check === 'returned' ? 'חזר לתיקון מירין ואורן' : task.flow.check === 'fix' ? 'הבוחן ביקש תיקון' : waiting ? (task.flow.check === 'waiting' ? 'הוגש · מחכה לבדיקה של ירין ואורן' : 'הוגש · מחכה לבוחן') : done > 0 ? 'באמצע' : 'מחכה לכם',
       where: { label: cta, path: `/level/${chapter.id}/task/${task.id}` },
       progress: task.flow.steps.length > 0 ? { done, total: task.flow.steps.length, label: 'צעדים' } : null,
       required: false,
       urgent: false,
       isNew: false,
-      rank: task.flow.check === 'returned' ? 0 : rank,
+      rank: task.flow.check === 'returned' ? 0 : waiting ? 10 : rank,
     }
   }
   const { focus } = view
@@ -201,6 +217,8 @@ function lessonTasks(view: PlanViewLike, today: string): RawTask[] {
       if (focus.kind === 'task' && task.id === focus.taskId) out.push(item(chapter, index, task, focus.cta, 4))
       // Work that came back with notes, also of a lesson that is not the next one.
       else if (task.flow.check === 'returned') out.push(item(chapter, index, task, 'לתיקון העבודה', 0))
+      // Work that was handed in and waits for us: it goes to its own part of the list (Yarin, 15 Dec).
+      else if (!task.completed && lessonWaitsOnTeam(task.flow)) out.push(item(chapter, index, task, 'לצפייה בהגשה', 10))
     }
   })
   return out
@@ -224,6 +242,9 @@ function followTasks(tasks: FollowTaskDoc[], today: string): RawTask[] {
     const waiting = t.status === 'submitted'
     const late = Boolean(due && due < today && !waiting)
     const rank = practice ? 9 : waiting ? 10 : t.status === 'returned' ? 0 : t.required ? 1 : late ? 2 : t.priority === 'high' ? 3 : due ? 5 : 6
+    const approval = needsApprovalOf(t)
+    const closes = t.closeOn ? `נסגרת לבד כשנרשמים ${t.closeCount > 1 ? `${t.closeCount} ` : ''}${CLOSE_LABEL[t.closeOn].what}` : ''
+    const plain = practice ? 'תרגול אישי. כשסיימתם, מסמנים שבוצע' : t.description ? clip(t.description.replace(/\s+/g, ' ')) : approval ? 'מסמנים שבוצע ומגישים לבדיקה. ירין ואורן מאשרים' : 'מסמנים שבוצע, והמשימה נסגרת'
     return {
       id: `follow:${t.id as string}`,
       kind: practice ? 'practice' : 'team',
@@ -233,13 +254,14 @@ function followTasks(tasks: FollowTaskDoc[], today: string): RawTask[] {
       link: t.link || null,
       group: practice ? 'practice' : 'team',
       title: t.title,
-      output: t.result?.trim() ? clip(t.result.trim().replace(/\s+/g, ' '), 200) : practice ? 'תרגול אישי. כשסיימתם, מסמנים שבוצע' : t.description ? clip(t.description.replace(/\s+/g, ' ')) : 'מסמנים שבוצע ומגישים לבדיקה. ירין ואורן מאשרים',
+      output: closes || (t.result?.trim() ? clip(t.result.trim().replace(/\s+/g, ' '), 200) : plain),
+      needsApproval: approval,
       from: followSource(t),
       due,
       late,
       state: waiting ? 'waiting' : t.status === 'returned' ? 'fix' : 'todo',
       stateLabel: practice ? 'תרגול פתוח' : waiting ? 'הוגש · מחכה לירין ואורן' : t.status === 'returned' ? 'חזר לתיקון' : 'מחכה לכם',
-      where: { label: practice ? 'לתרגול' : waiting ? 'לצפייה בהגשה' : t.status === 'returned' ? 'לתיקון והגשה' : 'לביצוע והגשה', path: `/focus/${t.id as string}` },
+      where: { label: practice ? 'לתרגול' : waiting ? 'לצפייה בהגשה' : t.status === 'returned' ? 'לתיקון והגשה' : approval ? 'לביצוע והגשה' : 'לביצוע', path: `/focus/${t.id as string}` },
       progress: null,
       required: Boolean(t.required),
       urgent: t.priority === 'high',
@@ -256,6 +278,8 @@ export async function tasksOverview(customer: CustomerDoc, plan: PlanDoc | null,
   const weekAhead = addDays(today, 7)
   const weekAgo = new Date(Date.now() - 7 * DAY)
   const customerId = customer._id
+  // Action tasks whose work is already recorded in the system close (or go to the approval) before the list is read.
+  await autoCloseActions(customerId).catch(() => [])
 
   const [view, follow, meetings, thread, reports, followUps, content, boosts, lastBoostReview, profit, workPlan] = await Promise.all([
     // The plan view is the same one the home screen reads, so the lesson line always matches the mission card.
@@ -281,6 +305,11 @@ export async function tasksOverview(customer: CustomerDoc, plan: PlanDoc | null,
     opts.workPlan !== undefined ? opts.workPlan : WorkPlan.findOne({ customerId }),
   ])
   const goal = await weeklyGoal(customerId, workPlan, today)
+  // The P1 templates (Yarin, 15 Dec, answer 11): the daily sales work by readiness, in the wording Yarin and Oran set.
+  const leadsGoal = goal.metrics.find((m) => m.key === 'leads')
+  const outreachLeft = leadsGoal?.target ? Math.max(0, leadsGoal.target - (leadsGoal.value ?? 0)) : null
+  const [{ templates }, templateData] = await Promise.all([taskTemplates(), templateFacts(customerId, today, outreachLeft)])
+  const template = (key: TemplateKey) => templates.find((t) => t.key === key && t.active) ?? null
 
   const tasks: RawTask[] = []
   if (view) tasks.push(...lessonTasks(view as unknown as PlanViewLike, today))
@@ -340,13 +369,17 @@ export async function tasksOverview(customer: CustomerDoc, plan: PlanDoc | null,
   if (followUps.length > 0) {
     const overdue = followUps.filter((l) => l.followUpOn! < today).length
     const oldest = followUps.reduce((min, l) => (l.followUpOn! < min ? l.followUpOn! : min), today)
+    // The follow-ups template gives the wording and the time; the line is the same one as before.
+    const tpl = template('followups')
+    const count = followUps.length === 1 ? 'ליד אחד' : `${followUps.length} לידים`
     tasks.push(
-      business('crm-followups', 'crm-followups', followUps.length === 1 ? 'פולואפ לליד אחד' : `פולואפ ל־${followUps.length} לידים`, 'הודעה או שיחה לכל ליד, ורישום של מה שקרה בכרטיס שלו', 'ה־CRM שלכם', { label: 'לפולואפים ב־CRM', path: '/business/crm' }, {
+      business('crm-followups', 'crm-followups', tpl ? tpl.title : `פולואפ ל־${count}`, tpl?.result || 'הודעה או שיחה לכל ליד, ורישום של מה שקרה בכרטיס שלו', 'ה־CRM שלכם', { label: 'לפולואפים ב־CRM', path: '/business/crm' }, {
         due: oldest,
         late: overdue > 0,
-        stateLabel: overdue > 0 ? `${overdue} באיחור` : 'להיום',
+        stateLabel: overdue > 0 ? `${count} · ${overdue} באיחור` : `${count} להיום`,
         rank: overdue > 0 ? 2 : 7,
         n: followUps.length,
+        ...(tpl ? { minutes: tpl.minutes, base: tpl.level } : {}),
       }),
     )
   }
@@ -408,6 +441,29 @@ export async function tasksOverview(customer: CustomerDoc, plan: PlanDoc | null,
     )
   }
 
+  // The other P1 templates: at most three lines, only where the data shows work for them. The follow-ups have their
+  // line above, and the outreach is inside the line of the weekly goal when it is in the list.
+  const salesLine = tasks.some((t) => t.id === 'business:sales-week')
+  const checks = Object.fromEntries(goal.sales.checks.map((c) => [c.key, c.value])) as Record<(typeof goal.sales.checks)[number]['key'], CheckValue>
+  const lines = templateLines(
+    templates.filter((t) => t.key !== 'followups' && !(salesLine && t.key === 'outreach')),
+    goal.readiness,
+    checks,
+    templateData,
+    3,
+  )
+  for (const t of lines) {
+    tasks.push(
+      business('p1-template', `p1:${t.key}`, t.title, t.result, t.group === 'ready' ? 'עבודת המכירות של היום' : 'הצעד הבא לפני המכירה', { label: t.path === '/business/research' ? 'לדף המחקר' : 'ל־CRM', path: t.path }, {
+        stateLabel: t.detail || 'להיום',
+        minutes: t.minutes,
+        base: t.level,
+        doneToday: t.doneToday,
+        rank: 7,
+      }),
+    )
+  }
+
   const reviewOn = nextReviewOn(lastBoostReview?.on ?? null, today, boosts.length > 0)
   if (reviewOn && reviewOn <= today) {
     tasks.push(business('boosts', 'boosts', 'בדיקת הבוסטים של השבועיים האחרונים', 'מה שיניתם ומה בודקים בפעם הבאה, כתוב בדף הבוסטים', 'ניתוח הבוסטים', { label: 'לדף הבוסטים', path: '/business/boosts' }, { due: reviewOn, late: reviewOn < today, stateLabel: reviewOn < today ? 'באיחור' : 'להיום' }))
@@ -458,7 +514,7 @@ export async function tasksOverview(customer: CustomerDoc, plan: PlanDoc | null,
     tasks: ordered,
     done: done.slice(0, 12),
     nextMeeting,
-    counts: { open: open.length, late: ordered.filter((t) => t.late).length, waiting: ordered.length - open.length },
+    counts: { open: open.length, late: ordered.filter((t) => t.late).length, waiting: ordered.length - open.length, waitingOnTeam: ordered.length - open.length },
     today,
     goal,
   }

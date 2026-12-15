@@ -914,6 +914,14 @@ export type FollowHandIn = {
   feedbackBy: string
   feedbackAt: string | null
 }
+export type FollowCloseOn = 'lead' | 'followup' | 'call' | 'payment' | 'finance'
+export const CLOSE_ON_LABEL: Record<FollowCloseOn, string> = {
+  lead: 'פניות חדשות ב־CRM',
+  followup: 'פולואפים או הודעות ב־CRM',
+  call: 'שיחות מכירה או פגישות ב־CRM',
+  payment: 'תשלומים ב־CRM או בהכנסות',
+  finance: 'עדכון של טבלת הכספים',
+}
 export type FollowTask = {
   id: string
   customerId: string
@@ -941,6 +949,14 @@ export type FollowTask = {
   sourceTitle: string
   /** Required: holds the next level until it is approved (PDF task 46). */
   required: boolean
+  /** Yarin, 15 Dec: the task needs our approval to close (needsApprovalSet: the team chose it; else by rule). */
+  needsApproval: boolean
+  needsApprovalSet: boolean
+  /** An action task closes by itself when this work is recorded in the system (null: it does not). */
+  closeOn: FollowCloseOn | null
+  closeCount: number
+  /** Who closed it: the team, the customer (no approval needed) or the system (the work was recorded). */
+  closedBy: '' | 'team' | 'customer' | 'system'
   files: FollowFile[]
   draft: FollowFile[]
   handIns: FollowHandIn[]

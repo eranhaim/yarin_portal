@@ -131,6 +131,22 @@ export function TodayCard({ data, name, onMore }: { data: Today; name: string; o
             המספרים נקראים מה־CRM ומהכספים שלכם.
             {goal.headlineBy === 'auto' && ' המטרה השבועית נקבעה לפי המצב שלכם במערכת, וירין ואורן יכולים לדייק אותה.'}
           </p>
+          {/* Yarin, 15 Dec: no invented numbers. Each target says where it came from, behind one more click. */}
+          {goal.metrics.some((m) => m.how) && (
+            <details className="today__how">
+              <summary>איך חושב היעד?</summary>
+              <ul>
+                {goal.metrics
+                  .filter((m) => m.how)
+                  .map((m) => (
+                    <li key={m.key}>
+                      <b>{m.label}:</b> {m.how}
+                    </li>
+                  ))}
+              </ul>
+              {goal.note && <p>{goal.note}</p>}
+            </details>
+          )}
         </div>
       </details>
 

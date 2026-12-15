@@ -39,6 +39,12 @@ export type MyTaskItem = {
   /** The other places of the same task, when two lines were joined into one. */
   also: { label: string; path: string }[]
   merged: number
+  /** The task needs Yarin and Oran's approval to close. */
+  needsApproval: boolean
+  /** Who the task waits for now: the customer, or us (Yarin, Oran or the examiner). */
+  waitingOn: 'customer' | 'team'
+  /** A line that stays open all week, already worked on today. */
+  doneToday?: boolean
 }
 
 export type TaskLevel = 1 | 2 | 3 | 4
@@ -59,13 +65,28 @@ export type GoalMetric = {
   label: string
   /** null: no target was set. */
   target: number | null
-  targetFrom: 'team' | 'plan' | 'rule' | null
+  /** Typed by the team, proposed by the system from the customer's data, or locked by the team. */
+  targetFrom: 'team' | 'auto' | 'locked' | null
+  /** How the target was worked out, in one line. */
+  how: string
   /** null: the system has no data for it yet. */
   value: number | null
   from: string
   path: string
 }
 export type Readiness = 'research' | 'outreach' | 'selling'
+export type GoalMode = 'auto' | 'manual' | 'locked'
+export type CheckKey = 'service' | 'audience' | 'problem' | 'offer' | 'deliver'
+export type CheckValue = 'yes' | 'no' | 'unknown'
+/** The five checks of sales readiness (Yarin, 15 Dec, answer 4): the system proposes, the team decides. */
+export type SalesReadiness = {
+  checks: { key: CheckKey; label: string; value: CheckValue; auto: CheckValue; by: 'team' | 'auto'; evidence: string; path: string }[]
+  proposed: Readiness
+  readiness: Readiness
+  by: 'team' | 'auto'
+  existing: boolean
+  why: string
+}
 export type WeeklyGoal = {
   week: { from: string; to: string }
   readiness: Readiness
@@ -77,6 +98,11 @@ export type WeeklyGoal = {
   met: { done: number; total: number }
   setBy: string
   setAt: string | null
+  mode: GoalMode
+  /** A line when part of the target comes from the starting point ('' when not). */
+  note: string
+  proposal: Record<GoalKey, number | null>
+  sales: SalesReadiness
 }
 
 export type DayPick = {
@@ -122,7 +148,7 @@ export type TasksOverview = {
   tasks: MyTaskItem[]
   done: { id: string; group: MyTaskGroup; title: string; on: string; path: string }[]
   nextMeeting: { at: string; with: string; url: string } | null
-  counts: { open: number; late: number; waiting: number }
+  counts: { open: number; late: number; waiting: number; waitingOnTeam: number }
   today: string
   goal: WeeklyGoal
 }

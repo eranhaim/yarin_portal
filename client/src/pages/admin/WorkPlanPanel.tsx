@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { api, errorMessage } from '../../lib/api'
 import { formatDate } from '../../lib/format'
-import { FOLLOW_CHANGED, LEVELS, LEVELS_CHANGED, minutesText, type DayPick, type GoalKey, type MyTaskItem, type Readiness, type TaskLevel, type WeeklyGoal } from '../../lib/tasks'
+import { FOLLOW_CHANGED, LEVELS, LEVELS_CHANGED, minutesText, type CheckKey, type CheckValue, type DayPick, type GoalKey, type GoalMode, type MyTaskItem, type Readiness, type TaskLevel, type WeeklyGoal } from '../../lib/tasks'
 import { AdminLevel } from './FollowTasks'
 import './workPlan.css'
 
@@ -10,14 +11,14 @@ import './workPlan.css'
 // the plan of the day as the customer sees it, the record of the last days, and the customer's one list of tasks with
 // the level of importance of each task (P1–P4), which the team can change by hand.
 
-type Setting = { readiness: 'auto' | Readiness; headline: string; targets: Record<GoalKey, number | null> }
+type Setting = { readiness: 'auto' | Readiness; headline: string; targets: Record<GoalKey, number | null>; goalMode: GoalMode; locked: Record<GoalKey, number | null> | null }
 type WorkPlanData = {
   goal: WeeklyGoal
   setting: Setting
   today: { day: string; picks: DayPick[]; done: number; total: number; minutes: number; budget: number | null; later: number }
   days: { day: string; planned: number; done: number; stuck: { title: string; days: number }[] }[]
   tasks: MyTaskItem[]
-  counts: { open: number; late: number; waiting: number }
+  counts: { open: number; late: number; waiting: number; waitingOnTeam: number }
 }
 
 const READINESS: { value: Setting['readiness']; label: string }[] = [
@@ -38,7 +39,14 @@ const GOAL_FIELDS: { key: GoalKey; label: string }[] = [
 /** The list shows a few tasks first (the most important ones), and the rest on a click. */
 const SHOWN = 5
 
-const TARGET_FROM = { team: 'קבעתם', plan: 'מהתוכנית של הלקוח', rule: 'ברירת מחדל לפי המוכנות' } as const
+const TARGET_FROM = { team: 'קבעתם', auto: 'הצעת המערכת', locked: 'נעול' } as const
+const READY_SHORT: Record<Readiness, string> = { research: 'עוד לא מוכנים למכור: מחקר וכיוון', outreach: 'מתחילים לפנות', selling: 'מוכנים למכור' }
+const CHECK_TEXT: Record<CheckValue, string> = { yes: 'כן', no: 'לא', unknown: 'לא ידוע' }
+const MODES: { value: GoalMode; label: string; hint: string }[] = [
+  { value: 'auto', label: 'אוטומטי', hint: 'המערכת מציעה את היעדים כל שבוע מהנתונים של הלקוח.' },
+  { value: 'manual', label: 'שינוי ידני', hint: 'היעדים שתכתבו קובעים. שדה ריק: הצעת המערכת.' },
+  { value: 'locked', label: 'נעול', hint: 'היעדים נשמרים כמו שהם עכשיו ולא משתנים עד שתפתחו אותם.' },
+]
 const num = (n: number, key: GoalKey) => (key === 'income' ? `${n.toLocaleString('he-IL')} ₪` : n.toLocaleString('he-IL'))
 
 export function WorkPlanPanel({ customerId }: { customerId: string }) {
@@ -49,6 +57,7 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
   const [saved, setSaved] = useState(false)
   // The form of the weekly goal: text fields, so an empty field means "no target from us".
   const [readiness, setReadiness] = useState<Setting['readiness']>('auto')
+  const [mode, setMode] = useState<GoalMode>('auto')
   const [headline, setHeadline] = useState('')
   const [targets, setTargets] = useState<Record<GoalKey, string>>({ income: '', leads: '', followUps: '', calls: '', deals: '' })
   const [showAll, setShowAll] = useState(false)
@@ -57,6 +66,7 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
   const fill = useCallback((res: WorkPlanData) => {
     setData(res)
     setReadiness(res.setting.readiness)
+    setMode(res.setting.goalMode)
     setHeadline(res.setting.headline)
     setTargets({
       income: res.setting.targets.income?.toString() ?? '',
@@ -88,9 +98,21 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
     setSaved(false)
     const target = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v))))
     try {
-      const body = { readiness, headline, targets: { income: target(targets.income), leads: target(targets.leads), followUps: target(targets.followUps), calls: target(targets.calls), deals: target(targets.deals) } }
+      const body = { readiness, headline, mode, targets: { income: target(targets.income), leads: target(targets.leads), followUps: target(targets.followUps), calls: target(targets.calls), deals: target(targets.deals) } }
       fill(await api<WorkPlanData>(`${base}/weekly-goal`, { method: 'PUT', body }))
       setSaved(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const setCheck = async (key: CheckKey, value: 'yes' | 'no' | null) => {
+    setBusy(`check:${key}`)
+    setError(null)
+    try {
+      setData(await api<WorkPlanData>(`${base}/readiness-check`, { method: 'PUT', body: { key, value } }))
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -122,6 +144,8 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
 
   const { goal, today, days, tasks } = data
   const shown = showAll ? tasks : tasks.slice(0, SHOWN)
+  const sales = goal.sales
+  const yes = sales.checks.filter((c) => c.value === 'yes').length
 
   return (
     <section className="adm-card wplan" id="work-plan">
@@ -130,6 +154,47 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
         המטרה השבועית, שלוש המשימות של היום וכל המשימות של הלקוח ברשימה אחת לפי חשיבות. מה שתקבעו כאן הוא מה שהלקוח רואה במסך הבית.
       </p>
       {error && <div className="alert alert--error">{error}</div>}
+
+      <div className="wplan__ready">
+        <small>מוכנות למכירה · {sales.by === 'team' ? 'קבעתם' : 'הצעת המערכת'}</small>
+        <b>
+          {READY_SHORT[sales.readiness]} · {yes} מתוך 5 בדיקות עברו
+        </b>
+        <span className="wplan__hint">{sales.why}</span>
+        <details className="wplan__fold">
+          <summary>
+            <Icon name="check" size={15} /> חמש הבדיקות
+          </summary>
+          <ul className="wplan__checks">
+            {sales.checks.map((c) => (
+              <li key={c.key}>
+                <span className={`wplan__check-value is-${c.value}`}>{CHECK_TEXT[c.value]}</span>
+                <span className="wplan__title">
+                  {c.label}
+                  <small>
+                    {c.by === 'team' ? `קבעתם · המערכת ראתה: ${CHECK_TEXT[c.auto]}. ` : ''}
+                    {c.evidence}
+                  </small>
+                </span>
+                <select
+                  className="select"
+                  value={c.by === 'team' ? c.value : ''}
+                  disabled={busy !== null}
+                  aria-label={`הבדיקה „${c.label}”`}
+                  onChange={(e) => void setCheck(c.key, e.target.value === '' ? null : (e.target.value as 'yes' | 'no'))}
+                >
+                  <option value="">אוטו׳ ({CHECK_TEXT[c.auto]})</option>
+                  <option value="yes">כן</option>
+                  <option value="no">לא</option>
+                </select>
+              </li>
+            ))}
+          </ul>
+          <p className="wplan__note">
+            {sales.proposed !== sales.readiness ? `המערכת מציעה: ${READY_SHORT[sales.proposed]}. ` : ''}את המוכנות עצמה קובעים בטופס של המטרה. <Link to="/admin/task-templates">תבניות משימות P1</Link>
+          </p>
+        </details>
+      </div>
 
       <h3 className="wplan__sub">
         <Icon name="flag" size={16} /> המטרה של השבוע <small>({formatDate(goal.week.from)} עד {formatDate(goal.week.to)})</small>
@@ -140,11 +205,13 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
             <small>{m.label}</small>
             <b>{m.value === null ? 'אין נתון' : num(m.value, m.key)}</b>
             <span>{m.target === null ? 'בלי יעד' : `יעד ${num(m.target, m.key)} · ${m.targetFrom ? TARGET_FROM[m.targetFrom] : ''}`}</span>
+            {m.how && <span className="wplan__how">{m.how}</span>}
           </li>
         ))}
       </ul>
       <p className="wplan__note">
-        הלקוח רואה: „{goal.headline}” · {goal.readinessLabel} ({goal.readinessBy === 'team' ? 'קבעתם' : 'זוהה אוטומטית'}). המספרים מגיעים מה־CRM ומהכספים של הלקוח. כשאין נתון, כתוב „אין נתון” ולא מספר.
+        הלקוח רואה: „{goal.headline}” · {MODES.find((x) => x.value === goal.mode)?.label}. המספרים מגיעים מה־CRM ומהכספים של הלקוח. כשאין נתון, כתוב „אין נתון” ולא מספר.
+        {goal.note ? ` ${goal.note}` : ''}
       </p>
 
       <details className="wplan__fold" open={goalOpen} onToggle={(e) => setGoalOpen(e.currentTarget.open)}>
@@ -152,6 +219,15 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
           <Icon name="edit" size={15} /> קביעת המטרה והיעדים של השבוע
         </summary>
       <form className="wplan__form" onSubmit={(e) => void saveGoal(e)}>
+        <fieldset className="wplan__modes">
+          <legend className="field__label">מי קובע את היעדים</legend>
+          {MODES.map((m) => (
+            <label key={m.value}>
+              <input type="radio" name="goal-mode" value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} /> {m.label}
+            </label>
+          ))}
+        </fieldset>
+        <small className="wplan__hint">{MODES.find((m) => m.value === mode)?.hint}</small>
         <div className="wplan__row">
           <label className="field wplan__wide">
             <span className="field__label">המוכנות של הלקוח</span>
@@ -172,7 +248,7 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
         </div>
         <div className="wplan__row">
           {GOAL_FIELDS.map((f) => {
-            const auto = goal.metrics.find((m) => m.key === f.key)
+            const proposed = goal.proposal[f.key]
             return (
               <label key={f.key} className="field wplan__target">
                 <span className="field__label">{f.label}</span>
@@ -181,9 +257,10 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  value={targets[f.key]}
+                  value={mode === 'auto' ? '' : targets[f.key]}
+                  disabled={mode === 'auto'}
                   onChange={(e) => setTargets({ ...targets, [f.key]: e.target.value })}
-                  placeholder={auto && auto.target !== null && auto.targetFrom !== 'team' ? `${auto.target} (אוטו׳)` : 'בלי יעד'}
+                  placeholder={proposed !== null ? `${proposed} (הצעה)` : 'בלי יעד'}
                 />
               </label>
             )
@@ -198,7 +275,7 @@ export function WorkPlanPanel({ customerId }: { customerId: string }) {
               נשמר{goal.setBy ? ` · ${goal.setBy}` : ''}
             </small>
           )}
-          <small className="wplan__hint">שדה ריק = אין יעד מכם. אם הלקוח קבע יעד בתוכנית המכירות או בכספים, הוא ימשיך להופיע.</small>
+          <small className="wplan__hint">ההצעה מחושבת מהמחיר, מיעד ההכנסה ומיחסי ההמרה של הלקוח. כשאין נתון, נכתב שזו נקודת התחלה.</small>
         </div>
       </form>
       </details>

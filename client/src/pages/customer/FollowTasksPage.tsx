@@ -8,6 +8,7 @@ import { RichText } from '../../components/RichText'
 import { api, errorMessage } from '../../lib/api'
 import { dueInfo, formatBytes, formatDate, formatDateTime } from '../../lib/format'
 import { minutesText } from '../../lib/tasks'
+import { CLOSE_ON_LABEL } from '../../lib/types'
 import type { FollowFile, FollowStatus, FollowTask } from '../../lib/types'
 import { LevelChip } from './TodayCard'
 import './today.css'
@@ -341,8 +342,16 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
               <p>
                 {task.status === 'submitted'
                   ? 'כבר הגשתם, וירין ואורן יענו כאן. רוצים לשנות משהו? אפשר להגיש גרסה חדשה במקום.'
-                  : 'סיימתם? לחצו „ביצעתי”. יש קובץ או משהו לספר? צרפו וכתבו, וירין ואורן יקבלו את הכול יחד ויאשרו או יחזירו עם הערות.'}
+                  : !task.needsApproval
+                    ? 'המשימה הזאת לא צריכה אישור שלנו: סיימתם? לחצו „ביצעתי” והיא נסגרת.'
+                    : 'סיימתם? לחצו „ביצעתי”. יש קובץ או משהו לספר? צרפו וכתבו, וירין ואורן יקבלו את הכול יחד ויאשרו או יחזירו עם הערות.'}
               </p>
+              {task.closeOn && (
+                <p className="follow-view__auto">
+                  <Icon name="check" size={15} /> נסגרת לבד כשתרשמו {task.closeOn === 'finance' ? '' : `${task.closeCount} `}
+                  {CLOSE_ON_LABEL[task.closeOn]}.
+                </p>
+              )}
             </div>
           </header>
 
@@ -384,7 +393,7 @@ function FollowTaskView({ task, onTask, onRemoved }: { task: FollowTask; onTask:
             </label>
             <div className="cx-homework__actions">
               <button type="button" className="btn btn--game" onClick={() => void handIn()} disabled={busy || uploading}>
-                {busy ? <span className="spinner" /> : <Icon name={plain ? 'check' : 'send'} size={18} />} {plain ? 'ביצעתי · הגשה לבדיקה' : 'הגשה לירין ואורן'}
+                {busy ? <span className="spinner" /> : <Icon name={plain ? 'check' : 'send'} size={18} />} {!task.needsApproval ? 'ביצעתי · סגירת המשימה' : plain ? 'ביצעתי · הגשה לבדיקה' : 'הגשה לירין ואורן'}
               </button>
               {task.draft.length > 0 && <span>{task.draft.length === 1 ? 'קובץ אחד מוכן להגשה' : `${task.draft.length} קבצים מוכנים להגשה`}</span>}
             </div>

@@ -17,6 +17,20 @@ export type GoalKey = (typeof GOAL_KEYS)[number]
 
 const target = { type: Number, min: 0, max: 100_000_000, default: null }
 
+/** The five checks of sales readiness (Yarin, 15 Dec, answer 4). See tasks/readiness.ts. */
+export const CHECK_KEYS = ['service', 'audience', 'problem', 'offer', 'deliver'] as const
+export type CheckKey = (typeof CHECK_KEYS)[number]
+
+/**
+ * How the weekly targets are set (Yarin, 15 Dec, answer 3).
+ * auto: the system proposes them from the customer's data every week. manual: the targets the team typed win, the
+ * system proposes the rest. locked: the targets stay as they were saved, until the team opens them again.
+ */
+export const GOAL_MODES = ['auto', 'manual', 'locked'] as const
+export type GoalMode = (typeof GOAL_MODES)[number]
+
+const targetsSchema = () => new Schema({ income: target, leads: target, followUps: target, calls: target, deals: target }, { _id: false })
+
 const workPlanSchema = new Schema(
   {
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, unique: true },
@@ -25,9 +39,15 @@ const workPlanSchema = new Schema(
     /** "המטרה שלנו השבוע", in Yarin and Oran's words ('' = the line that fits the readiness). */
     headline: { type: String, trim: true, default: '', maxlength: 200 },
     /** The weekly targets that Yarin and Oran set. null = not set (the customer's sales plan is used when there is one). */
-    targets: {
-      type: new Schema({ income: target, leads: target, followUps: target, calls: target, deals: target }, { _id: false }),
-      default: () => ({}),
+    targets: { type: targetsSchema(), default: () => ({}) },
+    /** null: older plans. Then "manual" when the team typed a target, else "auto". */
+    goalMode: { type: String, enum: [...GOAL_MODES, null], default: null },
+    /** The targets kept when the team locked the goal. */
+    locked: { type: targetsSchema(), default: null },
+    /** The checks of sales readiness that the team set by hand (the rest are worked out from the data). */
+    checks: {
+      type: [new Schema({ key: { type: String, enum: CHECK_KEYS, required: true }, value: { type: String, enum: ['yes', 'no'], required: true }, by: { type: String, default: '' }, at: { type: Date, default: Date.now } }, { _id: false })],
+      default: [],
     },
     goalBy: { type: String, default: '', maxlength: 120 },
     goalAt: { type: Date, default: null },
