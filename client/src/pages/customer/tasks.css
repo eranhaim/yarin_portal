@@ -605,10 +605,10 @@
 
 /* Yarin, 15 Dec: the tasks that wait on us, folded apart from the customer's own. */
 .tasks-ours {
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-c);
   border-radius: 14px;
   padding: 10px 14px;
-  background: var(--surface);
+  background: transparent;
 }
 
 .tasks-ours summary {
