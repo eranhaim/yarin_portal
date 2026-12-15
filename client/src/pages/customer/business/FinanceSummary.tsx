@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../../components/Icon'
 import { goalFor, MAX_MONTH_MONEY, parseAmount, signedShekels, TOO_MUCH_TEXT, type MonthTotal } from '../../../lib/business'
 import { monthLabel, percent } from '../../../lib/game'
-import type { FinanceCrmMonth } from '../../../lib/types'
+import type { FinanceCrmMonth, FinanceLesson } from '../../../lib/types'
 import { Delta, Money } from './FinanceParts'
 
 // One month at a glance: the income goal and how far it is, then four numbers that stay apart: the income in the
@@ -14,6 +14,8 @@ type Props = {
   current: string
   totals: Record<string, MonthTotal>
   crm: Record<string, FinanceCrmMonth>
+  /** What the "money map" lesson says about a month: it stands in where the CRM has nothing for the month. */
+  lesson?: FinanceLesson['deals']
   goals: Record<string, number>
   /** Sets the goal from the month on; null takes it away. */
   onGoal: (month: string, goal: number | null) => void
@@ -31,7 +33,7 @@ function daysLeft() {
   return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1
 }
 
-export function FinanceSummary({ months, current, totals, crm, goals, onGoal }: Props) {
+export function FinanceSummary({ months, current, totals, crm, lesson, goals, onGoal }: Props) {
   const [picked, setPicked] = useState(() => startMonth(months, current, totals))
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -44,6 +46,7 @@ export function FinanceSummary({ months, current, totals, crm, goals, onGoal }: 
   const profit = t && t.income !== null && t.expenses !== null ? t.income - t.expenses : null
   const flow = profit === null ? null : profit - (t?.debt ?? 0)
   const deals = crm[month]
+  const fromLesson = deals ? undefined : lesson?.[month]
   const goal = goalFor(goals, month)
   const isCurrent = month === current
 
@@ -168,9 +171,11 @@ export function FinanceSummary({ months, current, totals, crm, goals, onGoal }: 
         </li>
         <li>
           <small>מחזור עסקאות</small>
-          <b>{deals ? signedShekels(deals.value) : '—'}</b>
+          <b>{deals ? signedShekels(deals.value) : typeof fromLesson?.value === 'number' ? signedShekels(fromLesson.value) : '—'}</b>
           {deals ? (
             <span>{deals.deals === 1 ? 'עסקה אחת נסגרה ב־CRM' : `${deals.deals} עסקאות נסגרו ב־CRM`}</span>
+          ) : typeof fromLesson?.value === 'number' ? (
+            <span>שווי העסקאות שכתבתם בשיעור ״מפת הכסף״</span>
           ) : (
             <span>
               מתעדכן מ<Link to="/business/crm">ה־CRM</Link>
@@ -179,8 +184,8 @@ export function FinanceSummary({ months, current, totals, crm, goals, onGoal }: 
         </li>
         <li>
           <small>נגבה בפועל</small>
-          <b>{deals ? signedShekels(deals.collected) : '—'}</b>
-          <span>תשלומים שנרשמו ב־CRM</span>
+          <b>{deals ? signedShekels(deals.collected) : typeof fromLesson?.collected === 'number' ? signedShekels(fromLesson.collected) : '—'}</b>
+          <span>{!deals && typeof fromLesson?.collected === 'number' ? 'כסף שהתקבל, כפי שכתבתם בשיעור ״מפת הכסף״' : 'תשלומים שנרשמו ב־CRM'}</span>
         </li>
       </ul>
 

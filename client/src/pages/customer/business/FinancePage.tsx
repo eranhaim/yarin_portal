@@ -5,9 +5,11 @@ import { Icon } from '../../../components/Icon'
 import { api, ApiError, errorMessage } from '../../../lib/api'
 import {
   bySourceOf,
+  cellOrigin,
   CRM_SOURCES,
   downloadCsv,
   goalFor,
+  isLessonLine,
   looksTooBig,
   MAX_MONTH_MONEY,
   monthBefore,
@@ -22,12 +24,14 @@ import {
   totalsOf,
 } from '../../../lib/business'
 import { monthLabel, monthShort, percent } from '../../../lib/game'
-import type { CrmSource, FinanceCrmMonth, FinanceDebt, FinanceKind, FinanceLine, FinanceResponse, FinanceSale } from '../../../lib/types'
+import type { CrmSource, FinanceCrmMonth, FinanceDebt, FinanceKind, FinanceLesson, FinanceLine, FinancePersonal, FinanceResponse, FinanceSale } from '../../../lib/types'
 import { useCustomer } from '../customerContext'
 import { BusinessTabs } from './BusinessTabs'
 import { FinanceCompare } from './FinanceCompare'
 import { FinanceDebts } from './FinanceDebts'
+import { FinanceLessonCard, type LessonPatch } from './FinanceLesson'
 import { FinanceLink, Money } from './FinanceParts'
+import { FinancePersonalTable } from './FinancePersonal'
 import { FinanceSales } from './FinanceSales'
 import { FinanceSummary } from './FinanceSummary'
 import './finance.css'
@@ -92,6 +96,10 @@ export function FinancePage() {
   const [history, setHistory] = useState({ undo: 0, redo: 0 })
   const [sales, setSales] = useState<FinanceSale[]>([])
   const [gapSeen, setGapSeen] = useState(() => localStorage.getItem(GAP_KEY) ?? '')
+  // The "money map" lesson fills the tables (Yarin, 14 Dec): what the page shows about it, and the personal money.
+  const [lesson, setLesson] = useState<FinanceLesson | null>(null)
+  const [personal, setPersonal] = useState<FinancePersonal>({ rev: 0, lines: [], debts: [] })
+  const [lessonBusy, setLessonBusy] = useState(false)
 
   const docRef = useRef<Doc | null>(null)
   const editRef = useRef<Edit | null>(null)
@@ -129,6 +137,8 @@ export function FinancePage() {
     setDoc({ from: res.sheet.from, lines: ordered(res.sheet.lines), goals: res.sheet.goals ?? {}, sheetUrl: res.sheet.sheetUrl ?? '', debts: res.sheet.debts ?? [] })
     setMeta({ current: res.current, earliest: res.earliest, saved: res.sheet.saved, crm: res.crm ?? {} })
     if (res.sales) setSales(res.sales)
+    if (res.lesson !== undefined) setLesson(res.lesson)
+    if (res.personal) setPersonal(res.personal)
     setSave('saved')
   }
 
@@ -213,6 +223,32 @@ export function FinancePage() {
       load(await api<FinanceResponse>('/me/finance'))
     } catch (err) {
       setSaveError(errorMessage(err))
+    }
+  }
+
+  /**
+   * A choice about the lesson's numbers (its months, numbers that waited, lines to bring back). The server writes the
+   * table, so what is typed here is saved first, and the answer is the new table.
+   */
+  const lessonAction = async (patch: LessonPatch) => {
+    if (lessonBusy || conflicted.current) return
+    if (editRef.current) setEdit(null)
+    setLessonBusy(true)
+    try {
+      void flush()
+      for (let i = 0; i < 40 && (saving.current || pending.current); i++) await new Promise((done) => window.setTimeout(done, 100))
+      if (saving.current || pending.current || conflicted.current) {
+        setNotice({ text: 'הטבלה עוד לא נשמרה. נסו שוב בעוד רגע.' })
+        return
+      }
+      const res = await api<FinanceResponse>('/me/finance/lesson', { method: 'POST', body: patch })
+      load(res)
+      if (res.game) applyGame(res.game)
+      setNotice({ text: patch.restore ? 'מה שהסרתם חזר מהשיעור' : patch.choice ? (patch.choice.value === 'add' ? 'המספרים של השיעור נוספו לחודש' : 'השארנו את המספרים שלכם') : 'החודשים של השיעור עודכנו' })
+    } catch (err) {
+      setNotice({ text: errorMessage(err) })
+    } finally {
+      setLessonBusy(false)
     }
   }
 
@@ -785,6 +821,8 @@ export function FinancePage() {
     const isActive = pos.row === row && pos.col === col
     const editing = edit && edit.row === row && edit.col === col ? edit : null
     const tooBig = month !== null && Math.abs(line.values[month] ?? 0) > MAX_MONTH_MONEY
+    // Where the number comes from: the lesson wrote it, or the customer changed it here (a dot, and the words in the title).
+    const origin = month === null ? null : cellOrigin(line, month)
     const className = [
       'sheet__cell',
       col === 0 ? 'sheet__name' : 'sheet__num',
@@ -792,6 +830,7 @@ export function FinancePage() {
       isActive && 'is-active',
       editing && 'is-editing',
       tooBig && 'is-flagged',
+      origin && !editing && `is-${origin.mark}`,
     ]
       .filter(Boolean)
       .join(' ')
@@ -842,7 +881,15 @@ export function FinancePage() {
         )}
       </>
     ) : col === 0 ? (
-      <span className={line.name ? 'sheet__label' : 'sheet__label sheet__placeholder'}>{line.name || 'שורה בלי שם'}</span>
+      <span className={line.name ? 'sheet__label' : 'sheet__label sheet__placeholder'}>
+        {isLessonLine(line.origin) && (
+          <span className="fin-from" title="השורה הגיעה מהשיעור ״מפת הכסף״. תיקון בשיעור מעדכן אותה, חוץ מתאים ששיניתם כאן.">
+            <Icon name="map" size={12} />
+            <span className="visually-hidden">מהשיעור: </span>
+          </span>
+        )}
+        {line.name || 'שורה בלי שם'}
+      </span>
     ) : (
       <Money value={line.values[month!]} />
     )
@@ -850,6 +897,7 @@ export function FinancePage() {
       id: cellId(row, col),
       className,
       'aria-selected': isActive,
+      title: origin && !editing ? origin.title : undefined,
       onClick: () => onCellClick({ row, col }),
       onDoubleClick: () => startEdit({ row, col }, null),
     }
@@ -890,7 +938,11 @@ export function FinancePage() {
         </div>
       </header>
 
-      <FinanceSummary months={months} current={current} totals={totals} crm={meta.crm} goals={doc.goals} onGoal={setGoal} />
+      <FinanceSummary months={months} current={current} totals={totals} crm={meta.crm} lesson={lesson?.deals} goals={doc.goals} onGoal={setGoal} />
+
+      {lesson && (
+        <FinanceLessonCard lesson={lesson} totals={totals} personal={personal} current={current} earliest={meta.earliest} busy={lessonBusy || save === 'conflict'} onAction={(patch) => void lessonAction(patch)} />
+      )}
 
       {showGap && (
         <div className="fin-gap" role="status">
@@ -1205,6 +1257,10 @@ export function FinancePage() {
         <FinanceCompare months={months} current={current} totals={totals} crm={meta.crm} />
         <FinanceDebts debts={doc.debts} onChange={setDebts} />
       </div>
+
+      {(lesson || personal.lines.length > 0 || personal.debts.length > 0) && (
+        <FinancePersonalTable personal={personal} lessonMonths={lesson?.filled ? lesson.months : []} current={current} onSaved={setPersonal} onStale={() => void reload()} />
+      )}
 
       <FinanceLink url={doc.sheetUrl} onChange={setSheetUrl} />
 
