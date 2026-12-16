@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { api, ApiError, errorMessage } from '../../lib/api'
 import { formatDate, formatDateTime } from '../../lib/format'
+import { squareImage } from '../../lib/media'
 import type { AdminAccount, AdminIdentity } from '../../lib/types'
 
 /** Admin accounts: add, change password, remove. Every admin sees the same panel and inbox. */
@@ -17,6 +18,22 @@ export function AdminsPage({ me }: { me: AdminIdentity }) {
       .then((res) => setAdmins(res.admins))
       .catch((err) => setError(errorMessage(err)))
   }, [])
+
+  // The team member's photo: customers see it next to the team's notes (Yarin, 16 Dec).
+  const [uploading, setUploading] = useState<string | null>(null)
+  const uploadPhoto = async (admin: AdminAccount, file: File | undefined) => {
+    if (!file) return
+    setUploading(admin.id)
+    setError(null)
+    try {
+      const res = await api<{ admin: AdminAccount }>(`/admin/admins/${admin.id}/photo`, { method: 'PUT', raw: await squareImage(file) })
+      setAdmins((list) => (list ?? []).map((a) => (a.id === admin.id ? res.admin : a)))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setUploading(null)
+    }
+  }
 
   const remove = async (admin: AdminAccount) => {
     if (!window.confirm(`למחוק את המנהל ${admin.name}? הוא לא יוכל להיכנס יותר לפאנל הניהול.`)) return
@@ -67,7 +84,13 @@ export function AdminsPage({ me }: { me: AdminIdentity }) {
           )}
           {admins?.map((admin, i) => (
             <li key={admin.id} className="adm-admin adm-stagger" style={{ animationDelay: `${(i + 1) * 50}ms` }}>
-              <Avatar name={admin.name} url={null} size={48} />
+              <label className="adm-admin__photo" title="תמונה שהלקוחות רואים ליד ההערות של הצוות">
+                {uploading === admin.id ? <span className="spinner" /> : <Avatar name={admin.name} url={admin.avatarUrl} size={48} />}
+                <span className="adm-admin__photo-edit" aria-hidden="true">
+                  <Icon name="image" size={13} />
+                </span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label={`החלפת התמונה של ${admin.name}`} onChange={(e) => void uploadPhoto(admin, e.target.files?.[0])} />
+              </label>
               <div className="adm-admin__who">
                 <strong>
                   {admin.name} {admin.id === me.id && <span className="chip chip--brand">את/ה</span>}

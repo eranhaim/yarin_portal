@@ -36,7 +36,7 @@ const GROUPS: { key: Group | ''; label: string; icon: IconName }[] = [
   { key: 'adi', label: 'עדי', icon: 'sparkles' },
   { key: 'customers', label: 'הודעות מערכת ללקוחות', icon: 'send' },
   { key: 'team', label: 'לצוות', icon: 'bell' },
-  { key: 'access', label: 'צפייה כלקוח', icon: 'eye' },
+  { key: 'access', label: 'כניסה כלקוח', icon: 'eye' },
 ]
 
 const RESULTS: { key: Result; label: string; chip: string; icon: IconName }[] = [
@@ -78,7 +78,7 @@ const KIND: Record<string, string> = {
   'wa.test': 'הודעת בדיקה',
   'log.teamAlert': 'העברה לחבר צוות',
   'log.serviceAlert': 'מרכז השירות · התראה למלווה',
-  'log.viewAsCustomer': 'צפייה בפורטל כלקוח',
+  'log.viewAsCustomer': 'כניסה לפורטל כלקוח',
   'log.adiHeld': 'עדי עיכבה הודעה (מניעת כפילות)',
   'log.calendarFeed': 'קישור ליומן (נוצר או בוטל)',
   'log.meetingBrief': 'תדריך של עדי לפני פגישה',

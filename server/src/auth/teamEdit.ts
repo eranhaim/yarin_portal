@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Types } from 'mongoose'
+import { isValidObjectId, type Types } from 'mongoose'
+import { Admin } from '../models/Admin.ts'
 import { TeamEdit } from '../models/TeamEdit.ts'
+import { signedUrl } from '../storage.ts'
 
 // "Edit as the customer" (Yarin, 16 Dec): an admin works in the customer's own screens and may change everything.
 // The requests of such a session run in this context. The routes that save a customer's fields call `markEdits`
@@ -48,13 +50,15 @@ export async function markEdits(customerId: Types.ObjectId | string, keys: strin
         keys.map((key) => ({
           updateOne: {
             filter: { customerId, key },
-            update: { $set: { adminId: editor.adminId, by: editor.adminName, at } },
+            update: { $set: { adminId: editor.adminId, by: editor.adminName, at, edited: true } },
             upsert: true,
           },
         })),
       )
     } else {
-      await TeamEdit.deleteMany({ customerId, key: { $in: keys } })
+      // The field is the customer's again; a note on it stays (only the team removes a note).
+      await TeamEdit.deleteMany({ customerId, key: { $in: keys }, $or: [{ note: '' }, { note: null }, { note: { $exists: false } }] })
+      await TeamEdit.updateMany({ customerId, key: { $in: keys } }, { $set: { edited: false } })
     }
   } catch (err) {
     console.error('team edit marks:', err instanceof Error ? err.message : err)
@@ -67,8 +71,53 @@ export async function dropEdits(customerId: Types.ObjectId | string, prefix: str
   await TeamEdit.deleteMany({ customerId, key: { $regex: `^${escaped}` } }).catch(() => undefined)
 }
 
-/** The customer's marks, for the screens: key → who and when. */
-export async function editsOf(customerId: Types.ObjectId | string): Promise<Record<string, { by: string; at: Date }>> {
-  const marks = await TeamEdit.find({ customerId }).select('key by at').lean()
-  return Object.fromEntries(marks.map((m) => [m.key, { by: m.by ?? '', at: m.at ?? new Date() }]))
+/** A key of one field: ws:<taskId>:<fieldId>, diag:<field>, content:<id>:<field>, crm:<id>:<field>. */
+export const NOTE_KEY = /^(ws|diag|content|crm):[\w.:-]{1,190}$/
+
+/** The team's note on one field (Yarin, 16 Dec). An empty text removes the note. */
+export async function setNote(customerId: Types.ObjectId | string, key: string, text: string, editor: TeamEditor): Promise<void> {
+  const note = text.trim()
+  if (note) {
+    await TeamEdit.updateOne(
+      { customerId, key },
+      {
+        $set: { note, noteAdminId: editor.adminId, noteBy: editor.adminName, noteAt: new Date() },
+        $setOnInsert: { edited: false, adminId: editor.adminId, by: editor.adminName, at: new Date() },
+      },
+      { upsert: true },
+    )
+    return
+  }
+  await TeamEdit.updateOne({ customerId, key }, { $set: { note: '', noteBy: '', noteAt: null, noteAdminId: null } })
+  await TeamEdit.deleteOne({ customerId, key, edited: false })
+}
+
+export type TeamMark = {
+  by: string
+  at: Date
+  /** The team changed the field ("נערך ע״י"). false: there is only a note. */
+  edited: boolean
+  note: { text: string; by: string; at: Date | null; avatarUrl: string | null } | null
+}
+
+/** The customer's marks, for the screens: key → who changed it and when, and the team's note with the writer's photo. */
+export async function editsOf(customerId: Types.ObjectId | string): Promise<Record<string, TeamMark>> {
+  const marks = await TeamEdit.find({ customerId }).lean()
+  const writers = [...new Set(marks.filter((m) => m.note && isValidObjectId(m.noteAdminId)).map((m) => m.noteAdminId as string))]
+  const photos = new Map<string, string | null>()
+  if (writers.length > 0) {
+    const admins = await Admin.find({ _id: { $in: writers } }).select('avatarKey').lean()
+    for (const admin of admins) photos.set(String(admin._id), admin.avatarKey ? await signedUrl(admin.avatarKey).catch(() => null) : null)
+  }
+  return Object.fromEntries(
+    marks.map((m) => [
+      m.key,
+      {
+        by: m.by ?? '',
+        at: m.at ?? new Date(),
+        edited: m.edited !== false,
+        note: m.note ? { text: m.note, by: m.noteBy ?? '', at: m.noteAt ?? null, avatarUrl: photos.get(m.noteAdminId ?? '') ?? null } : null,
+      },
+    ]),
+  )
 }

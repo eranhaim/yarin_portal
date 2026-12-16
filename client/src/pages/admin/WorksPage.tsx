@@ -201,8 +201,8 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
       .catch(() => undefined)
   }
 
-  // "View as the customer" right from the work (Yarin, 7 Dec): the customer's own task screen, read-only, in a new
-  // tab. The tab opens on the click itself, so no popup blocker stops it.
+  // "Enter as the customer" right from the work (Yarin, 7 Dec): the customer's own task screen in a new tab, where
+  // the team can also fill in fields (each change is marked). The tab opens on the click itself, so no popup blocker stops it.
   const [viewing, setViewing] = useState(false)
   const viewAsCustomer = async () => {
     if (!work) return
@@ -285,8 +285,8 @@ function WorkModal({ id, onClose }: { id: string; onClose: () => void }) {
             <p className="adm-work__meta">
               <span className="adm-work__links">
                 <Link to={`/admin/customers/${work.customer.id}`}>לעמוד הלקוח</Link>
-                <button type="button" className="btn btn--sm btn--outline" disabled={viewing} onClick={() => void viewAsCustomer()} title="המסך של הלקוח במשימה הזאת, לקריאה בלבד, בלשונית חדשה">
-                  {viewing ? <span className="spinner" /> : <Icon name="eye" size={15} />} תצוגה כלקוח
+                <button type="button" className="btn btn--sm btn--outline" disabled={viewing} onClick={() => void viewAsCustomer()} title="המסך של הלקוח במשימה הזאת, בלשונית חדשה. כל שינוי מסומן אצלו">
+                  {viewing ? <span className="spinner" /> : <Icon name="eye" size={15} />} כניסה כלקוח
                 </button>
               </span>
               {compare && (

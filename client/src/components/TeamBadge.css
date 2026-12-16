@@ -14,3 +14,112 @@
   white-space: nowrap;
   vertical-align: middle;
 }
+
+button.team-badge {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.team-badge.has-note {
+  background: rgba(240, 184, 74, 0.26);
+}
+
+.team-badge--add {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.team-badge-wrap {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* The bubble opens under the badge, like a speech bubble, and stays inside a phone screen. */
+.team-bubble {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 14px;
+  background: #1c2330;
+  border: 1px solid rgba(240, 184, 74, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: var(--text, #e8edf4);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: normal;
+  text-align: start;
+}
+
+.team-bubble::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  inset-inline-start: 18px;
+  width: 12px;
+  height: 12px;
+  background: #1c2330;
+  border-top: 1px solid rgba(240, 184, 74, 0.45);
+  border-inline-start: 1px solid rgba(240, 184, 74, 0.45);
+  transform: rotate(45deg);
+}
+
+.team-bubble__edited {
+  color: var(--muted, #9aa6b8);
+}
+
+.team-bubble__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.team-bubble__note .avatar {
+  flex-shrink: 0;
+}
+
+.team-bubble__note b {
+  display: block;
+  font-size: 13px;
+}
+
+.team-bubble__note b small {
+  color: var(--muted, #9aa6b8);
+  font-weight: 400;
+}
+
+.team-bubble__note p {
+  margin: 2px 0 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.team-bubble__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-bubble__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.team-card-notes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 184, 74, 0.35);
+  background: rgba(240, 184, 74, 0.06);
+}

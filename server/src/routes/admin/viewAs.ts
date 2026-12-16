@@ -5,9 +5,10 @@ import { readSessionToken, startViewSession } from '../../auth/session.ts'
 import { ActionLog, logAction } from '../../models/ActionLog.ts'
 import { Customer } from '../../models/Customer.ts'
 
-// "View as the customer" (PDF task 31): from the customer card, an admin opens the customer's own portal screens,
-// read-only. The session lasts 30 minutes, cannot change data or send anything (see auth/viewOnly.ts), and every
-// use is kept in the action log: who looked, at whom and when.
+// "Enter as the customer" (PDF task 31, merged with edit mode on 16 Dec): from the customer card, an admin opens the
+// customer's own portal screens and may fill in fields for the customer. Each changed field gets a badge with the
+// admin's name (auth/teamEdit.ts). The session ends with the admin's own session, and every use is kept in the
+// action log: who entered, as whom and when.
 export const viewAsRouter = Router()
 
 viewAsRouter.post('/customers/:id/view-as', async (req, res) => {
@@ -23,11 +24,8 @@ viewAsRouter.post('/customers/:id/view-as', async (req, res) => {
     res.status(401).json({ error: 'נדרשת התחברות מנהל' })
     return
   }
-  // { edit: true }: "edit as the customer" (Yarin, 16 Dec). The admin may change the customer's fields; each changed
-  // field gets a badge with the admin's name (auth/teamEdit.ts).
-  const edit = (req.body as { edit?: unknown } | undefined)?.edit === true
-  const until = await startViewSession(res, { customerId: customer.id as string, adminId: admin.id, adminName: admin.name, adminFingerprint: session.fingerprint ?? '', edit })
-  const text = edit ? 'עריכה בפורטל כלקוח (כל שינוי מסומן, 90 דקות)' : 'צפייה בפורטל כלקוח (קריאה בלבד, 30 דקות)'
+  const until = await startViewSession(res, { customerId: customer.id as string, adminId: admin.id, adminName: admin.name, adminFingerprint: session.fingerprint ?? '', edit: true })
+  const text = 'כניסה לפורטל כלקוח (כל שינוי מסומן)'
   await logAction({ kind: 'viewAsCustomer', actor: admin.name, actorId: admin.id, customerId: customer._id, to: customer.name, text, result: 'done' })
   res.json({ until: until.toISOString() })
 })

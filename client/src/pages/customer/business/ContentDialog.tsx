@@ -352,7 +352,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
           </p>
         )}
 
-        {item && <TeamCardBadge prefix={`content:${item.id}:`} />}
+        {item && <TeamCardBadge prefix={`content:${item.id}:`} notes />}
         {!item && preset?.stage !== 'published' && <ReadyChips picked={picked} onPick={pick} />}
 
         <label className="field">

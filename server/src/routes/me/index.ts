@@ -1,4 +1,6 @@
-import { editsOf } from '../../auth/teamEdit.ts'
+import { editsOf, NOTE_KEY, setNote, teamEditor } from '../../auth/teamEdit.ts'
+import { z } from 'zod'
+import { parseBody } from '../../http.ts'
 import { Router } from 'express'
 import { boostsRouter } from './boosts.ts'
 import { businessRouter } from './business.ts'
@@ -43,6 +45,19 @@ meRouter.use(calendarFollows)
 // The marks of the fields that the team changed in "edit as the customer" (Yarin, 16 Dec): key → who and when.
 meRouter.get('/team-edits', async (_req, res) => {
   res.json({ edits: await editsOf(customerOf(res)._id) })
+})
+// A team note on one field (Yarin, 16 Dec): only an admin who entered as the customer writes one.
+meRouter.put('/team-notes', async (req, res) => {
+  const editor = teamEditor()
+  if (!editor) {
+    res.status(403).json({ error: 'רק הצוות כותב כאן הערות' })
+    return
+  }
+  const body = parseBody(z.object({ key: z.string().regex(NOTE_KEY), note: z.string().max(600, 'ההערה ארוכה מדי') }), req, res)
+  if (!body) return
+  const customerId = customerOf(res)._id
+  await setNote(customerId, body.key, body.note, editor)
+  res.json({ edits: await editsOf(customerId) })
 })
 meRouter.use(planRouter)
 meRouter.use(homeworkRouter)

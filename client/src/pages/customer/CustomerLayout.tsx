@@ -5,6 +5,7 @@ import { BrandMark } from '../../components/BrandMark'
 import { Icon, type IconName } from '../../components/Icon'
 import { carUrl, SKY_URL, streetPeople, warmStreet } from '../../components/city/assets'
 import { api, ApiError, errorMessage, setViewOnly, writesSeen } from '../../lib/api'
+import { setTeamMode } from '../../lib/teamEdits'
 import { DEFAULT_LOOK, minutesLabel, missionLabel } from '../../lib/game'
 import { clearSaved, readSaved, writeSaved } from '../../lib/saved'
 import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs, XpItem } from '../../lib/types'
@@ -136,6 +137,7 @@ export function CustomerLayout() {
         const viewing = Boolean(meRes.view)
         // Edit mode (a team member fills in for the customer): changes are allowed and marked by the server.
         setViewOnly(viewing && !meRes.view?.edit)
+        setTeamMode(viewing)
         // Saved data of someone else on the screen (another customer, or under an admin's view): it goes, and the
         // pages start again from the data that came now. The labels of lib/saved.ts make this a thing that never
         // happens; this is the second lock.
@@ -470,8 +472,8 @@ export function CustomerLayout() {
 }
 
 /**
- * "View as the customer" (PDF task 31): the admin sees these screens exactly as the customer does, read-only.
- * The badge says so all the time, counts down the 30 minutes, and leads back to the customer card.
+ * "Enter as the customer" (PDF task 31): the admin sees these screens exactly as the customer does, and may edit them.
+ * The badge says so all the time, shows the minutes only near the end, and leads back to the customer card.
  */
 function ViewAsBadge({ view, customerId }: { view: ViewAs; customerId: string }) {
   const [now, setNow] = useState(() => Date.now())
@@ -494,16 +496,16 @@ function ViewAsBadge({ view, customerId }: { view: ViewAs; customerId: string })
 
   return (
     <div className={`cx-viewas${over ? ' is-over' : ''}`} role="status">
-      <Icon name={view.edit ? 'edit' : 'eye'} size={17} />
+      <Icon name="eye" size={17} />
       <span className="cx-viewas__text">
-        <b>{view.edit ? 'עריכה כלקוח' : 'צפייה כלקוח'}</b>
+        <b>כניסה כלקוח</b>
         <small>
           {over
             ? 'הזמן נגמר'
-            : `${view.edit ? 'כל שינוי נשמר ומסומן' : 'קריאה בלבד'} · ${view.admin ? `${view.admin} · ` : ''}עוד ${minutes} דק׳`}
+            : [view.edit ? 'כל שינוי נשמר ומסומן' : 'קריאה בלבד', view.admin, minutes <= 30 ? `עוד ${minutes} דק׳` : ''].filter(Boolean).join(' · ')}
         </small>
       </span>
-      <button type="button" className="cx-viewas__exit" onClick={() => void exit()} disabled={leaving} aria-label="יציאה מהצפייה כלקוח" title="יציאה מהצפייה כלקוח">
+      <button type="button" className="cx-viewas__exit" onClick={() => void exit()} disabled={leaving} aria-label="יציאה מהכניסה כלקוח" title="יציאה מהכניסה כלקוח">
         {leaving ? <span className="spinner" /> : <Icon name="x" size={15} />}
         <span className="cx-viewas__exit-label">יציאה</span>
       </button>

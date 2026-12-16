@@ -81,7 +81,9 @@ export async function readSession(req: Request, role: Role): Promise<string | nu
 // replaces a real customer session in the same browser. It keeps the admin's session fingerprint: when the admin
 // signs out by a password change (or the account is deleted), the view ends too.
 
-const VIEW = { cookie: 'yp_view', path: '/api', maxAgeSeconds: 30 * 60 } as const
+// One mode, "enter as the customer" (Yarin, 16 Dec): the admin sees and edits the customer's screens. The admin's own
+// session is checked on every request (viewOf), so the view lasts as long as that session can, and ends with it.
+const VIEW = { cookie: 'yp_view', path: '/api', maxAgeSeconds: SESSION.admin.maxAgeSeconds } as const
 const viewCookieOptions = { httpOnly: true, secure: isProduction, sameSite: 'strict', path: VIEW.path } as const
 // A mark that the page can read: while an admin views as a customer, the page keeps no copies of data and reads none
 // (the browser may also hold a real customer's session, with copies of that customer's data).
@@ -90,11 +92,8 @@ const VIEW_MARK = { cookie: 'yp_viewing', options: { httpOnly: false, secure: is
 /** edit: "edit as the customer" (Yarin, 16 Dec): the admin may change the customer's fields, and every change is marked. */
 export type ViewSession = { customerId: string; adminId: string; adminName: string; adminFingerprint: string; edit: boolean; until: Date }
 
-/** An edit session lasts longer than a look: writing a script or a worksheet for the customer takes time. */
-const EDIT_MAX_AGE_SECONDS = 90 * 60
-
 export async function startViewSession(res: Response, view: Omit<ViewSession, 'until'>): Promise<Date> {
-  const seconds = view.edit ? EDIT_MAX_AGE_SECONDS : VIEW.maxAgeSeconds
+  const seconds = VIEW.maxAgeSeconds
   const until = new Date(Date.now() + seconds * 1000)
   const token = await new SignJWT({ role: 'view', adm: view.adminId, an: view.adminName, afp: view.adminFingerprint, ed: view.edit })
     .setProtectedHeader({ alg: 'HS256' })
