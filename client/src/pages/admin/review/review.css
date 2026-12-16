@@ -357,3 +357,68 @@
   color: var(--ink-2);
   text-decoration: line-through;
 }
+
+/* "שיפור עבודה באמצעות AI" */
+.rc-improve h2 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.rc-improve__summary {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.rc-improve__item {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rc-improve__item.is-applied {
+  border-color: var(--success);
+}
+.rc-improve__item.is-rejected {
+  opacity: 0.6;
+}
+.rc-improve__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+.rc-improve__box {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--paper-2);
+}
+.rc-improve__box.is-new {
+  border-inline-start: 3px solid var(--blue);
+}
+.rc-improve__box.is-ask {
+  border-inline-start: 3px solid var(--danger);
+}
+.rc-improve__box.is-note {
+  border-inline-start: 3px solid var(--gold);
+}
+.rc-improve__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.rc-improve__box .textarea {
+  width: 100%;
+}
+.rc-improve__sources {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+.rc-improve__kept {
+  margin-top: 10px;
+}

@@ -7,6 +7,7 @@ import { formatDateTime, formatShortDateTime } from '../../../lib/format'
 import { CoachReviewCard } from '../../customer/CoachReviewCard'
 import { VoiceNote } from '../VoiceNote'
 import { VersionCompare } from '../WorkCompare'
+import { ImproveCard } from './ImproveCard'
 import './review.css'
 
 // The coach review centre (Yarin, 15 Dec; Dor's document of the same day). One hand-in on one screen, in the order
@@ -55,6 +56,10 @@ const EVENT_LABEL: Record<string, string> = {
   'answer-edit': 'ניסוח תשובה',
   'answer-edit-removed': 'ניסוח תשובה הוסר',
   drafted: 'טיוטת AI',
+  improved: 'שיפור עבודה ב-AI',
+  'improve-applied': 'שינוי אושר לשדה',
+  'improve-rejected': 'שינוי נדחה',
+  'improve-undone': 'שינוי בוטל',
   example: 'נשמרה דוגמה מאושרת',
   published: 'פורסם',
   'whatsapp-copied': 'הודעת וואטסאפ הועתקה',
@@ -231,6 +236,8 @@ export function ReviewCenterPage() {
           <Icon name="layers" size={16} /> גרסה ראשונה: אין גרסה קודמת להשוות.
         </p>
       )}
+
+      <ImproveCard review={review} locked={locked} busy={busy} act={act} />
 
       <WholeWork review={review} locked={locked} busy={busy} act={act} />
 

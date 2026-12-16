@@ -73,11 +73,29 @@ export type CoachReviewView = {
   preview: CoachReviewPage
   whatsapp: { text: string; status: 'draft' | 'copied' | 'sent'; at: string | null } | null
   published: { at: string; by: string; decision: Decision; section: string; comments: number; tasks: number } | null
+  improve: { at: string | null; by: string; stage: string; summary: string; fields: ImproveField[] } | null
   customerLink: string
   history: {
     reviews: { id: string; version: number; status: string; coach: string; publishedAt: string | null; decision: Decision | null }[]
     events: { at: string; by: string; action: string; detail: string }[]
   }
+}
+
+/** "שיפור עבודה באמצעות AI": the AI's proposal for one field and the coach's decision. */
+export type ImproveField = {
+  fieldId: string
+  label: string
+  action: 'keep' | 'add' | 'replace' | 'ask'
+  before: string
+  text: string
+  note: string
+  question: string
+  sources: string[]
+  state: 'open' | 'applied' | 'rejected'
+  by: string
+  at: string | null
+  /** A text field: the coach can edit the proposal before approving it. */
+  editable: boolean
 }
 
 /** The 8 fields of a lesson's review instructions. */

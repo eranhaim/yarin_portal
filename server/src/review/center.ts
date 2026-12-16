@@ -121,6 +121,14 @@ export function feedbackOf(review: CoachReviewDoc, ws: Worksheet | null): Feedba
     const field = fields.get(e.fieldId)
     out.push({ fieldId: e.fieldId, label: field?.label ?? e.label, section: field?.section ?? '', text: e.text, level: 'nice', from: 'answer' })
   }
+  // "שיפור עבודה באמצעות AI": the approved changes say what changed in their answer; the approved questions ask.
+  for (const i of review.improve?.fields ?? []) {
+    if (i.state !== 'applied') continue
+    const field = fields.get(i.fieldId)
+    const base = { fieldId: field ? i.fieldId : '', label: field?.label ?? i.label ?? '', section: field?.section ?? '' }
+    if (i.action === 'ask' && i.question.trim()) out.push({ ...base, text: [i.question.trim(), i.note.trim()].filter(Boolean).join('\n'), level: 'must', from: 'coach' })
+    else if ((i.action === 'add' || i.action === 'replace') && i.note.trim()) out.push({ ...base, text: i.note.trim(), level: 'nice', from: 'answer' })
+  }
   // What blocks approval first.
   return out.sort((a, b) => Number(b.level === 'must') - Number(a.level === 'must'))
 }
@@ -176,6 +184,7 @@ export async function reviewView(work: Work, review: CoachReviewDoc) {
   const answers = (response.answers ?? {}) as WorksheetAnswers
   const approved = approvedNow(ws, answers, (response.approvedFields ?? []) as unknown as ApprovedField[])
   const edits = new Map(review.answerEdits.map((e) => [e.fieldId, e]))
+  const fieldTypes = new Map((ws?.sections ?? []).flatMap((s) => s.fields.map((f) => [f.id, f.type] as const)))
   const [instruction, files, others] = await Promise.all([
     instructionOf(task._id.toString(), task.title),
     Submission.find({ customerId: customer._id, taskId: task._id, status: 'ready' }).select('fileName').limit(20),
@@ -259,6 +268,15 @@ export async function reviewView(work: Work, review: CoachReviewDoc) {
     preview: customerView(review, { title: task.title, chapterId: chapter?._id.toString() ?? '', taskId: task._id.toString() }, ws),
     whatsapp: review.whatsapp ? { text: review.whatsapp.text, status: review.whatsapp.status, at: review.whatsapp.at ?? null } : null,
     published: review.published ? { at: review.published.at, by: review.published.by, decision: review.published.decision, section: review.published.section, comments: review.published.comments, tasks: review.published.tasks } : null,
+    improve: review.improve
+      ? {
+          at: review.improve.at ?? null,
+          by: review.improve.by,
+          stage: review.improve.stage,
+          summary: review.improve.summary,
+          fields: review.improve.fields.map((f) => ({ fieldId: f.fieldId, label: f.label, action: f.action, before: f.before, text: f.text, note: f.note, question: f.question, sources: f.sources, state: f.state, by: f.by, at: f.at ?? null, editable: ['short', 'long'].includes(fieldTypes.get(f.fieldId) ?? '') })),
+        }
+      : null,
     customerLink: `/reviews/${review.id as string}`,
     history: {
       reviews: others.map((r) => ({ id: r.id as string, version: r.version, status: r.status, coach: r.coach, publishedAt: r.published?.at ?? null, decision: r.published?.decision ?? null })),

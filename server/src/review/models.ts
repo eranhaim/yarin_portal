@@ -152,6 +152,34 @@ const feedbackSchema = new Schema(
   { _id: false },
 )
 
+/** "שיפור עבודה באמצעות AI" (Yarin, 17 Dec): what the AI proposes for one field, and what the coach did with it. */
+export const IMPROVE_ACTIONS = ['keep', 'add', 'replace', 'ask'] as const
+export type ImproveAction = (typeof IMPROVE_ACTIONS)[number]
+const improveFieldSchema = new Schema(
+  {
+    fieldId: { type: String, required: true, maxlength: 80 },
+    label: { type: String, default: '', maxlength: 300 },
+    action: { type: String, enum: IMPROVE_ACTIONS, required: true },
+    /** The customer's answer when the AI read it. */
+    before: { type: String, default: '', maxlength: 12000 },
+    /** The new answer as the field holds it: a text, or the rows of a list or a table. */
+    value: { type: Schema.Types.Mixed, default: null },
+    /** The field's value before the coach applied the change (undo puts it back); undefined = it was empty. */
+    beforeValue: { type: Schema.Types.Mixed, default: undefined },
+    /** The new answer as text, to show and to compare. */
+    text: { type: String, default: '', maxlength: 12000 },
+    /** To the customer: what changed and why (with "ask": why the fact is needed). */
+    note: { type: String, default: '', maxlength: 1500 },
+    question: { type: String, default: '', maxlength: 800 },
+    sources: { type: [{ type: String, maxlength: 200 }], default: [] },
+    /** open = waits for the coach; applied = in the customer's field (or the question goes to the customer); rejected. */
+    state: { type: String, enum: ['open', 'applied', 'rejected'], default: 'open' },
+    by: { type: String, default: '', maxlength: 120 },
+    at: { type: Date, default: null },
+  },
+  { _id: false },
+)
+
 const coachReviewSchema = new Schema(
   {
     workId: { type: Schema.Types.ObjectId, required: true },
@@ -169,6 +197,20 @@ const coachReviewSchema = new Schema(
     instructionVersion: { type: Number, default: null },
     findings: { type: [findingSchema], default: [] },
     answerEdits: { type: [answerEditSchema], default: [] },
+    improve: {
+      type: new Schema(
+        {
+          at: Date,
+          by: { type: String, default: '', maxlength: 120 },
+          /** For the coach: the business stage and where the work stands. */
+          stage: { type: String, default: '', maxlength: 1000 },
+          summary: { type: String, default: '', maxlength: 2000 },
+          fields: { type: [improveFieldSchema], default: [] },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     /** One instruction for the whole review, spoken or typed (Dor's document, 03). */
     instruction: { type: String, default: '', maxlength: 6000 },
     /** The areas of the publish (Dor's document, part 4). `internal` is for the team only. */

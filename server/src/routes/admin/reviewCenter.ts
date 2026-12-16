@@ -8,6 +8,7 @@ import { fieldAnswerText, type Worksheet, type WorksheetAnswers } from '../../ga
 import { parseBody } from '../../http.ts'
 import { dueOf, draftOfReview, openReview, PublishError, publishReview, reviewView, type Work } from '../../review/center.ts'
 import { ApprovedExample, CoachReview, DECISIONS, FINDING_ACTIONS, logEvent, MAX_REVIEW_TASKS, SOURCE_KEYS, type CoachReviewDoc } from '../../review/models.ts'
+import { applyImprovement, ImproveError, improveReview, undoImprovement } from '../../review/improve.ts'
 import { forgetReviewRules } from '../../review/rules.ts'
 import { findWork, workVersion } from './works.ts'
 
@@ -162,6 +163,72 @@ reviewCenterRouter.post('/reviews/:workId/draft', async (req, res) => {
     return
   }
   logEvent(review, whoOf(res).by, 'drafted', review.sourcesOff.length ? `בלי: ${review.sourcesOff.join(', ')}` : '')
+  await review.save()
+  await sendView(res, work, review)
+})
+
+/** "שיפור עבודה באמצעות AI": the AI reads all the customer's data and proposes, per field, keep / add / replace / ask. */
+reviewCenterRouter.post('/reviews/:workId/improve', async (req, res) => {
+  const found = await load(req, res)
+  if (!found) return
+  const { work, review } = found
+  if (!isOpen(review, res)) return
+  if (!work.task.worksheet) {
+    res.status(400).json({ error: 'לשיעור הזה אין דף עבודה' })
+    return
+  }
+  try {
+    await improveReview(work, review, whoOf(res).by)
+  } catch (err) {
+    if (!sendAiError(err, res)) throw err
+    return
+  }
+  await review.save()
+  await sendView(res, work, review)
+})
+
+const improveBody = z.object({
+  /** apply: the new answer goes into the customer's field (or the question goes to them); reject; undo. */
+  op: z.enum(['apply', 'reject', 'undo']),
+  fieldIds: z.array(z.string().min(1).max(80)).min(1).max(60),
+  /** The coach's edit of a proposal before it goes in (text fields only). */
+  texts: z.record(z.string().max(80), text(6000)).optional(),
+})
+
+/** The coach decides on the AI's proposals: one, or "all the suitable ones" at once. */
+reviewCenterRouter.post('/reviews/:workId/improve/decide', async (req, res) => {
+  const body = parseBody(improveBody, req, res)
+  if (!body) return
+  const found = await load(req, res)
+  if (!found) return
+  const { work, review } = found
+  if (!isOpen(review, res)) return
+  if (!review.improve) {
+    res.status(400).json({ error: 'עוד אין הצעות שיפור לעבודה הזו' })
+    return
+  }
+  const editor = whoOf(res)
+  try {
+    for (const fieldId of body.fieldIds) {
+      if (body.op === 'apply') await applyImprovement(work, review, fieldId, editor, body.texts?.[fieldId])
+      else if (body.op === 'undo') await undoImprovement(work, review, fieldId, editor.by)
+      else {
+        const item = review.improve.fields.find((f) => f.fieldId === fieldId)
+        if (item && item.state === 'open') {
+          item.state = 'rejected'
+          item.by = editor.by
+          item.at = new Date()
+          logEvent(review, editor.by, 'improve-rejected', item.label)
+        }
+      }
+    }
+  } catch (err) {
+    if (!(err instanceof ImproveError)) throw err
+    await review.save()
+    res.status(400).json({ error: err.message })
+    return
+  }
+  review.markModified('improve')
   await review.save()
   await sendView(res, work, review)
 })
