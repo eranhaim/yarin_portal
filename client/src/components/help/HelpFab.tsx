@@ -138,6 +138,19 @@ export function HelpFab({ side }: { side: HelpSide }) {
               <span>{side === 'admin' ? 'איך עושים כל דבר בפאנל ובפורטל' : 'איך עושים כל דבר בפורטל'}</span>
             </div>
           </div>
+          {side === 'customer' && (
+            <button
+              type="button"
+              className="help-tour-btn"
+              onClick={() => {
+                setOpen(false)
+                // The portal tour (components/guide/PortalTour.tsx) listens to this event.
+                window.dispatchEvent(new CustomEvent('yp:tour'))
+              }}
+            >
+              <Icon name="compass" size={15} /> סיור בפורטל
+            </button>
+          )}
           <button type="button" className="help-icon-btn" onClick={() => setOpen(false)} aria-label="סגירה">
             <Icon name="x" size={18} />
           </button>

@@ -12,6 +12,7 @@ import type { CustomerSelf, GameSummary, Host, Look, MyPlan, TaskStatus, ViewAs,
 import { focusPath, type CustomerContext } from './customerContext'
 import { GameFeed, type Celebration } from './GameFeed'
 import { HelpFab } from '../../components/help/HelpFab'
+import { PortalTour } from '../../components/guide/PortalTour'
 import { ComplaintFab } from '../../components/complaints/ComplaintFab'
 import './customer.css'
 
@@ -465,6 +466,7 @@ export function CustomerLayout() {
       </main>
 
       {!view && <HelpFab side="customer" />}
+      {!view && me && <PortalTour me={me} plan={plan} />}
       {!view && <ComplaintFab side="customer" />}
       <GameFeed toasts={toasts} onToastDone={dropToast} celebration={celebration} onCelebrationDone={() => setCelebration(null)} look={look} plan={plan} />
     </div>

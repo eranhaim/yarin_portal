@@ -1,0 +1,140 @@
+/* The portal tour for new customers: one step per view, and a small pill that brings it back. */
+.tour-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 0;
+  text-align: center;
+  animation: tour-in 0.25s ease-out;
+}
+
+.tour-step__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--gold, #f0b84a);
+  background: color-mix(in srgb, var(--gold, #f0b84a) 16%, transparent);
+}
+
+.tour-step__count {
+  color: var(--muted, #9aa6b8);
+  font-size: 12px;
+}
+
+.tour-step h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.tour-step p {
+  max-width: 34ch;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.tour-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tour-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.tour-dots span.is-done {
+  background: color-mix(in srgb, var(--gold, #f0b84a) 55%, transparent);
+}
+
+.tour-dots span.is-on {
+  width: 18px;
+  border-radius: 4px;
+  background: var(--gold, #f0b84a);
+}
+
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+/* The pill: after "see the screen" or a close, it brings the tour back. Right side, clear of the help tab (left). */
+.tour-pill {
+  position: fixed;
+  inset-inline-start: 16px;
+  bottom: 20px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--gold, #f0b84a);
+  color: #1b1405;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: tour-in 0.25s ease-out;
+}
+
+.tour-pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tour-pill__go {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.tour-pill__go small {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.tour-pill__x {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.tour-pill__x:hover {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+@media (max-width: 760px) {
+  /* Above the bottom navigation of the phone. */
+  .tour-pill {
+    bottom: calc(var(--cx-nav-h, 60px) + 16px + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-step,
+  .tour-pill {
+    animation: none;
+  }
+}

@@ -731,3 +731,23 @@
     animation: none;
   }
 }
+
+/* "סיור בפורטל" in the customer's help header: it starts the tour for new customers again. */
+.help-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.help-tour-btn:hover {
+  background: var(--paper-3);
+}
