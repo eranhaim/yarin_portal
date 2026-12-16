@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api'
 import type { DiagnosisAnswers, DiagnosisQuestion, DiagnosisResult, DiagnosisView, GameSummary, MyPlan } from '../../lib/types'
 import { focusPath, useCustomer } from './customerContext'
 import './diagnosis.css'
+import { TeamBadge } from '../../components/TeamBadge'
 
 // The opening diagnosis. One question at a time; the answers save by themselves. The result explains the
 // personal route (which tasks, and why), and becomes the starting point of the business metric.
@@ -127,7 +128,9 @@ export function DiagnosisPage() {
           if (ready) next()
         }}
       >
-        <small>{question.group}</small>
+        <small>
+          {question.group} <TeamBadge k={`diag:${question.id}`} />
+        </small>
         <h1>{question.label}</h1>
         {question.help && <p>{question.help}</p>}
         <Field

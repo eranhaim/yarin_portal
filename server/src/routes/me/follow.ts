@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
+import { teamEditor } from '../../auth/teamEdit.ts'
 import { completeUpload, removeFile, sendTask, startUpload, uploadBody } from '../../follow.ts'
 import { parseBody } from '../../http.ts'
 import { meetingGiver, mirrorToMeeting } from '../../meetingTasks.ts'
@@ -89,7 +90,7 @@ followRouter.get('/meetings', async (_req, res) => {
 followRouter.post('/follow-tasks/:id/seen', async (req, res) => {
   const task = await findOwnTask(customerOf(res), req.params.id, res)
   if (!task) return
-  if (!task.customerSeenAt) {
+  if (!task.customerSeenAt && !teamEditor()) {
     task.customerSeenAt = new Date()
     await task.save()
   }

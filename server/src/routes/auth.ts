@@ -59,7 +59,7 @@ authRouter.get('/me', async (req, res) => {
     const { view, customer } = viewing
     res.json({
       customer: { ...(await toCustomerView(customer)), mustChangePassword: false },
-      view: { admin: view.adminName, until: view.until.toISOString() },
+      view: { admin: view.adminName, until: view.until.toISOString(), edit: view.edit },
     })
     return
   }

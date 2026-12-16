@@ -23,8 +23,12 @@ viewAsRouter.post('/customers/:id/view-as', async (req, res) => {
     res.status(401).json({ error: 'נדרשת התחברות מנהל' })
     return
   }
-  const until = await startViewSession(res, { customerId: customer.id as string, adminId: admin.id, adminName: admin.name, adminFingerprint: session.fingerprint ?? '' })
-  await logAction({ kind: 'viewAsCustomer', actor: admin.name, actorId: admin.id, customerId: customer._id, to: customer.name, text: 'צפייה בפורטל כלקוח (קריאה בלבד, 30 דקות)', result: 'done' })
+  // { edit: true }: "edit as the customer" (Yarin, 16 Dec). The admin may change the customer's fields; each changed
+  // field gets a badge with the admin's name (auth/teamEdit.ts).
+  const edit = (req.body as { edit?: unknown } | undefined)?.edit === true
+  const until = await startViewSession(res, { customerId: customer.id as string, adminId: admin.id, adminName: admin.name, adminFingerprint: session.fingerprint ?? '', edit })
+  const text = edit ? 'עריכה בפורטל כלקוח (כל שינוי מסומן, 90 דקות)' : 'צפייה בפורטל כלקוח (קריאה בלבד, 30 דקות)'
+  await logAction({ kind: 'viewAsCustomer', actor: admin.name, actorId: admin.id, customerId: customer._id, to: customer.name, text, result: 'done' })
   res.json({ until: until.toISOString() })
 })
 

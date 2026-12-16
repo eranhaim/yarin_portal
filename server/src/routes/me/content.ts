@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { israelDay } from '../../game/crm.ts'
 import { reviewStateSchema } from '../../content/reviewState.ts'
 import { parseBody } from '../../http.ts'
+import { changedKeys, dropEdits, markEdits } from '../../auth/teamEdit.ts'
 import {
   CONTENT_CONCEPTS,
   CONTENT_FORMATS,
@@ -167,6 +168,7 @@ contentRouter.post('/content', async (req, res) => {
     logStage(item, stage)
     await item.save()
   }
+  await markEdits(customerId, [`content:${item._id}:title`])
   res.status(201).json({ item: toContentItemView(item) })
 })
 
@@ -177,6 +179,9 @@ contentRouter.patch('/content/:id', async (req, res) => {
   if (!item) return
   const { toTop, stats, stage, fit, ...rest } = body
   const today = israelDay()
+  const before = item.toObject() as Record<string, unknown>
+  const textChanged = changedKeys(before, rest as Record<string, unknown>)
+  if (stage && stage !== item.stage) textChanged.push('stage')
   item.set(rest)
   for (const key of FIT_KEYS) if (fit?.[key] !== undefined) item.set(`fit.${key}`, fit[key])
   if (stage && stage !== item.stage) {
@@ -197,6 +202,7 @@ contentRouter.patch('/content/:id', async (req, res) => {
   }
   if (toTop) item.rank = await topRank(item.customerId, item.stage as ContentStage)
   await item.save()
+  await markEdits(item.customerId, textChanged.map((f) => `content:${item._id}:${f}`))
   res.json({ item: toContentItemView(item) })
 })
 
@@ -204,6 +210,7 @@ contentRouter.delete('/content/:id', async (req, res) => {
   const item = await findItem(String(req.params.id), res)
   if (!item) return
   await item.deleteOne()
+  await dropEdits(item.customerId, `content:${item._id}:`)
   if (item.batch === 'starter') await starterRemoved(item.customerId, item.title)
   res.json({ ok: true })
 })

@@ -9,6 +9,7 @@ import { BRIEF_SYSTEM, briefSchema } from '../../ai/prompts.ts'
 import { dayKey, XP } from '../../game/rules.ts'
 import { bottleneckLabel, stageLabel, trackLabel } from '../../game/tracks.ts'
 import { award } from '../../game/xp.ts'
+import { teamEditor } from '../../auth/teamEdit.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { parseBody } from '../../http.ts'
 import { Asset } from '../../models/Asset.ts'
@@ -25,7 +26,7 @@ planRouter.get('/plan', async (_req, res) => {
   const plan = await planOf(customer)
   // Showing up counts: a few points for the first visit of the day (streaks are built from these). An admin's view
   // as the customer is not a visit.
-  if (!isViewOnly()) await award(customer._id, { skill: 'mindset', points: XP.dailyVisit, refKey: `visit:${dayKey()}`, label: 'הגעתם היום' })
+  if (!isViewOnly() && !teamEditor()) await award(customer._id, { skill: 'mindset', points: XP.dailyVisit, refKey: `visit:${dayKey()}`, label: 'הגעתם היום' })
   res.json({ plan: plan ? await planView(customer, plan) : null })
 })
 

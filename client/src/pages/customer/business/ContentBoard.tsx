@@ -7,6 +7,7 @@ import type { DialogFocus } from './ContentDialog'
 import { ContentDay, StageTag } from './ContentParts'
 import { draftOf } from './studio/card'
 import { readyToShoot } from './studio/reviewRules'
+import { TeamCardBadge } from '../../../components/TeamBadge'
 
 // The board: a column for every stage, from an idea to a post that is out. On a computer you drag a card to another
 // column; every card also has one button for its next step. A phone shows one column at a time, with a chip per stage.
@@ -104,6 +105,7 @@ export function ContentBoard({ items, today, phone, onOpen, onMove }: Props) {
                     >
                       <button type="button" className="crm-card__open" onClick={() => onOpen(item)}>
                         <b className="cnt-card__title">{item.title}</b>
+                        <TeamCardBadge prefix={`content:${item.id}:`} />
                         {item.hook && <span className="cnt-card__hook">״{item.hook}״</span>}
                         <span className="crm-card__meta">
                           <span>

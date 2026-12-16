@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
+import { changedKeys, markEdits } from '../../auth/teamEdit.ts'
 import { aiWorks, aiJson } from '../../ai/claude.ts'
 import { DIAGNOSIS_SYSTEM, diagnosisSchema } from '../../ai/prompts.ts'
 import {
@@ -62,11 +63,13 @@ businessRouter.put('/diagnosis', async (req, res) => {
   if (!body) return
   const customer = customerOf(res)
   const doc = await newest(customer)
+  const changed = doc && !doc.submittedAt ? changedKeys(doc.answers as Record<string, unknown> | undefined, body.answers) : doc ? [] : Object.keys(body.answers)
   if (doc && !doc.submittedAt) {
     doc.answers = body.answers
     doc.markModified('answers')
     await doc.save()
   } else if (!doc) await Diagnosis.create({ customerId: customer._id, answers: body.answers })
+  await markEdits(customer._id, changed.map((id) => `diag:${id}`))
   res.json({ ok: true })
 })
 

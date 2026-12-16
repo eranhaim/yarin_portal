@@ -1,0 +1,16 @@
+.team-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(240, 184, 74, 0.16);
+  color: #f0b84a;
+  border: 1px solid rgba(240, 184, 74, 0.45);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}

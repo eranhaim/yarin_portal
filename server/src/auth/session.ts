@@ -87,18 +87,23 @@ const viewCookieOptions = { httpOnly: true, secure: isProduction, sameSite: 'str
 // (the browser may also hold a real customer's session, with copies of that customer's data).
 const VIEW_MARK = { cookie: 'yp_viewing', options: { httpOnly: false, secure: isProduction, sameSite: 'strict', path: '/' } } as const
 
-export type ViewSession = { customerId: string; adminId: string; adminName: string; adminFingerprint: string; until: Date }
+/** edit: "edit as the customer" (Yarin, 16 Dec): the admin may change the customer's fields, and every change is marked. */
+export type ViewSession = { customerId: string; adminId: string; adminName: string; adminFingerprint: string; edit: boolean; until: Date }
+
+/** An edit session lasts longer than a look: writing a script or a worksheet for the customer takes time. */
+const EDIT_MAX_AGE_SECONDS = 90 * 60
 
 export async function startViewSession(res: Response, view: Omit<ViewSession, 'until'>): Promise<Date> {
-  const until = new Date(Date.now() + VIEW.maxAgeSeconds * 1000)
-  const token = await new SignJWT({ role: 'view', adm: view.adminId, an: view.adminName, afp: view.adminFingerprint })
+  const seconds = view.edit ? EDIT_MAX_AGE_SECONDS : VIEW.maxAgeSeconds
+  const until = new Date(Date.now() + seconds * 1000)
+  const token = await new SignJWT({ role: 'view', adm: view.adminId, an: view.adminName, afp: view.adminFingerprint, ed: view.edit })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(view.customerId)
     .setIssuedAt()
     .setExpirationTime(Math.floor(until.getTime() / 1000))
     .sign(key)
-  res.cookie(VIEW.cookie, token, { ...viewCookieOptions, maxAge: VIEW.maxAgeSeconds * 1000 })
-  res.cookie(VIEW_MARK.cookie, '1', { ...VIEW_MARK.options, maxAge: VIEW.maxAgeSeconds * 1000 })
+  res.cookie(VIEW.cookie, token, { ...viewCookieOptions, maxAge: seconds * 1000 })
+  res.cookie(VIEW_MARK.cookie, '1', { ...VIEW_MARK.options, maxAge: seconds * 1000 })
   return until
 }
 
@@ -113,9 +118,9 @@ export async function readViewSession(req: Request): Promise<ViewSession | null>
   if (typeof token !== 'string') return null
   try {
     const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'] })
-    const { sub, adm, an, afp, exp } = payload
+    const { sub, adm, an, afp, ed, exp } = payload
     if (payload.role !== 'view' || !sub || typeof adm !== 'string' || typeof afp !== 'string' || !exp) return null
-    return { customerId: sub, adminId: adm, adminName: typeof an === 'string' ? an : '', adminFingerprint: afp, until: new Date(exp * 1000) }
+    return { customerId: sub, adminId: adm, adminName: typeof an === 'string' ? an : '', adminFingerprint: afp, edit: ed === true, until: new Date(exp * 1000) }
   } catch {
     return null
   }

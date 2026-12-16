@@ -1,3 +1,4 @@
+import { editsOf } from '../../auth/teamEdit.ts'
 import { Router } from 'express'
 import { boostsRouter } from './boosts.ts'
 import { businessRouter } from './business.ts'
@@ -25,7 +26,7 @@ import { profitRouter } from './profit.ts'
 import { progressRouter } from './progress.ts'
 import { researchRouter } from './research.ts'
 import { reviewsRouter } from './reviews.ts'
-import { requireCustomer } from './shared.ts'
+import { customerOf, requireCustomer } from './shared.ts'
 import { studioRouter } from './studio.ts'
 import { starterRouter } from './starter.ts'
 import { hookPracticeRouter } from './hookPractice.ts'
@@ -38,6 +39,11 @@ export const meRouter = Router()
 
 meRouter.use(requireCustomer)
 meRouter.use(calendarFollows)
+
+// The marks of the fields that the team changed in "edit as the customer" (Yarin, 16 Dec): key → who and when.
+meRouter.get('/team-edits', async (_req, res) => {
+  res.json({ edits: await editsOf(customerOf(res)._id) })
+})
 meRouter.use(planRouter)
 meRouter.use(homeworkRouter)
 meRouter.use(followRouter)

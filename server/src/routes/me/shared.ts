@@ -3,6 +3,7 @@ import type { Types } from 'mongoose'
 import { botReleased } from '../../ai/release.ts'
 import { adminOfSession } from '../../auth/admin.ts'
 import { endSession, endViewSession, readSession, readViewSession, type ViewSession } from '../../auth/session.ts'
+import { runTeamEdit } from '../../auth/teamEdit.ts'
 import { runViewOnly, VIEW_ONLY_MESSAGE } from '../../auth/viewOnly.ts'
 import type { Quiz } from '../../game/content.ts'
 import { finalScoreOf, focusFor, handInOf, passScoreOf, taskFlow, versionOf, type Focus, type TaskFacts } from '../../game/flow.ts'
@@ -40,6 +41,13 @@ const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
 export async function requireCustomer(req: Request, res: Response, next: NextFunction): Promise<void> {
   // An admin looks at the portal as this customer: reads only, and no write can happen while the request runs.
   const viewing = req.cookies?.yp_view ? await viewOf(req, res) : null
+  // "Edit as the customer" (Yarin, 16 Dec): the admin may change everything; the routes mark each changed field.
+  if (viewing?.view.edit) {
+    res.locals.customer = viewing.customer
+    res.locals.view = viewing.view
+    runTeamEdit({ adminId: viewing.view.adminId, adminName: viewing.view.adminName, customerId: viewing.customer.id as string }, next)
+    return
+  }
   if (viewing) {
     if (!READS.has(req.method)) {
       res.status(403).json({ error: VIEW_ONLY_MESSAGE, code: 'viewOnly' })

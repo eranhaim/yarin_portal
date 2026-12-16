@@ -26,6 +26,7 @@ import { Submission, type SubmissionDoc } from '../../models/Submission.ts'
 import { botReleased } from '../../ai/release.ts'
 import { avatarApproved } from '../../content/avatarEvents.ts'
 import { researchNote } from '../../content/research.ts'
+import { changedKeys, markEdits, teamEditor } from '../../auth/teamEdit.ts'
 import { isViewOnly } from '../../auth/viewOnly.ts'
 import { tellAdminsRequest } from '../../whatsapp/notify.ts'
 import { customerOf, findTask, openTask, planOf, planView, skillOf, syncTask, worksInFile } from './shared.ts'
@@ -185,7 +186,7 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
   if (!found) return
   const response = await findResponse(customer, req.params.taskId)
   // The team sees that the customer opened the work after their check. "View as the customer" changes nothing.
-  if (response?.human?.at && !isViewOnly() && (!response.customerSeenAt || response.customerSeenAt < response.human.at)) {
+  if (response?.human?.at && !isViewOnly() && !teamEditor() && (!response.customerSeenAt || response.customerSeenAt < response.human.at)) {
     await WorksheetResponse.updateOne({ _id: response._id }, { $set: { customerSeenAt: new Date() } })
   }
   res.json({ view: responseView(response, found.task, await coachLabel(customer)) })
@@ -194,6 +195,9 @@ gameRouter.get('/tasks/:taskId/worksheet', async (req, res) => {
 const answersBody = z.object({ answers: worksheetAnswersSchema })
 
 async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, taskId: string, answers: WorksheetAnswers) {
+  // The answers that really changed: a team member's edit gets a badge, the customer's own edit takes it away.
+  const before = await WorksheetResponse.findOne({ customerId, taskId }).select('answers').lean()
+  const changed = changedKeys(before?.answers as Record<string, unknown> | undefined, answers)
   const response = await WorksheetResponse.findOneAndUpdate({ customerId, taskId }, { $set: { answers, planId } }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true })
   // Writing in the portal is a choice: a later change of the default does not move this work to the Word file.
   if (!response.way) {
@@ -202,6 +206,7 @@ async function saveAnswers(customerId: CustomerDoc['_id'], planId: unknown, task
   }
   // The money-map lesson builds the money area of the business (game/lessonMoney.ts). It runs beside the save.
   void moneyLessonSaved(customerId, planId, taskId)
+  await markEdits(customerId, changed.map((fieldId) => `ws:${taskId}:${fieldId}`))
   return response
 }
 
@@ -1187,6 +1192,6 @@ gameRouter.get('/referrals', async (_req, res) => {
 /** The customer opened the prizes page: the team's new decisions are no longer news. */
 gameRouter.post('/rewards/seen', async (_req, res) => {
   const customer = customerOf(res)
-  if (!isViewOnly()) await RewardDelivery.updateMany({ customerId: customer._id, customerSeenAt: null }, { $set: { customerSeenAt: new Date() } })
+  if (!isViewOnly() && !teamEditor()) await RewardDelivery.updateMany({ customerId: customer._id, customerSeenAt: null }, { $set: { customerSeenAt: new Date() } })
   res.json({ ok: true })
 })

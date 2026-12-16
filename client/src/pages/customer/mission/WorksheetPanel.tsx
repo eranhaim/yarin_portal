@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { AutoTextarea } from '../../../components/AutoTextarea'
 import { Icon } from '../../../components/Icon'
 import { LongText } from '../../../components/LongText'
+import { TeamBadge } from '../../../components/TeamBadge'
 import { api, errorMessage } from '../../../lib/api'
 import { enterToNext } from '../../../lib/fields'
 import type { HumanComment, ReviewPoint, Worksheet, WorksheetAnswers, WorksheetField, WorksheetValue, WorksheetView, WorkResult } from '../../../lib/types'
@@ -217,7 +218,7 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
           answers={answers}
           onDone={() => flush()}
           onEditAll={() => setReading(false)}
-          renderField={(field) => <Field field={field} value={answers[field.id]} help={help[field.id]} onChange={(v) => change(field.id, v)} />}
+          renderField={(field) => <Field taskId={taskId} field={field} value={answers[field.id]} help={help[field.id]} onChange={(v) => change(field.id, v)} />}
         />
       ) : (
         <>
@@ -248,7 +249,7 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
                 const points = advice.filter((p) => p.fieldId === field.id)
                 // "Approved" holds for the answer as it was saved: it goes away while the customer rewrites it.
                 const ok = approved.includes(field.id) && points.length === 0 && JSON.stringify(answers[field.id]) === JSON.stringify(view.answers[field.id])
-                const input = <Field key={field.id} field={field} value={answers[field.id]} help={help[field.id]} approved={ok} onChange={(v) => change(field.id, v)} />
+                const input = <Field key={field.id} taskId={taskId} field={field} value={answers[field.id]} help={help[field.id]} approved={ok} onChange={(v) => change(field.id, v)} />
                 if (notes.length === 0 && points.length === 0) return input
                 return (
                   <div key={field.id} className="worksheet__commented">
@@ -309,7 +310,7 @@ export function WorksheetPanel({ taskId, worksheet, view, onView, onWork, examin
 }
 
 /** One question: its label, the explanation from the lesson, the customer's earlier answers that fit it, and the answer. */
-function Field({ field, value, onChange, help, approved = false }: { field: WorksheetField; value: WorksheetValue | undefined; onChange: (v: WorksheetValue) => void; help?: FieldHelp; approved?: boolean }) {
+function Field({ taskId, field, value, onChange, help, approved = false }: { taskId: string; field: WorksheetField; value: WorksheetValue | undefined; onChange: (v: WorksheetValue) => void; help?: FieldHelp; approved?: boolean }) {
   const [explain, setExplain] = useState(false)
   const id = `ws-${field.id}`
   const guide = help?.guide ?? null
@@ -320,6 +321,7 @@ function Field({ field, value, onChange, help, approved = false }: { field: Work
           {field.label}
           {field.help && <small className="worksheet__help">{field.help}</small>}
         </label>
+        <TeamBadge k={`ws:${taskId}:${field.id}`} />
         {approved && (
           <span className="ws-ok" title="התשובה אושרה. אין צורך להגיש אותה שוב.">
             <Icon name="check" size={13} /> אושר

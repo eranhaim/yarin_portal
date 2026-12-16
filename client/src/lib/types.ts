@@ -45,7 +45,7 @@ export type CustomerSelf = {
 }
 
 /** An admin looks at the customer's screens, read-only (PDF task 31): who, and until when. */
-export type ViewAs = { admin: string; until: string }
+export type ViewAs = { admin: string; until: string; /** Edit mode: the admin may change the customer's fields (each change shows a badge). */ edit?: boolean }
 
 export type CustomerPlanSummary = {
   id: string

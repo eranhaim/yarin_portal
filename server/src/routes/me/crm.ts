@@ -3,6 +3,7 @@ import { isValidObjectId, type Types } from 'mongoose'
 import { z } from 'zod'
 import { israelDay, stepDays } from '../../game/crm.ts'
 import { parseBody } from '../../http.ts'
+import { changedKeys, dropEdits, markEdits } from '../../auth/teamEdit.ts'
 import {
   CRM_HEATS,
   CRM_LOG_KINDS,
@@ -206,6 +207,7 @@ crmRouter.post('/crm', async (req, res) => {
     customerId: customer._id,
     rank: await topRank(customer._id, body.status),
   })
+  await markEdits(customer._id, [`crm:${lead._id}:name`])
   res.status(201).json({ lead: toCrmLeadView(lead), funnel: true })
 })
 
@@ -218,6 +220,9 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   if (rest.phone !== undefined && rest.phone !== lead.phone && (await duplicateOf(lead.customerId, rest.phone, lead.id as string, res))) return
   if (rest.contentId && rest.contentId !== String(lead.contentId ?? '') && (await foreignContent(lead.customerId, rest.contentId, res))) return
   const before = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value])
+  const edited = changedKeys(lead.toObject() as Record<string, unknown>, rest as Record<string, unknown>)
+  if (status && status !== lead.status) edited.push('status')
+  if (followedUp) edited.push('log')
 
   lead.set(rest)
   if (followedUp) {
@@ -240,6 +245,7 @@ crmRouter.patch('/crm/:id', async (req, res) => {
   if (toTop) lead.rank = await topRank(lead.customerId, lead.status as CrmStatus)
   await lead.save()
   const changed = JSON.stringify([lead.receivedOn, lead.meetingOn, lead.wonOn, lead.status, lead.value]) !== before
+  await markEdits(lead.customerId, edited.map((f) => `crm:${lead._id}:${f}`))
   res.json({ lead: toCrmLeadView(lead), funnel: changed })
 })
 
@@ -292,6 +298,7 @@ crmRouter.post('/crm/:id/log', async (req, res) => {
     moved = step
   }
   await lead.save()
+  await markEdits(lead.customerId, [`crm:${lead._id}:log`, ...(moved ? [`crm:${lead._id}:status`] : [])])
   res.status(201).json({ lead: toCrmLeadView(lead), funnel: moved === 'meeting', moved })
 })
 
@@ -350,5 +357,6 @@ crmRouter.delete('/crm/:id', async (req, res) => {
   const lead = await findLead(String(req.params.id), res)
   if (!lead) return
   await lead.deleteOne()
+  await dropEdits(lead.customerId, `crm:${lead._id}:`)
   res.json({ ok: true, funnel: true })
 })

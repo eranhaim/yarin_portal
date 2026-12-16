@@ -36,6 +36,7 @@ import { CrmPlan } from './CrmPlan'
 import { FollowUp, HeatSelect, HeatTag, PhoneActions, PhoneText, StageSelect, StatusTag } from './CrmParts'
 import { CrmOutcome, CrmStepSheet, type Outcome, type OutcomeNext, type SheetStatus } from './CrmStep'
 import './crm.css'
+import { TeamCardBadge } from '../../../components/TeamBadge'
 
 // The CRM: everyone who asked about the business, from the first message to a closed deal.
 // The numbers of each month (new leads, meetings and offers, closed deals and their value) go to the business
@@ -891,6 +892,7 @@ export function CrmPage() {
                     <button type="button" className="crm-card__open" onClick={() => openRow(lead)}>
                       <span className="crm-card__top">
                         <b className="crm-card__name">{lead.name}</b>
+                        <TeamCardBadge prefix={`crm:${lead.id}:`} />
                         {lead.value !== null && <span className="crm-card__value">{formatShekels(lead.value)}</span>}
                       </span>
                       {lead.want && <span className="crm-card__want">{lead.want}</span>}

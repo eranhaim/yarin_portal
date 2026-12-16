@@ -134,7 +134,8 @@ export function CustomerLayout() {
         // The customer changed something meanwhile (on a screen that started from saved data): read again.
         if (writesSeen() !== sent && tries < 2) return load(tries + 1)
         const viewing = Boolean(meRes.view)
-        setViewOnly(viewing)
+        // Edit mode (a team member fills in for the customer): changes are allowed and marked by the server.
+        setViewOnly(viewing && !meRes.view?.edit)
         // Saved data of someone else on the screen (another customer, or under an admin's view): it goes, and the
         // pages start again from the data that came now. The labels of lib/saved.ts make this a thing that never
         // happens; this is the second lock.
@@ -493,10 +494,14 @@ function ViewAsBadge({ view, customerId }: { view: ViewAs; customerId: string })
 
   return (
     <div className={`cx-viewas${over ? ' is-over' : ''}`} role="status">
-      <Icon name="eye" size={17} />
+      <Icon name={view.edit ? 'edit' : 'eye'} size={17} />
       <span className="cx-viewas__text">
-        <b>צפייה כלקוח</b>
-        <small>{over ? 'זמן הצפייה נגמר' : `קריאה בלבד · ${view.admin ? `${view.admin} · ` : ''}עוד ${minutes} דק׳`}</small>
+        <b>{view.edit ? 'עריכה כלקוח' : 'צפייה כלקוח'}</b>
+        <small>
+          {over
+            ? 'הזמן נגמר'
+            : `${view.edit ? 'כל שינוי נשמר ומסומן' : 'קריאה בלבד'} · ${view.admin ? `${view.admin} · ` : ''}עוד ${minutes} דק׳`}
+        </small>
       </span>
       <button type="button" className="cx-viewas__exit" onClick={() => void exit()} disabled={leaving} aria-label="יציאה מהצפייה כלקוח" title="יציאה מהצפייה כלקוח">
         {leaving ? <span className="spinner" /> : <Icon name="x" size={15} />}

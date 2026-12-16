@@ -4,6 +4,7 @@ import { CRM_SOURCE_LABEL, CRM_STATUS_LABEL, CRM_STATUSES } from '../../../lib/b
 import { formatShekels } from '../../../lib/game'
 import type { CrmLead, CrmStatus } from '../../../lib/types'
 import { FollowUp, HeatTag, StageSelect, StatusTag } from './CrmParts'
+import { TeamCardBadge } from '../../../components/TeamBadge'
 
 // The board: a column for every stage. On a computer you drag a card to another column;
 // on a phone every card has a menu of the stages. Opening a card (click or Enter) shows all its details.
@@ -78,6 +79,7 @@ export function CrmBoard({ leads, today, onOpen, onMove }: Props) {
                   <button type="button" className="crm-card__open" onClick={() => onOpen(lead)}>
                     <span className="crm-card__top">
                       <b className="crm-card__name">{lead.name}</b>
+                      <TeamCardBadge prefix={`crm:${lead.id}:`} />
                       {lead.value !== null && <span className="crm-card__value">{formatShekels(lead.value)}</span>}
                     </span>
                     {lead.want && <span className="crm-card__want">{lead.want}</span>}

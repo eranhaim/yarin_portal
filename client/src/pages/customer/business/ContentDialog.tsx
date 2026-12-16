@@ -20,6 +20,7 @@ import { ShootPart } from './studio/ShootPart'
 import { ReadyChips } from './studio/Suggestions'
 import './studio/studio.css'
 import './studio/guide.css'
+import { TeamCardBadge } from '../../../components/TeamBadge'
 
 // The content card (Yarin, item 5): one card that grows with the stages of a piece of content. An idea needs one
 // sentence; the tools of each stage (strategy and script, the shoot, the editing, the numbers) open stage by stage.
@@ -351,6 +352,7 @@ export function ContentDialog({ item, preset, from, focus, today, hooks, pastHoo
           </p>
         )}
 
+        {item && <TeamCardBadge prefix={`content:${item.id}:`} />}
         {!item && preset?.stage !== 'published' && <ReadyChips picked={picked} onPick={pick} />}
 
         <label className="field">

@@ -245,12 +245,14 @@ function CustomerDetail({ id }: { id: string }) {
   // "View as the customer" (PDF task 31): the customer's own screens, read-only, in a new tab, for 30 minutes.
   // The tab opens on the click itself (so no popup blocker stops it) and gets its address when the server agrees.
   const [viewing, setViewing] = useState(false)
-  const viewAsCustomer = async () => {
+  // Edit mode (Yarin): the same screens, but the team can fill in answers and scripts for the customer, for 90
+  // minutes. Every field changed so shows a "נערך ע״י …" badge to the customer.
+  const viewAsCustomer = async (edit = false) => {
     if (!customer) return
     const tab = window.open('', '_blank')
     setViewing(true)
     try {
-      await api(`/admin/customers/${customer.id}/view-as`, { method: 'POST' })
+      await api(`/admin/customers/${customer.id}/view-as`, { method: 'POST', body: edit ? { edit: true } : {} })
       if (tab) tab.location.replace('/map')
       else window.location.assign('/map')
     } catch (err) {
@@ -363,6 +365,15 @@ function CustomerDetail({ id }: { id: string }) {
               title="הפורטל של הלקוח בדיוק כמו שהוא רואה אותו, לקריאה בלבד, ל-30 דקות"
             >
               {viewing ? <span className="spinner" /> : <Icon name="eye" size={16} />} צפייה כלקוח
+            </button>
+            <button
+              type="button"
+              className="btn btn--outline btn--block"
+              onClick={() => void viewAsCustomer(true)}
+              disabled={viewing}
+              title="הפורטל של הלקוח, עם אפשרות למלא ולשנות בשבילו. כל שינוי מסומן אצלו ב'נערך ע״י', ל-90 דקות"
+            >
+              <Icon name="edit" size={16} /> עריכה כלקוח
             </button>
             <button type="button" className="btn btn--outline btn--block" onClick={() => setEditOpen(true)}>
               <Icon name="edit" size={16} /> עריכת פרטים
