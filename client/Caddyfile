@@ -56,7 +56,8 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# The site itself may use the microphone: calls, voice notes and spoken feedback record in the browser.
+		Permissions-Policy "camera=(), microphone=(self), geolocation=()"
 		# Avatars, posters, videos and uploads come from the Vultr Object Storage bucket. WebAssembly (and only that)
 		# may run: it unpacks the compressed 3D models. The 3D loader reads the pictures inside a model through blob: URLs.
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.vultrobjects.com; media-src 'self' blob: https://*.vultrobjects.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; connect-src 'self' blob: https://*.vultrobjects.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
