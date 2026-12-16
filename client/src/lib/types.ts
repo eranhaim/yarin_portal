@@ -336,8 +336,6 @@ export type AdminAccount = {
   team: '' | 'yarin' | 'oren'
   /** A WhatsApp number for team alerts, or empty. */
   phone: string
-  /** The photo next to the team's notes to customers. */
-  avatarUrl: string | null
 }
 
 export type AdminStatus = {

@@ -87,7 +87,8 @@ button.team-badge {
 
 .team-bubble__note b {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .team-bubble__note b small {

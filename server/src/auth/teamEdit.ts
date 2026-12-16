@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { isValidObjectId, type Types } from 'mongoose'
 import { Admin } from '../models/Admin.ts'
+import { Customer } from '../models/Customer.ts'
 import { TeamEdit } from '../models/TeamEdit.ts'
 import { signedUrl } from '../storage.ts'
 
@@ -106,8 +107,13 @@ export async function editsOf(customerId: Types.ObjectId | string): Promise<Reco
   const writers = [...new Set(marks.filter((m) => m.note && isValidObjectId(m.noteAdminId)).map((m) => m.noteAdminId as string))]
   const photos = new Map<string, string | null>()
   if (writers.length > 0) {
-    const admins = await Admin.find({ _id: { $in: writers } }).select('avatarKey').lean()
-    for (const admin of admins) photos.set(String(admin._id), admin.avatarKey ? await signedUrl(admin.avatarKey).catch(() => null) : null)
+    // Admins have no photo of their own: the profile picture of the customer account with the same email is theirs.
+    const admins = await Admin.find({ _id: { $in: writers } }).select('email').lean()
+    const people = await Customer.find({ email: { $in: admins.map((a) => a.email) }, avatarKey: { $ne: null } }).select('email avatarKey').lean()
+    for (const admin of admins) {
+      const key = people.find((c) => c.email === admin.email)?.avatarKey
+      photos.set(String(admin._id), key ? await signedUrl(key).catch(() => null) : null)
+    }
   }
   return Object.fromEntries(
     marks.map((m) => [

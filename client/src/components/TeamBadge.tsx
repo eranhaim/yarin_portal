@@ -29,7 +29,7 @@ function NoteView({ note }: { note: TeamNote }) {
   const by = note.by || 'הצוות'
   return (
     <div className="team-bubble__note">
-      <Avatar name={by} url={note.avatarUrl} size={34} />
+      {note.avatarUrl && <Avatar name={by} url={note.avatarUrl} size={34} />}
       <div>
         <b>
           {by} <small>{dateOf(note.at)}</small>

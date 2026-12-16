@@ -1,13 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import express, { Router, type Response } from 'express'
+import { Router, type Response } from 'express'
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
 import { adminOf } from '../../auth/admin.ts'
 import { hashPassword } from '../../auth/password.ts'
 import { parseBody } from '../../http.ts'
-import { detectImageType, IMAGE_TYPES } from '../../images.ts'
 import { Admin, toAdminAccountView, type AdminDoc } from '../../models/Admin.ts'
-import { deleteObject, putObject, storageEnabled } from '../../storage.ts'
 
 // Admin accounts: every admin can list, add, edit and remove admins (but not remove themselves).
 export const adminsRouter = Router()
@@ -36,7 +33,7 @@ async function emailTaken(value: string, exceptId?: string): Promise<boolean> {
 
 adminsRouter.get('/', async (_req, res) => {
   const admins = await Admin.find().sort({ createdAt: 1 })
-  res.json({ admins: await Promise.all(admins.map(toAdminAccountView)) })
+  res.json({ admins: admins.map(toAdminAccountView) })
 })
 
 adminsRouter.post('/', async (req, res) => {
@@ -47,7 +44,7 @@ adminsRouter.post('/', async (req, res) => {
     return
   }
   const admin = await Admin.create({ name: body.name, email: body.email, passwordHash: await hashPassword(body.password), team: body.team ?? '', phone: body.phone ?? '' })
-  res.status(201).json({ admin: await toAdminAccountView(admin) })
+  res.status(201).json({ admin: toAdminAccountView(admin) })
 })
 
 adminsRouter.patch('/:id', async (req, res) => {
@@ -66,30 +63,7 @@ adminsRouter.patch('/:id', async (req, res) => {
   // A new password also ends that admin's open sessions (see auth/admin.ts).
   if (body.password) admin.passwordHash = await hashPassword(body.password)
   await admin.save()
-  res.json({ admin: await toAdminAccountView(admin) })
-})
-
-// The team member's photo (Yarin, 16 Dec): the notes to customers show it next to the text.
-adminsRouter.put('/:id/photo', express.raw({ type: IMAGE_TYPES, limit: '5mb' }), async (req, res) => {
-  if (!storageEnabled) {
-    res.status(503).json({ error: 'אחסון הקבצים לא מוגדר' })
-    return
-  }
-  const data: unknown = req.body
-  const type = Buffer.isBuffer(data) ? detectImageType(data) : null
-  if (!Buffer.isBuffer(data) || !type) {
-    res.status(415).json({ error: 'העלו תמונה מסוג JPEG, PNG או WebP' })
-    return
-  }
-  const admin = await findAdmin(req.params.id, res)
-  if (!admin) return
-  const key = `team/${admin.id as string}/${randomUUID()}.${type.ext}`
-  await putObject(key, data, type.mime)
-  const previousKey = admin.avatarKey
-  admin.avatarKey = key
-  await admin.save()
-  if (previousKey) await deleteObject(previousKey).catch((err) => console.warn('Could not delete old team photo', err))
-  res.json({ admin: await toAdminAccountView(admin) })
+  res.json({ admin: toAdminAccountView(admin) })
 })
 
 adminsRouter.delete('/:id', async (req, res) => {

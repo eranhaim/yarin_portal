@@ -9184,28 +9184,3 @@
   margin: 0;
   padding-inline-start: 20px;
 }
-
-/* The team member's photo: a click changes it. Customers see it next to the team's notes. */
-.adm-admin__photo {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.adm-admin__photo-edit {
-  position: absolute;
-  bottom: -2px;
-  inset-inline-end: -2px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--surface-2, #232b38);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
-}
