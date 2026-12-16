@@ -55,7 +55,7 @@ export function ImproveCard({ review, locked, busy, act }: { review: CoachReview
       {!locked && (
         <div className="rc__row">
           <button type="button" className={`btn ${improve ? 'btn--soft' : 'btn--primary'}`} disabled={Boolean(busy)} onClick={() => void act('improve', '/improve')}>
-            <Icon name="sparkles" size={16} /> {busy === 'improve' ? 'קורא את כל המידע… (כדקה)' : improve ? 'לנתח שוב' : 'שיפור עבודה באמצעות AI'}
+            <Icon name="sparkles" size={16} /> {busy === 'improve' ? 'קורא את כל המידע… (2–3 דקות)' : improve ? 'לנתח שוב' : 'שיפור עבודה באמצעות AI'}
           </button>
           {suitable.length > 1 && (
             <button type="button" className="btn btn--primary" disabled={Boolean(busy)} onClick={() => void decide('apply', suitable.map((f) => f.fieldId))}>
