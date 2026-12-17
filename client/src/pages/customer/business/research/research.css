@@ -469,6 +469,24 @@ a.rs-src:hover {
   max-width: 520px;
 }
 
+.rs-empty__mic {
+  display: grid;
+  place-items: center;
+  inline-size: 60px;
+  block-size: 60px;
+  border: 1px solid color-mix(in srgb, var(--biz) 45%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--biz) 12%, transparent);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.rs-empty__mic:hover,
+.rs-empty__mic:focus-visible {
+  transform: scale(1.06);
+  background: color-mix(in srgb, var(--biz) 22%, transparent);
+}
+
 .rs-empty__actions {
   display: flex;
   flex-wrap: wrap;

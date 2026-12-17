@@ -18,7 +18,10 @@ export function CallList({ home, onOpen, onNew }: { home: ResearchHome; onOpen: 
     return (
       <section className="panel">
         <div className="crm-empty rs-empty">
-          <Icon name="mic" size={30} />
+          {/* People press the microphone: it opens a new call, ready to record. */}
+          <button type="button" className="rs-empty__mic" onClick={() => onNew('research')} aria-label="הקלטת שיחת מחקר">
+            <Icon name="mic" size={30} />
+          </button>
           <b>עוד אין שיחות</b>
           <p>
             {home.recording

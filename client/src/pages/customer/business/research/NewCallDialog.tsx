@@ -250,12 +250,26 @@ export function NewCallDialog({ home, kind: firstKind, leadId, onClose, onCreate
 // ---------- Recording in the browser ----------
 
 type RecorderState = 'idle' | 'asking' | 'recording' | 'done' | 'denied' | 'unsupported'
+/** Why the microphone did not open: each reason has its own way out. */
+type Problem = 'blocked' | 'nomic' | 'busy' | 'failed'
+
+/** WhatsApp, Instagram, Facebook and TikTok open links in their own small browser, which often cannot record. */
+const inApp = () => typeof navigator !== 'undefined' && /FBAN|FBAV|Instagram|WhatsApp|TikTok|Line\/|; wv\)/i.test(navigator.userAgent)
+
+const problemOf = (err: unknown): Problem => {
+  const name = err instanceof DOMException || err instanceof Error ? err.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') return 'blocked'
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') return 'nomic'
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return 'busy'
+  return 'failed'
+}
 
 function useRecorder() {
   const supported = typeof window !== 'undefined' && typeof window.MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
   const [state, setState] = useState<RecorderState>(supported ? 'idle' : 'unsupported')
   const [seconds, setSeconds] = useState(0)
   const [url, setUrl] = useState<string | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
   const media = useRef<MediaRecorder | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const chunks = useRef<Blob[]>([])
@@ -283,12 +297,26 @@ function useRecorder() {
   const start = async () => {
     if (!supported) return
     setState('asking')
+    setProblem(null)
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      let s: MediaStream
+      try {
+        s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      } catch (err) {
+        // Some devices refuse the sound options: then the plain microphone.
+        if (problemOf(err) === 'blocked') throw err
+        s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      }
       stream.current = s
-      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t))
-      // Speech needs little: a small file uploads fast also on a phone.
-      const rec = new MediaRecorder(s, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 48_000 })
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t))
+      let rec: MediaRecorder
+      try {
+        // Speech needs little: a small file uploads fast also on a phone.
+        rec = new MediaRecorder(s, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 48_000 })
+      } catch {
+        // An older browser that refuses the options records with its own.
+        rec = new MediaRecorder(s)
+      }
       chunks.current = []
       rec.ondataavailable = (e) => e.data.size > 0 && chunks.current.push(e.data)
       rec.onstop = () => {
@@ -303,8 +331,9 @@ function useRecorder() {
       setSeconds(0)
       timer.current = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt.current) / 1000)), 500)
       setState('recording')
-    } catch {
+    } catch (err) {
       release()
+      setProblem(problemOf(err))
       setState('denied')
     }
   }
@@ -317,6 +346,7 @@ function useRecorder() {
     blob.current = null
     setUrl(null)
     setSeconds(0)
+    setProblem(null)
     setState(supported ? 'idle' : 'unsupported')
   }
 
@@ -328,7 +358,7 @@ function useRecorder() {
     return new File([b], `call-${today()}.${ext}`, { type: b.type.split(';')[0] || 'audio/webm' })
   }
 
-  return { state, seconds, url, start, stop, reset, file }
+  return { state, problem, seconds, url, start, stop, reset, file }
 }
 
 function Recorder({ recorder, maxSeconds }: { recorder: ReturnType<typeof useRecorder>; maxSeconds: number }) {
@@ -339,7 +369,7 @@ function Recorder({ recorder, maxSeconds }: { recorder: ReturnType<typeof useRec
   }, [state, seconds, maxSeconds, recorder])
 
   if (state === 'unsupported') {
-    return <p className="alert alert--info">הדפדפן הזה לא מאפשר להקליט. הקליטו במכשיר (או בזום) והעלו את הקובץ, או הדביקו תמלול.</p>
+    return inApp() ? <OpenOutside /> : <p className="alert alert--info">הדפדפן הזה לא מאפשר להקליט. פתחו את האתר ב-Chrome או ב-Safari, או הקליטו במכשיר והעלו את הקובץ.</p>
   }
   return (
     <div className={`rs-rec rs-rec--${state}`}>
@@ -375,9 +405,32 @@ function Recorder({ recorder, maxSeconds }: { recorder: ReturnType<typeof useRec
               <small>שיחת טלפון: שימו על רמקול ליד המכשיר הזה. שיחת זום: הקליטו בזום, והעלו את הקובץ.</small>
             </span>
           </button>
-          {state === 'denied' && <p className="field__error">אין גישה למיקרופון. אשרו אותה בהגדרות הדפדפן, או העלו הקלטה קיימת.</p>}
+          {state === 'denied' && (inApp() ? <OpenOutside /> : <p className="field__error">{PROBLEMS[recorder.problem ?? 'failed']}</p>)}
         </>
       )}
     </div>
+  )
+}
+
+const PROBLEMS: Record<Problem, string> = {
+  blocked: 'הדפדפן חוסם את המיקרופון. לחצו על סמל המנעול ליד כתובת האתר, אפשרו "מיקרופון" ונסו שוב. באייפון: הגדרות ← Safari ← מיקרופון ← לאפשר.',
+  nomic: 'לא נמצא מיקרופון במכשיר הזה. חברו מיקרופון או אוזניות ונסו שוב, או העלו הקלטה קיימת.',
+  busy: 'המיקרופון תפוס באפליקציה אחרת, למשל בשיחת טלפון או בזום פעילים באותו מכשיר. סגרו אותה ונסו שוב, או הקליטו במכשיר אחר והעלו את הקובץ.',
+  failed: 'לא הצלחנו להתחיל להקליט בדפדפן הזה. נסו ב-Chrome או ב-Safari, או העלו הקלטה קיימת.',
+}
+
+/** In WhatsApp's (or Instagram's) own browser: the way out is the real browser, with the link ready to paste. */
+function OpenOutside() {
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => undefined)
+  }
+  return (
+    <p className="alert alert--info">
+      הדפדפן של WhatsApp (או של אינסטגרם) לא מאפשר להקליט. פתחו את הקישור ב-Chrome או ב-Safari: לחצו על שלוש הנקודות ובחרו "פתיחה בדפדפן", או העתיקו את הקישור.{' '}
+      <button type="button" className="btn btn--sm btn--ghost-light" onClick={copy}>
+        <Icon name={copied ? 'check' : 'file'} size={14} /> {copied ? 'הקישור הועתק' : 'העתקת הקישור'}
+      </button>
+    </p>
   )
 }
