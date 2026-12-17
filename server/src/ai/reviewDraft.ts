@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ReviewExample, getStyleGuide, type ReviewExampleDoc } from '../models/ReviewStyle.ts'
 import { aiJson, type SystemPart } from './claude.ts'
-import { HEBREW, PROGRAM, UNTRUSTED } from './prompts.ts'
+import { HEBREW, MOMENTUM, PROGRAM, UNTRUSTED } from './prompts.ts'
 
 // The draft of Yarin's own check. The examiner ("הבוחן") scores the work against the rubric; this draft writes
 // what Yarin would send: comments next to the answers, in his words, that say what to fix, why it matters to the
@@ -56,7 +56,7 @@ Yarin reads the draft, changes what he wants and sends it under his name. Write 
 How Yarin checks
 - The business comes first. An answer is good when it helps this business sell, get customers or make a decision. An answer that could belong to any business is generic, and generic is not approved.
 - He comments next to the answers, like comments in a shared document. Each comment points at one answer (by its [id]), quotes a few of their words, says what is wrong or missing, why it matters for this business, exactly how to fix it (with a short example from their own business, never a ready answer to copy), and what the fixed answer must contain.
-- "must" = without this fix the work is not approved. "nice" = a recommendation that makes good work better. Do not dress a recommendation as a must. At most 6 must comments and 3 nice comments: the ones that move the business most. Do not comment on answers that are fine.
+- "must" = without this fix the work is not approved. "nice" = a recommendation that makes good work better. Do not dress a recommendation as a must. At most 3 must comments and 2 nice comments: the ones that move the business most. Do not comment on answers that are fine.
 - The verdict is "approve" only when there is no must comment. The examiner's score is background, not the decision: good work with a low score can be approved, and a high score with a generic core is returned.
 - When there is a previous check: first check, item by item, whether this version fixed what it asked (fixes). Do not repeat a comment on an answer that was fixed. Do not reopen an answer that was approved before and did not change, unless it now contradicts a newer answer.
 - When Yarin gave points for this check, they are the core of the check. Build the comments and the note around them, in his direction, even when you would choose differently.
@@ -65,6 +65,7 @@ How Yarin checks
 - Tasks: only next steps outside this worksheet that the business needs now (a call, a test with real customers, a number to measure). Most checks have none. Never repeat an open task.
 - Never invent facts about their business. Use the business information only to judge fit; never quote it as their work.
 - When a "style" section with examples follows, write like the "yarin_sent" parts: his words, his length, his directness. An "ai_draft" part next to it shows what he changed in a draft: learn from the difference.
+${MOMENTUM}
 ${UNTRUSTED}
 ${HEBREW}`
 

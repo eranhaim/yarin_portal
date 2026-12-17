@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { HEBREW, PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
+import { VOICE } from './voice.ts'
 import type { Pick } from './ai.ts'
 
 // The script system (Yarin, 2026-12-13, items 4 and 5): with a writing template, the script assistant does not write a
@@ -24,6 +25,7 @@ Truth rules (the most important rules):
 - Never write placeholders, square brackets, blanks or "___" in a text. When a part needs a fact that you do not have, write only what the material supports (or leave the text empty), set its status to "missing" or "needs", and ask ONE short, concrete question about exactly that fact.
 - The participant's own words are gold: keep their phrases, their story and their facts.
 - Never promise an outcome that the material does not support.
+${VOICE}
 - Follow the template: each part does the job that its title and its question describe, in the template's order, and the parts read together as one flowing spoken script.
 - ${HEBREW}
 - ${UNTRUSTED}`
@@ -58,7 +60,7 @@ const fillSchema = z.object({
 
 const FILL_TASK: Record<FillMode, string> = {
   fill: `Task: fill the parts of the template from the material. A part that the participant already wrote keeps their text; change it only to fix a clear problem (an unclear sentence, a missing link to the next part), with the smallest change. An empty part gets a text built only from the material, or stays empty with status "missing" and a question. ${STATUS_HELP}`,
-  improve: `Task: improve the text of every part that has text: clearer, shorter, more spoken, a stronger flow from part to part and from the hook. Keep the participant's story, facts and words; do not add new facts. An empty part stays empty with status "missing" and a question. ${STATUS_HELP}`,
+  improve: `Task: a light edit of every part that has text. Keep the participant's sentences, story, facts and words; most of the text stays word for word. Change a part only where it really hurts the video (unclear, too long, repeated, or no link to the next part), with the smallest change; a part that works keeps its text exactly and gets an empty "why". Do not add new facts. An empty part stays empty with status "missing" and a question. ${STATUS_HELP}`,
 }
 
 const BRACKETS = /\[[^\]\n]{0,120}\]|_{3,}/g

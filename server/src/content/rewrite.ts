@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { HEBREW, PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
+import { VOICE } from './voice.ts'
 import type { ContentGoal } from '../models/Content.ts'
 import type { Pick } from './ai.ts'
 import { PART_STATES, type FillPart, type FilledPart } from './scriptFill.ts'
@@ -21,6 +22,7 @@ Truth rules (the most important rules):
 - Use only facts that appear in the material you get: the participant's text, the other parts of their script, the picked sources, the card, the method and the business file. Never invent a story, an event, a client, a result, a number, a percentage, research, a quote, a testimonial, a name, a place, a product, an offer, a gift, a price, a deadline or a promise.
 - Never write placeholders, square brackets, blanks or "___".
 - Keep the participant's voice: their words, their phrases, their way of speaking (first person, the same gender forms that they use).
+${VOICE}
 - ${HEBREW}
 - ${UNTRUSTED}`
 

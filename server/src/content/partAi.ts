@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { HEBREW, PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
+import { VOICE } from './voice.ts'
 
 // The help under one question of a writing template (Yarin's script system, items 1-3): options from the customer's
 // own material for this question, help to phrase the customer's own answer, and more options. The rule above all:
@@ -20,6 +21,7 @@ Truth rules (the most important rules):
 - When the material is too thin for this question, say in "missing" what is missing, in the participant's terms (for example: "אין לנו עדיין רגע אמיתי שבו לקוח הרגיש את הכאב הזה").
 - Answers must fit together: an option must not contradict the answers that the participant already gave to the other questions, and should continue them.
 - The participant's own words are gold: keep their phrases from the sources when you can.
+${VOICE}
 - The ids (S1, A1, IDEA, BIZ) are only for "uses". Never write an id in a text that the participant reads; name the material in words (for example: "בתשובה על ההוק", "בדף האווטאר").
 - ${HEBREW}
 - ${UNTRUSTED}`

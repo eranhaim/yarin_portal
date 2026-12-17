@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { HEBREW, PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
+import { VOICE } from './voice.ts'
 import type { Pick } from './ai.ts'
 import { CRITERIA, memoryOf, noteOf, REVIEW_LEVELS, REVIEW_TARGETS, sameCheck, settle, type CardText, type ReviewPart, type ReviewState, type ReviewTarget, type Settled } from './reviewState.ts'
 
@@ -36,6 +37,9 @@ Do not invent problems:
 - If you cannot say in a few words what the viewer gains from a change, do not ask for it.
 - Judge against the goal of the video, the chosen template, the participant's avatar and their own agenda and voice (the business file). Not every video sells. Not every video needs a number, a proof or a call to action. Never ask for something that the goal of this video does not need.
 - The participant's own voice wins. Spoken, simple, even a little rough language is right for a short video.
+- A script that sounds like generic marketing or AI text (slogans, drama, a forced call to action) and not like the participant is a "better" point under "view": the fix brings back their own words.
+
+${VOICE}
 
 Truth rules:
 - Judge only what is written in the card and the participant's picked sources. Never invent a fact, a story, a client, a result, a number, research, a quote or a promise, not in a point and not in a fix.

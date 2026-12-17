@@ -36,7 +36,7 @@ type Props = {
 const MODES: { mode: Mode; label: string; icon: 'route' | 'edit' | 'sparkles' }[] = [
   { mode: 'connect', label: 'הציעו חיבורים', icon: 'route' },
   { mode: 'draft', label: 'כתבו טיוטה', icon: 'edit' },
-  { mode: 'improve', label: 'שפרו את התסריט', icon: 'sparkles' },
+  { mode: 'improve', label: 'דייקו את התסריט שלי', icon: 'sparkles' },
 ]
 
 /** With a template: the assistant works on the template's parts. */

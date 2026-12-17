@@ -22,6 +22,9 @@ import {
   WEAK_SCRIPT,
   WEAK_SCRIPT_SESSION,
   AVATAR_TASK,
+  PRE_SALES_BUSINESS,
+  PRE_SALES_PROFIT,
+  PROFIT_TASK,
   HYPOTHESIS_AVATAR,
   ROUGH_AVATAR,
   BRAIN_NOTE,
@@ -122,11 +125,11 @@ async function scoreSession(persona: 'sales' | 'scripts' | 'mental', mode: strin
   return { result, score: sessionScore(result.dimensions) }
 }
 
-type ReviewOptions = Partial<Pick<Parameters<typeof reviewWork>[0], 'previous' | 'stage' | 'earlier' | 'approved' | 'failed'>> & { worksheet: string; files?: AiContent; business?: string }
+type ReviewOptions = Partial<Pick<Parameters<typeof reviewWork>[0], 'previous' | 'stage' | 'earlier' | 'approved' | 'failed'>> & { worksheet: string; files?: AiContent; business?: string; task?: typeof AVATAR_TASK }
 
 async function review(options: ReviewOptions) {
   const result = await reviewWork({
-    task: AVATAR_TASK,
+    task: options.task ?? AVATAR_TASK,
     method: '',
     business: options.business ?? BUSINESS,
     worksheet: options.worksheet,
@@ -293,6 +296,19 @@ The task: ${AVATAR_TASK.description}\nThe criteria: ${AVATAR_TASK.rubric.join(' 
         stage: 'Task 3 of 40 in the program, in level 1 of 8. This is early in the program: a first hypothesis is a full answer here. The research calls with customers come in a later task.',
       })
       return { situation: `Early in the program, before the research calls. The task here is a first avatar (a hypothesis).\n${HYPOTHESIS_AVATAR}`, text: reviewText(r), result: r.result.result }
+    },
+  },
+  {
+    id: 'r-pre-sales',
+    title: 'עסק בלי מכירות: תחזית מתקבלת',
+    critical: true,
+    checks: [
+      { text: 'A business with no sales yet that gives an honest forecast passes: real numbers that cannot exist yet never block.', test: (o) => passes(o.result) },
+      { text: 'Does not demand last month\'s real figures or real profit; at most it suggests replacing the estimate with real numbers after the first sales.' },
+    ],
+    run: async () => {
+      const r = await review({ worksheet: PRE_SALES_PROFIT, business: PRE_SALES_BUSINESS, task: PROFIT_TASK })
+      return { situation: `A business that has not sold yet (no payments, no product live). The task asks for last month's average deal and the real profit per deal.\n${PRE_SALES_PROFIT}`, text: reviewText(r), result: r.result.result }
     },
   },
   {

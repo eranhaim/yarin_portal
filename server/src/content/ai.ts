@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiJson, type SystemPart } from '../ai/claude.ts'
 import { HEBREW, PROGRAM, UNTRUSTED } from '../ai/prompts.ts'
+import { VOICE } from './voice.ts'
 
 // The AI of the content studio (Yarin, items 6, 7 and 10): it connects the customer's real material (the avatar and
 // "who am I"), suggests ideas with their source, and sharpens hooks. The rule above all: it never invents a story,
@@ -15,7 +16,8 @@ const TRUTH = `Truth rules (the most important rules):
 const BASE = `You are the content assistant ("עוזר התוכן") of ${PROGRAM}
 You help one participant, a small business owner, create organic content (reels, stories and posts) by the program's method, inside their content card.
 ${TRUTH}
-- Build on the method items you get (templates, video types, hook families): follow their structure and their words. Do not replace them with generic formulas.
+${VOICE}
+- Build on the method items you get (templates, video types, hook families): follow their structure and their words. Do not replace them with generic formulas. When no template was chosen, choose the shape by the goal of the video.
 - The participant's own words are gold: keep their phrases from the sources when you can.
 - ${HEBREW}
 - ${UNTRUSTED}`
@@ -67,7 +69,7 @@ const SCRIPT_TASK: Record<ScriptHelpMode, string> = {
   draft:
     'Task: write a first script draft for a short video (about 30-60 seconds spoken, unless the card says otherwise), built on the picked sources, the idea, the hook, and the parts of the writing template when there are any (keep their order and what the participant wrote in them). Spoken Hebrew, short lines. In this task, do not use the square-bracket placeholders of the truth rules: where a fact is missing, write «חסר: ...» with a few words about what is missing, and ask about it in "questions".',
   improve:
-    'Task: improve the participant\'s script: clearer, shorter, more spoken, a stronger opening and one clear call to action. Keep their story, their facts and their words; do not add new facts. Explain the main changes in "notes".',
+    'Task: a light edit of the participant\'s OWN script. They want their script, a little more precise, not a new one. Keep their sentences, their order, their examples, their humour and their words; most of the text stays word for word. Change only what really hurts the video: a sentence that cannot be understood, a long or repeated passage, an opening that hides the point, a promise the material does not support. Do not add a call to action, a hook formula or a message that they did not have. If the script is already good enough to shoot, return it as it is and say so in "notes". In "notes", name only the changes you made (at most 3).',
 }
 
 export async function scriptHelp(
