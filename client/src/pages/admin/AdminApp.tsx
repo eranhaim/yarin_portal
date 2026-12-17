@@ -43,6 +43,7 @@ import { ReviewStylePage } from './ReviewStylePage'
 import { TaskTemplatesPage } from './TaskTemplatesPage'
 import { WorksPage } from './WorksPage'
 import { ReviewCenterPage } from './review/ReviewCenterPage'
+import { CarsPage } from './cars/CarsPage'
 import './admin.css'
 
 /** undefined = still checking; null = signed out. */
@@ -303,6 +304,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
         { to: '/admin/log', paths: ['/admin/log'], label: 'יומן פעולות', icon: 'list' },
         { to: '/admin/complaints', paths: ['/admin/complaints'], label: 'משוב ותקלות', icon: 'flag', badge: complaints, badgeLabel: `משוב ותקלות, ${complaints} ממתינים לכם` },
         { to: '/admin/privacy', paths: ['/admin/privacy'], label: 'הרשאות ופרטיות', icon: 'lock', badge: drafts, badgeLabel: `הרשאות ופרטיות, ${drafts} הודעות מחכות לאישור` },
+        { to: '/admin/cars', paths: ['/admin/cars'], label: 'מכוניות', icon: 'car' },
         { to: '/admin/admins', paths: ['/admin/admins'], label: 'מנהלים', icon: 'briefcase' },
       ],
     },
@@ -400,6 +402,7 @@ function AdminShell({ me, onLogout }: { me: AdminIdentity; onLogout: () => void 
             <Route path="complaints" element={<ComplaintsPage onChange={loadDrafts} />} />
             <Route path="privacy" element={<PrivacyPage onChange={loadDrafts} />} />
             <Route path="adi" element={<AdiPage />} />
+            <Route path="cars" element={<CarsPage />} />
             <Route path="*" element={<Navigate to="customers" replace />} />
           </Routes>
         </InboxContext.Provider>
