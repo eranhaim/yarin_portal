@@ -260,7 +260,7 @@ class Smooth:
             n += v.normal * k
         return n.normalized(), d
 
-    def apply(self, obj, reach=0.03):
+    def apply(self, obj, reach=0.05):
         """Gives each corner of a face on the skin the skin's own normal; the rest keep their face's normal."""
         mesh = obj.data
         normals = [None] * len(mesh.loops)
@@ -346,10 +346,6 @@ def patch(body_obj, body: Body, item, index):
         if '--debug' in sys.argv:
             print(f"    debug {index}.{k}: hidden {len(hidden)} of {len(bm.faces)}")
         bmesh.ops.delete(bm, geom=hidden, context='FACES')
-        lift = item.get('lift', 0.003) * item.get('layer', 1)
-        bm.normal_update()
-        for v in bm.verts:
-            v.co += v.normal * lift
         for f in bm.faces:
             f.material_index = 0
             f.smooth = True
@@ -361,8 +357,151 @@ def patch(body_obj, body: Body, item, index):
         if len(mesh.polygons) == 0:
             bpy.data.objects.remove(piece, do_unlink=True)
             continue
-        made.append(piece)
+        piece['layer'] = item.get('layer', 1)
+        made.append((piece, item))
     return made
+
+
+# A part that is a hole in the body in a real car: (depth in meters, material of the pocket's walls). It is cut into
+# the skin as a pocket with walls, so it has depth and its own shadow, and is not paint laid on the surface.
+RECESS = {
+    'Glass': (0.012, 'Trim'),
+    'Trim': (0.012, 'Trim'),
+    'Gap': (0.007, 'Gap'),
+    'Housing': (0.02, 'Housing'),
+    'Headlight': (0.016, 'Housing'),
+    'Brakelight': (0.016, 'Trim'),
+    'Signallight': (0.012, 'Trim'),
+    'Lens': (0.012, 'Housing'),
+    'Hardware': (0.012, 'Hardware'),
+}
+LAMPS = ('Headlight', 'Brakelight', 'Signallight', 'Lens')
+
+
+class Placed:
+    """A piece already placed, as its surface on the skin, and how far above (+) or below (-) the skin it sits."""
+
+    def __init__(self, obj, offset, layer):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        self.tree = BVHTree.FromBMesh(bm)
+        bm.free()
+        self.offset = offset
+        self.layer = layer
+
+
+def parent_of(piece, placed):
+    """The piece of a lower layer that this one lies on (most of its area on that piece's surface), if any."""
+    mesh = piece.data
+    total = sum(p.area for p in mesh.polygons) or 1.0
+    for other in sorted(placed, key=lambda o: -o.layer):
+        if other.layer >= piece['layer']:
+            continue
+        on = 0.0
+        for p in mesh.polygons:
+            _, _, _, d = other.tree.find_nearest(p.center)
+            if d is not None and d < 0.002:
+                on += p.area
+        if on / total > 0.5:
+            return other
+    return None
+
+
+def hole(hull, piece):
+    """Cuts the piece's outline out of the skin: the piece made into a thin shell around the skin is taken away.
+    The shell's inner face stays in the skin (material __cut), so that the skin is still closed for the next cuts;
+    it is deleted at the end (open_holes)."""
+    cutter = piece.copy()
+    cutter.data = piece.data.copy()
+    bpy.context.collection.objects.link(cutter)
+    cutter.data.materials.clear()
+    cutter.data.materials.append(material('__cut'))
+    cutter.data.polygons.foreach_set('material_index', [0] * len(cutter.data.polygons))
+    shell = cutter.modifiers.new('shell', 'SOLIDIFY')
+    shell.thickness = 0.01
+    shell.offset = 0.0
+    shell.use_rim = True
+    shell.use_even_offset = True
+    select_only(cutter)
+    bpy.ops.object.modifier_apply(modifier='shell')
+    mod = hull.modifiers.new('hole', 'BOOLEAN')
+    mod.operation = 'DIFFERENCE'
+    mod.solver = 'EXACT'
+    mod.object = cutter
+    if hasattr(mod, 'material_mode'):
+        mod.material_mode = 'TRANSFER'
+    select_only(hull)
+    bpy.ops.object.modifier_apply(modifier='hole')
+    bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def open_holes(hull):
+    """Deletes the inner faces of the shells (see hole): the pockets' openings."""
+    mesh = hull.data
+    slot = next((i for i, m in enumerate(mesh.materials) if m and m.name == '__cut'), -1)
+    if slot < 0:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == slot], context='FACES')
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def place(hull, piece, item, placed):
+    """Puts a piece cut from the skin in its place. A part that is a hole in a real car (glass, lamps, grilles, the
+    lines between the panels) becomes a pocket in the skin with walls; one that lies in such a pocket sits in it;
+    the rest (paint, chrome, the plate) lies a little above the skin, as before."""
+    mat = item['mat']
+    layer = piece['layer']
+    parent = parent_of(piece, placed)
+    depth, wall = RECESS.get(mat, (0.0, None))
+    depth = item.get('depth', depth)
+    lift = item.get('lift', 0.003)
+    walls = False
+    if parent is None and depth > 0 and '--norecess' not in sys.argv:
+        hole(hull, piece)
+        offset, walls = -depth, True
+    elif parent is None:
+        offset = lift * layer
+    elif mat in LAMPS and parent.offset < -0.015:
+        offset = parent.offset * 0.5  # a lamp halfway down its housing
+    else:
+        offset = parent.offset + lift
+    placed.append(Placed(piece, offset, layer))
+
+    cover = None
+    if walls and (mat in LAMPS or mat == 'Housing'):
+        # A clear glass over the lamp's pocket, where the skin was: the lamp is seen under glass, as on a real car.
+        cover = piece.copy()
+        cover.data = piece.data.copy()
+        cover.name = f'Cover_{piece.name}'
+        bpy.context.collection.objects.link(cover)
+        cover.data.materials.clear()
+        cover.data.materials.append(material('Cover'))
+        for v in cover.data.vertices:
+            v.co += v.normal * 0.0008
+
+    mesh = piece.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.normal_update()
+    moves = {v: v.normal.copy() * offset for v in bm.verts}
+    if walls:
+        if wall != mat:
+            mesh.materials.append(material(wall))
+        side = 1 if wall != mat else 0
+        rim = [e for e in bm.edges if e.is_boundary]
+        made = bmesh.ops.extrude_edge_only(bm, edges=rim)['geom']
+        for f in made:
+            if isinstance(f, bmesh.types.BMFace):
+                f.material_index = side
+                f.smooth = False
+    for v, move in moves.items():
+        v.co += move
+    bm.to_mesh(mesh)
+    bm.free()
+    return cover
 
 
 def crease(obj, angle=35.0):
@@ -489,9 +628,25 @@ def build(car):
     parts.cuts(car, body, hull)
     pieces = []
     bpy.context.view_layer.update()
-    for i, item in enumerate([] if '--nopatch' in sys.argv else car['patches']):
-        pieces += patch(hull, body, item, i)
-    on_skin = list(pieces)
+    # The patches are cut from a copy of the skin as it is now; the pockets are cut into the skin itself.
+    base = hull.copy()
+    base.data = hull.data.copy()
+    bpy.context.collection.objects.link(base)
+    bpy.context.view_layer.update()
+    items = [] if '--nopatch' in sys.argv else car['patches']
+    order = sorted(range(len(items)), key=lambda i: items[i].get('layer', 1))
+    placed = []
+    covers = []
+    for i in order:
+        for piece, item in patch(base, body, items[i], i):
+            cover = place(hull, piece, item, placed)
+            pieces.append(piece)
+            if cover:
+                covers.append(cover)
+    open_holes(hull)
+    bpy.data.objects.remove(base, do_unlink=True)
+    on_skin = list(pieces) + covers
+    pieces += covers
 
     for i, item in enumerate(car.get('solids', [])):
         pieces += solid(body, item, i)

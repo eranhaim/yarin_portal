@@ -1,23 +1,67 @@
 import { Canvas, useLoader, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { withMeshopt } from '../../../components/city/PlayerCar'
 
 // One car model on a turntable, for the admin's car gallery. Loaded lazily (three.js is big), see CarsPage.tsx.
 
+/** A dark car studio with a few bright soft boxes and strips. Car paint looks deep only when it reflects contrast:
+ *  a bright, even room (RoomEnvironment) lays a milky film over every color. */
+function studioRoom() {
+  const room = new THREE.Scene()
+  const things: { dispose: () => void }[] = []
+  const box = new THREE.BoxGeometry(24, 12, 24)
+  const walls = new THREE.MeshBasicMaterial({ color: '#202329', side: THREE.BackSide })
+  const shell = new THREE.Mesh(box, walls)
+  shell.position.y = 5
+  room.add(shell)
+  const floorGeo = new THREE.PlaneGeometry(24, 24)
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0c0e' })
+  const floor = new THREE.Mesh(floorGeo, floorMat)
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = -0.98
+  room.add(floor)
+  things.push(box, walls, floorGeo, floorMat)
+  const plane = new THREE.PlaneGeometry(1, 1)
+  things.push(plane)
+  const light = (w: number, h: number, pos: [number, number, number], look: [number, number, number], strength: number) => {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(strength), side: THREE.DoubleSide })
+    const mesh = new THREE.Mesh(plane, mat)
+    mesh.scale.set(w, h, 1)
+    mesh.position.set(...pos)
+    mesh.lookAt(...look)
+    room.add(mesh)
+    things.push(mat)
+  }
+  light(14, 7, [0, 10.8, 0], [0, 0, 0], 4) // the big soft box above: the light line on the roof and the hood
+  light(18, 1.4, [0, 3.5, 11.8], [0, 3.5, 0], 6) // long strips on both sides: the line along the doors
+  light(18, 1.4, [0, 3.5, -11.8], [0, 3.5, 0], 6)
+  light(1.4, 7, [11.8, 3, 3], [0, 3, 3], 5) // tall strips in front and behind
+  light(1.4, 7, [-11.8, 3, -3], [0, 3, -3], 5)
+  light(6, 3, [8, 6, 8], [0, 0, 0], 3) // a key soft box from the camera's side
+  // A soft bright band all around at the horizon: the upper body reflects it, the lower body the dark floor.
+  for (const [pos, look, w] of [
+    [[0, 0.4, 11.9], [0, 0.4, 0], 24],
+    [[0, 0.4, -11.9], [0, 0.4, 0], 24],
+    [[11.9, 0.4, 0], [0, 0.4, 0], 24],
+    [[-11.9, 0.4, 0], [0, 0.4, 0], 24],
+  ] as [[number, number, number], [number, number, number], number][])
+    light(w, 1.6, pos, look, 1.3)
+  return { room, dispose: () => things.forEach((t) => t.dispose()) }
+}
+
 function Studio() {
   const { gl, scene } = useThree()
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl)
-    const room = new RoomEnvironment()
-    const env = pmrem.fromScene(room, 0.04).texture
+    const { room, dispose } = studioRoom()
+    const env = pmrem.fromScene(room, 0.02).texture
     scene.environment = env
-    scene.environmentIntensity = 0.45
+    scene.environmentIntensity = 1
     pmrem.dispose()
-    room.dispose()
+    dispose()
     return () => {
       scene.environment = null
       env.dispose()

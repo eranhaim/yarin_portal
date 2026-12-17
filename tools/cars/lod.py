@@ -20,8 +20,10 @@ ORDER = ['paint', 'glass', 'dark', 'tail', 'head']
 
 def layer(material: str) -> str:
     name = material.split('.')[0]
-    if name.startswith('Paint') or name == 'Army':
+    if name.startswith('Paint') or name in ('Army', 'Gap'):  # the seams are grooves in the paint now
         return 'paint'
+    if name == 'Cover':
+        return None  # the clear glass over the lamps: not in a far car
     return {'Glass': 'glass', 'Brakelight': 'tail', 'Headlight': 'head'}.get(name, 'dark')
 
 
@@ -63,11 +65,11 @@ def main():
 
     shell = max((o for o in body if o.data.materials and len(o.data.polygons) > 200), key=lambda o: len(o.data.polygons))
     mesh = shell.data
-    slots = [ORDER.index(layer(m.name)) for m in mesh.materials]
+    slots = [ORDER.index(layer(m.name)) if layer(m.name) else -1 for m in mesh.materials]
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    # The thin lines (the seams around doors and lids) are too fine for a far car: they go.
-    seams = {i for i, m in enumerate(mesh.materials) if m.name.split('.')[0] == 'Gap'}
+    # (The thin lines around doors and lids were deleted here; they are grooves in the paint now, see layer.)
+    seams = set()  # the seams are grooves painted like the body now (see layer): none are deleted
     seen = set()
     thin = []
     for start in bm.faces:
@@ -87,14 +89,16 @@ def main():
         size = Vector((max(p.x for p in points) - min(p.x for p in points), max(p.y for p in points) - min(p.y for p in points), max(p.z for p in points) - min(p.z for p in points))).length
         if sum(f.calc_area() for f in island) < 0.05 * size * size:
             thin += island
-    bmesh.ops.delete(bm, geom=thin, context='FACES')
+    thin += [f for f in bm.faces if slots[f.material_index] < 0]
+    bmesh.ops.delete(bm, geom=list(set(thin)), context='FACES')
     for f in bm.faces:
         f.material_index = slots[f.material_index]
-    # The small pieces lie a few millimeters over the paint: farther out, so the trimmed paint does not come through.
+    # The small pieces that lie over the paint: a little farther out, so the trimmed paint does not come through.
+    # (Glass, lamps and grilles sit in pockets now: they only come a little closer to the surface.)
     bm.normal_update()
     for v in bm.verts:
         if v.link_faces and all(f.material_index != 0 for f in v.link_faces):
-            v.co += v.normal * 0.012
+            v.co += v.normal * 0.004
     bm.to_mesh(mesh)
     bm.free()
     # Clearing the slots resets the faces' slots: keep them, and give them back.

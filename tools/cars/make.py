@@ -32,7 +32,7 @@ def main():
         if '--views' in args:
             out = HOME / 'renders' / ('clay' if '--clay' in args else '')
             cmd += ['--render', str(out), '--views', args[args.index('--views') + 1]]
-        cmd += [a for a in ('--small', '--clay', '--nopatch', '--debug', '--nosmooth') if a in args]
+        cmd += [a for a in ('--small', '--clay', '--nopatch', '--debug', '--nosmooth', '--norecess') if a in args]
         done = subprocess.run(cmd, capture_output=True, text=True, errors='replace')
         for line in (done.stdout + done.stderr).splitlines():
             if any(k in line for k in (' 0 faces', 'built', 'Error', 'Traceback', 'debug', 'File "')) or line.startswith(('  File', 'Exception')):

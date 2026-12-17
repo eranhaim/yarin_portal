@@ -22,8 +22,9 @@ LOOKS = {
     'Headlight': ('#f4f6f8', 0.2, 0.08, {'emission': ('#eef5ff', 0.25)}),
     'Brakelight': ('#a3150f', 0.0, 0.2, {'emission': ('#ff1a14', 0.35)}),
     'Signallight': ('#e8922a', 0.0, 0.25, {}),
-    'Housing': ('#aab1b8', 1.0, 0.2, {}),
+    'Housing': ('#c9ced4', 0.55, 0.32, {}),
     'Lens': ('#dde3e9', 0.4, 0.06, {}),
+    'Cover': ('#ffffff', 0.0, 0.02, {'alpha': 0.14}),  # the clear glass over a lamp
     'License': ('#f2c230', 0.0, 0.5, {}),
     'Interior': ('#09090a', 0.0, 1.0, {}),
     'Hardware': ('#0d0d0f', 0.0, 0.8, {}),
@@ -57,11 +58,17 @@ def material(name: str):
     bsdf.inputs['Roughness'].default_value = extra.get('roughness', roughness)
     coat = extra.get('coat', options.get('coat'))
     if coat:
-        bsdf.inputs['Coat Weight'].default_value = coat * 0.6  # a full coat washes the color out in a bright room
+        bsdf.inputs['Coat Weight'].default_value = coat * 0.8  # a full coat washes the color out in a bright room
         bsdf.inputs['Coat Roughness'].default_value = 0.05
     if 'emission' in options:
         glow, strength = options['emission']
         bsdf.inputs['Emission Color'].default_value = rgb(glow)
         bsdf.inputs['Emission Strength'].default_value = strength
+    if 'alpha' in options:
+        bsdf.inputs['Alpha'].default_value = options['alpha']
+        if hasattr(m, 'surface_render_method'):
+            m.surface_render_method = 'BLENDED'
+        else:
+            m.blend_method = 'BLEND'
     m.diffuse_color = rgb(color)
     return m
