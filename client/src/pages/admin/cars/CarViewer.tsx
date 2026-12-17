@@ -15,7 +15,7 @@ function Studio() {
     const room = new RoomEnvironment()
     const env = pmrem.fromScene(room, 0.04).texture
     scene.environment = env
-    scene.environmentIntensity = 0.8
+    scene.environmentIntensity = 0.45
     pmrem.dispose()
     room.dispose()
     return () => {
@@ -96,8 +96,8 @@ export default function CarViewer({ url, onReady }: { url: string; onReady: () =
       }}
     >
       <Studio />
-      <hemisphereLight args={['#ffffff', '#3a3f48', 0.6]} />
-      <directionalLight position={[4, 8, 3]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
+      <hemisphereLight args={['#ffffff', '#2a2e36', 0.35]} />
+      <directionalLight position={[4, 8, 3]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} />
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <circleGeometry args={[4.2, 64]} />
         <shadowMaterial opacity={0.28} />

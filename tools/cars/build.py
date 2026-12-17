@@ -21,6 +21,8 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 
 sys.path.insert(0, str(Path(__file__).parent))
 import parts  # noqa: E402
@@ -125,7 +127,7 @@ def stations(body: Body, tolerance=0.003, longest=0.07, shortest=0.006):
     return out
 
 
-def skin(body: Body, name='Body', relax=3):
+def skin(body: Body, name='Body', relax=3, end_round=0.12):
     """The skin as a closed mesh: a ring of points at each station, and a rounded cap at each end."""
     places = stations(body)
     rings = []
@@ -141,12 +143,19 @@ def skin(body: Body, name='Body', relax=3):
     # Rounded ends: three rings that shrink toward the tip.
     for k in (3, 2, 1):
         a = k / 3 * math.pi / 2
-        rings.append(ring(places[0], 1 - (1 - math.cos(a)) * 0.12, -nose * math.sin(a) * 0.5))
+        rings.append(ring(places[0], 1 - (1 - math.cos(a)) * end_round, -nose * math.sin(a) * 0.5))
     for s in places:
         rings.append(ring(s))
     for k in (1, 2, 3):
         a = k / 3 * math.pi / 2
-        rings.append(ring(places[-1], 1 - (1 - math.cos(a)) * 0.12, nose * math.sin(a) * 0.5))
+        rings.append(ring(places[-1], 1 - (1 - math.cos(a)) * end_round, nose * math.sin(a) * 0.5))
+
+    # The lines come from pixels: a light smoothing takes their ripples out of the skin. Each point is averaged
+    # with the same point of the rings before and after it only, so the sections keep their shoulders and creases
+    # (a smoothing over all neighbors melted them, and the ends, into blobs).
+    for _ in range(relax):
+        rings[3:-3] = [[(p[0], (a[1] + 2 * p[1] + c[1]) / 4, (a[2] + 2 * p[2] + c[2]) / 4)
+                        for a, p, c in zip(rings[i - 1], rings[i], rings[i + 1])] for i in range(3, len(rings) - 3)]
 
     count = len(rings[0])
     verts = [p for r in rings for p in r]
@@ -171,9 +180,8 @@ def skin(body: Body, name='Body', relax=3):
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    # The lines come from pixels: a light smoothing takes their ripples out of the skin.
-    for _ in range(relax):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # Then one light pass over all neighbors, for the pixel noise across the car (strong passes melt the shape).
+    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(mesh)
     bm.free()
     for p in mesh.polygons:
@@ -224,6 +232,50 @@ def prism(poly, axis, lo, hi, name):
     return obj
 
 
+# A part of a view is cut only where the skin faces that view: where the skin turns away, a projected part would
+# stretch around the corner (a lamp smeared onto the side, a stripe running down the tail).
+FACING = {"side": 0.55, "top": 0.55, "front": 0.3, "rear": 0.35}  # a patch skips skin that turns away from its view
+
+
+class Smooth:
+    """The clean skin, before any cut: the shading of every piece that lies on it is taken from here, so that the
+    cuts (arches, patches) do not leave dents in the light."""
+
+    def __init__(self, obj):
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.normal_update()
+        bm.faces.ensure_lookup_table()
+        self.bm = bm
+        self.tree = BVHTree.FromBMesh(bm)
+
+    def normal(self, co):
+        loc, _, i, d = self.tree.find_nearest(co)
+        if loc is None:
+            return None, None
+        f = self.bm.faces[i]
+        w = poly_3d_calc([v.co for v in f.verts], loc)
+        n = Vector()
+        for v, k in zip(f.verts, w):
+            n += v.normal * k
+        return n.normalized(), d
+
+    def apply(self, obj, reach=0.03):
+        """Gives each corner of a face on the skin the skin's own normal; the rest keep their face's normal."""
+        mesh = obj.data
+        normals = [None] * len(mesh.loops)
+        cache = {}
+        for p in mesh.polygons:
+            for li in p.loop_indices:
+                vi = mesh.loops[li].vertex_index
+                if vi not in cache:
+                    cache[vi] = self.normal(mesh.vertices[vi].co)
+                n, d = cache[vi]
+                normals[li] = n if n is not None and d < reach and n.dot(p.normal) > 0.5 else p.normal.copy()
+            p.use_smooth = True
+        mesh.normals_split_custom_set(normals)
+
+
 def patch(body_obj, body: Body, item, index):
     """Cuts a part of a view out of the skin, as its own piece that floats a little above it."""
     view = item['view']
@@ -272,13 +324,13 @@ def patch(body_obj, body: Body, item, index):
         for f in bm.faces:
             facing = f.normal.dot(direction)
             if view == 'side':
-                keep = abs(facing) > item.get('facing', 0.3)
+                keep = abs(facing) > item.get('facing', FACING[view])
                 if sides == 'left':
                     keep = keep and facing > 0
                 if sides == 'right':
                     keep = keep and facing < 0
             else:
-                keep = facing > item.get('facing', 0.3)
+                keep = facing > item.get('facing', FACING[view])
             if f.material_index == cut_slot or not keep:
                 doomed.append(f)
         if '--debug' in sys.argv:
@@ -430,7 +482,8 @@ def build(car):
         overrides['Paint'] = {'color': b['paint'], **b.get('paintLook', {})}
     for name, look in b.get('looks', {}).items():
         overrides[name] = look
-    hull = skin(body, relax=b.get('relax', 3))
+    hull = skin(body, relax=b.get('relax', 3), end_round=b.get('endRound', 0.12))
+    clean = Smooth(hull)
     paint_body(hull, body, car)
     cut_arches(hull, body, car)
     parts.cuts(car, body, hull)
@@ -438,6 +491,7 @@ def build(car):
     bpy.context.view_layer.update()
     for i, item in enumerate([] if '--nopatch' in sys.argv else car['patches']):
         pieces += patch(hull, body, item, i)
+    on_skin = list(pieces)
 
     for i, item in enumerate(car.get('solids', [])):
         pieces += solid(body, item, i)
@@ -447,13 +501,16 @@ def build(car):
 
     root = bpy.data.objects.new(car['id'], None)
     bpy.context.collection.objects.link(root)
+    for obj in extras:
+        select_only(obj)
+        bpy.ops.object.shade_smooth()
+    if '--nosmooth' not in sys.argv:
+        for obj in [hull] + on_skin:
+            clean.apply(obj)
     shell = join([hull] + pieces + extras, 'Shell')
     shell.parent = root
     for w in wheels:
         w.parent = root
-    # Merge the points that the join left double within a material, and smooth the shading.
-    select_only(shell)
-    bpy.ops.object.shade_smooth()
     return root
 
 

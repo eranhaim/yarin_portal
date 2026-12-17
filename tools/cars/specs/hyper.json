@@ -47,39 +47,286 @@
     ]
   },
   "places": {
-    "plateFront": { "view": "front", "px": [ 385, 314, 526, 345 ] },
-    "plateRear": { "view": "rear", "px": [ 382, 227, 529, 263 ] },
-    "mirrorSide": { "view": "side", "px": [ 641, 110, 703, 151 ] },
+    "plateFront": {
+      "view": "front",
+      "px": [
+        385,
+        314,
+        526,
+        345
+      ]
+    },
+    "plateRear": {
+      "view": "rear",
+      "px": [
+        382,
+        227,
+        529,
+        263
+      ]
+    },
+    "mirrorSide": {
+      "view": "side",
+      "px": [
+        641,
+        110,
+        703,
+        151
+      ]
+    },
     "mirrorFront": "front:9"
   },
   "patches": [
-    { "view": "side", "parts": [ 4, 8, 13 ], "grow": 0.014, "mat": "Trim", "layer": 1 },
-    { "view": "side", "parts": [ 4, 8, 13 ], "mat": "Glass", "layer": 2 },
-    { "view": "side", "parts": [ 29, 22, 4, 13 ], "join": 0.02, "fill": true, "seam": 0.008, "mat": "Gap", "layer": 1 },
-    { "view": "side", "parts": [ 30 ], "mat": "Gap", "layer": 2 },
-    { "view": "side", "parts": [ 118 ], "mat": "Trim", "layer": 1 },
-    { "view": "side", "parts": [ 67 ], "mat": "Housing", "layer": 2 },
-    { "view": "side", "parts": [ 25 ], "mat": "Brakelight", "layer": 2 },
-    { "view": "side", "parts": [ 101 ], "mat": "Trim", "layer": 1 },
-    { "view": "front", "parts": [ 6 ], "grow": 0.02, "mat": "Trim", "layer": 1 },
-    { "view": "front", "parts": [ 6 ], "mat": "Glass", "layer": 2 },
-    { "view": "front", "parts": [ 38, 42 ], "join": 0.01, "mat": "Housing", "layer": 2 },
-    { "view": "front", "parts": [ 39, 43 ], "join": 0.01, "mat": "Housing", "layer": 2 },
-    { "view": "front", "parts": [ 42, 43 ], "grow": -0.01, "mat": "Headlight", "layer": 3 },
-    { "view": "front", "parts": [ 67, 68 ], "grow": 0.01, "mat": "Gap", "layer": 2 },
-    { "view": "front", "parts": [ 79, 80, 88, 89 ], "join": 0.02, "mat": "Gap", "layer": 2 },
-    { "view": "front", "parts": [ 95 ], "mat": "Trim", "layer": 1 },
-    { "view": "rear", "parts": [ 40, 46 ], "mat": "Brakelight", "layer": 3 },
-    { "view": "rear", "parts": [ 67, 62 ], "mat": "Gap", "layer": 2 },
-    { "view": "rear", "parts": [ 99, 100, 101, 102 ], "join": 0.02, "grow": 0.01, "mat": "Hardware", "layer": 2 },
-    { "view": "rear", "pixels": [ [ [ 222, 356 ], [ 692, 356 ], [ 671, 399 ], [ 244, 399 ] ] ], "mat": "Trim", "layer": 1 },
-    { "view": "top", "parts": [ 52, 50, 47, 70, 71, 72, 46, 56, 58, 59, 77, 78, 79, 55, 74 ], "join": 0.03, "fill": true, "grow": 0.015, "mat": "Trim", "layer": 1 },
-    { "view": "top", "parts": [ 52, 50, 47, 70, 71, 72 ], "grow": -0.012, "mat": "Glass", "layer": 2 },
-    { "view": "top", "parts": [ 22, 97 ], "mat": "Gap", "layer": 2 },
-    { "view": "top", "parts": [ 51, 65 ], "join": 0.02, "seam": 0.008, "mat": "Gap", "layer": 1 }
+    {
+      "view": "side",
+      "parts": [
+        4,
+        8,
+        13
+      ],
+      "grow": 0.014,
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "side",
+      "parts": [
+        4,
+        8,
+        13
+      ],
+      "mat": "Glass",
+      "layer": 2
+    },
+    {
+      "view": "side",
+      "parts": [
+        29,
+        22,
+        4,
+        13
+      ],
+      "join": 0.02,
+      "fill": true,
+      "seam": 0.008,
+      "mat": "Gap",
+      "layer": 1
+    },
+    {
+      "view": "side",
+      "parts": [
+        30
+      ],
+      "mat": "Gap",
+      "layer": 2
+    },
+    {
+      "view": "side",
+      "parts": [
+        118
+      ],
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "side",
+      "parts": [
+        67
+      ],
+      "mat": "Housing",
+      "layer": 2
+    },
+    {
+      "view": "side",
+      "parts": [
+        25
+      ],
+      "mat": "Brakelight",
+      "layer": 2
+    },
+    {
+      "view": "side",
+      "parts": [
+        101
+      ],
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "front",
+      "parts": [
+        6
+      ],
+      "grow": 0.02,
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "front",
+      "parts": [
+        6
+      ],
+      "mat": "Glass",
+      "layer": 2
+    },
+    {
+      "view": "front",
+      "parts": [
+        38,
+        42
+      ],
+      "join": 0.01,
+      "mat": "Housing",
+      "layer": 2
+    },
+    {
+      "view": "front",
+      "parts": [
+        39,
+        43
+      ],
+      "join": 0.01,
+      "mat": "Housing",
+      "layer": 2
+    },
+    {
+      "view": "front",
+      "parts": [
+        42,
+        43
+      ],
+      "grow": -0.01,
+      "mat": "Headlight",
+      "layer": 3
+    },
+    {
+      "view": "front",
+      "parts": [
+        67,
+        68
+      ],
+      "grow": 0.01,
+      "mat": "Gap",
+      "layer": 2
+    },
+    {
+      "view": "front",
+      "parts": [
+        79,
+        80,
+        88,
+        89
+      ],
+      "join": 0.02,
+      "mat": "Gap",
+      "layer": 2
+    },
+    {
+      "view": "front",
+      "parts": [
+        95
+      ],
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "rear",
+      "parts": [
+        40,
+        46
+      ],
+      "mat": "Brakelight",
+      "layer": 3
+    },
+    {
+      "view": "rear",
+      "parts": [
+        67,
+        62
+      ],
+      "mat": "Gap",
+      "layer": 2
+    },
+    {
+      "view": "rear",
+      "parts": [
+        99,
+        100,
+        101,
+        102
+      ],
+      "join": 0.02,
+      "grow": 0.01,
+      "mat": "Hardware",
+      "layer": 2
+    },
+    {
+      "view": "rear",
+      "pixels": [
+        [
+          [
+            222,
+            356
+          ],
+          [
+            692,
+            356
+          ],
+          [
+            671,
+            399
+          ],
+          [
+            244,
+            399
+          ]
+        ]
+      ],
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "top",
+      "parts": [
+        52,
+        50,
+        47,
+        70,
+        71,
+        72,
+        46,
+        56,
+        58,
+        59,
+        77,
+        78,
+        79,
+        55,
+        74
+      ],
+      "join": 0.03,
+      "fill": true,
+      "grow": 0.015,
+      "mat": "Trim",
+      "layer": 1
+    },
+    {
+      "view": "top",
+      "parts": [
+        52,
+        50,
+        47,
+        70,
+        71,
+        72
+      ],
+      "grow": -0.012,
+      "mat": "Glass",
+      "layer": 2
+    }
   ],
   "build": {
-    "paint": "#f47a1f",
+    "paint": "#e8600a",
     "paintLook": {
       "metallic": 0.35,
       "roughness": 0.26
@@ -98,6 +345,7 @@
       "caliper": true,
       "hub": 0.2,
       "inset": 0.02
-    }
+    },
+    "endRound": 0.06
   }
 }

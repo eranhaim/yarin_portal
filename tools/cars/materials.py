@@ -57,7 +57,7 @@ def material(name: str):
     bsdf.inputs['Roughness'].default_value = extra.get('roughness', roughness)
     coat = extra.get('coat', options.get('coat'))
     if coat:
-        bsdf.inputs['Coat Weight'].default_value = coat
+        bsdf.inputs['Coat Weight'].default_value = coat * 0.6  # a full coat washes the color out in a bright room
         bsdf.inputs['Coat Roughness'].default_value = 0.05
     if 'emission' in options:
         glow, strength = options['emission']
