@@ -368,10 +368,6 @@
   ],
   "build": {
     "paint": "#1c3f94",
-    "paintLook": {
-      "metallic": 0.4,
-      "roughness": 0.3
-    },
     "looks": {
       "Paint2": {
         "color": "#f1f1ee"

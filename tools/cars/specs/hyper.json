@@ -327,10 +327,6 @@
   ],
   "build": {
     "paint": "#e8600a",
-    "paintLook": {
-      "metallic": 0.35,
-      "roughness": 0.26
-    },
     "tire": 0.3,
     "roundTop": 0.05,
     "roundBottom": 0.04,
@@ -346,6 +342,6 @@
       "hub": 0.2,
       "inset": 0.02
     },
-    "endRound": 0.06
+    "endRound": 0.04
   }
 }

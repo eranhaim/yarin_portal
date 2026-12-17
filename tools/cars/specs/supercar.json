@@ -406,10 +406,6 @@
   ],
   "build": {
     "paint": "#5fae0a",
-    "paintLook": {
-      "metallic": 0.35,
-      "roughness": 0.28
-    },
     "tire": 0.275,
     "roundTop": 0.05,
     "roundBottom": 0.04,
@@ -426,6 +422,6 @@
       "hub": 0.2,
       "inset": 0.02
     },
-    "endRound": 0.06
+    "endRound": 0.04
   }
 }

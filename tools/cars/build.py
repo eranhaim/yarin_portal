@@ -45,8 +45,10 @@ class Body:
         self.length = car['length']
         self.half_max = car['width'] / 2
         b = car.get('build', {})
-        self.round_top = b.get('roundTop', 0.07)
-        self.round_bottom = b.get('roundBottom', 0.05)
+        # Real bodies turn their corners tight: a big round shoulder makes a soap bar, not a car.
+        sharp = b.get('sharp', 0.6)
+        self.round_top = b.get('roundTop', 0.07) * sharp
+        self.round_bottom = b.get('roundBottom', 0.05) * sharp
         self.crown = b.get('crown', 0.03)
         self.sections = {k: (np.array(v['h']), np.array(v['w'])) for k, v in car['sections'].items()}
         # Where the section turns from the front view's into the rear view's.
@@ -71,7 +73,7 @@ class Body:
                 w = wf * (1 - t) + wr * t
         return w * interp(s, self.s, self.half) / self.half_max
 
-    def section(self, s, n_side=20, n_top=8, n_bottom=4, n_corner=5):
+    def section(self, s, n_side=20, n_top=8, n_bottom=4, n_corner=3):
         """Half of the section at s, from the bottom's middle, up the side, to the top's middle: (w, h) points."""
         top = interp(s, self.s, self.top)
         bottom = min(interp(s, self.s, self.bottom), top - 0.04)
@@ -127,7 +129,7 @@ def stations(body: Body, tolerance=0.003, longest=0.07, shortest=0.006):
     return out
 
 
-def skin(body: Body, name='Body', relax=3, end_round=0.12):
+def skin(body: Body, name='Body', relax=3, end_round=0.04):
     """The skin as a closed mesh: a ring of points at each station, and a rounded cap at each end."""
     places = stations(body)
     rings = []
@@ -181,7 +183,7 @@ def skin(body: Body, name='Body', relax=3, end_round=0.12):
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # Then one light pass over all neighbors, for the pixel noise across the car (strong passes melt the shape).
-    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.2, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(mesh)
     bm.free()
     for p in mesh.polygons:
@@ -241,13 +243,27 @@ class Smooth:
     """The clean skin, before any cut: the shading of every piece that lies on it is taken from here, so that the
     cuts (arches, patches) do not leave dents in the light."""
 
-    def __init__(self, obj):
+    def __init__(self, obj, crease=28.0):
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         bm.normal_update()
         bm.faces.ensure_lookup_table()
         self.bm = bm
         self.tree = BVHTree.FromBMesh(bm)
+        # Each face's corners average only the faces around them that turn less than the crease angle: the
+        # shoulders, the hood's edge and the ends stay crisp lines in the light (the hard-surface way of games),
+        # and the flat panels between them stay smooth.
+        limit = math.cos(math.radians(crease))
+        self.corners = []
+        for f in bm.faces:
+            row = []
+            for v in f.verts:
+                n = Vector()
+                for g in v.link_faces:
+                    if g.normal.dot(f.normal) >= limit:
+                        n += g.normal * g.calc_area()
+                row.append(n.normalized() if n.length > 1e-12 else f.normal.copy())
+            self.corners.append(row)
 
     def normal(self, co):
         loc, _, i, d = self.tree.find_nearest(co)
@@ -256,21 +272,20 @@ class Smooth:
         f = self.bm.faces[i]
         w = poly_3d_calc([v.co for v in f.verts], loc)
         n = Vector()
-        for v, k in zip(f.verts, w):
-            n += v.normal * k
+        for c, k in zip(self.corners[i], w):
+            n += c * k
         return n.normalized(), d
 
     def apply(self, obj, reach=0.05):
         """Gives each corner of a face on the skin the skin's own normal; the rest keep their face's normal."""
         mesh = obj.data
         normals = [None] * len(mesh.loops)
-        cache = {}
         for p in mesh.polygons:
+            mid = p.center
             for li in p.loop_indices:
-                vi = mesh.loops[li].vertex_index
-                if vi not in cache:
-                    cache[vi] = self.normal(mesh.vertices[vi].co)
-                n, d = cache[vi]
+                co = mesh.vertices[mesh.loops[li].vertex_index].co
+                # Looked up a hair inside the face, so a corner on a crease takes the normal of its own side.
+                n, d = self.normal(co + (mid - co) * 0.02)
                 normals[li] = n if n is not None and d < reach and n.dot(p.normal) > 0.5 else p.normal.copy()
             p.use_smooth = True
         mesh.normals_split_custom_set(normals)
@@ -621,7 +636,7 @@ def build(car):
         overrides['Paint'] = {'color': b['paint'], **b.get('paintLook', {})}
     for name, look in b.get('looks', {}).items():
         overrides[name] = look
-    hull = skin(body, relax=b.get('relax', 3), end_round=b.get('endRound', 0.12))
+    hull = skin(body, relax=b.get('relax', 3), end_round=b.get('endRound', 0.04))
     clean = Smooth(hull)
     paint_body(hull, body, car)
     cut_arches(hull, body, car)

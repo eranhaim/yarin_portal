@@ -71,10 +71,6 @@
   ],
   "build": {
     "paint": "#262a31",
-    "paintLook": {
-      "metallic": 0.6,
-      "roughness": 0.3
-    },
     "tire": 0.245,
     "roundTop": 0.08,
     "crown": 0.03,

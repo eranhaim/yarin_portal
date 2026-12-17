@@ -13,8 +13,8 @@ def rgb(code: str):
 
 # name: color, metallic, roughness, then options (coat, emission)
 LOOKS = {
-    'Paint': ('#b3161c', 0.55, 0.32, {'coat': 1.0}),
-    'Paint2': ('#16181c', 0.5, 0.35, {'coat': 1.0}),
+    'Paint': ('#b3161c', 0.9, 0.28, {'coat': 1.0}),  # metallic paint under a clear coat, like the dream car
+    'Paint2': ('#16181c', 0.9, 0.3, {'coat': 1.0}),
     'Glass': ('#0a0e13', 0.85, 0.06, {}),
     'Trim': ('#141518', 0.0, 0.55, {}),
     'Gap': ('#060607', 0.0, 0.85, {}),
@@ -58,8 +58,8 @@ def material(name: str):
     bsdf.inputs['Roughness'].default_value = extra.get('roughness', roughness)
     coat = extra.get('coat', options.get('coat'))
     if coat:
-        bsdf.inputs['Coat Weight'].default_value = coat * 0.8  # a full coat washes the color out in a bright room
-        bsdf.inputs['Coat Roughness'].default_value = 0.05
+        bsdf.inputs['Coat Weight'].default_value = coat
+        bsdf.inputs['Coat Roughness'].default_value = 0.02
     if 'emission' in options:
         glow, strength = options['emission']
         bsdf.inputs['Emission Color'].default_value = rgb(glow)
